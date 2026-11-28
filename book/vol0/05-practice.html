@@ -1,0 +1,304 @@
+<part n="V" title="Design practice: from RTL to a computer">
+How hardware is written, verified and taken to silicon, and how the parts of this volume make a stored-program computer: the bridge to Volume 1.
+</part>
+
+<chapter id="hdl" title="SystemVerilog for synthesis">
+<p class="lede">RTL is not a program: it is a description of hardware that a synthesis tool turns into gates and flip-flops, and a simulator executes in a completely different way. Good RTL is written so that both read it the same. A short list of rules prevents nearly every simulation-synthesis mismatch, unwanted latch and width bug.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write combinational and sequential logic with always_comb and always_ff correctly.</li>
+<li>Avoid latches, multiple drivers and simulation-synthesis mismatches.</li>
+<li>Use parameters, generate, packed arrays and enums; handle signed arithmetic and widths safely.</li>
+<li>Read a lint report and know which warnings are bugs.</li>
+</ul></div>
+
+<h3>The rules</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th><th>Example in this repository</th></tr>
+<tr><td>Sequential logic in <span class="m">always_ff</span>, nonblocking <span class="m">&lt;=</span> only</td><td>every flop samples the old values at the edge, like hardware; blocking assignments create order-dependent races between always blocks</td><td>v0_lfsr, v0_atlas8</td></tr>
+<tr><td>Combinational logic in <span class="m">always_comb</span> (or <span class="m">assign</span>), blocking <span class="m">=</span></td><td>always_comb has an implicit, complete sensitivity list and is checked for latches</td><td>v0_prio, v0_seqdet next-state</td></tr>
+<tr><td>Assign every output of an always_comb on every path</td><td>a missing assignment means "keep the old value": a latch</td><td>default values at the top of the block</td></tr>
+<tr><td>Every case has a <span class="m">default</span> (or is <span class="m">unique</span> and complete)</td><td>same latch reason; also defines behaviour for illegal states</td><td>v0_seqdet</td></tr>
+<tr><td>One always block drives each signal</td><td>two drivers: a simulation race, a synthesis error</td><td>—</td></tr>
+<tr><td>No <span class="m">#delays</span> or <span class="m">initial</span> blocks in synthesizable RTL</td><td>synthesis ignores them (FPGA tools honour some initial values; ASICs do not): sim and silicon disagree</td><td>resets instead of initial values</td></tr>
+<tr><td>Size every constant and cast explicitly</td><td>implicit width extension and truncation silently change results</td><td><span class="m">(A+1)'(wr &amp;&amp; !full)</span> in v0_async_fifo</td></tr>
+<tr><td>Mark signed operands <span class="m">signed</span> on both sides</td><td>one unsigned operand makes the whole expression unsigned</td><td>v0_booth</td></tr>
+<tr><td>Name things after what they mean; keep one module per file in production code</td><td>reviews, tools and lint rules (DECLFILENAME) assume it</td><td>Volume 6 soc_*.sv</td></tr>
+</table></div>
+
+<h3>Latch: how one appears</h3>
+<pre class="code">// BAD: when sel == 2'b11, y is not assigned, so it must keep its value: synthesis infers a latch
+always_comb
+  case (sel)
+    2'b00: y = a;
+    2'b01: y = b;
+    2'b10: y = c;
+  endcase
+
+// GOOD: a default makes every path assign y
+always_comb begin
+  y = '0;
+  case (sel)
+    2'b00: y = a;
+    2'b01: y = b;
+    2'b10: y = c;
+    default: ;
+  endcase
+end</pre>
+
+<h3>Simulation versus synthesis</h3>
+<div class="tw"><table class="tight">
+<tr><th>Construct</th><th>Simulator</th><th>Synthesis</th></tr>
+<tr><td>Incomplete sensitivity list in <span class="m">always @(a)</span></td><td>re-evaluates only when a changes</td><td>builds logic that depends on everything read: mismatch. Use always_comb.</td></tr>
+<tr><td><span class="m">x</span> values</td><td>propagates x (often optimistically through if/case)</td><td>x is "don't care": picks any value</td></tr>
+<tr><td><span class="m">casez / casex</span> with x on the selector</td><td>may match the wrong arm</td><td>no x exists in silicon</td></tr>
+<tr><td>for loops</td><td>executes iterations in order</td><td>unrolls into parallel hardware; bound must be constant</td></tr>
+<tr><td>Division, modulo by a non-constant</td><td>one operator</td><td>a huge combinational divider (or rejected): use a sequential divider</td></tr>
+</table></div>
+
+<h3>Structure: parameters, generate, packed arrays</h3>
+<div class="tw"><table class="tight">
+<tr><th>Feature</th><th>Use</th></tr>
+<tr><td class="m">parameter int W = 32</td><td>width, depth, number of ports: one module, many instances (all Volume 0 blocks)</td></tr>
+<tr><td class="m">for (genvar i ...) begin : name</td><td>replicate hardware: the full adders of v0_rca, the levels of v0_ks and v0_barrel</td></tr>
+<tr><td class="m">logic [L:0][W-1:0] x</td><td>packed multi-dimensional arrays: fully supported by synthesis tools, including Yosys (Volume 6 converted its L2 to packed arrays for this reason)</td></tr>
+<tr><td class="m">typedef enum logic [2:0] {...}</td><td>named states; waveform viewers show names; tools recognise FSMs</td></tr>
+<tr><td class="m">package, struct packed, interface</td><td>shared types and bundled ports in larger designs</td></tr>
+</table></div>
+
+<h3>Lint: the cheapest bug finder</h3>
+<div class="tw"><table class="tight">
+<tr><th>Verilator warning</th><th>Usually means</th></tr>
+<tr><td>WIDTHTRUNC / WIDTHEXPAND</td><td>implicit width change: check it, then cast explicitly</td></tr>
+<tr><td>LATCH / COMBDLY</td><td>a latch inferred, or <span class="m">&lt;=</span> in combinational logic</td></tr>
+<tr><td>UNUSEDSIGNAL / UNDRIVEN</td><td>dead or missing logic, often a typo in a name</td></tr>
+<tr><td>CASEINCOMPLETE</td><td>missing default</td></tr>
+<tr><td>MULTIDRIVEN</td><td>two blocks drive one signal</td></tr>
+<tr><td>SYNCASYNCNET</td><td>a reset used both synchronously and asynchronously (it caught one in v0_atlas8)</td></tr>
+<tr><td>UNOPTFLAT</td><td>a simulation-speed note about vectors whose bits feed each other; not a design bug (waived in lint/vol0.vlt with a reason)</td></tr>
+</table></div>
+<p>Every Volume 0 module is Verilator <span class="m">-Wall</span> clean; the only waivers are in <span class="m">lint/vol0.vlt</span>, each with its reason. Industrial style guides worth reading: the lowRISC Verilog coding style guide (used by OpenTitan) and the PULP guidelines.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>An always_comb block assigns y in the if branch but not the else. What does synthesis build?
+<details class="ans"><summary>Answer</summary><div><p>A latch that holds y when the condition is false (and a lint/synthesis warning). Fix: assign a default at the top of the block, or in the else.</p></div></details></li>
+<li>Why is <span class="m">a + b</span> with 8-bit a and b stored into a 9-bit sum correct, but stored into an 8-bit sum a lint warning?
+<details class="ans"><summary>Answer</summary><div><p>In SystemVerilog the expression is evaluated at the width of the largest operand or the destination. With a 9-bit destination the carry is kept. With an 8-bit destination the carry is silently dropped, which may be intended (wrap-around) or a bug, so lint asks you to make it explicit.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dvbasics" title="Verification basics">
+<p class="lede">A design is only as good as the evidence that it works. Verification takes more engineering effort than design on most chips, and the core idea is simple: drive inputs, compute what the outputs should be with an independent model, and compare automatically, for far more cases than a person could check by eye.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Build a self-checking testbench with a reference model.</li>
+<li>Choose between exhaustive, directed and constrained-random stimulus.</li>
+<li>Write simple SystemVerilog assertions and know what coverage measures.</li>
+<li>Name the industrial methods (UVM, formal, emulation) and when each is used.</li>
+</ul></div>
+
+<h3>Anatomy of a testbench</h3>
+<div class="tw"><table class="tight">
+<tr><th>Part</th><th>Job</th><th>In tb/vol0/tb_v0.sv</th></tr>
+<tr><td>Stimulus</td><td>generate inputs</td><td>nested loops (exhaustive), <span class="m">$urandom</span> (random), corner cases (b = ¬a, −32768)</td></tr>
+<tr><td>DUT</td><td>the design under test</td><td>every Volume 0 block</td></tr>
+<tr><td>Reference model</td><td>compute the expected result independently</td><td>SystemVerilog arithmetic (<span class="m">a + b</span>, <span class="m">a * b</span>), a queue for FIFOs, a history register for the FSM</td></tr>
+<tr><td>Checker / scoreboard</td><td>compare and count errors</td><td>the <span class="m">report</span> task: PASS/FAIL per block with the number of checks</td></tr>
+<tr><td>Regression</td><td>run everything, one summary</td><td>tests/run_vol0.sh → build/vol0_tests.txt, read by the book's build</td></tr>
+</table></div>
+
+<h3>Stimulus strategies</h3>
+<div class="tw"><table class="tight">
+<tr><th>Strategy</th><th>When</th><th>Example</th></tr>
+<tr><td>Exhaustive</td><td>input space ≤ ~2<sup>24</sup></td><td>8-bit adders (2<sup>17</sup> cases), 8×8 Booth, SECDED</td></tr>
+<tr><td>Directed</td><td>specific scenarios and known corner cases</td><td>FIFO full then empty; −32768 × −32768</td></tr>
+<tr><td>Constrained random</td><td>large spaces; finds what nobody thought of</td><td>32-bit adders, FIFOs, the random multi-hart programs of Volumes 5-6</td></tr>
+<tr><td>Golden model in lock-step</td><td>processors</td><td>Spike compared every instruction (Volumes 4 and 6)</td></tr>
+</table></div>
+
+<h3>Assertions</h3>
+<pre class="code">// immediate: checked when executed
+always_comb assert (!(full &amp;&amp; empty)) else $error("full and empty together");
+
+// concurrent: a property over clock cycles
+property p_hold;  @(posedge clk) disable iff (!rst_n)
+  valid &amp;&amp; !ready |=&gt; valid &amp;&amp; $stable(data);       // once valid, hold until accepted
+endproperty
+assert property (p_hold);</pre>
+<p>Assertions live with the design and fire in every test that exercises them. The same properties can be handed to a formal tool, which proves them for all inputs or returns a counter-example trace.</p>
+
+<h3>Coverage: how much did we test?</h3>
+<div class="tw"><table class="tight">
+<tr><th>Kind</th><th>Measures</th><th>Limit</th></tr>
+<tr><td>Code coverage</td><td>lines, branches, conditions, toggles, FSM states and arcs exercised</td><td>100 % code coverage does not mean the function is correct</td></tr>
+<tr><td>Functional coverage</td><td>covergroups: did we see FIFO full, every opcode, every response type, back-to-back cases?</td><td>only as good as the coverage plan</td></tr>
+<tr><td>Assertion coverage</td><td>did each property's antecedent ever happen?</td><td>a never-triggered assertion proves nothing</td></tr>
+</table></div>
+
+<h3>The industrial toolbox</h3>
+<div class="tw"><table class="tight">
+<tr><th>Method</th><th>What it is</th><th>Tools</th></tr>
+<tr><td>UVM</td><td>a SystemVerilog class library: agents (driver, monitor, sequencer), sequences, scoreboards, environments, reusable across projects</td><td>VCS, Xcelium, Questa; cocotb (Python) as an open alternative</td></tr>
+<tr><td>Formal property checking</td><td>proves assertions for all inputs within bounds</td><td>JasperGold, VC Formal, Questa Formal; SymbiYosys (open)</td></tr>
+<tr><td>Equivalence checking</td><td>proves RTL ≡ netlist after synthesis or ECOs</td><td>Conformal, Formality; Yosys eqy</td></tr>
+<tr><td>Emulation, FPGA prototyping</td><td>run the design at MHz to boot software</td><td>Palladium, ZeBu, Veloce; the Arty build of Volume 6</td></tr>
+<tr><td>CDC, RDC, lint</td><td>structural checks</td><td>SpyGlass, Questa CDC, Meridian; Verilator lint</td></tr>
+</table></div>
+<p>Volume 4's verification chapters go deeper (riscv-arch-test, riscv-dv, co-simulation); this chapter is the foundation they assume.</p>
+
+<h3>Results for this volume</h3>
+<pre class="code">bash tests/run_vol0.sh
+PASS adders         1293216 checks   ripple, lookahead, Kogge-Stone
+PASS booth          265536 checks    8x8 exhaustive, 16x16 random
+PASS prio, barrel, secded, lfsr, seqdet, rr_arb, sync_fifo, async_fifo, atlas8
+vol0-rtl  11 passed 0 failed   (1,946,700 checks)        vol0-lint  15 passed 0 failed</pre>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why should the reference model not be written by copying the RTL?
+<details class="ans"><summary>Answer</summary><div><p>A copy shares the same misunderstanding of the specification, so it agrees with the bug. The model should be written from the spec, at a higher level (here: the language's own + and *), ideally by someone else.</p></div></details></li>
+<li>You reach 100 % line coverage and the chip still fails. Name two reasons.
+<details class="ans"><summary>Answer</summary><div><p>Executing a line is not checking its result (a missing check passes anything), and many bugs need a combination or sequence of conditions (two events in the same cycle, a full FIFO during a flush) that line coverage does not measure. Functional coverage and assertions target those.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="chipflow" title="The chip flow, end to end">
+<p class="lede">A chip goes from a specification to packaged, tested parts through about fifteen steps, each with its own tools, checks and specialists. This chapter is the map: what each step takes in, produces and must prove, with the commercial and open-source tool for each.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name every step from specification to bring-up and what it hands to the next.</li>
+<li>List the sign-off checks a design must pass before tape-out.</li>
+<li>Map the ASIC flow onto the FPGA flow.</li>
+</ul></div>
+<fig name="chipflow">The flow, front end to manufacturing.</fig>
+
+<h3>Step by step</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>In</th><th>Out</th><th>Must prove</th></tr>
+<tr><td>Specification</td><td>market, customer needs</td><td>features, interfaces, PPA targets (power, performance, area), cost</td><td>agreement on what is being built</td></tr>
+<tr><td>Architecture</td><td>spec</td><td>block diagram, memory map, models (C++/SystemC), micro-architecture documents</td><td>performance model meets targets</td></tr>
+<tr><td>RTL design</td><td>micro-architecture</td><td>SystemVerilog, lint-clean</td><td>lint, CDC/RDC clean</td></tr>
+<tr><td>Verification</td><td>RTL, spec</td><td>testbenches, coverage, sign-off report</td><td>coverage closure, no open bugs</td></tr>
+<tr><td>Synthesis</td><td>RTL, SDC, Liberty</td><td>gate-level netlist</td><td>timing at the target with margin; equivalence RTL ≡ netlist</td></tr>
+<tr><td>DFT insertion</td><td>netlist</td><td>scan chains, compression, MBIST, JTAG boundary scan</td><td>fault coverage (typically &gt; 95-99 % stuck-at)</td></tr>
+<tr><td>Floorplan</td><td>netlist, macros, I/O plan</td><td>die size, macro placement, power grid</td><td>IR drop budget, routability</td></tr>
+<tr><td>Placement</td><td>floorplan</td><td>every cell in a row; buffering, sizing</td><td>timing, congestion</td></tr>
+<tr><td>Clock-tree synthesis</td><td>placed design</td><td>balanced clock buffers</td><td>skew, latency, transition targets; hold fixed after CTS</td></tr>
+<tr><td>Routing</td><td>placed design with clocks</td><td>all wires on metal layers</td><td>no shorts/opens, timing with extracted RC, crosstalk</td></tr>
+<tr><td>Sign-off</td><td>final layout</td><td>GDSII</td><td>see the checklist below</td></tr>
+<tr><td>Tape-out</td><td>GDSII</td><td>masks made by the foundry</td><td>foundry's own DRC</td></tr>
+<tr><td>Fabrication</td><td>masks</td><td>wafers (weeks to months)</td><td>process control monitors in range</td></tr>
+<tr><td>Package and test</td><td>wafers</td><td>packaged, tested, binned parts</td><td>test programs pass on ATE</td></tr>
+<tr><td>Bring-up</td><td>first silicon, a board</td><td>booting software, characterisation, errata</td><td>the chip meets its datasheet</td></tr>
+</table></div>
+
+<h3>Sign-off checklist</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Question</th><th>Tools (commercial · open)</th></tr>
+<tr><td>STA (all corners and modes)</td><td>setup, hold, transition, capacitance, clock checks met?</td><td>PrimeTime, Tempus · OpenSTA</td></tr>
+<tr><td>DRC</td><td>does the layout obey every manufacturing rule?</td><td>Calibre, Pegasus, IC Validator · Magic, KLayout</td></tr>
+<tr><td>LVS</td><td>does the layout's circuit equal the netlist?</td><td>Calibre, Pegasus · Netgen</td></tr>
+<tr><td>Antenna</td><td>can long wires charge up during etch and damage gate oxides?</td><td>part of DRC</td></tr>
+<tr><td>IR drop, EM</td><td>does every cell get enough voltage; will power wires and vias wear out?</td><td>RedHawk, Voltus · OpenROAD PSM</td></tr>
+<tr><td>Formal equivalence</td><td>is the final netlist the RTL that was verified?</td><td>Conformal, Formality · Yosys eqy</td></tr>
+<tr><td>ESD, latch-up, density</td><td>I/O protection; metal density in range</td><td>Calibre PERC; DRC decks</td></tr>
+<tr><td>Power, thermal</td><td>does the chip fit its power budget and package?</td><td>PrimePower, Joules, Voltus</td></tr>
+</table></div>
+<p>Open-source flows put these together: OpenROAD-flow-scripts and OpenLane2 go from RTL to GDSII on SKY130, GF180MCU, IHP and ASAP7, and open shuttles (Tiny Tapeout, wafer.space, IHP's free MPW runs) manufacture them. Volume 12 takes this volume's Atlas-8 through that flow on SKY130 to a Tiny Tapeout submission, and times and sizes the SoC's blocks with the real cell library.</p>
+
+<h3>ASIC flow and FPGA flow</h3>
+<div class="tw"><table class="tight">
+<tr><th>ASIC step</th><th>FPGA equivalent</th><th>Difference</th></tr>
+<tr><td>Synthesis to a cell library</td><td>synthesis to LUTs, flops, carry chains, DSP and block RAM</td><td>FPGA cells are fixed and pre-placed in silicon</td></tr>
+<tr><td>Floorplan, place, CTS, route</td><td>place and route onto the fabric; clocks use dedicated global networks</td><td>no clock tree to build; routing is programmable switches, so slower</td></tr>
+<tr><td>Sign-off STA</td><td>the vendor's timing report</td><td>same concepts: SDC is almost identical (XDC)</td></tr>
+<tr><td>DRC, LVS, tape-out</td><td>bitstream generation</td><td>no manufacturing: minutes instead of months, and reprogrammable</td></tr>
+<tr><td>Memory compiler</td><td>block RAM primitives</td><td>fixed sizes (36 Kb on Xilinx 7-series)</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is hold timing fixed after clock-tree synthesis rather than in synthesis?
+<details class="ans"><summary>Answer</summary><div><p>Hold depends on the real skew between launch and capture clocks, which only exists once the clock tree is built. Before CTS clocks are ideal; fixing hold then would add buffers that may not be needed, or miss the ones that are.</p></div></details></li>
+<li>LVS passes but the chip fails at speed. Which check should have caught it?
+<details class="ans"><summary>Answer</summary><div><p>Sign-off STA with extracted parasitics at the right corners (and IR-drop-aware timing). LVS only proves connectivity matches the netlist, not that it is fast enough.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="computer" title="A computer from the parts: Atlas-8">
+<p class="lede">Put a memory, a program counter, an instruction register, an accumulator, an adder and a two-state FSM together and you have a stored-program computer. Atlas-8 is that machine in 60 lines of SystemVerilog. It runs real programs, and every idea in Volume 1's RISC-V cores is already in it.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain fetch, decode and execute, and the split between datapath and control.</li>
+<li>Write and hand-assemble an Atlas-8 program, and count its clocks.</li>
+<li>List exactly what a RISC-V core adds, which is the plan of Volume 1.</li>
+</ul></div>
+<fig name="atlas8">Atlas-8's datapath and control.</fig>
+
+<h3>The instruction set</h3>
+<div class="tw"><table class="tight">
+<tr><th>op [7:5]</th><th>Mnemonic</th><th>Action</th><th>RISC-V counterpart</th></tr>
+<tr><td>000</td><td class="m">LDA a</td><td class="m">ACC ← M[a]</td><td class="m">lw / lbu</td></tr>
+<tr><td>001</td><td class="m">STA a</td><td class="m">M[a] ← ACC</td><td class="m">sw / sb</td></tr>
+<tr><td>010</td><td class="m">ADD a</td><td class="m">{C, ACC} ← ACC + M[a]</td><td class="m">add</td></tr>
+<tr><td>011</td><td class="m">SUB a</td><td class="m">{C, ACC} ← ACC − M[a]</td><td class="m">sub</td></tr>
+<tr><td>100</td><td class="m">JMP a</td><td class="m">PC ← a</td><td class="m">jal x0</td></tr>
+<tr><td>101</td><td class="m">JZ a</td><td class="m">if ACC = 0: PC ← a</td><td class="m">beq x, x0</td></tr>
+<tr><td>110</td><td class="m">OUT</td><td>ACC to the output port</td><td>a store to a UART register</td></tr>
+<tr><td>111</td><td class="m">HLT</td><td>stop</td><td class="m">wfi / ecall to exit</td></tr>
+</table></div>
+<include src="rtl/vol0/v0_atlas8.sv" lines="12-57"/>
+
+<h3>A program: 10 + 9 + ... + 1</h3>
+<div class="tw"><table class="tight">
+<tr><th>Address</th><th>Hex</th><th>Assembly</th><th>Meaning</th></tr>
+<tr><td>0</td><td class="m">1E</td><td class="m">LDA 30</td><td>ACC = sum</td></tr>
+<tr><td>1</td><td class="m">5C</td><td class="m">ADD 28</td><td>ACC = sum + n</td></tr>
+<tr><td>2</td><td class="m">3E</td><td class="m">STA 30</td><td>sum = ACC</td></tr>
+<tr><td>3</td><td class="m">1C</td><td class="m">LDA 28</td><td>ACC = n</td></tr>
+<tr><td>4</td><td class="m">7D</td><td class="m">SUB 29</td><td>ACC = n − 1</td></tr>
+<tr><td>5</td><td class="m">3C</td><td class="m">STA 28</td><td>n = ACC</td></tr>
+<tr><td>6</td><td class="m">A8</td><td class="m">JZ 8</td><td>done when n = 0</td></tr>
+<tr><td>7</td><td class="m">80</td><td class="m">JMP 0</td><td>loop</td></tr>
+<tr><td>8-10</td><td class="m">1E C0 E0</td><td class="m">LDA 30; OUT; HLT</td><td>print the sum and stop</td></tr>
+<tr><td>28, 29, 30</td><td class="m">0A 01 00</td><td>data</td><td>n = 10, the constant 1, sum = 0</td></tr>
+</table></div>
+<p>Measured: OUT prints 55 after 164 clocks. Check by counting: nine full iterations of 8 instructions, a last iteration of 7 (JZ taken, JMP skipped), then 3 instructions: 82 instructions × 2 clocks = 164. A second test computes 7 × 6 = 42 by repeated addition in 100 clocks. Programs and data share one memory (the von Neumann organisation), and the program changes its own data in place.</p>
+
+<h3>From Atlas-8 to RISC-V</h3>
+<div class="tw"><table class="tight">
+<tr><th>Atlas-8</th><th>RV32I (Volume 1)</th><th>Why the change</th></tr>
+<tr><td>one accumulator</td><td>32 registers (x0 = 0)</td><td>fewer memory accesses; compilers allocate variables to registers</td></tr>
+<tr><td>8-bit data, 5-bit addresses</td><td>32-bit data and byte addresses (4 GiB)</td><td>real programs and data</td></tr>
+<tr><td>8 instructions, one format</td><td>40 instructions, 6 formats</td><td>immediates, shifts, logic, comparisons, function calls</td></tr>
+<tr><td>JMP, JZ only</td><td>six branches, jal, jalr</td><td>all comparisons; calls and returns for functions</td></tr>
+<tr><td>2 clocks per instruction, FSM control</td><td>single-cycle, then a 5-stage pipeline</td><td>one instruction per clock</td></tr>
+<tr><td>one memory</td><td>instruction and data ports, then caches</td><td>fetch and load in the same cycle</td></tr>
+<tr><td>no interrupts</td><td>traps, CSRs, interrupts</td><td>operating systems, I/O</td></tr>
+<tr><td>unchecked</td><td>riscv-tests, lock-step against Spike</td><td>trust at scale</td></tr>
+</table></div>
+<p>Everything in the left column is a block from this volume: memories (chapter 12), adders (8), registers (9), an FSM (11). Volume 1 starts from the right column.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>All eight opcodes are taken. How would you add a "JC a" (jump if carry) instruction, and what does that teach about instruction encoding?
+<details class="ans"><summary>Answer</summary><div><p>There is no free opcode. Options: shrink the address field (4-bit op, 4-bit address: half the memory), add a second instruction byte (variable length, harder fetch), or give up an existing instruction. Every ISA hits this: RISC-V keeps large parts of its opcode space reserved for extensions and uses a fixed 32-bit format with a separate compressed 16-bit format (Volume 1, chapter 9; Volume 2, chapter 6).</p></div></details></li>
+<li>How many clocks does the sum program take for n = 20?
+<details class="ans"><summary>Answer</summary><div><p>19 × 8 + 7 + 3 = 162 instructions × 2 = 324 clocks.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v0-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Topic</th><th>Source</th></tr>
+<tr><td>CMOS circuits, logical effort, memories, the whole of Part I</td><td>N. Weste, D. Harris, <i>CMOS VLSI Design: A Circuits and Systems Perspective</i>, 4th ed., Pearson, 2011</td></tr>
+<tr><td>Device physics, inverter, interconnect</td><td>J. Rabaey, A. Chandrakasan, B. Nikolić, <i>Digital Integrated Circuits</i>, 2nd ed., Prentice Hall, 2003</td></tr>
+<tr><td>Logical effort</td><td>I. Sutherland, B. Sproull, D. Harris, <i>Logical Effort: Designing Fast CMOS Circuits</i>, Morgan Kaufmann, 1999</td></tr>
+<tr><td>Scaling</td><td>R. Dennard et al., "Design of ion-implanted MOSFET's with very small physical dimensions", IEEE JSSC, 1974</td></tr>
+<tr><td>Digital design from gates to a RISC-V core</td><td>S. Harris, D. Harris, <i>Digital Design and Computer Architecture: RISC-V Edition</i>, Morgan Kaufmann, 2021</td></tr>
+<tr><td>Prefix adders, multipliers</td><td>P. Kogge, H. Stone, IEEE Trans. Computers, 1973; A. Booth, 1951; C. Wallace, IEEE Trans. Electronic Computers, 1964; L. Dadda, 1965; B. Parhami, <i>Computer Arithmetic</i>, 2nd ed., Oxford, 2010</td></tr>
+<tr><td>Error-correcting codes</td><td>R. Hamming, "Error detecting and error correcting codes", Bell System Technical Journal, 1950</td></tr>
+<tr><td>Static timing</td><td>J. Bhasker, R. Chadha, <i>Static Timing Analysis for Nanometer Designs</i>, Springer, 2009</td></tr>
+<tr><td>Clock-domain crossing, async FIFOs, nonblocking assignments</td><td>C. Cummings, "Simulation and Synthesis Techniques for Asynchronous FIFO Design" (SNUG 2002); "Clock Domain Crossing (CDC) Design &amp; Verification Techniques Using SystemVerilog" (SNUG 2008); "Nonblocking Assignments in Verilog Synthesis, Coding Styles That Kill!" (SNUG 2000)</td></tr>
+<tr><td>SystemVerilog</td><td>IEEE Std 1800-2017; S. Sutherland, S. Davidmann, P. Flake, <i>SystemVerilog for Design</i>, 2nd ed., Springer, 2006; lowRISC Verilog Coding Style Guide</td></tr>
+<tr><td>Memory systems</td><td>B. Jacob, S. Ng, D. Wang, <i>Memory Systems: Cache, DRAM, Disk</i>, Morgan Kaufmann, 2008</td></tr>
+<tr><td>Open PDKs and flows</td><td>SkyWater SKY130, GF180MCU and IHP SG13G2 PDKs; OpenROAD, OpenLane, Yosys, Magic, KLayout, Netgen documentation</td></tr>
+</table></div>
+</chapter>

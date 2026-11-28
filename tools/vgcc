@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# vgcc : a riscv64-unknown-elf-gcc stand-in for riscv-vector-tests, using clang + lld.
+args=(); march=""
+for a in "$@"; do
+  case "$a" in
+    -fno-tree-loop-distribute-patterns|-fvisibility=hidden) ;;          # gcc-only
+    -march=*) march="${a#-march=}"; args+=("$a");;
+    *) args+=("$a");;
+  esac
+done
+tgt=riscv64; [[ "$march" == rv32* ]] && tgt=riscv32
+exec clang --target=$tgt -fuse-ld=lld -Wl,--no-relax -Wno-unused-command-line-argument "${args[@]}"

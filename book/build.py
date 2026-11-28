@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""build.py : build the Silicon Atlas web site.
+
+  index.html     the catalogue: a searchable map of every topic, its depth and its evidence
+  vol1.html ...  one self-contained page per volume
+
+Every check failure stops the build (see build_lib.py for the custom tags and the checks).
+Test evidence on the catalogue comes from the result files the test runners write:
+  build/mc_all.txt     tests/run_mc_tests.sh   (multi-cycle core)
+  build/vol1_tests.txt tests/run_riscv_tests.sh (Volume 1 cores)
+  build/fpu_testfloat.txt tests/run_fpu_testfloat.sh, build/fp_random.txt tests/run_fp_random.sh (FPU)
+  build/vector_tests.txt tests/run_vector_tests.sh, build/v_random.txt and build/v_random_vm.txt tests/run_v_random.sh (vector unit)
+  build/arch_test.txt  tests/act/run_arch_test.py (riscv-arch-test against Sail)
+  build/riscv_dv.txt   tests/run_riscv_dv.sh (riscv-dv random programs against Spike)
+"""
+import re, sys, html, json, pathlib
+import build_lib as L
+import catalog
+import prereq
+
+BOOK_NAME = "Silicon Atlas"
+TAGLINE = "From one transistor to a verified SoC, RISC-V inside: the executable chip-design book"
+AUTHOR = "Shashank Nadig M"
+VOLS = [
+    dict(n=0, short="Fundamentals", title="Fundamentals", sub="From one transistor to a working computer: devices, CMOS, logic, arithmetic, timing, memories, HDL, verification and the chip flow", march="rv32i_zicsr",
+         proof="Every circuit block is synthesizable RTL with a self-checking test; the inverter and adder numbers are measured",
+         checked="ngspice 42, Verilator, Yosys 0.33"),
+    dict(n=1, short="Foundations", title="Foundations", sub="From the first bit to a working, pipelined core", march="rv32i_zicsr",
+         proof="Both Volume 1 cores pass the official rv32ui tests"),
+    dict(n=2, short="Extensions", title="The Extensions", sub="M, A, C, B, F, D, V, RV64 and everything ratified since", march="rv32imafdc_zicsr_zifencei_zba_zbb_zbc_zbs_zicond",
+         proof="217 riscv-tests, 424 compliance tests against Sail, 4.2 million TestFloat vectors"),
+    dict(n=3, short="Privileged", title="The Privileged Architecture", sub="Modes, traps, virtual memory, protection, booting an OS", march="rv32imac_zicsr_zifencei",
+         proof="A mini kernel boots on the RTL and prints what QEMU prints"),
+    dict(n=4, short="Micro-arch", title="Microarchitecture", sub="Making it fast and proving it right: prediction, caches, out-of-order, verification, the frontier", march="rv32imac_zicsr_zifencei",
+         proof="riscv-arch-test, riscv-dv and lock-step co-simulation on the reference core"),
+    dict(n=5, short="Multi-core", title="Multi-core", sub="From one hart to many: memory models, coherence, synchronization, interrupts, and a coherent cluster you can run", march="rv32ima_zicsr",
+         proof="riscv-tests on 2 and 4 harts, random multi-hart programs, five checkers on every clock"),
+    dict(n=6, short="SoC", title="The SoC", sub="Store buffers, a shared directory L2, AXI and APB, PLIC, UART, GPIO, boot ROM and coherent DMA: a complete system", march="rv32ima_zicsr_zifencei",
+         proof="Boots from flash on 2 and 4 harts; riscv-tests, random programs and device tests with eight checkers on every clock"),
+    dict(n=7, short="DSP and comms", title="DSP and Communications", sub="Sampling, the FFT in hardware, fixed-point filters and CORDIC, modulation, coding, OFDM, 5G NR, MIMO, radar and SDR", march="rv32i_zicsr",
+         proof="FFT, FIR, CORDIC and CRC RTL tested against numpy and zlib; BER, coding gain, OFDM, radar and beam patterns measured",
+         checked="numpy, scipy, zlib, Verilator"),
+    dict(n=8, short="Accelerators", title="Accelerators: GPU, NPU, TPU", sub="Roofline, data-parallel machines, GPUs and SIMT, systolic arrays and NPUs, quantisation, transformers in hardware, FPGAs, CGRAs and HLS", march="rv32i_zicsr",
+         proof="An INT8 systolic-array matrix engine tested against numpy; roofline and quantisation measured",
+         checked="numpy, Verilator"),
+    dict(n=9, short="Analog", title="Analog, Mixed-Signal and Clocks", sub="The transistor as an amplifier, op-amps, references and regulators, ADCs and DACs, oscillators, PLLs and jitter, I/O and ESD", march="rv32i_zicsr", proof="OTA, bandgap and LDO measured in ngspice; SAR ADC mismatch, sigma-delta SNR and PLL lock simulated", checked="ngspice 42, numpy"),
+    dict(n=10, short="Interfaces", title="High-Speed Interfaces", sub="SerDes lanes, channels and equalisation, line coding and BIST, PCIe/CXL/UCIe, DRAM PHYs, and the everyday buses", march="rv32i_zicsr", proof="8b/10b and PRBS RTL tested exhaustively; a 56 Gb/s NRZ and PAM4 link simulated with FFE and DFE", checked="Verilator, numpy"),
+    dict(n=11, short="Power & Safety", title="Low Power, Security and Safety", sub="Power techniques and UPF for this SoC, root of trust and secure boot, side channels, ISO 26262 with lock-step and ECC, aging", march="rv32i_zicsr", proof="SHA-256 RTL equals hashlib on 259 messages; lock-step and SECDED fault-injected; AES key recovered by CPA; UPF checked against the RTL", checked="Verilator, numpy, hashlib"),
+    dict(n=12, short="Physical Design", title="Physical Design and Tape-out", sub="The SKY130 PDK, synthesis to real cells, place and route, sign-off, scan and ATPG, and a Tiny Tapeout project ready to submit", march="rv32i_zicsr", proof="13 blocks synthesised to SKY130 HD and timed; Atlas-8 passes gate-level simulation, scan insertion and ATPG (99.9 % test coverage)", checked="Yosys, sv2v, Icarus, Python STA and ATPG"),
+    dict(n=13, short="EDA Inside", title="Inside the EDA Tools", sub="Logic minimisation, BDD equivalence checking, static timing, placement and routing, each implemented in Python and run on this repository", march="rv32i_zicsr", proof="Quine-McCluskey exact on 300 functions; ripple and Kogge-Stone netlists proved equal by BDD and a mutant caught; SECDED netlist placed and routed with zero overflow", checked="Python, numpy, Yosys netlists"),
+    dict(n=14, short="Software", title="Embedded Software and the Road to Linux", sub="Bare-metal start-up and drivers, a preemptive RTOS tested on the RTL SoC, the boot chain and device tree, and what Linux needs", march="rv32ima_zicsr", proof="Atlas RTOS passes its tests on the RTL SoC and QEMU; OpenSBI boots both harts in RTL simulation; device tree compiles", checked="Verilator, QEMU, clang, dtc"),
+    dict(n=15, short="Emerging", title="Emerging Hardware", sub="GAA, backside power and 3D integration; analog in-memory computing, photonic meshes, qubit control and neuromorphic chips, each with a model that runs", march="rv32i_zicsr", proof="Crossbar, MZI-mesh, transmon and LIF models run and check against closed forms", checked="numpy, scikit-learn"),
+    dict(n=16, short="Practice", title="Practice, Economics and Review", sub="Engineering practice, die cost and chiplet economics, four case-study SoCs, a cheat sheet per volume, a glossary and the quiz bank", march="rv32i_zicsr", proof="Cost and yield models computed; quiz bank of every Check-yourself question generated from the book", checked="Python"),
+]
+HERE, REPO = L.HERE, L.REPO
+import os
+DRAFT = bool(os.environ.get("DRAFT"))   # DRAFT=1: allow references to chapters not written yet
+FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+         '<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Lato:wght@700;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">')
+
+def slug(s):
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:48]
+
+DATA_FILES = {"spice": "vol0_spice.json", "ppa": "vol0_ppa.json", "dsp": "vol7_rtl.json", "comms": "vol7_comms.json", "acc": "vol8.json", "ana": "vol9.json", "ser": "vol10.json", "sec": "vol11.json", "pd": "vol12.json", "eda": "vol13.json", "emb": "vol14.json", "emg": "vol15.json", "prac": "vol16.json", "fv": "formal.json", "pw": "power.json", "mb": "mbist.json", "perf": "perf.json", "eco": "eco.json", "bud": "budget.json", "ig": "integ.json", "sg": "socgen.json"}
+def data_value(m):
+    """<data k="spice:inv.nml"/> -> the measured number from book/data/vol0_spice.json"""
+    try:
+        v = json.loads((HERE / "data" / DATA_FILES[m.group(1)]).read_text())
+        for k in m.group(2).split("."): v = v[int(k)] if isinstance(v, list) else v[k]
+        return f"{v:,}" if isinstance(v, int) else str(v)
+    except Exception as e:
+        L.problems.append(f"data tag {m.group(0)}: {e!r}"); return "?"
+
+def pre_strip(cid):
+    if cid not in prereq.PRE:
+        L.problems.append(f"chapter {cid}: no entry in book/prereq.py"); return ""
+    ids, know = prereq.PRE[cid]
+    if not ids and not know: return ""
+    links = " ".join(f'<a href="@{i}">@@T:{i}@@</a>' for i in ids)
+    return (f'<div class="prereq"><span class="pk">Before you read</span>{links}'
+            + (f'<span class="pa">Assumes: {html.escape(know)}</span>' if know else "") + '</div>')
+
+# forward links: chapters in OTHER volumes that build on this one (reverse of prereq.PRE) + prereq.SEE pairs
+_VOL_OF = {}
+for _f in sorted(HERE.glob("vol*/*.html")):
+    for _i in re.findall(r'<chapter [^>]*id="([^"]+)"', _f.read_text()):
+        _VOL_OF[_i] = int(_f.parent.name[3:])
+_NEXT = {}
+for _c, (_ids, _) in prereq.PRE.items():
+    for _i in _ids:
+        if _VOL_OF.get(_i) is not None and _VOL_OF.get(_c) is not None and _VOL_OF[_c] > _VOL_OF[_i]:
+            _NEXT.setdefault(_i, []).append(_c)
+for _a, _b in getattr(prereq, "SEE", []):
+    for _x, _y in ((_a, _b), (_b, _a)):
+        if _x in _VOL_OF and _y in _VOL_OF:
+            if _y not in _NEXT.setdefault(_x, []): _NEXT[_x].append(_y)
+        else:
+            L.problems.append(f"prereq.SEE: unknown chapter {_x if _x not in _VOL_OF else _y}")
+
+def next_strip(cid):
+    ids = sorted(_NEXT.get(cid, []), key=lambda i: (_VOL_OF[i], i))[:6]
+    if not ids: return ""
+    links = " ".join(f'<a href="@{i}"><span class="vv">Vol {_VOL_OF[i]}</span>@@T:{i}@@</a>' for i in ids)
+    return f'<div class="prereq next"><span class="pk">Where this leads</span>{links}</div>'
+
+def build_volume(v):
+    L.CUR_MARCH[0] = v["march"]
+    parts = sorted((HERE / f"vol{v['n']}").glob("*.html"))
+    body = "\n".join(p.read_text() for p in parts)
+    toc, num, cur_ch = [], [0], [None]
+    part_re = r'<part n="([^"]+)" title="([^"]+)">(.*?)</part>'
+    def both(m):
+        if m.group(0).startswith("<part"):
+            mm = re.match(part_re, m.group(0), flags=re.S)
+            toc.append(("part", mm.group(1), mm.group(2)))
+            return (f'<div class="part navy-bg hud" id="v{v["n"]}-part-{mm.group(1).lower()}"><div class="pn">Part {mm.group(1)}</div>'
+                    f'<h2>{mm.group(2)}</h2><p>{mm.group(3).strip()}</p></div>')
+        a = dict(re.findall(r'(\w+)="([^"]*)"', m.group(0)))
+        if a.get("n"): label = a["n"]
+        else: num[0] += 1; label = str(num[0])
+        toc.append(("ch", a["id"], a["title"], label))
+        return f'<section class="ch" id="{a["id"]}"><h2><span class="num">{label}</span>{a["title"]}</h2>' + pre_strip(a["id"])
+    body = re.sub(r'(<chapter [^>]*id="([^"]+)"[^>]*>)(.*?)</chapter>', lambda m: m.group(1) + m.group(3) + next_strip(m.group(2)) + "</chapter>", body, flags=re.S)
+    body = re.sub(part_re + r'|<chapter [^>]*>', both, body, flags=re.S).replace("</chapter>", "</section>")
+    body = re.sub(r'<data k="(\w+):([\w.]+)"/>', data_value, body)
+    body = re.sub(r'<fig name="(\w+)">(.*?)</fig>', L.fig, body, flags=re.S)
+    body = re.sub(r'<bits ([^>]*?)/>', L.bits, body)
+    body = re.sub(r'<asm([^>]*)>(.*?)</asm>', L.asm, body, flags=re.S)
+    body = re.sub(r'<code ([^>]*)>(.*?)</code\s*>', lambda m: L.code(m) if 'lang=' in m.group(1) else m.group(0), body, flags=re.S)
+    body = re.sub(r'<include ([^>]*?)/>', L.include, body)
+    body = re.sub(r'<enc i="([^"]*)"(?: march="([^"]*)")?/>', L.enc, body)
+
+    # Give every h3 an id (chapter id + heading) so the search can deep-link to it.
+    heads, chap = [], [None]
+    def h3(m):
+        if m.group(0).startswith("<section"):
+            chap[0] = re.search(r'id="([^"]+)"', m.group(0)).group(1); return m.group(0)
+        attrs, text = m.group(1), m.group(2)
+        if "id=" in attrs: hid = re.search(r'id="([^"]+)"', attrs).group(1)
+        else: hid = f"{chap[0]}--{slug(re.sub('<[^>]+>', '', text))}"; attrs += f' id="{hid}"'
+        heads.append((hid, re.sub("<[^>]+>", "", text), chap[0]))
+        return f"<h3{attrs}>{text}</h3>"
+    body = re.sub(r'<section class="ch" id="[^"]+">|<h3([^>]*)>(.*?)</h3>', h3, body, flags=re.S)
+    return body, toc, heads, num[0]
+
+def vol_hero(v):
+    words = v["title"].split(" ", 1)
+    t = f'<span>{html.escape(words[0])}</span>' + (f'<span class="gold-text">{html.escape(words[1])}</span>' if len(words) > 1 else "")
+    nparts = sum(1 for x in v["toc"] if x[0] == "part")
+    return (f'<header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">{BOOK_NAME} &#183; Volume {v["n"]} of 0-{max(w["n"] for w in VOLS)}</span>'
+            f'<h1>{t}</h1><p class="sub">{html.escape(v["sub"])}.</p><div class="diamond left"><i></i></div></div>'
+            f'<div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">{v["nch"]} <small style="font-size:14px;color:#93a3c0">in {nparts} parts</small></dd></div>'
+            f'<div><dt>Verified</dt><dd>{html.escape(v["proof"])}</dd></div>'
+            f'<div><dt>Author</dt><dd>{AUTHOR}</dd></div><div><dt>Checked against</dt><dd>{v.get("checked", "RISC-V ISA manuals 20260120")}</dd></div></dl></div></div></header>')
+
+def nav_html(v, toc):
+    out = [f'<nav class="toc" aria-label="Contents"><a class="brand" href="index.html">{BOOK_NAME}'
+           f'<small>Volume {v["n"]} · {v["title"]}</small></a>',
+           '<div class="vols">' + "".join(
+               f'<a href="vol{w["n"]}.html"{" class=cur" if w["n"] == v["n"] else ""} title="{w["title"]}">{w["n"]}</a>' for w in VOLS if not w.get("empty"))
+           + '<a href="index.html" title="Catalogue: every topic">&#9638;</a></div>']
+    open_ol = False
+    for t in toc:
+        if t[0] == "part":
+            if open_ol: out.append("</ol>")
+            out.append(f"<h4>Part {t[1]} · {t[2]}</h4><ol>"); open_ol = True
+        else:
+            if t[3] == "A" and v["n"] == 1:
+                out.append("</ol><h4>Reference</h4><ol>")
+            elif not open_ol:
+                out.append("<ol>"); open_ol = True
+            out.append(f'<li><a href="#{t[1]}"><span class="n">{t[3]}</span><span>{t[2]}</span></a></li>')
+    out.append("</ol></nav>")
+    return "".join(out)
+
+def page(title, desc, inner, css, js):
+    return f'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html.escape(title)}</title>
+<meta name="description" content="{html.escape(desc)}">
+{FONTS}
+<style>
+{css}
+</style>
+</head>
+<body>
+{inner}
+<script>
+{js}
+</script>
+</body>
+</html>
+'''
+
+def read_evidence():
+    ev = {}
+    for f in ("mc_all.txt", "vol1_tests.txt", "kernel_test.txt", "p5_tests.txt", "cosim.txt",
+              "fpu_testfloat.txt", "fp_random.txt", "vector_tests.txt", "v_random.txt", "v_random_vm.txt",
+              "arch_test.txt", "riscv_dv.txt", "mp_tests.txt", "mp_random.txt", "mp_programs.txt", "soc_tests.txt",
+              "soc_cosim.txt", "lint.txt", "soc_openocd.txt", "soc_opensbi.txt", "synth.txt",
+              "fpga_sim.txt", "vol0_tests.txt", "vol0_lint.txt", "vol0_spice.txt", "soc_coremark.txt",
+              "xbar.txt", "dsp_tests.txt", "dsp_comms.txt", "acc_tests.txt", "analog_tests.txt",
+              "serdes_tests.txt", "sec_tests.txt", "pd_tests.txt", "eda_tests.txt", "emb_tests.txt", "emg_tests.txt", "prac_tests.txt", "clkrst_tests.txt", "periph_tests.txt", "formal_tests.txt", "mbist_tests.txt", "power_tests.txt", "soclead_tests.txt", "socgen_tests.txt"):
+        p = REPO / "build" / f
+        if p.exists():
+            for line in p.read_text().splitlines():
+                m = re.match(r"(\S+)\s+(\d+) passed\s+(\d+) failed", line)
+                if m: ev[m.group(1)] = (int(m.group(2)), int(m.group(3)))
+    return ev
+
+def main():
+    css = (HERE / "style.css").read_text()
+    js_vol = (HERE / "js" / "rv.js").read_text() + "\n" + (HERE / "js" / "app.js").read_text()
+    where, vols_out, search, stats = {}, [], [], dict(chapters=0, words=0)
+    for v in VOLS:
+        if not list((HERE / f"vol{v['n']}").glob("*.html")):
+            v["empty"] = True; continue
+        body, toc, heads, nch = build_volume(v)
+        for i in re.findall(r'\bid="([^"]+)"', body):
+            if i in where: L.problems.append(f"duplicate id across the site: {i} (vol{where[i]} and vol{v['n']})")
+            where[i] = v["n"]
+        for t in toc:
+            if t[0] == "ch": search.append(dict(t=t[2], v=v["n"], h=f"vol{v['n']}.html#{t[1]}", k="ch", n=t[3]))
+        for hid, text, ch in heads:
+            search.append(dict(t=text, v=v["n"], h=f"vol{v['n']}.html#{hid}", k="h", c=next((t[2] for t in toc if t[0] == "ch" and t[1] == ch), "")))
+        v["toc"], v["nch"] = toc, nch
+        stats["chapters"] += nch; stats["words"] += len(re.sub(r"<[^>]+>", " ", body).split())
+        vols_out.append((v, body))
+
+    # cross references: href="@id" -> volN.html#id
+    def xref(m, vn):
+        i = m.group(1)
+        if i not in where:
+            if DRAFT: print("draft: unresolved cross-reference @" + i); return 'href="index.html#map"'
+            L.problems.append("broken cross-reference: @" + i); return m.group(0)
+        return f'href="{"" if where[i] == vn else f"vol{where[i]}.html"}#{i}"'
+    order = [t[1] for v, _ in vols_out for t in v["toc"] if t[0] == "ch"]
+    titles = {t[1]: t[2] for v, _ in vols_out for t in v["toc"] if t[0] == "ch"}
+    pos = {c: k for k, c in enumerate(order)}
+    for cid, (ids, _) in prereq.PRE.items():
+        for i in ids:
+            if i not in pos or cid not in pos:
+                if not DRAFT: L.problems.append(f"prereq.py: unknown chapter {i if i not in pos else cid}")
+            elif pos[i] >= pos[cid]:
+                L.problems.append(f"prereq.py: {cid} needs {i}, which comes later in reading order")
+    for i, (v, body) in enumerate(vols_out):
+        vols_out[i] = (v, re.sub(r"@@T:([\w-]+)@@", lambda m: html.escape(titles.get(m.group(1), m.group(1))), body))
+    n_ok, n_run, n_q = L.check_asm()
+    for v, body in vols_out:
+        body = re.sub(r'href="@([^"]+)"', lambda m: xref(m, v["n"]), body)
+        ids = set(re.findall(r'\bid="([^"]+)"', body))
+        for href in set(re.findall(r'href="#([^"]+)"', body)):
+            if href not in ids: L.problems.append(f"vol{v['n']}: broken internal link #{href}")
+        for tag in ("<asm", "<fig ", "<bits ", "<include ", "<chapter", "<part ", "<enc "):
+            if tag in body: L.problems.append(f"vol{v['n']}: unprocessed tag left in output: {tag}")
+        inner = f'<div class="shell">{nav_html(v, v["toc"])}<main>{vol_hero(v)}{body}</main></div>'
+        v["html"] = page(f'{BOOK_NAME} · Volume {v["n"]}: {v["title"]}',
+                         f'{BOOK_NAME}, Volume {v["n"]}: {v["sub"]}. By {AUTHOR}.', inner, css, js_vol)
+
+    # catalogue
+    ev = read_evidence()
+    cat_html, n_topics = catalog.render(BOOK_NAME, TAGLINE, AUTHOR, VOLS, where, ev, stats, search,
+                                         dict(asm=n_ok, run=n_run, qemu=n_q), L.problems)
+    if L.problems:
+        print("\n\n".join(L.problems)); print(f"\n{len(L.problems)} problem(s)"); sys.exit(1)
+    for v, _ in vols_out:
+        (REPO / f"vol{v['n']}.html").write_text(v["html"])
+    (REPO / "index.html").write_text(page(f"{BOOK_NAME}: {TAGLINE}", f"{TAGLINE}. By {AUTHOR}.", cat_html, css,
+                                          (HERE / "js" / "catalog.js").read_text()))
+    print(f"built index.html + {len(vols_out)} volume(s): {stats['chapters']} chapters, ~{stats['words']} words, "
+          f"{n_topics} catalogue topics, {n_ok} assembly blocks assembled, {n_run} run in rv.js, {n_q} run on QEMU")
+
+if __name__ == "__main__":
+    main()

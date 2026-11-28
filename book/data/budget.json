@@ -1,0 +1,20 @@
+{
+ "periph": {
+  "area": 33472.1,
+  "cells": 4520,
+  "flops": 570,
+  "period": 3.875
+ },
+ "mbist": {
+  "area": 2780.2,
+  "cells": 389,
+  "flops": 38,
+  "period": 3.741
+ },
+ "cdc": {
+  "area": 4385.5,
+  "cells": 493,
+  "flops": 114,
+  "period": 1.863
+ }
+}

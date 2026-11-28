@@ -1,0 +1,232 @@
+<chapter id="verification" title="Proving it works">
+<p class="lede">A processor that runs your test program is a processor that runs your test program. Confidence comes from evidence you did not write yourself, checked against a reference you did not build yourself.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain why self-written tests are not enough and what an independent reference provides.</li>
+<li>Run the official ISA tests on a core and interpret a failure.</li>
+<li>Describe the layers of verification a production core goes through.</li>
+<li>List the classic bugs of a first RISC-V core and the test that catches each.</li>
+</ul></div>
+
+<h3>The problem with testing your own understanding</h3>
+<p>If you misread the specification, you will build the wrong hardware and then write a test that expects the wrong answer. Both agree, the test passes, and the bug ships. Every serious verification method is a way of bringing in a second, independent opinion: tests written by someone else, a reference model written by someone else, or a mathematical statement of the specification.</p>
+
+<h3>Layer 1: directed instruction tests</h3>
+<p>The <code>riscv-tests</code> repository contains one small assembly program per instruction. Each program runs a numbered list of cases, computes a result, compares it with the expected constant and stops at the first mismatch, reporting the case number.</p>
+<code lang="text" cap="the idea of one test case, from the add test">
+test 2:   li x1, 0x00000000 ; li x2, 0x00000000 ; add x14, x1, x2 ; expect x14 == 0x00000000
+test 3:   li x1, 0x00000001 ; li x2, 0x00000001 ; add x14, x1, x2 ; expect x14 == 0x00000002
+...
+test 17:  the same operation with rd == rs1          (destination overwrites a source)
+test 23+: with 0, 1 and 2 NOPs between producing an operand and using it   (exercises every forwarding path)
+</code>
+<p>That last group is what makes these tests valuable for a pipeline: the same arithmetic is repeated with different spacing between dependent instructions, so each forwarding path and the load-use stall are hit deliberately.</p>
+<p>The tests are written against a small set of macros (begin, pass, fail), and an "environment" header defines what those macros do on a particular machine. The cores in this book were run two ways:</p>
+<div class="tw"><table>
+<tr><th>Environment</th><th>What it needs from the core</th><th>Used for</th></tr>
+<tr><td><code>env/p</code>, shipped with the tests</td><td>CSRs and traps: it installs a trap handler and reports the result through an <code>ecall</code></td><td>Single-cycle core: 40 <code>rv32ui</code> tests and 7 <code>rv32mi</code> tests</td></tr>
+<tr><td><code>tests/env_bare</code>, in this repository</td><td>Only the base instructions: pass and fail are a store to the test bench's exit register</td><td>Both cores: 40 <code>rv32ui</code> tests each</td></tr>
+</table></div>
+<include src="tests/env_bare/riscv_test.h"/>
+<p>A failure prints the number of the failing case. Open the test's source, find that case, and you have a three-instruction reproduction of the bug.</p>
+
+<h3>Layer 2: architectural compatibility tests</h3>
+<p>RISC-V International maintains a separate, larger suite, the Architectural Compatibility Tests (repository <code>riscv-arch-test</code>). Its method is different: a test does not check itself. It writes its results into a region of memory called the signature, and a framework runs the same test on your design and on the official reference model, then compares the two signatures. Passing this suite is one of the requirements for calling a product "RISC-V compatible". RISC-V International is explicit that the suite is a minimal filter and not a substitute for design verification.</p>
+
+<h3>Layer 3: lock-step comparison with a reference model</h3>
+<p>The workhorse of industrial processor verification is co-simulation. A trusted instruction-set simulator runs alongside the RTL: Spike, or the Sail model, which is generated from the formal specification of the ISA. Every time the RTL retires an instruction, the reference executes one instruction, and a checker compares pc, instruction word, destination register and value written, memory writes and CSR changes. The first mismatch stops the simulation at the exact instruction where the design went wrong, instead of thousands of cycles later when a test finally prints the wrong answer.</p>
+<p>To support this, a core exposes a retirement interface. The widely used convention is RVFI, the RISC-V Formal Interface: a set of output signals carrying exactly that information for each completed instruction.</p>
+
+<h3>Layers 4 to 6</h3>
+<div class="tw"><table>
+<tr><th>Method</th><th>What it adds</th></tr>
+<tr><td>Constrained-random instruction streams</td><td>Generators produce millions of legal but unusual instruction sequences that no person would write, run in lock step with the reference. Finds the interactions: an interrupt arriving during a stall behind a flushed branch.</td></tr>
+<tr><td>Formal verification</td><td>Proves, for all possible instruction sequences up to some depth, that each retired instruction changed the state as the ISA specifies. Tools such as riscv-formal work from the RVFI signals.</td></tr>
+<tr><td>Real software</td><td>Compiler-generated code exercises patterns tests miss. Boot an RTOS, run CoreMark, run a C test suite. This is also where performance numbers come from.</td></tr>
+</table></div>
+
+<h3>What passing the tests in this book does and does not show</h3>
+<div class="two">
+<div class="box rule"><b>Shown</b>
+<ul><li>Each RV32I instruction computes the right result for the operand values the tests use, including the edge values.</li>
+<li>Every forwarding path, the load-use stall and the branch flush work for the instruction spacings the tests generate.</li>
+<li>CSR access, <code>ecall</code>, <code>ebreak</code>, illegal instructions and misaligned addresses trap with the right <code>mcause</code> and <code>mepc</code>.</li>
+<li>A compiled C program with recursion, loops, arrays and byte access runs to the correct result on both cores.</li></ul></div>
+<div class="box trap"><b>Not shown</b>
+<ul><li>An interrupt arriving at every possible instruction and pipeline state. One timer demo is a single path.</li>
+<li>Behaviour with clocked memories, wait states or bus errors.</li>
+<li>Every reserved encoding being rejected.</li>
+<li>Anything about timing, area or power after synthesis.</li></ul></div>
+</div>
+
+<h3>Classic bugs of a first core</h3>
+<p>Almost everyone's first RISC-V core has some of these. Each line names the bug and the official test that exposes it.</p>
+<div class="tw"><table>
+<tr><th>Bug</th><th>Symptom</th><th>Caught by</th></tr>
+<tr><td>B or J immediate bits assembled in the wrong order</td><td>Branches land a few instructions away from the target</td><td class="m">beq, jal</td></tr>
+<tr><td><code>sltiu</code> or <code>andi</code> immediate zero-extended</td><td>Wrong result for immediates with bit 11 set</td><td class="m">sltiu, andi</td></tr>
+<tr><td><code>sra</code> implemented as a logical shift</td><td>Negative numbers become large positive ones</td><td class="m">sra, srai</td></tr>
+<tr><td>Shift amount taken from all of rs2 instead of the low 5 bits</td><td>Shifts by 32 or more give 0</td><td class="m">sll, srl</td></tr>
+<tr><td><code>jalr</code> does not clear bit 0 of the target</td><td>Misaligned-fetch trap or wrong instruction</td><td class="m">jalr</td></tr>
+<tr><td>Writes to x0 take effect</td><td>Everything, eventually</td><td class="m">every test (case with rd = x0)</td></tr>
+<tr><td>Result forwarded from an instruction whose rd is x0</td><td>x0 appears non-zero for one instruction</td><td class="m">add and others</td></tr>
+<tr><td>MEM/WB forward chosen over a newer EX/MEM value</td><td>Stale operand when a register is written twice in a row</td><td class="m">add (bypass cases)</td></tr>
+<tr><td>Store data not forwarded</td><td>A store right after a computation writes the old value</td><td class="m">sw, st_ld</td></tr>
+<tr><td>Missing load-use stall for <code>jalr</code> or branch operands</td><td>Return to a garbage address after <code>lw ra</code> ; <code>ret</code></td><td class="m">jalr, ld_st</td></tr>
+<tr><td>Wrong byte lane for <code>sb</code>/<code>lb</code> at offsets 1 to 3</td><td>String code fails, word code works</td><td class="m">sb, lb, lbu</td></tr>
+<tr><td>Flush clears only one of the two wrong-path instructions</td><td>An instruction after a taken branch executes anyway</td><td class="m">beq, jal</td></tr>
+<tr><td><code>mepc</code> set to pc + 4 on an exception</td><td>Handler returns past the faulting instruction</td><td class="m">illegal, scall</td></tr>
+<tr><td>Trapping instruction still writes its rd or memory</td><td>State corrupted on a fault</td><td class="m">ma_addr, illegal</td></tr>
+</table></div>
+
+<h3>Projects, in order of difficulty</h3>
+<ol>
+<li><strong>Add the M extension's multiply</strong> to the single-cycle core: one new funct7 in the decoder, one <code>*</code> in the ALU. Compile with <code>-march=rv32im</code> and run the <code>rv32um</code> tests.</li>
+<li><strong>Add a retirement trace</strong>: print pc, instruction and the register write for every completed instruction, and compare the single-cycle and pipelined traces for the same program. They must be identical.</li>
+<li><strong>Move branch resolution to ID</strong> in the pipeline. Measure the new CPI on <code>hello</code>. Which new stall did you have to add?</li>
+<li><strong>Add a 2-bit branch predictor</strong> with a small branch target buffer and measure again.</li>
+<li><strong>Add traps to the pipeline</strong> using the recipe at the end of chapter 12. Rerun the machine-mode tests.</li>
+<li><strong>Replace the combinational memories</strong> with clocked ones and put the design on an FPGA.</li>
+<li><strong>Add the C extension</strong>: a decompressor in front of the decoder and a fetch unit that handles instructions straddling a word boundary.</li>
+</ol>
+
+<h3>Where the next volumes go</h3>
+<div class="tw"><table>
+<tr><th>Volume</th><th>Contents</th></tr>
+<tr><td><strong>2 · The unprivileged extensions</strong></td><td>M in depth, A and the RVWMO memory model, F and D, C and the code-size extensions, bit manipulation, the vector extension, scalar and vector cryptography, control-flow integrity</td></tr>
+<tr><td><strong>3 · The privileged architecture and systems</strong></td><td>S and U modes, delegation, physical memory protection, Sv39 virtual memory and TLBs, the hypervisor extension, SBI and the boot chain, interrupt controllers, debug, and the microarchitecture of out-of-order cores</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why can a test you wrote yourself pass on a wrong design?
+<details class="ans"><summary>Answer</summary><div><p>If you misread the specification, the hardware and the expected value in your test share the same mistake; they agree, the test passes, and the bug ships. An independent reference breaks that symmetry.</p></div></details></li>
+<li>Why do riscv-tests repeat the same arithmetic with 0, 1 and 2 NOPs between producer and consumer?
+<details class="ans"><summary>Answer</summary><div><p>Each spacing exercises a different forwarding path (or the load-use stall) in a pipeline, so every bypass is hit deliberately.</p></div></details></li>
+<li>A test reports failure at case 17 of add. Where do you start looking?
+<details class="ans"><summary>Answer</summary><div><p>Case 17 uses rd equal to rs1: the destination overwrites a source. Check that the core reads both sources before writing the result, and its forwarding for that case.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="ref-card" n="A" title="Reference: all 40 instructions">
+<p class="lede">Every RV32I instruction with its format, fixed fields and one assembled example. The example words are produced by the assembler at build time.</p>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>Fmt</th><th>opcode</th><th>funct3</th><th>funct7</th><th>Operation</th><th>Example</th><th>Word</th></tr>
+<tr><td class="m">lui</td><td>U</td><td class="m">0110111</td><td></td><td></td><td>rd = imm &lt;&lt; 12</td><td class="m">lui a0, 0x12345</td><td class="m"><enc i="lui a0, 0x12345"/></td></tr>
+<tr><td class="m">auipc</td><td>U</td><td class="m">0010111</td><td></td><td></td><td>rd = pc + (imm &lt;&lt; 12)</td><td class="m">auipc t0, 1</td><td class="m"><enc i="auipc t0, 1"/></td></tr>
+<tr><td class="m">jal</td><td>J</td><td class="m">1101111</td><td></td><td></td><td>rd = pc + 4; pc += imm</td><td class="m">jal ra, +16</td><td class="m"><enc i="jal ra, .+16"/></td></tr>
+<tr><td class="m">jalr</td><td>I</td><td class="m">1100111</td><td class="m">000</td><td></td><td>rd = pc + 4; pc = (rs1 + imm) &amp; ~1</td><td class="m">jalr zero, 0(ra)</td><td class="m"><enc i="jalr zero, 0(ra)"/></td></tr>
+<tr><td class="m">beq</td><td>B</td><td class="m">1100011</td><td class="m">000</td><td></td><td>if rs1 == rs2: pc += imm</td><td class="m">beq a0, a1, +8</td><td class="m"><enc i="beq a0, a1, .+8"/></td></tr>
+<tr><td class="m">bne</td><td>B</td><td class="m">1100011</td><td class="m">001</td><td></td><td>if rs1 != rs2</td><td class="m">bne a0, a1, +8</td><td class="m"><enc i="bne a0, a1, .+8"/></td></tr>
+<tr><td class="m">blt</td><td>B</td><td class="m">1100011</td><td class="m">100</td><td></td><td>if rs1 &lt; rs2, signed</td><td class="m">blt a0, a1, +8</td><td class="m"><enc i="blt a0, a1, .+8"/></td></tr>
+<tr><td class="m">bge</td><td>B</td><td class="m">1100011</td><td class="m">101</td><td></td><td>if rs1 ≥ rs2, signed</td><td class="m">bge a0, a1, +8</td><td class="m"><enc i="bge a0, a1, .+8"/></td></tr>
+<tr><td class="m">bltu</td><td>B</td><td class="m">1100011</td><td class="m">110</td><td></td><td>if rs1 &lt; rs2, unsigned</td><td class="m">bltu a0, a1, +8</td><td class="m"><enc i="bltu a0, a1, .+8"/></td></tr>
+<tr><td class="m">bgeu</td><td>B</td><td class="m">1100011</td><td class="m">111</td><td></td><td>if rs1 ≥ rs2, unsigned</td><td class="m">bgeu a0, a1, +8</td><td class="m"><enc i="bgeu a0, a1, .+8"/></td></tr>
+<tr><td class="m">lb</td><td>I</td><td class="m">0000011</td><td class="m">000</td><td></td><td>rd = sext(M[rs1 + imm], 8 bits)</td><td class="m">lb a0, 1(a1)</td><td class="m"><enc i="lb a0, 1(a1)"/></td></tr>
+<tr><td class="m">lh</td><td>I</td><td class="m">0000011</td><td class="m">001</td><td></td><td>rd = sext(M[rs1 + imm], 16 bits)</td><td class="m">lh a0, 2(a1)</td><td class="m"><enc i="lh a0, 2(a1)"/></td></tr>
+<tr><td class="m">lw</td><td>I</td><td class="m">0000011</td><td class="m">010</td><td></td><td>rd = M[rs1 + imm], 32 bits</td><td class="m">lw a0, 4(a1)</td><td class="m"><enc i="lw a0, 4(a1)"/></td></tr>
+<tr><td class="m">lbu</td><td>I</td><td class="m">0000011</td><td class="m">100</td><td></td><td>rd = zext(M[rs1 + imm], 8 bits)</td><td class="m">lbu a0, 1(a1)</td><td class="m"><enc i="lbu a0, 1(a1)"/></td></tr>
+<tr><td class="m">lhu</td><td>I</td><td class="m">0000011</td><td class="m">101</td><td></td><td>rd = zext(M[rs1 + imm], 16 bits)</td><td class="m">lhu a0, 2(a1)</td><td class="m"><enc i="lhu a0, 2(a1)"/></td></tr>
+<tr><td class="m">sb</td><td>S</td><td class="m">0100011</td><td class="m">000</td><td></td><td>M[rs1 + imm] = rs2[7:0]</td><td class="m">sb a0, 1(a1)</td><td class="m"><enc i="sb a0, 1(a1)"/></td></tr>
+<tr><td class="m">sh</td><td>S</td><td class="m">0100011</td><td class="m">001</td><td></td><td>M[rs1 + imm] = rs2[15:0]</td><td class="m">sh a0, 2(a1)</td><td class="m"><enc i="sh a0, 2(a1)"/></td></tr>
+<tr><td class="m">sw</td><td>S</td><td class="m">0100011</td><td class="m">010</td><td></td><td>M[rs1 + imm] = rs2</td><td class="m">sw a0, 4(a1)</td><td class="m"><enc i="sw a0, 4(a1)"/></td></tr>
+<tr><td class="m">addi</td><td>I</td><td class="m">0010011</td><td class="m">000</td><td></td><td>rd = rs1 + imm</td><td class="m">addi a0, a1, -1</td><td class="m"><enc i="addi a0, a1, -1"/></td></tr>
+<tr><td class="m">slti</td><td>I</td><td class="m">0010011</td><td class="m">010</td><td></td><td>rd = rs1 &lt; imm, signed</td><td class="m">slti a0, a1, 5</td><td class="m"><enc i="slti a0, a1, 5"/></td></tr>
+<tr><td class="m">sltiu</td><td>I</td><td class="m">0010011</td><td class="m">011</td><td></td><td>rd = rs1 &lt; imm, unsigned</td><td class="m">sltiu a0, a1, 1</td><td class="m"><enc i="sltiu a0, a1, 1"/></td></tr>
+<tr><td class="m">xori</td><td>I</td><td class="m">0010011</td><td class="m">100</td><td></td><td>rd = rs1 ^ imm</td><td class="m">xori a0, a1, -1</td><td class="m"><enc i="xori a0, a1, -1"/></td></tr>
+<tr><td class="m">ori</td><td>I</td><td class="m">0010011</td><td class="m">110</td><td></td><td>rd = rs1 | imm</td><td class="m">ori a0, a1, 15</td><td class="m"><enc i="ori a0, a1, 15"/></td></tr>
+<tr><td class="m">andi</td><td>I</td><td class="m">0010011</td><td class="m">111</td><td></td><td>rd = rs1 &amp; imm</td><td class="m">andi a0, a1, 255</td><td class="m"><enc i="andi a0, a1, 255"/></td></tr>
+<tr><td class="m">slli</td><td>I</td><td class="m">0010011</td><td class="m">001</td><td class="m">0000000</td><td>rd = rs1 &lt;&lt; shamt</td><td class="m">slli a0, a1, 3</td><td class="m"><enc i="slli a0, a1, 3"/></td></tr>
+<tr><td class="m">srli</td><td>I</td><td class="m">0010011</td><td class="m">101</td><td class="m">0000000</td><td>rd = rs1 &gt;&gt; shamt, zero fill</td><td class="m">srli a0, a1, 3</td><td class="m"><enc i="srli a0, a1, 3"/></td></tr>
+<tr><td class="m">srai</td><td>I</td><td class="m">0010011</td><td class="m">101</td><td class="m">0100000</td><td>rd = rs1 &gt;&gt; shamt, sign fill</td><td class="m">srai a0, a1, 3</td><td class="m"><enc i="srai a0, a1, 3"/></td></tr>
+<tr><td class="m">add</td><td>R</td><td class="m">0110011</td><td class="m">000</td><td class="m">0000000</td><td>rd = rs1 + rs2</td><td class="m">add a0, a1, a2</td><td class="m"><enc i="add a0, a1, a2"/></td></tr>
+<tr><td class="m">sub</td><td>R</td><td class="m">0110011</td><td class="m">000</td><td class="m">0100000</td><td>rd = rs1 − rs2</td><td class="m">sub a0, a1, a2</td><td class="m"><enc i="sub a0, a1, a2"/></td></tr>
+<tr><td class="m">sll</td><td>R</td><td class="m">0110011</td><td class="m">001</td><td class="m">0000000</td><td>rd = rs1 &lt;&lt; rs2[4:0]</td><td class="m">sll a0, a1, a2</td><td class="m"><enc i="sll a0, a1, a2"/></td></tr>
+<tr><td class="m">slt</td><td>R</td><td class="m">0110011</td><td class="m">010</td><td class="m">0000000</td><td>rd = rs1 &lt; rs2, signed</td><td class="m">slt a0, a1, a2</td><td class="m"><enc i="slt a0, a1, a2"/></td></tr>
+<tr><td class="m">sltu</td><td>R</td><td class="m">0110011</td><td class="m">011</td><td class="m">0000000</td><td>rd = rs1 &lt; rs2, unsigned</td><td class="m">sltu a0, a1, a2</td><td class="m"><enc i="sltu a0, a1, a2"/></td></tr>
+<tr><td class="m">xor</td><td>R</td><td class="m">0110011</td><td class="m">100</td><td class="m">0000000</td><td>rd = rs1 ^ rs2</td><td class="m">xor a0, a1, a2</td><td class="m"><enc i="xor a0, a1, a2"/></td></tr>
+<tr><td class="m">srl</td><td>R</td><td class="m">0110011</td><td class="m">101</td><td class="m">0000000</td><td>rd = rs1 &gt;&gt; rs2[4:0], zero fill</td><td class="m">srl a0, a1, a2</td><td class="m"><enc i="srl a0, a1, a2"/></td></tr>
+<tr><td class="m">sra</td><td>R</td><td class="m">0110011</td><td class="m">101</td><td class="m">0100000</td><td>rd = rs1 &gt;&gt; rs2[4:0], sign fill</td><td class="m">sra a0, a1, a2</td><td class="m"><enc i="sra a0, a1, a2"/></td></tr>
+<tr><td class="m">or</td><td>R</td><td class="m">0110011</td><td class="m">110</td><td class="m">0000000</td><td>rd = rs1 | rs2</td><td class="m">or a0, a1, a2</td><td class="m"><enc i="or a0, a1, a2"/></td></tr>
+<tr><td class="m">and</td><td>R</td><td class="m">0110011</td><td class="m">111</td><td class="m">0000000</td><td>rd = rs1 &amp; rs2</td><td class="m">and a0, a1, a2</td><td class="m"><enc i="and a0, a1, a2"/></td></tr>
+<tr><td class="m">fence</td><td>I</td><td class="m">0001111</td><td class="m">000</td><td></td><td>Order memory accesses</td><td class="m">fence</td><td class="m"><enc i="fence"/></td></tr>
+<tr><td class="m">ecall</td><td>I</td><td class="m">1110011</td><td class="m">000</td><td></td><td>Environment call: trap</td><td class="m">ecall</td><td class="m"><enc i="ecall"/></td></tr>
+<tr><td class="m">ebreak</td><td>I</td><td class="m">1110011</td><td class="m">000</td><td></td><td>Breakpoint: trap</td><td class="m">ebreak</td><td class="m"><enc i="ebreak"/></td></tr>
+</table></div>
+<h3>Zicsr and machine-mode instructions used in chapter 13</h3>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>opcode</th><th>funct3</th><th>Operation</th><th>Example</th><th>Word</th></tr>
+<tr><td class="m">csrrw</td><td class="m">1110011</td><td class="m">001</td><td>rd = CSR; CSR = rs1</td><td class="m">csrrw t0, mtvec, t1</td><td class="m"><enc i="csrrw t0, mtvec, t1"/></td></tr>
+<tr><td class="m">csrrs</td><td class="m">1110011</td><td class="m">010</td><td>rd = CSR; CSR |= rs1</td><td class="m">csrrs t0, mstatus, zero</td><td class="m"><enc i="csrrs t0, mstatus, zero"/></td></tr>
+<tr><td class="m">csrrc</td><td class="m">1110011</td><td class="m">011</td><td>rd = CSR; CSR &amp;= ~rs1</td><td class="m">csrrc zero, mie, t0</td><td class="m"><enc i="csrrc zero, mie, t0"/></td></tr>
+<tr><td class="m">csrrwi</td><td class="m">1110011</td><td class="m">101</td><td>rd = CSR; CSR = uimm</td><td class="m">csrrwi zero, mscratch, 0</td><td class="m"><enc i="csrrwi zero, mscratch, 0"/></td></tr>
+<tr><td class="m">csrrsi</td><td class="m">1110011</td><td class="m">110</td><td>rd = CSR; CSR |= uimm</td><td class="m">csrrsi zero, mstatus, 8</td><td class="m"><enc i="csrrsi zero, mstatus, 8"/></td></tr>
+<tr><td class="m">csrrci</td><td class="m">1110011</td><td class="m">111</td><td>rd = CSR; CSR &amp;= ~uimm</td><td class="m">csrrci zero, mstatus, 8</td><td class="m"><enc i="csrrci zero, mstatus, 8"/></td></tr>
+<tr><td class="m">mret</td><td class="m">1110011</td><td class="m">000</td><td>pc = mepc; MIE = MPIE; MPIE = 1</td><td class="m">mret</td><td class="m"><enc i="mret"/></td></tr>
+<tr><td class="m">wfi</td><td class="m">1110011</td><td class="m">000</td><td>Wait for interrupt (may be a NOP)</td><td class="m">wfi</td><td class="m"><enc i="wfi"/></td></tr>
+</table></div>
+</chapter>
+
+<chapter id="ref-pseudo" n="B" title="Reference: pseudo-instructions">
+<p class="lede">What the assembler accepts that the processor never sees.</p>
+<div class="tw"><table class="tight m">
+<tr><th>Pseudo-instruction</th><th>Expands to</th><th>Meaning</th></tr>
+<tr><td>nop</td><td>addi x0, x0, 0</td><td>No operation</td></tr>
+<tr><td>li rd, imm</td><td>addi rd, x0, imm &nbsp;or&nbsp; lui rd, hi ; addi rd, rd, lo</td><td>Load a constant</td></tr>
+<tr><td>la rd, symbol</td><td>auipc rd, hi ; addi rd, rd, lo</td><td>Load an address</td></tr>
+<tr><td>mv rd, rs</td><td>addi rd, rs, 0</td><td>Copy</td></tr>
+<tr><td>not rd, rs</td><td>xori rd, rs, -1</td><td>Bitwise complement</td></tr>
+<tr><td>neg rd, rs</td><td>sub rd, x0, rs</td><td>Two's complement negate</td></tr>
+<tr><td>seqz rd, rs</td><td>sltiu rd, rs, 1</td><td>rd = (rs == 0)</td></tr>
+<tr><td>snez rd, rs</td><td>sltu rd, x0, rs</td><td>rd = (rs != 0)</td></tr>
+<tr><td>sltz rd, rs</td><td>slt rd, rs, x0</td><td>rd = (rs &lt; 0)</td></tr>
+<tr><td>sgtz rd, rs</td><td>slt rd, x0, rs</td><td>rd = (rs &gt; 0)</td></tr>
+<tr><td>beqz / bnez rs, L</td><td>beq / bne rs, x0, L</td><td>Branch if zero / not zero</td></tr>
+<tr><td>bltz / bgez rs, L</td><td>blt / bge rs, x0, L</td><td>Branch if negative / not negative</td></tr>
+<tr><td>bgtz / blez rs, L</td><td>blt / bge x0, rs, L</td><td>Branch if positive / not positive</td></tr>
+<tr><td>bgt / ble rs, rt, L</td><td>blt / bge rt, rs, L</td><td>Operands swapped</td></tr>
+<tr><td>bgtu / bleu rs, rt, L</td><td>bltu / bgeu rt, rs, L</td><td>Operands swapped, unsigned</td></tr>
+<tr><td>j L</td><td>jal x0, L</td><td>Jump</td></tr>
+<tr><td>jal L</td><td>jal ra, L</td><td>Call, near</td></tr>
+<tr><td>jr rs</td><td>jalr x0, 0(rs)</td><td>Jump to register</td></tr>
+<tr><td>jalr rs</td><td>jalr ra, 0(rs)</td><td>Call through register</td></tr>
+<tr><td>ret</td><td>jalr x0, 0(ra)</td><td>Return</td></tr>
+<tr><td>call L</td><td>auipc ra, hi ; jalr ra, lo(ra)</td><td>Call, anywhere within ±2 GiB</td></tr>
+<tr><td>tail L</td><td>auipc t1, hi ; jalr x0, lo(t1)</td><td>Jump to a function without linking</td></tr>
+<tr><td>csrr rd, csr</td><td>csrrs rd, csr, x0</td><td>Read a CSR</td></tr>
+<tr><td>csrw csr, rs</td><td>csrrw x0, csr, rs</td><td>Write a CSR</td></tr>
+<tr><td>csrs / csrc csr, rs</td><td>csrrs / csrrc x0, csr, rs</td><td>Set / clear bits in a CSR</td></tr>
+</table></div>
+<p>The in-page playground assembles <code>call</code> as a single <code>jal ra</code>, which is what a linker reduces it to when the target is near.</p>
+</chapter>
+
+<chapter id="sources" n="C" title="Sources and further reading">
+<p class="lede">Where the facts in this volume come from, and where to go deeper.</p>
+<h3>Specifications (the authority)</h3>
+<ul>
+<li><a href="https://docs.riscv.org/reference/home">RISC-V Ratified Specifications Library</a>. The RISC-V Instruction Set Manual, Volume I: Unprivileged Architecture and Volume II: Privileged Architecture, version 20260120. Chapters 2, 6 and 13 of Volume I and chapters 2 and 3 of Volume II cover everything in this book.</li>
+<li><a href="https://github.com/riscv-non-isa/riscv-elf-psabi-doc">RISC-V ELF psABI</a>. Calling convention, data sizes, relocations and code models.</li>
+</ul>
+<h3>Textbooks</h3>
+<ul>
+<li>D. A. Patterson and J. L. Hennessy, <em>Computer Organization and Design: The Hardware/Software Interface, RISC-V Edition</em>. The standard university text; chapters 2 and 4 parallel Parts II and III here, in more depth on memory hierarchy and arithmetic.</li>
+<li>S. L. Harris and D. Harris, <em>Digital Design and Computer Architecture, RISC-V Edition</em>. Starts from gates and builds single-cycle, multi-cycle and pipelined processors in HDL.</li>
+<li>D. Patterson and A. Waterman, <em>The RISC-V Reader</em>. A short, opinionated tour of the instruction set by two of its designers.</li>
+</ul>
+<h3>Tools and test suites used to check this book</h3>
+<ul>
+<li><a href="https://github.com/riscv-software-src/riscv-tests">riscv-tests</a>: the directed instruction tests run on both cores.</li>
+<li><a href="https://github.com/riscv-non-isa/riscv-arch-test">riscv-arch-test</a>: the architectural compatibility tests.</li>
+<li><a href="https://github.com/riscv-software-src/riscv-isa-sim">Spike</a> and <a href="https://github.com/riscv/sail-riscv">the Sail RISC-V model</a>: reference simulators for co-simulation.</li>
+<li>LLVM 18 (<code>clang</code>, <code>lld</code>, <code>llvm-mc</code>, <code>llvm-objdump</code>) and Icarus Verilog 12.</li>
+</ul>
+<h3>Open-source cores worth reading next</h3>
+<ul>
+<li><a href="https://github.com/YosysHQ/picorv32">PicoRV32</a>: small and self-contained in one file.</li>
+<li><a href="https://github.com/lowRISC/ibex">Ibex</a>: a production-quality two-stage RV32IMC core with a full verification environment.</li>
+<li><a href="https://github.com/openhwgroup/cv32e40p">CV32E40P</a>: a four-stage industrial microcontroller core.</li>
+</ul>
+</chapter>
+
+<footer class="end">
+<p><strong>Silicon Atlas, Volume 1: Foundations.</strong> Written by Shashank Nadig M. The RTL, test bench, example programs and the scripts that build and check this page are in the accompanying repository.</p>
+<p>RISC-V is a trademark of RISC-V International. This book is an independent work and is not endorsed by RISC-V International.</p>
+</footer>

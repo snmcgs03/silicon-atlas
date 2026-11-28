@@ -1,0 +1,16 @@
+{
+  "v0_rca_8": {"gates": 40, "depth": 17},
+  "v0_cla_8": {"gates": 76, "depth": 9},
+  "v0_ks_8": {"gates": 70, "depth": 9},
+  "v0_rca_16": {"gates": 80, "depth": 33},
+  "v0_cla_16": {"gates": 152, "depth": 13},
+  "v0_ks_16": {"gates": 182, "depth": 11},
+  "v0_rca_32": {"gates": 160, "depth": 65},
+  "v0_cla_32": {"gates": 304, "depth": 21},
+  "v0_ks_32": {"gates": 454, "depth": 13},
+  "v0_rca_64": {"gates": 320, "depth": 129},
+  "v0_cla_64": {"gates": 608, "depth": 37},
+  "v0_ks_64": {"gates": 1094, "depth": 15},
+  "v0_booth_8": {"gates": 713, "depth": 36},
+  "v0_booth_16": {"gates": 2838, "depth": 77}
+}

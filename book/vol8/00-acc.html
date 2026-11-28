@@ -1,0 +1,403 @@
+<part n="I" title="Why accelerators, and how to reason about them">
+The energy argument for specialised hardware, and the roofline model that tells you whether a design is limited by arithmetic or by memory.
+</part>
+
+<chapter id="accwhy" title="Why accelerators: the end of free speed">
+<p class="lede">Until about 2005 every new process node made every program faster for free. Since then voltage has barely scaled (Volume 0, chapter 2), so a chip's power budget, not its transistor count, decides how much can switch at once. Doing the same work with fewer, cheaper operations (specialised hardware) is now the main way to get more performance per watt.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain dark silicon and why specialisation beats general-purpose cores on energy.</li>
+<li>Use per-operation energy numbers to find where an algorithm's energy goes.</li>
+<li>Name the main accelerator families and what each specialises.</li>
+</ul></div>
+
+<h3>Where the energy goes (45 nm, Horowitz, ISSCC 2014)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Operation</th><th>Energy</th><th>Relative to an 8-bit add</th></tr>
+<tr><td>8-bit integer add</td><td>0.03 pJ</td><td>1×</td></tr>
+<tr><td>8-bit integer multiply</td><td>0.2 pJ</td><td>7×</td></tr>
+<tr><td>32-bit integer add</td><td>0.1 pJ</td><td>3×</td></tr>
+<tr><td>32-bit float add / multiply</td><td>0.9 / 3.7 pJ</td><td>30× / 120×</td></tr>
+<tr><td>32-bit read from an 8 KB SRAM</td><td>~10 pJ</td><td>~300×</td></tr>
+<tr><td>32-bit read from DRAM</td><td>~640 pJ</td><td>~20,000×</td></tr>
+<tr><td>Instruction overhead on a general core (fetch, decode, rename, register file)</td><td>~70 pJ per instruction</td><td>dwarfs the arithmetic</td></tr>
+</table></div>
+<p>Two conclusions drive every accelerator: <b>move data less</b> (reuse each byte many times once it is on chip) and <b>use the smallest number format that works</b> (INT8 instead of FP32 is ~20× cheaper per multiply), and amortise instruction overhead over many operations (vectors, matrices).</p>
+
+<h3>The families</h3>
+<div class="tw"><table class="tight">
+<tr><th>Family</th><th>Specialises</th><th>Programmability</th><th>Examples</th></tr>
+<tr><td>Vector / SIMD units</td><td>the same operation on many elements</td><td>ISA extension (RVV, Volume 2)</td><td>RISC-V V, Arm SVE, x86 AVX-512</td></tr>
+<tr><td>GPU</td><td>thousands of threads, latency hidden by parallelism</td><td>CUDA, OpenCL, Vulkan, HIP</td><td>NVIDIA, AMD, Imagination (RISC-V based designs exist)</td></tr>
+<tr><td>NPU / TPU</td><td>dense matrix multiply in low precision</td><td>compiler from a model graph</td><td>Google TPU, phone NPUs, Tenstorrent, many RISC-V-controlled AI chips</td></tr>
+<tr><td>DSP</td><td>multiply-accumulate streams, fixed point</td><td>C with intrinsics</td><td>modem and audio DSPs (Volume 7)</td></tr>
+<tr><td>Fixed-function</td><td>one algorithm</td><td>registers only</td><td>video codecs, crypto, LDPC decoders, the FFT of Volume 7</td></tr>
+<tr><td>FPGA, CGRA</td><td>reconfigurable datapaths</td><td>HDL or HLS</td><td>Part III of this volume</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Using the 45 nm table, how many 8-bit multiplies cost the same energy as one 32-bit DRAM read?
+<details class="ans"><summary>Answer</summary><div><p>640 pJ / 0.2 pJ ≈ 3,200. Fetching data, not computing on it, dominates; hence on-chip reuse.</p></div></details></li>
+<li>Why does a general-purpose core lose to an accelerator even when both use the same multiplier?
+<details class="ans"><summary>Answer</summary><div><p>Each instruction costs about 70 pJ of fetch, decode, rename and register-file overhead, far more than the arithmetic; an accelerator amortises one control decision over many operations.</p></div></details></li>
+<li>What is dark silicon?
+<details class="ans"><summary>Answer</summary><div><p>Since voltage stopped scaling, power per transistor falls more slowly than density rises, so not all transistors on a chip can switch at full speed at once within the power budget.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="roofline" title="The roofline model and memory bandwidth">
+<p class="lede">A kernel cannot run faster than the compute units allow, nor faster than memory can feed it. The roofline puts both limits on one plot against arithmetic intensity (operations per byte moved), and immediately shows which one a design is up against.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Compute arithmetic intensity and the ridge point, and say whether a kernel is compute- or memory-bound.</li>
+<li>Explain why tiling and on-chip reuse raise intensity.</li>
+<li>Compare DRAM technologies by bandwidth and energy.</li>
+</ul></div>
+<fig name="roofline">Rooflines for three machines and the matrix tiles of the systolic array in chapter 4.</fig>
+
+<h3>The model</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Definition</th></tr>
+<tr><td>Arithmetic intensity I</td><td>operations / bytes moved to and from off-chip memory</td></tr>
+<tr><td>Attainable performance</td><td class="m">min(peak ops/s, bandwidth × I)</td></tr>
+<tr><td>Ridge point</td><td>peak / bandwidth: the intensity needed to reach peak</td></tr>
+<tr><td>Matrix tile N × N with K-long dot products, INT8 in, INT32 out</td><td class="m">I = 2N²K / (2NK + 4N²) ≈ N for K ≫ N</td></tr>
+</table></div>
+<p>An 8×8 array reaches its peak with any reasonable K. A 128×128 array behind one DDR4 channel needs an intensity of 1,280: unreachable, so most of the array idles. That is why large accelerators come with HBM and with megabytes of on-chip SRAM (Google's TPU v1 had 28 MiB) to hold tiles and reuse them.</p>
+
+<h3>Memory technologies</h3>
+<div class="tw"><table class="tight">
+<tr><th>Memory</th><th>Bandwidth per device / stack</th><th>Where</th></tr>
+<tr><td>DDR4-3200, 64-bit channel</td><td>25.6 GB/s</td><td>PCs, servers, FPGA boards (MIG)</td></tr>
+<tr><td>DDR5-6400, 64-bit channel</td><td>51.2 GB/s</td><td>current servers and PCs</td></tr>
+<tr><td>LPDDR5X-8533, 64-bit</td><td>~68 GB/s</td><td>phones, laptops, edge AI</td></tr>
+<tr><td>GDDR6 / GDDR7, per chip</td><td>~64 / ~128 GB/s</td><td>graphics cards</td></tr>
+<tr><td>HBM3, per stack</td><td>~819 GB/s</td><td>data-centre GPUs and NPUs (several stacks each)</td></tr>
+<tr><td>On-chip SRAM</td><td>tens of TB/s aggregate</td><td>where reuse happens</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>An accelerator has 100 TOP/s and 1 TB/s. A kernel does 50 operations per byte. What can it reach?
+<details class="ans"><summary>Answer</summary><div><p>min(100, 1 × 50) = 50 TOP/s: memory-bound at half of peak. Raise reuse (bigger tiles, operator fusion) or bandwidth.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="II" title="The machines">
+GPUs, systolic arrays and NPUs, the number formats they run on, and the transformer workloads that now dominate them.
+</part>
+
+<chapter id="gpu" title="GPUs: SIMT, warps and memory">
+<p class="lede">A CPU core makes one thread fast with caches, prediction and out-of-order execution. A GPU makes thousands of threads fast in aggregate: it keeps many warps resident and switches between them every clock, so while some wait hundreds of cycles for memory, others compute.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain SIMT execution, warps, divergence and occupancy.</li>
+<li>Write memory access patterns that coalesce and use shared memory.</li>
+<li>Compare GPUs with vector processors and NPUs.</li>
+</ul></div>
+<fig name="gpusm">One streaming multiprocessor.</fig>
+
+<h3>The programming model mapped to hardware</h3>
+<div class="tw"><table class="tight">
+<tr><th>Software (CUDA terms)</th><th>Hardware</th></tr>
+<tr><td>Thread</td><td>one lane of a SIMD datapath, with its own registers</td></tr>
+<tr><td>Warp (32 threads)</td><td>the unit of issue: one instruction, 32 lanes, an active mask</td></tr>
+<tr><td>Thread block</td><td>runs on one SM; can share shared memory and synchronise (barrier)</td></tr>
+<tr><td>Grid</td><td>all blocks of a kernel, spread over all SMs</td></tr>
+<tr><td>Shared memory</td><td>on-chip SRAM in the SM, explicitly managed: the tile buffer for matrix multiply</td></tr>
+<tr><td>Global memory</td><td>HBM / GDDR through L2</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Mechanism</th><th>Cost of ignoring it</th></tr>
+<tr><td>Avoid divergence inside a warp</td><td>an if/else with lanes on both sides runs both paths, masking lanes</td><td>up to 32× slower in the worst case</td></tr>
+<tr><td>Coalesce global accesses</td><td>32 lanes reading 32 consecutive words become one wide burst</td><td>32 separate transactions</td></tr>
+<tr><td>Keep occupancy up</td><td>enough resident warps to hide memory latency; limited by registers and shared memory per thread</td><td>the SM idles while warps wait</td></tr>
+<tr><td>Avoid shared-memory bank conflicts</td><td>32 banks; lanes hitting the same bank serialise</td><td>pad arrays by one word</td></tr>
+<tr><td>Use tensor cores for matrices</td><td>a warp-level matrix-multiply-accumulate instruction on small tiles</td><td>an order of magnitude of throughput left unused</td></tr>
+</table></div>
+
+<h3>GPU, vector processor, NPU</h3>
+<div class="tw"><table class="tight">
+<tr><th></th><th>Vector (RVV)</th><th>GPU</th><th>NPU / TPU</th></tr>
+<tr><td>Parallelism</td><td>long vectors, one instruction stream</td><td>many warps, many streams</td><td>a fixed matrix datapath</td></tr>
+<tr><td>Latency hiding</td><td>long vectors, decoupled load units</td><td>warp switching</td><td>double-buffered on-chip SRAM, scheduled by the compiler</td></tr>
+<tr><td>Control flow</td><td>masks</td><td>masks, per-thread view</td><td>almost none</td></tr>
+<tr><td>Efficiency on dense matrices</td><td>good</td><td>very good with tensor cores</td><td>best</td></tr>
+<tr><td>Flexibility</td><td>highest</td><td>high</td><td>lowest: new layer types may not map</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A warp executes an if/else where 8 lanes take the if and 24 the else. How long does it take?
+<details class="ans"><summary>Answer</summary><div><p>Both paths, one after the other, with the inactive lanes masked: the time of the if-path plus the else-path.</p></div></details></li>
+<li>Why do 32 lanes reading consecutive words run faster than 32 lanes reading words 128 bytes apart?
+<details class="ans"><summary>Answer</summary><div><p>Consecutive addresses coalesce into one wide memory transaction; scattered addresses need up to 32 separate transactions.</p></div></details></li>
+<li>What limits occupancy, and why does it matter?
+<details class="ans"><summary>Answer</summary><div><p>Registers and shared memory per thread block: the SM can hold only as many warps as those resources allow. Fewer resident warps means less to switch to while others wait for memory, so the SM idles.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="systolic" title="Systolic arrays, NPUs and TPUs">
+<p class="lede">A systolic array is a grid of multiply-accumulate cells that pass operands to their neighbours every clock, so each value fetched from memory is used many times without going back to memory. It is the core of Google's TPU and of most phone and edge NPUs. The one in this chapter is 60 lines of SystemVerilog, tested against numpy.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain input skew, data movement and the latency of a systolic tile.</li>
+<li>Compare output-, weight- and input-stationary dataflows.</li>
+<li>Sketch an NPU around the array: buffers, DMA, activation units, a control core.</li>
+</ul></div>
+<fig name="systolicfig">The array, its skew, and its numbers.</fig>
+<include src="rtl/acc/acc_systolic.sv" lines="9-19"/>
+
+<h3>Measured (tests/run_acc.sh)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>200 tiles, 8 × 8 array, K from 1 to 64, random INT8 and the all −128 worst case (64 × 16,384 = 2<sup>20</sup> per accumulator)</td><td>every element bit-exact against numpy</td></tr>
+<tr><td>Utilisation without overlapping tiles</td><td><data k="acc:rtl.utilisation"/> (<data k="acc:rtl.macs"/> MACs in <data k="acc:rtl.clocks"/> clocks); the fill and drain of 2(N − 1) clocks per tile is the loss, and production arrays overlap the next tile's fill with the current drain</td></tr>
+</table></div>
+
+<h3>Dataflows</h3>
+<div class="tw"><table class="tight">
+<tr><th>Dataflow</th><th>What stays in each PE</th><th>What moves</th><th>Good for</th></tr>
+<tr><td>Output-stationary (here)</td><td>a partial sum</td><td>A right, B down</td><td>large K; no partial-sum traffic</td></tr>
+<tr><td>Weight-stationary (TPU v1)</td><td>a weight</td><td>activations across, partial sums down</td><td>inference with reused weights and big batches</td></tr>
+<tr><td>Input-stationary</td><td>an activation</td><td>weights and partial sums</td><td>large weight matrices, small inputs</td></tr>
+<tr><td>Row-stationary (Eyeriss)</td><td>a row of filter and activations</td><td>mixed</td><td>convolutions, energy-optimised</td></tr>
+</table></div>
+
+<h3>An NPU around the array</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Function</th></tr>
+<tr><td>Matrix engine</td><td>the systolic array (or several), INT8/INT4/FP8/BF16</td></tr>
+<tr><td>On-chip buffers</td><td>double-buffered SRAM for weights, activations and accumulators (MBs)</td></tr>
+<tr><td>DMA engines</td><td>stream tiles from DRAM while the array computes the previous tile</td></tr>
+<tr><td>Vector / activation unit</td><td>ReLU, GELU, softmax, layer norm, quantise/dequantise: element-wise work the array cannot do</td></tr>
+<tr><td>Control processor</td><td>often a small RISC-V core that runs the compiled schedule</td></tr>
+<tr><td>Compiler</td><td>maps a model graph (ONNX, PyTorch) to tiles, buffers and DMA; most of an NPU team's effort</td></tr>
+</table></div>
+<div class="box why"><b>TPU v1 in numbers (Jouppi et al., ISCA 2017)</b><p>256 × 256 INT8 MACs at 700 MHz: 92 TOP/s peak, 28 MiB of on-chip buffers, 34 GB/s of DDR3, about 40 W. For the inference workloads Google measured, its performance per watt was an order of magnitude above the contemporary CPUs and GPUs: the energy table of chapter 1 turned into a product.</p></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does an N × N output-stationary array lose 2(N − 1) clocks per tile?
+<details class="ans"><summary>Answer</summary><div><p>Operands enter skewed by one clock per row and column: it takes N − 1 clocks to fill the array and N − 1 to drain the last results. Overlapping the next tile's fill with the current drain hides it.</p></div></details></li>
+<li>In a weight-stationary array, what moves and what stays?
+<details class="ans"><summary>Answer</summary><div><p>Each PE holds one weight; activations flow across and partial sums flow down. Good when the same weights are reused for many inputs (batched inference).</p></div></details></li>
+<li>Which NPU work cannot run on the systolic array, and where does it go?
+<details class="ans"><summary>Answer</summary><div><p>Element-wise operations: activation functions (ReLU, GELU), softmax, layer norm, quantise/dequantise. They run on the vector/activation unit.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="quant" title="Numbers for AI: quantisation and formats">
+<p class="lede">Neural networks tolerate noise, so they can run in far fewer bits than scientific code. Going from FP32 to INT8 cuts multiplier energy about 20×, memory traffic 4×, and on most networks costs less than a percent of accuracy. Choosing formats, scales and where to keep higher precision is now a core accelerator design decision.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Quantise a tensor (scale, zero point, per-tensor or per-channel) and run an integer matrix multiply.</li>
+<li>Compare INT8, INT4, FP16, BF16, FP8 and block (MX) formats.</li>
+<li>Choose between post-training quantisation and quantisation-aware training.</li>
+</ul></div>
+<fig name="quantacc">Measured: accuracy against bits.</fig>
+
+<h3>Formats</h3>
+<div class="tw"><table class="tight">
+<tr><th>Format</th><th>Bits (sign/exp/mantissa)</th><th>Range, precision</th><th>Used for</th></tr>
+<tr><td>FP32</td><td>1/8/23</td><td>reference</td><td>training master weights</td></tr>
+<tr><td>FP16</td><td>1/5/10</td><td>narrow range (overflow in training)</td><td>inference, mixed-precision training with loss scaling</td></tr>
+<tr><td>BF16</td><td>1/8/7</td><td>FP32 range, low precision</td><td>training (TPU, most AI accelerators); Volume 2 covers the RISC-V Zfbfmin extension</td></tr>
+<tr><td>FP8 E4M3 / E5M2</td><td>1/4/3, 1/5/2</td><td>precision vs range</td><td>training and inference on recent accelerators</td></tr>
+<tr><td>INT8</td><td>integer + scale</td><td>256 levels</td><td>the default for inference</td></tr>
+<tr><td>INT4, FP4</td><td>integer / tiny float + scale</td><td>16 levels</td><td>LLM weights (memory-bound decode)</td></tr>
+<tr><td>MX (microscaling, OCP)</td><td>8-bit shared exponent per block of 32 elements</td><td>block floating point</td><td>MXFP8, MXFP6, MXFP4, MXINT8</td></tr>
+</table></div>
+
+<h3>Integer inference</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Formula</th></tr>
+<tr><td>Quantise</td><td class="m">q = clamp(round(x / s) + z)</td><td></td></tr>
+<tr><td>Symmetric (z = 0), per tensor</td><td>s = max|x| / 127: simplest; used in the measurement here</td></tr>
+<tr><td>Per channel</td><td>one scale per output channel of a weight matrix: much better for weights with uneven ranges</td></tr>
+<tr><td>Matrix multiply</td><td class="m">y = s<sub>a</sub> s<sub>w</sub> · (q<sub>a</sub> · q<sub>w</sub>)</td><td>INT8 × INT8 into INT32 (exactly what the systolic array computes), then one rescale</td></tr>
+<tr><td>Post-training quantisation</td><td>calibrate scales on sample data; no retraining</td></tr>
+<tr><td>Quantisation-aware training</td><td>simulate rounding during training; needed for INT4 and below on hard tasks</td></tr>
+</table></div>
+<p>Measured on the digits network: FP32 <data k="acc:quant.accuracy.fp32"/>, INT8 <data k="acc:quant.accuracy.int8"/>, INT4 <data k="acc:quant.accuracy.int4"/>, INT2 <data k="acc:quant.accuracy.int2"/>. A 256 × 256 random matrix product has <data k="acc:quant.matmul_rel_err.int8"/> relative error in INT8 and <data k="acc:quant.matmul_rel_err.int4"/> in INT4: the network tolerates far more error than the arithmetic shows, until it does not.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Quantise x = 0.37 with symmetric per-tensor INT8 where max|x| = 1.27.
+<details class="ans"><summary>Answer</summary><div><p>s = 1.27/127 = 0.01; q = round(0.37/0.01) = 37.</p></div></details></li>
+<li>Why are weights usually quantised per channel rather than per tensor?
+<details class="ans"><summary>Answer</summary><div><p>Output channels can have very different ranges; one scale for all wastes levels on small channels. A scale per channel keeps each channel's resolution.</p></div></details></li>
+<li>What does BF16 trade against FP16, and why does training prefer it?
+<details class="ans"><summary>Answer</summary><div><p>BF16 keeps FP32's 8-bit exponent (range) with only 7 mantissa bits; FP16 has more precision but overflows. Training needs range for gradients, so BF16 avoids loss scaling.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="xfmr" title="Transformers in hardware">
+<p class="lede">Large language models are stacks of transformer layers: matrix multiplies plus attention. Generating text has two phases with opposite bottlenecks: processing the prompt is compute-bound, generating each new token is memory-bound. Most hardware decisions for AI chips today follow from that split.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Count a transformer's parameters, FLOPs and KV-cache memory.</li>
+<li>Explain why decode speed is set by memory bandwidth, and estimate tokens per second.</li>
+<li>Name the main hardware and software techniques: batching, KV-cache quantisation, attention tiling, speculative decoding, sparsity.</li>
+</ul></div>
+<fig name="xfmr">A transformer layer and its costs.</fig>
+
+<h3>The arithmetic</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Approximation</th><th>Example: 7B parameters, d = 4096, 32 layers</th></tr>
+<tr><td>Parameters</td><td class="m">≈ 12 · layers · d²</td><td>≈ 6.4 B plus embeddings</td></tr>
+<tr><td>FLOPs per token</td><td class="m">≈ 2 · parameters</td><td>≈ 14 GFLOP</td></tr>
+<tr><td>KV cache per token</td><td class="m">2 · layers · d · bytes</td><td>0.5 MB in FP16 (less with grouped-query attention)</td></tr>
+<tr><td>Weights in INT8 / INT4</td><td>1 / 0.5 bytes per parameter</td><td>7 GB / 3.5 GB</td></tr>
+<tr><td>Decode limit, batch 1</td><td class="m">tokens/s ≤ bandwidth / bytes read per token</td><td>100 GB/s, INT8: ≤ 14 tokens/s; 3.3 TB/s: ≤ ~470</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Technique</th><th>Effect</th></tr>
+<tr><td>Batching</td><td>several users share each weight read: intensity rises with batch size until compute-bound</td></tr>
+<tr><td>Weight / KV quantisation</td><td>fewer bytes per token: directly more tokens per second</td></tr>
+<tr><td>Attention tiling (FlashAttention)</td><td>compute softmax(QKᵀ)V in on-chip tiles, never writing the full attention matrix to memory</td></tr>
+<tr><td>Speculative decoding</td><td>a small model drafts tokens, the large model verifies several at once: turns memory-bound steps into compute-bound ones</td></tr>
+<tr><td>Sparsity, mixture of experts</td><td>use only part of the weights per token</td></tr>
+<tr><td>Near-memory compute</td><td>put arithmetic next to DRAM banks, or compute in the memory array itself (Volume 15, analog in-memory computing)</td></tr>
+</table></div>
+<h3>Worked example: why decode is memory-bound, and what batching buys</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Value</th></tr>
+<tr><td>Accelerator balance point: 1,000 TFLOP/s ÷ 3.3 TB/s</td><td>about 300 FLOP per byte read</td></tr>
+<tr><td>Decode at batch 1, INT8 weights: 2 FLOP per parameter, 1 byte per parameter</td><td>2 FLOP/byte: under 1 % of the compute is usable</td></tr>
+<tr><td>Batch b: each weight byte serves b tokens</td><td>2b FLOP/byte: compute-bound only near b ≈ 150</td></tr>
+<tr><td>Prefill of a 2,000-token prompt</td><td>every weight byte serves 2,000 tokens: compute-bound</td></tr>
+</table></div>
+<h3>The KV cache sets how many users fit</h3>
+<div class="tw"><table class="tight">
+<tr><th>Example model (32 layers, d = 4096, FP16)</th><th>Value</th></tr>
+<tr><td>KV cache per token: 2 · 32 · 4096 · 2 B</td><td>0.52 MB</td></tr>
+<tr><td>One user with a 4,096-token context</td><td>about 2.1 GB</td></tr>
+<tr><td>32 users</td><td>about 67 GB, more than the 7 GB of INT8 weights</td></tr>
+<tr><td>Levers</td><td>grouped-query attention (several heads share K and V), KV-cache quantisation, paging the cache in fixed blocks to avoid fragmentation</td></tr>
+</table></div>
+<p>So the hardware question for an inference chip is first "how many bytes per second and how many bytes of capacity", and only then "how many multipliers".</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Estimate the decode limit of a 13B-parameter model in INT4 on a 200 GB/s memory, batch 1.
+<details class="ans"><summary>Answer</summary><div><p>6.5 GB read per token; 200 / 6.5 ≈ 30 tokens/s at most.</p></div></details></li>
+<li>Why does batching raise throughput in decode but not much in prefill?
+<details class="ans"><summary>Answer</summary><div><p>Decode is memory-bound: each weight read serves one token, so serving b users per read multiplies useful work. Prefill already reuses each weight across the whole prompt and is compute-bound.</p></div></details></li>
+<li>For the example model, why can memory capacity, not bandwidth, limit the number of users?
+<details class="ans"><summary>Answer</summary><div><p>Each user's KV cache grows with context (about 2 GB at 4,096 tokens); 32 users need tens of GB, more than the weights.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="III" title="Reconfigurable hardware">
+FPGAs, coarse-grained arrays and high-level synthesis: hardware you can change after manufacture, and design flows that start from C++.
+</part>
+
+<chapter id="fpgaarch" title="FPGA architecture">
+<p class="lede">An FPGA is an array of small lookup tables, flip-flops, hard multipliers and memories in a sea of programmable wiring, all configured by a bitstream. Knowing its architecture explains why some RTL maps beautifully (carry chains, DSP blocks, block RAM) and some does not (Volume 6's caches built from flip-flops).</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Describe LUTs, slices, routing, DSP and BRAM tiles, clocking and I/O.</li>
+<li>Write RTL that infers the hard blocks instead of fighting them.</li>
+<li>Explain the open FPGA tool flow (Yosys, VPR, nextpnr, OpenFPGA).</li>
+</ul></div>
+
+<h3>The fabric</h3>
+<div class="tw"><table class="tight">
+<tr><th>Resource</th><th>Mechanism</th><th>Example: AMD Artix-7 XC7A100T</th></tr>
+<tr><td>LUT</td><td>a 6-input lookup table: 64-bit SRAM + mux = any 6-input function (or two 5-input)</td><td>63,400</td></tr>
+<tr><td>Flip-flops</td><td>2 per LUT</td><td>126,800</td></tr>
+<tr><td>Carry chain</td><td>dedicated fast carry logic per slice</td><td>ripple adders run at hundreds of MHz</td></tr>
+<tr><td>DSP slice</td><td>25 × 18 multiplier + 48-bit accumulator, pre-adder, pipelining</td><td>240 DSP48E1</td></tr>
+<tr><td>Block RAM</td><td>36 Kb dual-port, configurable width</td><td>135 (4.86 Mb)</td></tr>
+<tr><td>LUT RAM</td><td>LUTs used as small RAMs or shift registers</td><td>for FIFOs and register files</td></tr>
+<tr><td>Routing</td><td>wires of several lengths between switch boxes; most of the area and delay</td><td>why FPGA logic is ~10× slower than ASIC logic</td></tr>
+<tr><td>Clocking</td><td>PLLs/MMCMs and global clock networks</td><td>6 CMTs (Volume 6 used one)</td></tr>
+<tr><td>I/O, SerDes</td><td>programmable I/O standards; multi-gigabit transceivers on larger parts</td><td>DDR3 controllers, PCIe</td></tr>
+</table></div>
+
+<h3>RTL that maps well</h3>
+<div class="tw"><table class="tight">
+<tr><th>Write</th><th>Tool infers</th><th>Avoid</th></tr>
+<tr><td>Synchronous-read memory (registered address or output)</td><td>block RAM</td><td>asynchronous read of a large array: becomes LUTs and flops</td></tr>
+<tr><td>a * b + c with registers around it</td><td>one DSP slice, pipelined</td><td>wide multipliers without pipeline registers</td></tr>
+<tr><td>a + b</td><td>carry chain</td><td>hand-built prefix adders (the carry chain is faster here, unlike in ASICs: Volume 0)</td></tr>
+<tr><td>Synchronous resets or none on datapaths</td><td>packs into slices</td><td>asynchronous resets everywhere (limits packing on some families)</td></tr>
+</table></div>
+
+<h3>Open tools</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>ASIC equivalent</th><th>Open tools</th></tr>
+<tr><td>Synthesis to LUTs</td><td>logic synthesis to cells</td><td>Yosys (synth_xilinx, synth_ice40, synth_ecp5)</td></tr>
+<tr><td>Pack, place, route</td><td>placement, routing</td><td>nextpnr (iCE40, ECP5, Gowin), VPR (VTR)</td></tr>
+<tr><td>Bitstream</td><td>GDSII</td><td>Project IceStorm, Trellis, F4PGA/openXC7</td></tr>
+<tr><td>Design your own FPGA fabric</td><td>full-custom layout</td><td>OpenFPGA (generates the fabric's Verilog and its bitstream tools)</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a large array with asynchronous read map badly to an FPGA?
+<details class="ans"><summary>Answer</summary><div><p>Block RAM reads are synchronous; an asynchronous read forces the tools to build the array from LUTs and flip-flops, using a lot of fabric and routing.</p></div></details></li>
+<li>Why is a ripple-carry adder fine on an FPGA but slow in an ASIC?
+<details class="ans"><summary>Answer</summary><div><p>FPGAs have a dedicated fast carry chain per slice that beats prefix adders built from general LUTs and routing; an ASIC has no such chain, so prefix adders (Kogge-Stone) win.</p></div></details></li>
+<li>Which open tool does placement and routing for iCE40 and ECP5, and what is its ASIC equivalent?
+<details class="ans"><summary>Answer</summary><div><p>nextpnr; it plays the role of placement and routing (OpenROAD or Innovus) in the ASIC flow.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="cgrahls" title="CGRAs and high-level synthesis">
+<p class="lede">Two ways to get accelerator efficiency with less RTL: arrays of word-level functional units that are reconfigured per kernel (CGRAs), and compilers that turn C++ loops into pipelined hardware (HLS).</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain what a CGRA is and where it sits between FPGA and NPU.</li>
+<li>Read and write HLS code with pipelining, unrolling and array partitioning, and predict its initiation interval.</li>
+<li>Decide when HLS is the right tool.</li>
+</ul></div>
+
+<h3>CGRAs</h3>
+<div class="tw"><table class="tight">
+<tr><th></th><th>FPGA</th><th>CGRA</th><th>NPU</th></tr>
+<tr><td>Unit of configuration</td><td>bit (LUT)</td><td>word (ALU, multiplier)</td><td>fixed datapath</td></tr>
+<tr><td>Reconfiguration</td><td>milliseconds</td><td>cycles to microseconds</td><td>none</td></tr>
+<tr><td>Efficiency</td><td>lowest</td><td>middle</td><td>highest on its workload</td></tr>
+<tr><td>Examples</td><td>AMD, Intel, Lattice</td><td>AMD AI Engines (Versal), research arrays (Stanford Amber, CGRA-ME), SambaNova-style dataflow</td><td>chapter 4</td></tr>
+</table></div>
+
+<h3>High-level synthesis</h3>
+<div class="tw"><table class="tight">
+<tr><th>HLS step</th><th>What it decides</th></tr>
+<tr><td>Scheduling</td><td>which clock each operation runs in, given the target clock period</td></tr>
+<tr><td>Binding</td><td>which hardware unit runs each operation (sharing saves area)</td></tr>
+<tr><td>Pipelining (II)</td><td>start a new loop iteration every II clocks; II = 1 is full throughput, limited by loop-carried dependences and memory ports</td></tr>
+<tr><td>Unrolling</td><td>copy the loop body: more parallel hardware</td></tr>
+<tr><td>Array partitioning</td><td>split an array over several memories so unrolled iterations can read in parallel</td></tr>
+<tr><td>Interfaces</td><td>AXI4, AXI-Stream, AXI-Lite generated from function arguments</td></tr>
+</table></div>
+<pre class="code">// a 16-tap FIR in HLS C++ (AMD Vitis HLS pragmas): one output per clock
+void fir(hls::stream&lt;short&gt;&amp; in, hls::stream&lt;int&gt;&amp; out, const short h[16]) {
+#pragma HLS PIPELINE II=1
+  static short x[16];
+#pragma HLS ARRAY_PARTITION variable=x complete
+  int acc = 0;
+  for (int k = 15; k &gt; 0; k--) { x[k] = x[k-1]; acc += x[k] * h[k]; }   // unrolled: 16 multipliers
+  x[0] = in.read(); acc += x[0] * h[0];
+  out.write(acc);
+}</pre>
+<div class="tw"><table class="tight">
+<tr><th>Tools</th><th>Notes</th></tr>
+<tr><td>AMD Vitis HLS, Siemens Catapult, Cadence Stratus</td><td>commercial; Catapult and Stratus target ASICs too</td></tr>
+<tr><td>Bambu (PandA), Google XLS, CIRCT/Calyx</td><td>open source</td></tr>
+<tr><td>When to use</td><td>DSP, imaging, ML kernels, algorithm exploration; when not: control-heavy logic, cycle-exact interfaces, the coherent caches of Volume 6</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>In the HLS FIR, what makes II = 1 possible?
+<details class="ans"><summary>Answer</summary><div><p>The shift register is fully partitioned into registers and the loop is unrolled, so all 16 taps read and multiply in parallel each clock; no memory port or loop-carried dependence forces a wait.</p></div></details></li>
+<li>Where does a CGRA sit between an FPGA and an NPU?
+<details class="ans"><summary>Answer</summary><div><p>It reconfigures word-level units (ALUs, multipliers) in cycles to microseconds: more efficient than bit-level LUTs, more flexible than a fixed matrix datapath.</p></div></details></li>
+<li>Name two kinds of logic HLS is a poor fit for.
+<details class="ans"><summary>Answer</summary><div><p>Control-heavy logic with cycle-exact protocols (bus interfaces, coherent caches) and designs whose timing must be specified to the clock.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v8-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Topic</th><th>Source</th></tr>
+<tr><td>Energy per operation</td><td>M. Horowitz, "Computing's energy problem (and what we can do about it)", ISSCC 2014</td></tr>
+<tr><td>Roofline</td><td>S. Williams, A. Waterman, D. Patterson, "Roofline: an insightful visual performance model", CACM, 2009</td></tr>
+<tr><td>Domain-specific architectures</td><td>J. Hennessy, D. Patterson, <i>Computer Architecture: A Quantitative Approach</i>, 6th ed., chapter 7, 2017</td></tr>
+<tr><td>GPUs</td><td>NVIDIA CUDA C++ Programming Guide; T. Aamodt, W. Fung, T. Rogers, <i>General-Purpose Graphics Processor Architectures</i>, Morgan &amp; Claypool, 2018</td></tr>
+<tr><td>Systolic arrays, TPU</td><td>H. T. Kung, "Why systolic architectures?", IEEE Computer, 1982; N. Jouppi et al., "In-datacenter performance analysis of a tensor processing unit", ISCA 2017</td></tr>
+<tr><td>Dataflows</td><td>V. Sze, Y.-H. Chen, T.-J. Yang, J. Emer, <i>Efficient Processing of Deep Neural Networks</i>, Morgan &amp; Claypool, 2020</td></tr>
+<tr><td>Quantisation, formats</td><td>B. Jacob et al., "Quantization and training of neural networks for efficient integer-arithmetic-only inference", CVPR 2018; OCP Microscaling Formats (MX) specification v1.0, 2023</td></tr>
+<tr><td>Transformers</td><td>A. Vaswani et al., "Attention is all you need", 2017; T. Dao et al., "FlashAttention", 2022</td></tr>
+<tr><td>FPGAs, HLS</td><td>AMD 7 Series FPGAs data sheets (DS180); V. Betz, J. Rose, VPR/VTR; J. Cong et al., "High-level synthesis for FPGAs", IEEE TCAD, 2011</td></tr>
+</table></div>
+</chapter>

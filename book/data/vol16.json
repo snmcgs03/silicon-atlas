@@ -1,0 +1,344 @@
+{
+ "cost": [
+  {
+   "node": "28 nm",
+   "area": 25,
+   "dpw": 2694,
+   "yield_": 0.988,
+   "good": 2660,
+   "cost": 1.09
+  },
+  {
+   "node": "28 nm",
+   "area": 50,
+   "dpw": 1319,
+   "yield_": 0.975,
+   "good": 1286,
+   "cost": 2.25
+  },
+  {
+   "node": "28 nm",
+   "area": 100,
+   "dpw": 640,
+   "yield_": 0.952,
+   "good": 609,
+   "cost": 4.75
+  },
+  {
+   "node": "28 nm",
+   "area": 200,
+   "dpw": 306,
+   "yield_": 0.906,
+   "good": 277,
+   "cost": 10.42
+  },
+  {
+   "node": "28 nm",
+   "area": 400,
+   "dpw": 143,
+   "yield_": 0.824,
+   "good": 117,
+   "cost": 24.54
+  },
+  {
+   "node": "28 nm",
+   "area": 600,
+   "dpw": 90,
+   "yield_": 0.751,
+   "good": 67,
+   "cost": 42.75
+  },
+  {
+   "node": "28 nm",
+   "area": 800,
+   "dpw": 64,
+   "yield_": 0.687,
+   "good": 43,
+   "cost": 65.76
+  },
+  {
+   "node": "16/12 nm",
+   "area": 25,
+   "dpw": 2694,
+   "yield_": 0.983,
+   "good": 2647,
+   "cost": 1.5
+  },
+  {
+   "node": "16/12 nm",
+   "area": 50,
+   "dpw": 1319,
+   "yield_": 0.966,
+   "good": 1273,
+   "cost": 3.13
+  },
+  {
+   "node": "16/12 nm",
+   "area": 100,
+   "dpw": 640,
+   "yield_": 0.933,
+   "good": 597,
+   "cost": 6.67
+  },
+  {
+   "node": "16/12 nm",
+   "area": 200,
+   "dpw": 306,
+   "yield_": 0.872,
+   "good": 266,
+   "cost": 14.93
+  },
+  {
+   "node": "16/12 nm",
+   "area": 400,
+   "dpw": 143,
+   "yield_": 0.765,
+   "good": 109,
+   "cost": 36.41
+  },
+  {
+   "node": "16/12 nm",
+   "area": 600,
+   "dpw": 90,
+   "yield_": 0.675,
+   "good": 60,
+   "cost": 65.58
+  },
+  {
+   "node": "16/12 nm",
+   "area": 800,
+   "dpw": 64,
+   "yield_": 0.598,
+   "good": 38,
+   "cost": 104.02
+  },
+  {
+   "node": "7 nm",
+   "area": 25,
+   "dpw": 2694,
+   "yield_": 0.978,
+   "good": 2634,
+   "cost": 3.55
+  },
+  {
+   "node": "7 nm",
+   "area": 50,
+   "dpw": 1319,
+   "yield_": 0.956,
+   "good": 1261,
+   "cost": 7.41
+  },
+  {
+   "node": "7 nm",
+   "area": 100,
+   "dpw": 640,
+   "yield_": 0.915,
+   "good": 585,
+   "cost": 15.96
+  },
+  {
+   "node": "7 nm",
+   "area": 200,
+   "dpw": 306,
+   "yield_": 0.84,
+   "good": 256,
+   "cost": 36.38
+  },
+  {
+   "node": "7 nm",
+   "area": 400,
+   "dpw": 143,
+   "yield_": 0.712,
+   "good": 101,
+   "cost": 91.82
+  },
+  {
+   "node": "7 nm",
+   "area": 600,
+   "dpw": 90,
+   "yield_": 0.609,
+   "good": 54,
+   "cost": 170.62
+  },
+  {
+   "node": "7 nm",
+   "area": 800,
+   "dpw": 64,
+   "yield_": 0.524,
+   "good": 33,
+   "cost": 278.43
+  },
+  {
+   "node": "5 nm",
+   "area": 25,
+   "dpw": 2694,
+   "yield_": 0.975,
+   "good": 2627,
+   "cost": 6.46
+  },
+  {
+   "node": "5 nm",
+   "area": 50,
+   "dpw": 1319,
+   "yield_": 0.952,
+   "good": 1255,
+   "cost": 13.53
+  },
+  {
+   "node": "5 nm",
+   "area": 100,
+   "dpw": 640,
+   "yield_": 0.906,
+   "good": 580,
+   "cost": 29.29
+  },
+  {
+   "node": "5 nm",
+   "area": 200,
+   "dpw": 306,
+   "yield_": 0.824,
+   "good": 252,
+   "cost": 67.38
+  },
+  {
+   "node": "5 nm",
+   "area": 400,
+   "dpw": 143,
+   "yield_": 0.687,
+   "good": 98,
+   "cost": 172.93
+  },
+  {
+   "node": "5 nm",
+   "area": 600,
+   "dpw": 90,
+   "yield_": 0.579,
+   "good": 52,
+   "cost": 326.17
+  },
+  {
+   "node": "5 nm",
+   "area": 800,
+   "dpw": 64,
+   "yield_": 0.492,
+   "good": 31,
+   "cost": 539.45
+  },
+  {
+   "node": "3 nm",
+   "area": 25,
+   "dpw": 2694,
+   "yield_": 0.971,
+   "good": 2614,
+   "cost": 7.65
+  },
+  {
+   "node": "3 nm",
+   "area": 50,
+   "dpw": 1319,
+   "yield_": 0.942,
+   "good": 1242,
+   "cost": 16.09
+  },
+  {
+   "node": "3 nm",
+   "area": 100,
+   "dpw": 640,
+   "yield_": 0.889,
+   "good": 568,
+   "cost": 35.15
+  },
+  {
+   "node": "3 nm",
+   "area": 200,
+   "dpw": 306,
+   "yield_": 0.794,
+   "good": 242,
+   "cost": 82.33
+  },
+  {
+   "node": "3 nm",
+   "area": 400,
+   "dpw": 143,
+   "yield_": 0.641,
+   "good": 91,
+   "cost": 218.31
+  },
+  {
+   "node": "3 nm",
+   "area": 600,
+   "dpw": 90,
+   "yield_": 0.524,
+   "good": 47,
+   "cost": 423.69
+  },
+  {
+   "node": "3 nm",
+   "area": 800,
+   "dpw": 64,
+   "yield_": 0.435,
+   "good": 27,
+   "cost": 718.74
+  }
+ ],
+ "yield_models": [
+  {
+   "area": 25,
+   "poisson": 0.975,
+   "murphy": 0.975,
+   "negbin": 0.975
+  },
+  {
+   "area": 50,
+   "poisson": 0.951,
+   "murphy": 0.951,
+   "negbin": 0.952
+  },
+  {
+   "area": 100,
+   "poisson": 0.905,
+   "murphy": 0.906,
+   "negbin": 0.906
+  },
+  {
+   "area": 200,
+   "poisson": 0.819,
+   "murphy": 0.821,
+   "negbin": 0.824
+  },
+  {
+   "area": 400,
+   "poisson": 0.67,
+   "murphy": 0.679,
+   "negbin": 0.687
+  },
+  {
+   "area": 600,
+   "poisson": 0.549,
+   "murphy": 0.565,
+   "negbin": 0.579
+  },
+  {
+   "area": 800,
+   "poisson": 0.449,
+   "murphy": 0.474,
+   "negbin": 0.492
+  }
+ ],
+ "chiplet": {
+  "mono_area": 800,
+  "mono_cost": 539.0,
+  "mono_yield": 0.492,
+  "chiplet_area": 220.0,
+  "chiplet_cost": 76.0,
+  "chiplet_yield": 0.809,
+  "pkg_cost": 150.0,
+  "pkg_yield": 0.98,
+  "total": 464.0,
+  "saving_pct": 14.0
+ },
+ "quiz": {
+  "questions": 459,
+  "chapters": 172
+ }
+}

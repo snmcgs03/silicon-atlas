@@ -1,0 +1,82 @@
+<chapter id="refcore" title="The reference core">
+<p class="lede">Every hardware claim in Volumes 2 and 3 is backed by one design: a multi-cycle RV32 core with M, A, F, D, C, B, Zbc, Zicond, Zifencei and the Zve32f vector extension (VLEN = 128), machine, supervisor and user modes, Sv32 virtual memory and 16 PMP entries. The integer core is about a thousand lines of SystemVerilog, the FPU and the vector unit together about fifteen hundred more, and the core passes all 217 of the official riscv-tests that apply to it, plus the 1,402 tests of the riscv-vector-tests suite. This chapter shows its shape so that later chapters can point into it.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Describe the reference core's interface, state machine and files.</li>
+<li>Explain why a core with a single memory port needs several clocks per instruction.</li>
+<li>Run the official test suites against it and read the result.</li>
+<li>Find where each extension is implemented, before the chapter that explains it.</li>
+<li>Follow an FP or vector instruction through the states it uses.</li>
+</ul></div>
+
+<h3>Why a second core</h3>
+<p>Volume 1 built two cores for RV32I: a single-cycle one, which is the clearest possible datapath, and a five-stage pipeline, which is the classic fast one. Neither is a good vehicle for the extensions. Division takes many steps; an atomic memory operation reads and then writes memory; a compressed instruction may straddle two memory words; a virtual address needs one to two page-table reads before the real access. In a single-cycle design each of these becomes a special case bolted onto a datapath that assumes one clock per instruction.</p>
+<p>A <strong>multi-cycle</strong> design does each of them naturally. The core has one memory port, shared by instructions and data, and a state machine that uses it as many times as the instruction needs. This is how most of the smallest commercial RISC-V cores are built (PicoRV32 and SERV are well-known open examples), and Volume 4 measures exactly what it costs in performance.</p>
+
+<h3>Interface</h3>
+<include src="rtl/mc/mc_core.sv" from="// mc_core.sv : multi-cycle RV32IMAFDC_Zicsr_Zifencei_Zba_Zbb_Zbc_Zbs_Zicond_Zve32f_Zvl128b core" to=");"/>
+<p>Memory reads are combinational: the testbench returns <code>mem_rdata</code> in the same clock as <code>mem_addr</code>, which keeps the state machine short. A real system would put a cache or a bus with a valid/ready handshake there; the change is one wait state in <code>ACCESS</code>. <code>mem_err</code> reports that nothing is mapped at the address, which becomes an <em>access fault</em> exception. The retirement trace exists for the testbench and for co-simulation (<a href="@verify2">Volume 4</a>).</p>
+
+<h3>The state machine</h3>
+<fig name="mcfsm">Every instruction starts in FETCH and finishes by returning to it. Translation (WALK) is inserted in front of any memory access when the hart runs in S or U mode with paging on.</fig>
+<div class="tw"><table>
+<tr><th>State</th><th>What happens</th><th>Next</th></tr>
+<tr><td class="m">FETCH</td><td>Take a pending, enabled interrupt if there is one; otherwise start fetching at pc.</td><td>ACCESS (kind IF1)</td></tr>
+<tr><td class="m">ACCESS</td><td>One memory access of the current kind: instruction word, second instruction half, load, store, LR, SC or the read half of an AMO. Checks PMP and the bus error first.</td><td>EXEC after a fetch; FETCH after a load/store; AMOW after an AMO read; WALK if translation is needed first</td></tr>
+<tr><td class="m">WALK</td><td>Read one Sv32 page-table entry and check it.</td><td>WALK again (next level) or ACCESS with the physical address</td></tr>
+<tr><td class="m">EXEC</td><td>Decode the 32-bit instruction (compressed ones were already expanded), execute it, write rd, choose the next pc. Raise illegal instruction, misaligned, ecall and breakpoint exceptions here.</td><td>FETCH, ACCESS, DIV, FPU or VEC</td></tr>
+<tr><td class="m">DIV</td><td>Wait 33 clocks for the iterative divider.</td><td>FETCH</td></tr>
+<tr><td class="m">AMOW</td><td>Write the new value of an atomic memory operation; rd gets the old value.</td><td>FETCH</td></tr>
+<tr><td class="m">FPU</td><td>Wait for the FPU: one clock for everything but division and square root (about 60). Write an f or x register and the exception flags.</td><td>FETCH</td></tr>
+<tr><td class="m">VEC</td><td>The vector unit works through the elements. For each element of a load or store it hands the core an address, the core goes to ACCESS (and WALK if needed) and comes back.</td><td>ACCESS (per element) or FETCH</td></tr>
+</table></div>
+<p>A trap can be raised in any state except AMOW and FPU. It always does the same thing: hand the cause to the CSR unit, which picks M or S mode by delegation and returns the handler address, and go back to FETCH there. Because nothing is committed until the state that finishes the instruction, every trap is precise without any extra machinery: the trapping instruction has not written anything.</p>
+
+<h3>Where each extension lives</h3>
+<div class="tw"><table>
+<tr><th>Feature</th><th>File</th><th>How</th><th>Chapter</th></tr>
+<tr><td>M multiply</td><td class="m">mc_alu.sv</td><td>One 33×33 signed product per variant, single cycle</td><td><a href="@mext">M</a></td></tr>
+<tr><td>M divide</td><td class="m">mc_div.sv</td><td>Restoring division, one bit per clock</td><td><a href="@mext">M</a></td></tr>
+<tr><td>A</td><td class="m">mc_core.sv</td><td>LR/SC reservation register; AMO = ACCESS (read) then AMOW (write)</td><td><a href="@aext">A</a></td></tr>
+<tr><td>F, D</td><td class="m">rtl/fpu/</td><td>One FMA datapath, an iterative divider/square root, one rounder; f registers, FLD/FSD as two accesses, fcsr and mstatus.FS</td><td><a href="@fpurtl">Building an FPU</a></td></tr>
+<tr><td>Zve32f (V subset)</td><td class="m">rtl/vec/</td><td>Element-serial unit with its own 512-byte register file, sharing the FPU; loads and stores through ACCESS</td><td><a href="@vecrtl">Building a vector unit</a></td></tr>
+<tr><td>C</td><td class="m">rvc_expand.sv</td><td>Combinational decompressor in the fetch path; a 32-bit instruction at pc[1]=1 takes two fetches</td><td><a href="@cext">C</a></td></tr>
+<tr><td>Zba, Zbb, Zbc, Zbs, Zicond</td><td class="m">mc_alu.sv</td><td>More ALU operations, chosen by funct7/funct3</td><td><a href="@bext">B</a>, <a href="@smallext">small extensions</a></td></tr>
+<tr><td>Zicsr, Zicntr, privilege, delegation</td><td class="m">mc_csr.sv</td><td>All CSRs, trap entry and return, interrupt selection</td><td>Volume 3</td></tr>
+<tr><td>Sv32</td><td class="m">mc_core.sv</td><td>WALK state, no TLB (Volume 4 adds one)</td><td>Volume 3</td></tr>
+<tr><td>PMP</td><td class="m">mc_pmp.sv</td><td>16 comparators in parallel on every access, including page-table reads</td><td>Volume 3</td></tr>
+</table></div>
+
+<h3>Proving it: the official tests</h3>
+<p>The repository's <code>tests/run_mc_tests.sh</code> builds every test of the official <code>riscv-tests</code> suites that apply to this ISA, runs each on the RTL in Icarus Verilog, and reports the result. The same command produced the numbers on the <a href="index.html#map">catalogue</a>.</p>
+<code lang="sh" cap="run all suites (takes about 15 minutes)">git clone https://github.com/riscv-software-src/riscv-tests ../riscv-tests
+bash tests/run_mc_tests.sh ../riscv-tests
+# or a few suites:
+bash tests/run_mc_tests.sh ../riscv-tests rv32um rv32ua</code>
+<div class="tw"><table class="tight">
+<tr><th>Suite</th><th>What it checks</th><th>Tests</th></tr>
+<tr><td class="m">rv32ui</td><td>Every RV32I instruction, plus FENCE.I</td><td>41</td></tr>
+<tr><td class="m">rv32um / rv32ua / rv32uc</td><td>M, A (every AMO and LR/SC), C</td><td>8 / 10 / 1</td></tr>
+<tr><td class="m">rv32uf / rv32ud</td><td>F and D: arithmetic, FMA, conversions, compares, classify, moves, loads and stores, NaN-boxing, fcsr</td><td>11 / 10</td></tr>
+<tr><td class="m">rv32uzba / zbb / zbc / zbs</td><td>Every bit-manipulation instruction</td><td>3 / 18 / 3 / 8</td></tr>
+<tr><td class="m">rv32uzicond</td><td>czero.eqz, czero.nez</td><td>2</td></tr>
+<tr><td class="m">rv32mi</td><td>Machine mode: CSRs, illegal instructions, misaligned and access traps, counters, PMP address rules</td><td>15</td></tr>
+<tr><td class="m">rv32si</td><td>Supervisor mode: CSRs, delegated traps, the dirty bit, WFI</td><td>6</td></tr>
+<tr><td class="m">v-rv32ui/um/ua/uc/uf/ud</td><td>The same unprivileged tests again, run in user mode under Sv32 paging with demand-paged memory</td><td>41 / 8 / 10 / 1 / 11 / 10</td></tr>
+</table></div>
+<p>Two tests are skipped (one of them in both environments), for documented reasons. <code>ma_data</code> expects misaligned loads and stores to complete; this core raises the misaligned-address exception instead, which the specification allows (software then emulates the access). <code>breakpoint</code> needs the Sdtrig trigger module (<a href="@debug">Volume 3</a>), which this core does not have. Three of the Zbb tests are rv64 sources reused for rv32; GNU's assembler silently truncates their 64-bit constants, LLVM's refuses, so the script builds those three from a copy with the constants cut to 32 bits.</p>
+<p>The FPU and the vector unit have far more verification of their own than these suites give them: Berkeley TestFloat against the FPU alone, the 1,402-test riscv-vector-tests suite, and random programs compared with Spike instruction by instruction, in machine mode and under paging. Their chapters show how.</p>
+<div class="box trap"><b>Common mistake</b><p>Passing riscv-tests does not prove a core correct. Each test checks a handful of operand values per instruction and almost nothing about interactions (an interrupt arriving during a page walk, say). The tests find the gross bugs quickly; the subtle ones need random co-simulation against a reference model, which <a href="@verify2">Volume 4</a> sets up.</p></div>
+
+<h3>How fast is it?</h3>
+<p>The Volume 1 test program (insertion sort, Fibonacci, console output) retires 22,237 instructions. On the single-cycle core it takes 22,236 clocks; on the five-stage pipeline 27,874; on this core 74,775, a CPI of 3.36: one clock to start the fetch, one for the fetch access, one to execute, and one more for each load and store. Built with compressed instructions the program shrinks from 540 to 410 bytes, but takes 80,880 clocks, because a 32-bit instruction that starts in the middle of a word now needs two fetch accesses. Those numbers are the starting point for the microarchitecture volume; for now they show that the extensions cost nothing in correctness, only in clocks.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a load take more clocks than an add on this core, but the same number on the single-cycle core?
+<details class="ans"><summary>Answer</summary><div><p>Here instruction fetch and data access share one memory port, so a load needs a second access after its fetch. The single-cycle core has two ports (instruction and data memory) and does both in the same clock.</p></div></details></li>
+<li>An interrupt becomes pending while the core is in WALK for a load. When is it taken?
+<details class="ans"><summary>Answer</summary><div><p>Only at the next FETCH, after the load completes (or traps). Interrupts are checked between instructions, which is what keeps them precise.</p></div></details></li>
+<li>Which file would you change to add a new R-type instruction in the OP opcode?
+<details class="ans"><summary>Answer</summary><div><p><code>mc_core.sv</code> (the decoder case for OP, mapping the new funct7/funct3 to an ALU operation) and <code>mc_alu.sv</code> (the operation itself). Nothing else needs to know.</p></div></details></li>
+</ol>
+</chapter>

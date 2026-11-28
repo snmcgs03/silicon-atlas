@@ -1,0 +1,395 @@
+<part n="I" title="Low power">
+Where power goes, every technique that reduces it, and the power intent (UPF) that tells the tools how this SoC is divided into domains.
+</part>
+
+<chapter id="lowpower" title="Low-power design: where the energy goes">
+<p class="lede">Power is often the binding limit: battery life in a phone, heat in a server, the energy budget of a sensor. Power is P = αCV²f + V·I<sub>leak</sub>. Every technique attacks one of those terms. This chapter lists them, with the order of savings each gives, and measures voltage scaling.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Split power into dynamic, short-circuit and leakage, and name what each depends on.</li>
+<li>Pick a technique for each term and give its typical saving and cost.</li>
+<li>Explain DVFS from the alpha-power law and compute the break-even time for power gating.</li>
+</ul></div>
+
+<h3>The terms</h3>
+<div class="tw"><table class="tight">
+<tr><th>Term</th><th>Formula</th><th>Depends on</th></tr>
+<tr><td>Dynamic (switching)</td><td class="m">α · C · V² · f</td><td>activity α, switched capacitance C, supply V, clock f</td></tr>
+<tr><td>Short-circuit</td><td class="m">~10 % of dynamic</td><td>slow input edges (both transistors briefly on)</td></tr>
+<tr><td>Leakage</td><td class="m">V · I<sub>leak</sub></td><td>subthreshold current (exponential in −V<sub>t</sub> and temperature), gate leakage, junction leakage</td></tr>
+</table></div>
+
+<h3>Techniques</h3>
+<div class="tw"><table class="tight">
+<tr><th>Technique</th><th>Attacks</th><th>Typical saving</th><th>Cost and risk</th></tr>
+<tr><td>Clock gating (ICG cells)</td><td>α of clock tree and idle flops</td><td>20-40 % of dynamic</td><td>inserted by synthesis from enable logic; glitch-free latch-based cell</td></tr>
+<tr><td>Operand isolation, data gating</td><td>α of datapaths with unused results</td><td>5-15 %</td><td>extra AND gates on the path</td></tr>
+<tr><td>Multi-V<sub>t</sub> cells</td><td>leakage</td><td>2-5× leakage</td><td>low-V<sub>t</sub> only on critical paths (synthesis does this)</td></tr>
+<tr><td>Power gating (switches, isolation, retention)</td><td>leakage of idle blocks</td><td>10-50× leakage of the block</td><td>rush current, wake latency, area of switches; needs UPF</td></tr>
+<tr><td>Multi-voltage (static)</td><td>V² of blocks that can run slower</td><td>30-50 % of block power</td><td>level shifters on every crossing</td></tr>
+<tr><td>DVFS</td><td>V² and f together</td><td>see figure: CV²f falls 6× from 1.0 to 0.6 V</td><td>PLL relock or clock switch; PMIC slew time; software governor</td></tr>
+<tr><td>Adaptive body bias (FD-SOI)</td><td>V<sub>t</sub> on demand</td><td>forward bias for speed, reverse for leakage</td><td>FD-SOI processes (22FDX, 28FDS)</td></tr>
+<tr><td>Near-threshold computing</td><td>V²</td><td>5-10× energy per op</td><td>large variation, 10× slower</td></tr>
+<tr><td>Architecture</td><td>everything</td><td>often the largest win</td><td>accelerators (Volume 8), memory hierarchy, fewer data moves</td></tr>
+</table></div>
+<fig name="dvfsfig">Frequency, power and energy against supply voltage.</fig>
+
+<h3>Power gating: break-even time</h3>
+<p>Switching a domain off costs energy: recharging its capacitance and saving and restoring state. It pays only if the domain stays off longer than the break-even time t = E<sub>overhead</sub> / P<sub>leak</sub>.</p>
+<div class="tw"><table class="tight">
+<tr><th>Illustrative domain</th><th>Value</th></tr>
+<tr><td>Domain capacitance, supply</td><td>2 nF at 1.0 V</td></tr>
+<tr><td>Retention flops</td><td>2,000 at 50 fJ per save or restore</td></tr>
+<tr><td>Energy per off/on cycle</td><td><data k="sec:e_over_nj"/> nJ</td></tr>
+<tr><td>Leakage while on and idle</td><td>2 mW</td></tr>
+<tr><td>Break-even time</td><td><data k="sec:breakeven_us"/> µs: idle periods shorter than this should use clock gating instead</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Supply drops from 1.0 V to 0.8 V at the same frequency. By how much does dynamic power fall?
+<details class="ans"><summary>Answer</summary><div><p>It scales with V²: 0.8² = 0.64, so 36 % less.</p></div></details></li>
+<li>When is clock gating better than power gating for an idle block?
+<details class="ans"><summary>Answer</summary><div><p>When idle periods are shorter than the power-gating break-even time: switching off costs recharge and state save/restore energy, which only long idle periods repay. Clock gating has no such overhead but leaves leakage.</p></div></details></li>
+<li>Why are low-V<sub>t</sub> cells used only on critical paths?
+<details class="ans"><summary>Answer</summary><div><p>They are faster but leak exponentially more. Synthesis puts them only where timing needs them and uses high-V<sub>t</sub> cells elsewhere.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="upf" title="Power intent: UPF for this SoC">
+<p class="lede">RTL describes logic, not supplies. A UPF file (IEEE 1801) adds the power intent: which instances share a supply, which supplies switch, where outputs must be clamped, which registers keep their state. Synthesis, place-and-route, simulation and equivalence checking all read the same file. Below is the power intent for the Volume 6 SoC, and the controller that sequences it.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write the UPF commands for domains, switches, isolation, retention and power states.</li>
+<li>State the power-down and power-up order and why it is fixed.</li>
+<li>Read a power-state table and spot an illegal state.</li>
+</ul></div>
+
+<h3>The domains (upf/soc_top.upf)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Domain</th><th>Instances in rtl/soc/soc_top.sv</th><th>Supply</th><th>Off when</th></tr>
+<tr><td>PD_AON</td><td>top level: CLINT, PLIC, watchdog, GPIO, ROM, debug module, APB fabric</td><td>VDD</td><td>never: it must wake the chip</td></tr>
+<tr><td>PD_HART0, PD_HART1</td><td>hart[0].core, hart[0].sb; hart[1].core, hart[1].sb</td><td>VDD_H0, VDD_H1</td><td>the hart is idle (WFI) for long</td></tr>
+<tr><td>PD_L2</td><td>l2</td><td>VDD_L2</td><td>both harts are off</td></tr>
+<tr><td>PD_PERI</td><td>uart, spi, dma</td><td>VDD_PE</td><td>deep sleep</td></tr>
+</table></div>
+<include src="upf/soc_top.upf" from="# ---------------- isolation" to="# ---------------- level shifters"/>
+<div class="tw"><table class="tight">
+<tr><th>UPF command</th><th>Creates</th></tr>
+<tr><td class="m">create_power_domain</td><td>a group of instances on one primary supply</td></tr>
+<tr><td class="m">create_supply_net / _set</td><td>supply rails; a set bundles power and ground</td></tr>
+<tr><td class="m">create_power_switch</td><td>header or footer switches with control and acknowledge ports</td></tr>
+<tr><td class="m">set_isolation</td><td>clamp cells on domain outputs, powered from an always-on supply</td></tr>
+<tr><td class="m">set_retention</td><td>retention flops with a balloon latch on the always-on supply; save and restore signals</td></tr>
+<tr><td class="m">set_level_shifter</td><td>shifters where domains at different voltages meet</td></tr>
+<tr><td class="m">add_power_state, create_pst</td><td>the legal combinations of supply states, used by verification and static checks</td></tr>
+</table></div>
+<p>Checked by tools/sec/upf_check.py: <data k="sec:upf"/>. The file is not run through a commercial power-aware flow here; that step needs a licensed tool or an open one with UPF support.</p>
+
+<h3>The sequence, enforced in RTL (rtl/sec/sec_blocks.sv, sec_pmu)</h3>
+<fig name="pmuwave">The order of control signals around one sleep and wake.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Failure if broken</th><th>Checked in tb_sec.sv</th></tr>
+<tr><td>Isolate before the supply falls</td><td>floating outputs drive X into live logic; crowbar current</td><td>every cycle with supply off: iso_en = 1</td></tr>
+<tr><td>Save while the supply is still on</td><td>retention captures garbage</td><td>save only with supply on and iso on</td></tr>
+<tr><td>Hold reset and isolation until the supply is back (ack)</td><td>logic starts at half-supply in an unknown state</td><td>restore only after ack</td></tr>
+<tr><td>Release isolation last</td><td>glitch on outputs during restore</td><td>iso low only when supply on, pwr_en on, reset released</td></tr>
+</table></div>
+<p>Measured: <data k="sec:pmu_rounds"/> sleep/wake rounds with switch delays of 0-15 clocks, <data k="sec:pmu_viol"/> rule violations.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>In which order must a domain be powered down?
+<details class="ans"><summary>Answer</summary><div><p>Isolate its outputs, save retention state, then switch the supply off; power-up reverses it with reset and isolation held until the supply is acknowledged stable.</p></div></details></li>
+<li>When does power gating not pay?
+<details class="ans"><summary>Answer</summary><div><p>When the idle period is shorter than the break-even time, the energy to recharge the domain and save/restore state exceeds the leakage saved.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="II" title="Security">
+The hardware root of trust, the crypto blocks in it, and the attacks that bypass correct cryptography: side channels and faults.
+</part>
+
+<chapter id="hwsec" title="Hardware security: root of trust and secure boot">
+<p class="lede">Software security rests on hardware: the first code to run must be immutable, keys must not be readable, and debug must not open a back door. This chapter lists the blocks of a root of trust, the secure-boot chain that uses them, and tests one of them, a SHA-256 engine, against Python's hashlib.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>List the blocks of a hardware root of trust and the threat each counters.</li>
+<li>Draw a secure-boot chain from ROM to operating system.</li>
+<li>Read the SHA-256 RTL and explain its cost in cycles and area.</li>
+</ul></div>
+
+<h3>Root-of-trust blocks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Purpose</th><th>Notes</th></tr>
+<tr><td>Boot ROM</td><td>immutable first code: verifies the next stage</td><td>mask ROM; bugs are permanent, so it stays small</td></tr>
+<tr><td>OTP / eFuse</td><td>root public-key hash, lifecycle state, anti-rollback counters</td><td>one-time programmable; read through a controller</td></tr>
+<tr><td>Hash engine (SHA-2/3)</td><td>measure images</td><td>tested below</td></tr>
+<tr><td>Signature verify (RSA, ECDSA, ML-DSA)</td><td>check the image signature against the OTP key hash</td><td>often ROM firmware on a big-number accelerator; post-quantum ML-DSA/ML-KEM (FIPS 204/203) arriving</td></tr>
+<tr><td>AES engine</td><td>decrypt images, encrypt storage</td><td>masked against side channels (chapter 4)</td></tr>
+<tr><td>TRNG</td><td>keys and nonces</td><td>ring-oscillator jitter with health tests (NIST SP 800-90B)</td></tr>
+<tr><td>Key manager, PUF</td><td>derive keys that never leave hardware; device-unique secrets from silicon variation</td><td>software sees handles, not keys</td></tr>
+<tr><td>Lifecycle controller</td><td>TEST, DEV, PROD, RMA states</td><td>gates debug and test access</td></tr>
+<tr><td>Debug authentication</td><td>JTAG locked in production; unlock by challenge-response</td><td>RISC-V debug module (Volume 6) behind it</td></tr>
+<tr><td>Isolation</td><td>PMP (Volume 3), IOPMP or IOMMU for DMA, WorldGuard</td><td>stop software and DMA masters reaching secrets</td></tr>
+<tr><td>Sensors</td><td>voltage, clock, temperature and light glitch detectors</td><td>trigger a reset or erase on fault-injection attempts</td></tr>
+</table></div>
+<p>Open examples: OpenTitan (lowRISC, Google), Caliptra (CHIPS Alliance; AMD, Google, Microsoft, NVIDIA).</p>
+
+<h3>The secure-boot chain</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Verified by</th><th>Holds</th></tr>
+<tr><td>ROM</td><td>immutable</td><td>hash of the root public key comes from OTP</td></tr>
+<tr><td>First-stage loader</td><td>ROM: SHA-256 of image + signature with the root key</td><td>next key, anti-rollback version</td></tr>
+<tr><td>OpenSBI / TF-A</td><td>first-stage loader</td><td>runtime firmware (Volume 6, chapter OpenSBI)</td></tr>
+<tr><td>U-Boot, then kernel</td><td>previous stage (FIT signatures)</td><td>Linux (Volume 14)</td></tr>
+<tr><td>Measured boot</td><td>each stage hashes the next into a register (TPM PCR or DICE)</td><td>remote attestation of what ran</td></tr>
+</table></div>
+
+<h3>SHA-256, tested (rtl/sec/sec_blocks.sv)</h3>
+<include src="rtl/sec/sec_blocks.sv" from="  assign wt  = w[0];" to="  always_ff @(posedge clk or negedge rst_n)"/>
+<div class="tw"><table class="tight">
+<tr><th>Property</th><th>Value</th></tr>
+<tr><td>Test</td><td><data k="sec:sha_msgs"/> messages (FIPS 180-4 examples, padding edge cases, random lengths 0-299 bytes), <data k="sec:sha_blocks"/> blocks: every digest equals hashlib's</td></tr>
+<tr><td>Cycles per 64-byte block</td><td><data k="sec:sha_cpb"/> (64 rounds + load)</td></tr>
+<tr><td>Throughput at 100 MHz</td><td>~98 MB/s: a 4 MB kernel image hashes in ~40 ms</td></tr>
+<tr><td>State</td><td>8 × 32-bit working variables, 16 × 32-bit schedule window, 256-bit digest: ~1,050 flops</td></tr>
+<tr><td>Faster variants</td><td>unroll 2-4 rounds per cycle; precompute h + K + W one round early</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does the OTP hold only a hash of the root public key, not the key itself?
+<details class="ans"><summary>Answer</summary><div><p>A hash (32 bytes for SHA-256) takes fewer fuses than an RSA or ECDSA public key. The key travels with the image and is accepted only if its hash matches the fused value.</p></div></details></li>
+<li>What stops an attacker from simply attaching JTAG to a production part?
+<details class="ans"><summary>Answer</summary><div><p>The lifecycle controller locks debug in the PROD state; the debug module opens only after challenge-response authentication.</p></div></details></li>
+<li>How long does the tested SHA-256 engine take to hash a 4 MB kernel at 100 MHz, and what would halve it?
+<details class="ans"><summary>Answer</summary><div><p>About 40 ms (~98 MB/s). Unrolling two rounds per cycle roughly halves the cycles per block, at the cost of a longer critical path and more area.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="sidechan" title="Side channels and fault attacks">
+<p class="lede">A correct AES engine can still give away its key through the power it draws, the time it takes or the radiation it emits. Correlation power analysis needs only a model of what the chip computes and a few thousand traces. Below, the full AES-128 key is recovered from simulated traces; then the same attack fails against a masked implementation.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Run CPA: a leakage model, hypotheses per key guess, correlation.</li>
+<li>Explain why masking and hiding work, and what higher-order attacks do to them.</li>
+<li>List fault attacks and their countermeasures.</li>
+</ul></div>
+
+<h3>Correlation power analysis</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Mechanism</th></tr>
+<tr><td>1. Record</td><td>N traces of power with known plaintexts p</td></tr>
+<tr><td>2. Model</td><td>for each of 256 guesses g of one key byte: hypothetical leakage HW(Sbox(p ⊕ g))</td></tr>
+<tr><td>3. Correlate</td><td>Pearson correlation between hypothesis and measured power, across traces</td></tr>
+<tr><td>4. Decide</td><td>the guess with the highest |correlation| is the key byte; repeat for 16 bytes: 16 × 256 work, not 2<sup>128</sup></td></tr>
+</table></div>
+<fig name="cpafig">CPA on unprotected and masked AES.</fig>
+<fig name="cpatraces">Traces needed against noise.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Measured (tools/sec/sec.py)</th><th>Value</th></tr>
+<tr><td>Full key, 2,000 traces per byte, σ = 2</td><td class="m"><data k="sec:full_key"/> (the FIPS 197 example key, recovered)</td></tr>
+<tr><td>Unprotected: right key / best wrong, 5,000 traces</td><td><data k="sec:peak_plain"/> / <data k="sec:next_plain"/></td></tr>
+<tr><td>Masked: right key correlation / best guess, 50,000 traces</td><td><data k="sec:key_masked"/> / <data k="sec:peak_masked"/>; right key ranks <data k="sec:rank_masked"/> of 256</td></tr>
+</table></div>
+
+<h3>Countermeasures</h3>
+<div class="tw"><table class="tight">
+<tr><th>Class</th><th>Mechanism</th><th>Limit</th></tr>
+<tr><td>Masking</td><td>split every secret value into random shares (x = x<sub>1</sub> ⊕ x<sub>2</sub>); no single wire depends on the key</td><td>d-th order masking falls to (d+1)-th order attacks; glitches leak in hardware, so threshold implementations or domain-oriented masking</td></tr>
+<tr><td>Hiding</td><td>random delays, dummy rounds, shuffling, constant-power logic (WDDL)</td><td>raises trace count; does not remove leakage</td></tr>
+<tr><td>Constant time</td><td>no secret-dependent branches, memory addresses or variable-latency instructions</td><td>the Zkt extension (Volume 2) lists instructions guaranteed data-independent</td></tr>
+<tr><td>Microarchitectural</td><td>caches, predictors and speculation leak (Spectre, Meltdown); partition, flush on domain switch</td><td>Volume 4 pipelines; costs performance</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Fault attack</th><th>Effect</th><th>Countermeasure</th></tr>
+<tr><td>Voltage or clock glitch</td><td>skip an instruction (the signature check), corrupt a register</td><td>glitch detectors, redundant checks, duplicated branch conditions</td></tr>
+<tr><td>Laser, EM pulse</td><td>flip chosen bits</td><td>light sensors, duplicated logic with comparison (chapter 5)</td></tr>
+<tr><td>Differential fault analysis</td><td>a few faulty AES outputs reveal the key</td><td>compute twice or verify by decrypting</td></tr>
+<tr><td>Rowhammer</td><td>DRAM bit flips from neighbour activations</td><td>refresh management (RFM), ECC, target row refresh</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does CPA attack one key byte at a time?
+<details class="ans"><summary>Answer</summary><div><p>The hypothesis HW(Sbox(p ⊕ k)) depends on one key byte only, so each byte is an independent search of 256 guesses: 16 × 256 instead of 2^128.</p></div></details></li>
+<li>Why does first-order masking stop the attack shown?
+<details class="ans"><summary>Answer</summary><div><p>Every intermediate is XORed with a fresh random mask, so no single point of the trace correlates with a value that depends only on the key and plaintext.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="III" title="Safety and reliability">
+Functional safety (ISO 26262) and the mechanisms that catch random faults, then the physics that wears chips out.
+</part>
+
+<chapter id="safety" title="Functional safety: lock-step, ECC, ISO 26262">
+<p class="lede">In a car, a bit flip in a brake controller must be detected before it acts. ISO 26262 sets numeric targets for how many random hardware faults a chip may miss. The mechanisms are redundancy and coding: two cores compared every cycle, and memories protected by SECDED. Both are tested below by fault injection.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>State the ASIL targets (SPFM, LFM, PMHF) and what diagnostic coverage means.</li>
+<li>Explain dual-core lock-step and run a fault campaign on it.</li>
+<li>Derive SECDED and compute FIT and MTBF from a soft-error rate.</li>
+</ul></div>
+
+<h3>ISO 26262 hardware metrics</h3>
+<div class="tw"><table class="tight">
+<tr><th>Metric</th><th>Meaning</th><th>ASIL B</th><th>ASIL C</th><th>ASIL D</th></tr>
+<tr><td>SPFM</td><td>single-point fault metric: share of faults that are safe or detected</td><td>≥ 90 %</td><td>≥ 97 %</td><td>≥ 99 %</td></tr>
+<tr><td>LFM</td><td>latent fault metric: faults in the safety mechanism itself that are detected</td><td>≥ 60 %</td><td>≥ 80 %</td><td>≥ 90 %</td></tr>
+<tr><td>PMHF</td><td>probabilistic metric for random hardware failures</td><td>&lt; 100 FIT</td><td>&lt; 100 FIT</td><td>&lt; 10 FIT</td></tr>
+</table></div>
+<p>1 FIT = one failure per 10<sup>9</sup> device-hours. Fault classes: safe, single-point (no mechanism), residual (mechanism misses it), multiple-point latent and detected.</p>
+
+<h3>Dual-core lock-step, fault-injected (sec_lockstep)</h3>
+<include src="rtl/sec/sec_blocks.sv" from="module sec_lockstep" to="endmodule"/>
+<div class="tw"><table class="tight">
+<tr><th>Campaign (tb_sec.sv)</th><th>Result</th></tr>
+<tr><td>Workload</td><td>Atlas-8 (Volume 0) countdown program, 12 iterations, ~150 cycles</td></tr>
+<tr><td>Faults</td><td>2,000 single-bit upsets in a random byte of core B's memory at a random cycle</td></tr>
+<tr><td>Detected (alarm)</td><td><data k="sec:ls_det"/></td></tr>
+<tr><td>Masked (no effect on any output)</td><td><data k="sec:ls_masked"/>: unused addresses, or data overwritten before it was read</td></tr>
+<tr><td>Dangerous and undetected</td><td>0: diagnostic coverage of dangerous faults <data k="sec:ls_dc"/></td></tr>
+<tr><td>Mean detection latency</td><td><data k="sec:ls_lat"/> cycles from upset to alarm</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Lock-step detail</th><th>Practice</th></tr>
+<tr><td>Common-cause faults</td><td>a glitch hits both cores identically: delay one core by 1-2 cycles (temporal diversity) and place them apart</td></tr>
+<tr><td>Comparator faults</td><td>the comparator is self-checking (dual-rail) or tested at boot (LFM)</td></tr>
+<tr><td>Alternatives</td><td>split-lock (two cores, lock-step or independent), triple modular redundancy with voting (space), software lock-step</td></tr>
+<tr><td>Products</td><td>Arm Cortex-R52, Infineon AURIX TriCore, NXP S32, SiFive and Andes safety cores</td></tr>
+</table></div>
+
+<h3>SECDED (39,32), tested exhaustively per word (sec_secded)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Construction</th><th>Value</th></tr>
+<tr><td>Layout</td><td>positions 1-38: Hamming code, check bits at 1, 2, 4, 8, 16, 32; bit 0 overall parity</td></tr>
+<tr><td>Single error</td><td>overall parity odd; syndrome = position of the flipped bit: corrected</td></tr>
+<tr><td>Double error</td><td>overall parity even, syndrome ≠ 0: flagged as uncorrectable</td></tr>
+<tr><td>Test</td><td>200 words: all <data k="sec:ecc_single"/> single-bit errors corrected, all <data k="sec:ecc_double"/> double-bit errors flagged</td></tr>
+<tr><td>Overhead</td><td>7 bits per 32 (22 %); (72,64) is 12.5 %</td></tr>
+</table></div>
+
+<h3>Soft errors in numbers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity (8 MB SRAM, 1,000 FIT/Mbit)</th><th>Value</th></tr>
+<tr><td>Raw upset rate</td><td><data k="sec:fit"/> FIT: MTBF <data k="sec:mtbf_y"/> years per chip</td></tr>
+<tr><td>Fleet of 1 million cars</td><td><data k="sec:fleet_per_hour"/> upsets per hour somewhere in the fleet</td></tr>
+<tr><td>With SECDED and hourly scrubbing</td><td><data k="sec:fit_secded"/> FIT of uncorrectable words (two upsets in one word between scrubs)</td></tr>
+<tr><td>Remaining risk</td><td>multi-bit upsets from one particle: interleave bits of a word physically apart</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A lock-step campaign detects 490 of 2,000 injected faults and the other 1,510 change no output. What is the diagnostic coverage of dangerous faults?
+<details class="ans"><summary>Answer</summary><div><p>100 %: the 1,510 are safe (masked) faults; every fault that changed behaviour was detected.</p></div></details></li>
+<li>How many check bits does SECDED need for 64 data bits?
+<details class="ans"><summary>Answer</summary><div><p>8: 7 Hamming bits (2^7 ≥ 64 + 7 + 1) plus one overall parity bit: the (72,64) code.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="aging" title="Reliability: aging and wear-out">
+<p class="lede">Transistors and wires change with use. A chip that meets timing on day one must still meet it after ten years at temperature. Sign-off therefore adds guardbands for every wear-out mechanism.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Convert a stress test into field years with the Arrhenius model.</li>
+<li>Explain how electromigration lifetime depends on current density and temperature.</li>
+<li>Say where aging enters timing sign-off and what an in-field monitor does about it.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Mechanism</th><th>Physics</th><th>Accelerated by</th><th>Design response</th></tr>
+<tr><td>Electromigration (EM)</td><td>current pushes metal atoms; voids open, wires break</td><td>current density, temperature</td><td>width rules per current (EM sign-off), via doubling</td></tr>
+<tr><td>BTI (NBTI/PBTI)</td><td>traps at the gate oxide raise V<sub>t</sub> under bias</td><td>voltage, temperature, duty cycle</td><td>aging-aware timing libraries; partial recovery when unstressed</td></tr>
+<tr><td>Hot-carrier injection (HCI)</td><td>energetic carriers damage the oxide near the drain</td><td>fast edges, high V<sub>DS</sub></td><td>limit slew; derate frequency</td></tr>
+<tr><td>TDDB</td><td>oxide breaks down after cumulative stress</td><td>field, temperature</td><td>voltage limits per oxide thickness</td></tr>
+<tr><td>Thermal cycling</td><td>bumps and solder crack from mismatched expansion</td><td>temperature swings</td><td>package design, underfill</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Practice</th><th>Purpose</th></tr>
+<tr><td>Arrhenius acceleration, HTOL burn-in (125 °C, 1,000 h)</td><td>simulates years in weeks; screens infant mortality</td></tr>
+<tr><td>Bathtub curve</td><td>infant mortality, constant random failures, wear-out</td></tr>
+<tr><td>AEC-Q100 grades</td><td>automotive qualification: grade 0 −40 to 150 °C, grade 1 to 125 °C</td></tr>
+<tr><td>In-field monitors</td><td>ring-oscillator and path-delay sensors track aging; adaptive voltage scaling compensates</td></tr>
+</table></div>
+<h3>Accelerated testing: Arrhenius</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Formula / value</th></tr>
+<tr><td>Acceleration factor</td><td>AF = exp( E<sub>a</sub>/k · (1/T<sub>use</sub> − 1/T<sub>stress</sub>) ), k = 8.617 × 10<sup>−5</sup> eV/K, temperatures in kelvin</td></tr>
+<tr><td>Example: E<sub>a</sub> = 0.7 eV, use 55 °C (328 K), stress 125 °C (398 K)</td><td>1/328 − 1/398 = 5.36 × 10<sup>−4</sup>; × 8,123 = 4.36; AF = e<sup>4.36</sup> ≈ 78</td></tr>
+<tr><td>So a 1,000-hour HTOL at 125 °C represents</td><td>78,000 hours ≈ 8.9 years at 55 °C (before any voltage acceleration)</td></tr>
+<tr><td>Caveat</td><td>E<sub>a</sub> differs per mechanism (BTI, EM, TDDB); one test does not cover all of them with one factor</td></tr>
+</table></div>
+<h3>Electromigration: Black's equation</h3>
+<div class="tw"><table class="tight">
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>MTTF = A · J<sup>−n</sup> · exp(E<sub>a</sub>/kT)</td><td>median time to failure of a wire</td></tr>
+<tr><td>J</td><td>current density (A/cm²); n ≈ 1-2</td></tr>
+<tr><td>Consequence of n = 2</td><td>halving the wire width at the same current (J doubles) cuts lifetime by about 4×</td></tr>
+<tr><td>Where it bites</td><td>power grid straps and vias (DC current) and clock nets (high toggle rate): EM rules give a maximum current per wire width and via</td></tr>
+</table></div>
+<h3>Aging in timing sign-off</h3>
+<div class="tw"><table class="tight">
+<tr><th>Approach</th><th>How</th><th>Cost</th></tr>
+<tr><td>Flat guardband</td><td>add a fixed margin (e.g. a few per cent of the clock period) for end-of-life slowdown</td><td>simple; wastes performance on paths that barely age</td></tr>
+<tr><td>Aged libraries</td><td>characterise cells after simulated stress (BTI shifts V<sub>t</sub> by tens of mV over life); time with those libraries</td><td>accurate per cell; needs a duty-cycle assumption</td></tr>
+<tr><td>Adaptive voltage scaling</td><td>on-chip ring oscillators or replica paths measure the actual slowdown; the regulator raises V<sub>DD</sub> as the chip ages</td><td>small guardband; needs monitors and a regulator interface</td></tr>
+</table></div>
+<p>Note on BTI: a PMOS stressed with its gate low most of the time ages most. A clock-gated block that holds static values for years ages unevenly, one reason some designs toggle idle logic periodically.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>With E<sub>a</sub> = 0.7 eV, how many field years at 55 °C does a 1,000 h test at 125 °C represent?
+<details class="ans"><summary>Answer</summary><div><p>AF ≈ e<sup>0.7/8.617e-5 × (1/328 − 1/398)</sup> ≈ 78, so 78,000 h ≈ 8.9 years.</p></div></details></li>
+<li>A power strap is narrowed to half its width while carrying the same current. What happens to its EM lifetime (n = 2)?
+<details class="ans"><summary>Answer</summary><div><p>Current density doubles, so MTTF falls by 2² = 4×.</p></div></details></li>
+<li>How does adaptive voltage scaling reduce the aging guardband?
+<details class="ans"><summary>Answer</summary><div><p>Monitors measure the chip's actual slowdown in the field and the supply is raised only as much as needed, instead of every chip running from day one with margin for the worst end-of-life case.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="pwrsignoff" title="Power sign-off: activity-based estimation and power-aware simulation">
+<p class="lede">Power is signed off like timing: from the netlist, the library and real activity. Switching activity from a gate-level simulation, the capacitance of every net and the internal energy tables of every cell give the power of each mode; a power-aware simulation checks that the design behaves when a domain is switched off.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Compute dynamic power from a VCD and a Liberty file.</li>
+<li>Measure what clock gating saves, and where the remaining power goes.</li>
+<li>Run a power-aware simulation with state corruption and isolation checks.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Step (tools/power/power.py)</th><th>Mechanism</th></tr>
+<tr><td>Netlist</td><td>ps_timer synthesised to SKY130 HD twice: without and with clock gating (two dlclkp_1 ICG cells for the counter and PWM groups)</td></tr>
+<tr><td>Activity</td><td>gate-level simulation (Icarus) of an ACTIVE phase (timer and 4 PWM channels running) and an IDLE phase; full VCD</td></tr>
+<tr><td>Switching energy</td><td>Σ toggles · ½ C<sub>net</sub> V², C<sub>net</sub> = fanout pin capacitances + 1.5 fF wire per fanout</td></tr>
+<tr><td>Internal energy</td><td>Σ toggles of each cell pin · Liberty internal_power (rise/fall tables)</td></tr>
+<tr><td>Leakage</td><td>Σ cell_leakage_power</td></tr>
+<tr><td>Corner</td><td>tt_025C_1v80, 100 MHz</td></tr>
+</table></div>
+<fig name="powerfig">Power of ps_timer by phase, with and without clock gating.</fig>
+<div class="tw"><table class="tight">
+<tr><th>µW</th><th>Active, no gating</th><th>Active, gated</th><th>Idle, no gating</th><th>Idle, gated</th></tr>
+<tr><td>Switching</td><td><data k="pw:nocg.phases.0.switching_uw"/></td><td><data k="pw:cg.phases.0.switching_uw"/></td><td><data k="pw:nocg.phases.1.switching_uw"/></td><td><data k="pw:cg.phases.1.switching_uw"/></td></tr>
+<tr><td>Internal</td><td><data k="pw:nocg.phases.0.internal_uw"/></td><td><data k="pw:cg.phases.0.internal_uw"/></td><td><data k="pw:nocg.phases.1.internal_uw"/></td><td><data k="pw:cg.phases.1.internal_uw"/></td></tr>
+<tr><td>On clock nets (part of the above)</td><td><data k="pw:nocg.phases.0.clock_uw"/></td><td><data k="pw:cg.phases.0.clock_uw"/></td><td><data k="pw:nocg.phases.1.clock_uw"/></td><td><data k="pw:cg.phases.1.clock_uw"/></td></tr>
+<tr><td>Total</td><td><data k="pw:nocg.phases.0.total_uw"/></td><td><data k="pw:cg.phases.0.total_uw"/></td><td><data k="pw:nocg.phases.1.total_uw"/></td><td><data k="pw:cg.phases.1.total_uw"/></td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Reading the result</th><th>Explanation</th></tr>
+<tr><td>The clock dominates</td><td>most of the power is the clock reaching ~200 flops every cycle, whatever the data does</td></tr>
+<tr><td>Gating saves <data k="pw:saving_idle_pct"/> % idle, ~1 % active</td><td>it removes clock edges only where the group is idle; the register file is still clocked every cycle</td></tr>
+<tr><td>Next step</td><td>gate each register on its write enable (the register generator could emit this): almost all idle clock power goes</td></tr>
+<tr><td>What sign-off tools add</td><td>extracted RC, glitch power, state-dependent tables, vectorless analysis, per-mode SAIF (PrimePower, Voltus, Joules, PowerArtist)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Power-aware simulation (Volume 6 RTC domain)</th><th>How</th></tr>
+<tr><td>Corruption</td><td>with ATLAS_PA_SIM, every flop of the unpowered domain takes a random value each clock (what Questa PA / VCS NLP do from the UPF)</td></tr>
+<tr><td>Sequencing</td><td>sec_pmu (this volume) drives isolation, switches and the domain reset; a switch-delay model acknowledges</td></tr>
+<tr><td>Checks</td><td>isolated outputs stay clamped; accesses error instead of hanging; state after wake-up is the reset state</td></tr>
+<tr><td>Result</td><td>raw interrupt garbage for <data k="ig:pa_raw"/> clocks, <data k="ig:pa_iso"/> after isolation; with isolation removed the test fails</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Clock gating the counter saved 35 % idle but about 1 % active. Why so little when active?
+<details class="ans"><summary>Answer</summary><div><p>When active, the gated groups are enabled, so their clocks run anyway. Gating removes edges only from idle logic, and the register file was not gated.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v11-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Topic</th><th>Source</th></tr>
+<tr><td>Low power</td><td>M. Keating et al., <i>Low Power Methodology Manual</i>, Springer, 2007; IEEE 1801-2018 (UPF 3.1)</td></tr>
+<tr><td>Alpha-power law</td><td>T. Sakurai, A. R. Newton, "Alpha-power law MOSFET model", IEEE JSSC, 1990</td></tr>
+<tr><td>SHA-256, AES</td><td>NIST FIPS 180-4; FIPS 197; FIPS 203/204 (ML-KEM, ML-DSA)</td></tr>
+<tr><td>Root of trust</td><td>OpenTitan documentation (opentitan.org); Caliptra specification (CHIPS Alliance); TCG DICE</td></tr>
+<tr><td>Side channels</td><td>S. Mangard, E. Oswald, T. Popp, <i>Power Analysis Attacks</i>, Springer, 2007; E. Brier, C. Clavier, F. Olivier, "Correlation power analysis with a leakage model", CHES 2004</td></tr>
+<tr><td>Functional safety</td><td>ISO 26262-5:2018 (hardware), -11 (semiconductors); IEC 61508</td></tr>
+<tr><td>ECC</td><td>R. W. Hamming, "Error detecting and error correcting codes", BSTJ, 1950; M. Y. Hsiao, "A class of optimal minimum odd-weight-column SEC-DED codes", IBM J. Res. Dev., 1970</td></tr>
+<tr><td>Reliability</td><td>JEDEC JESD47 (stress tests), AEC-Q100; JEP122 (failure mechanisms)</td></tr>
+</table></div>
+</chapter>

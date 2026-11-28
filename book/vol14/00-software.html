@@ -1,0 +1,259 @@
+<part n="I" title="Software on this SoC">
+Bare-metal start-up and drivers, a preemptive real-time kernel tested on the RTL, and the boot chain from the ROM to an operating system.
+</part>
+
+<chapter id="baremetal" title="Bare metal: start-up, linker script, drivers, interrupts">
+<p class="lede">Before any operating system, software on a new chip is bare metal: one image, no allocator, drivers that poke registers. Every program in Volumes 5 and 6 is built this way. This chapter lists the pieces in the order the CPU meets them.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Follow a program from reset vector to main and back.</li>
+<li>Write a linker script and a start-up file for a new memory map.</li>
+<li>Write a polled driver, then an interrupt-driven one through the PLIC.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Piece</th><th>File</th><th>Job</th></tr>
+<tr><td>Boot ROM</td><td>sw/soc/bootrom.S</td><td>reset at 0x1000: read the boot strap; copy the image from SPI flash with the DMA engine, or jump to DRAM</td></tr>
+<tr><td>Linker script</td><td>sw/mp/link.ld</td><td>places .text, .data, .bss at 0x8000_0000; defines stack and bss symbols</td></tr>
+<tr><td>Start-up</td><td>sw/mp/crt0.S</td><td>per-hart stack, mtvec, clear .bss (hart 0), release other harts, call hart_main</td></tr>
+<tr><td>Runtime</td><td>sw/mp/runtime.c, mp.h</td><td>atomics, barrier, UART output, exit through the test device</td></tr>
+<tr><td>Register map</td><td>sw/soc/soc.h, sw/include/*_regs.h</td><td>offsets and bit fields; bases and interrupt numbers default to the reference SoC and come from the generated soc_map.h on any other SoC (Volume 6, "An SoC generator")</td></tr>
+<tr><td>Drivers and tests</td><td>sw/soc/uart.c, spi.c, gpio.c, dma.c, wdt.c, hpm.c</td><td>each peripheral: registers, polled and interrupt modes, error cases (Volume 6 regression)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Interrupt path</th><th>Step</th></tr>
+<tr><td>Device</td><td>raises its line (reference SoC: GPIO 3, DMA 4, WDT 5, SPI 6, timer 7, I2C 8, RTC 9, UART 10; IRQ_* macros, never literals)</td></tr>
+<tr><td>PLIC</td><td>priority &gt; threshold and enabled for the context: sets MEIP of that hart</td></tr>
+<tr><td>Hart</td><td>mstatus.MIE and mie.MEIE set: trap to mtvec with mcause 0x8000000B</td></tr>
+<tr><td>Handler</td><td>claim (read PLIC_CLAIM) gives the source id; service the device; complete (write the id back)</td></tr>
+<tr><td>Timer and software interrupts</td><td>CLINT mtimecmp (mcause 7) and msip (mcause 3) bypass the PLIC</td></tr>
+</table></div>
+<h3>From reset to main, step by step</h3>
+<div class="tw"><table class="tight">
+<tr><th>#</th><th>Who</th><th>Action</th><th>Goes wrong if missing</th></tr>
+<tr><td>1</td><td>Boot ROM</td><td>every hart starts at 0x1000; hart 0 loads the image, the others wait for an IPI</td><td>harts race to load the image</td></tr>
+<tr><td>2</td><td>crt0</td><td>harts with id ≥ NHARTS park in WFI; sp = top of RAM − 4 KiB × hartid (one stack per hart)</td><td>harts overwrite each other's stack</td></tr>
+<tr><td>3</td><td>crt0</td><td>mtvec = trap entry</td><td>the first exception jumps to address 0</td></tr>
+<tr><td>4</td><td>crt0, hart 0</td><td>zero .bss from __bss_start to __bss_end</td><td>C globals start with garbage</td></tr>
+<tr><td>5</td><td>crt0</td><td>hart 0 sets boot_flag after a fence; the others spin on it, then all call hart_main(hartid)</td><td>other harts read .bss before it is zero</td></tr>
+<tr><td>6</td><td>runtime</td><td>hart 0 programs the UART divisor; every hart runs test(h)</td><td>first characters lost or garbled</td></tr>
+<tr><td>7</td><td>runtime</td><td>all harts meet at a barrier; the result goes to the test device: PASS or FAIL</td><td>one hart's late failure is missed</td></tr>
+</table></div>
+<h3>Polled versus interrupt-driven drivers</h3>
+<div class="tw"><table class="tight">
+<tr><th></th><th>Polled</th><th>Interrupt-driven</th></tr>
+<tr><td>Code</td><td>loop reading a status bit</td><td>enable the source in the device and the PLIC; handler claims, services, completes</td></tr>
+<tr><td>CPU time while waiting</td><td>all of it</td><td>none (WFI or other work)</td></tr>
+<tr><td>Latency</td><td>one status read (tens of clocks over the device fabric)</td><td>trap entry, claim and handler: about 16-22 clocks on this SoC, more with cache misses (Volume 6, "The SoC lead's checks")</td></tr>
+<tr><td>Use when</td><td>start-up code, very short waits, a debugger stub</td><td>everything that waits longer than a handler costs</td></tr>
+</table></div>
+<p>The handler from the peripheral test (sw/soc/periph.c): claim, dispatch by source, clear the device's write-1-to-clear flag, complete.</p>
+<include src="sw/soc/periph.c" from="void handle_trap" to="  REG32(PLIC_CLAIM(CTX_M(0))) = id;"/>
+<div class="tw"><table class="tight">
+<tr><th>Rule in that handler</th><th>Why</th></tr>
+<tr><td>Clear the device flag before completing the claim</td><td>a level interrupt still asserted at completion is claimed again at once</td></tr>
+<tr><td>Complete with the same id that was claimed</td><td>the PLIC tracks the claim per source; a wrong id leaves the source blocked</td></tr>
+<tr><td>Count unknown ids instead of ignoring them</td><td>a stray interrupt is a configuration bug: the test fails if any occurred</td></tr>
+<tr><td>Shared variables are volatile</td><td>the main loop must reread what the handler writes</td></tr>
+</table></div>
+<h3>Porting to a new memory map</h3>
+<div class="tw"><table class="tight">
+<tr><th>File</th><th>Change</th></tr>
+<tr><td>soc_map.h</td><td>generated: bases, IRQ numbers, HAS_* flags, RAM, clock</td></tr>
+<tr><td>link.ld</td><td>generated: RAM origin and length; an ASSERT that code and data stay below the stacks</td></tr>
+<tr><td>Drivers</td><td>unchanged: they use BASE + offset and IRQ_* only. Volume 6 compiles every test for three different SoCs this way</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does crt0 give each hart its own stack, and how is its address computed here?
+<details class="ans"><summary>Answer</summary><div><p>Harts run C functions at the same time; one shared stack would be corrupted. sp = top of RAM − 4 KiB × hartid.</p></div></details></li>
+<li>In the handler, why is the device's W1C flag cleared before the PLIC claim is completed?
+<details class="ans"><summary>Answer</summary><div><p>The interrupt is a level: if the device still asserts it when the claim completes, the PLIC raises it again immediately and the handler re-enters for an event already serviced.</p></div></details></li>
+<li>A driver works on the reference SoC but not on atlas_lite. What did it probably do wrong?
+<details class="ans"><summary>Answer</summary><div><p>Used a literal address or interrupt number instead of the BASE and IRQ_* macros, so it reaches the reference map's addresses, which on atlas_lite are moved or absent.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="rtos" title="A preemptive real-time kernel">
+<p class="lede">An RTOS gives each activity its own stack and a priority, and guarantees that the highest-priority ready task runs within a bounded time. The Atlas RTOS below is about 140 lines of C and assembly; it runs on the RTL SoC and on QEMU, and its tests measure what an RTOS datasheet quotes: switch cost, latency, and what priority inheritance buys.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write a context switch: full register save on the task stack, scheduler call, restore, mret.</li>
+<li>Implement a priority scheduler with time slicing, sleep, semaphores and mutexes.</li>
+<li>Reproduce priority inversion and fix it with priority inheritance.</li>
+</ul></div>
+
+<h3>Design (sw/rtos/atlas_rtos.c)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Part</th><th>Mechanism</th></tr>
+<tr><td>Task</td><td>TCB {saved sp, priority, base priority, state, wake tick, waited object}; 2 KiB stack; 8 tasks</td></tr>
+<tr><td>Trap entry</td><td>every trap pushes x1, x3-x31, mepc and mstatus (132 bytes) on the current stack, calls rtos_switch(sp, mcause), switches sp to the returned value, restores, mret</td></tr>
+<tr><td>New task</td><td>a fake saved frame: mepc = entry, ra = task_exit, mstatus = MPP=M, MPIE=1</td></tr>
+<tr><td>Tick</td><td>CLINT timer every 10,000 mtime units (200 µs at 50 MHz); wakes sleepers; equal priorities rotate; if the handler falls behind, ticks are dropped and counted instead of firing back to back</td></tr>
+<tr><td>Kernel call</td><td>disable interrupts, change task states, then ecall so the scheduler runs (mepc + 4 on return)</td></tr>
+<tr><td>Scheduler</td><td>highest-priority READY task; scan starts after the current task, so equal priorities take turns</td></tr>
+<tr><td>Semaphore</td><td>count; waiters BLOCKED on it; post wakes one and reschedules if it outranks the caller</td></tr>
+<tr><td>Mutex</td><td>owner; optional priority inheritance: a blocked waiter raises the owner to its priority</td></tr>
+</table></div>
+<include src="sw/rtos/atlas_rtos.c" lines="53-81"/>
+
+<h3>Measured on the RTL SoC (tests/run_emb.sh)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Test</th><th>RTL SoC (Verilator)</th><th>QEMU</th></tr>
+<tr><td>P1 round-robin: loop counts of two equal tasks over 40 ticks</td><td><data k="emb:rtl.rr_count0"/> / <data k="emb:rtl.rr_count1"/> (ratio <data k="emb:rr_ratio"/>)</td><td><data k="emb:qemu.rr_count0"/> / <data k="emb:qemu.rr_count1"/></td></tr>
+<tr><td>P2 tick interrupt to high-priority task, average / worst (cycles)</td><td><data k="emb:rtl.lat_avg_cycles"/> / <data k="emb:rtl.lat_max_cycles"/></td><td>not cycle-accurate</td></tr>
+<tr><td>P3 cost of one yield-to-yield switch (cycles)</td><td><data k="emb:rtl.cycles_per_switch"/></td><td>not cycle-accurate</td></tr>
+<tr><td>P4 producer/consumer: items, sum, order</td><td><data k="emb:rtl.queue_items"/>, <data k="emb:rtl.queue_sum"/>, in order = <data k="emb:rtl.queue_order_ok"/></td><td><data k="emb:qemu.queue_items"/>, <data k="emb:qemu.queue_sum"/></td></tr>
+<tr><td>P5 high task's wait without inheritance (ticks)</td><td><data k="emb:rtl.noinherit_wait_ticks"/></td><td><data k="emb:qemu.noinherit_wait_ticks"/></td></tr>
+<tr><td>P6 the same with inheritance (ticks)</td><td><data k="emb:rtl.inherit_wait_ticks"/></td><td><data k="emb:qemu.inherit_wait_ticks"/></td></tr>
+<tr><td>Whole run</td><td><data k="emb:rtl_cycles"/> cycles, <data k="emb:rtl_instr"/> instructions</td><td></td></tr>
+<tr><td>Code size (kernel + tests)</td><td colspan="2"><data k="emb:text_bytes"/> bytes of .text</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Reading the numbers</th><th>Explanation</th></tr>
+<tr><td>Switch cost</td><td>~70 loads and stores of context, a scan of 8 TCBs, on a multi-cycle core with caches: hundreds of instructions at CPI ~6. A pipelined core with a tighter scheduler (bitmap of ready priorities, as in FreeRTOS's port-optimised selection) is 5-10× faster</td></tr>
+<tr><td>Priority inversion</td><td>without inheritance, the medium task's 20 ticks of work delay the high task that only needs the mutex for an instant; with inheritance the low task runs at high priority and releases the mutex after its own 6 ticks (the Mars Pathfinder bug of 1997)</td></tr>
+<tr><td>Tick period</td><td>a first version used 4,000-cycle ticks: with three tasks waking every tick, the work per tick exceeded the period on this core, the timer interrupt became permanently pending and the lowest task never ran (a livelock that QEMU, being faster, never showed). Tick overruns this run: <data k="emb:rtl.tick_overruns"/></td></tr>
+<tr><td>Hard real time</td><td>bounded latency needs bounded interrupt-disabled sections, no unbounded loops in the kernel, and caches that do not surprise: locked lines or TCMs on real-time cores</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Production RTOS</th><th>Notes</th></tr>
+<tr><td>FreeRTOS</td><td>the most used; RISC-V port with CLINT timer; MIT licence</td></tr>
+<tr><td>Zephyr</td><td>Linux Foundation; device tree and Kconfig like Linux; many RISC-V boards</td></tr>
+<tr><td>ThreadX (Eclipse), RT-Thread, NuttX</td><td>safety certifications (ThreadX), POSIX-like (NuttX)</td></tr>
+<tr><td>seL4</td><td>formally verified microkernel</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What does a context switch save in the Atlas RTOS, and where?
+<details class="ans"><summary>Answer</summary><div><p>All registers except sp and x0, plus mepc and mstatus, on the stack of the task being left; the TCB keeps only its stack pointer.</p></div></details></li>
+<li>Explain priority inversion in one sentence and its fix.
+<details class="ans"><summary>Answer</summary><div><p>A high-priority task waits for a mutex held by a low-priority task that a medium task preempts; priority inheritance lifts the holder to the waiter's priority until it releases the mutex.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="bootchain" title="The boot chain and the device tree">
+<p class="lede">A Linux-class system boots in stages, each loading and checking the next: ROM, a first-stage loader, M-mode firmware (OpenSBI), a bootloader (U-Boot), the kernel. The device tree tells each stage what hardware exists. On this SoC the first three stages already run in RTL simulation.</p>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Mode</th><th>On this SoC</th></tr>
+<tr><td>Boot ROM</td><td>M</td><td>sw/soc/bootrom.S: strap, SPI flash copy by DMA or DRAM jump (Volume 6)</td></tr>
+<tr><td>First-stage loader (U-Boot SPL)</td><td>M</td><td>initialises DRAM controller and PHY training on a real board (Volume 10, chapter "DRAM interfaces")</td></tr>
+<tr><td>OpenSBI</td><td>M</td><td>runs: generic platform from the device tree, SBI 2.0 with TIME, IPI, HSM, SRST, DBCN, both harts, <data k="emb:opensbi_cycles"/> cycles (tests/run_soc_opensbi.sh)</td></tr>
+<tr><td>U-Boot proper</td><td>S</td><td>loads kernel, device tree and initramfs from flash, SD or network; verified boot with FIT signatures (Volume 11)</td></tr>
+<tr><td>Linux</td><td>S, then U</td><td>the next phase of this book</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Device tree (tools/opensbi/gen_dts.py)</th><th>Describes</th></tr>
+<tr><td>/cpus</td><td>each hart: ISA string, MMU (sv32), timebase, its interrupt controller</td></tr>
+<tr><td>/memory</td><td>DRAM base and size</td></tr>
+<tr><td>clint, plic</td><td>timer and interrupt controllers, and which hart contexts they drive</td></tr>
+<tr><td>serial, gpio, dma, spi, watchdog</td><td>register ranges, PLIC interrupt numbers, compatible strings that select drivers</td></tr>
+<tr><td>chosen</td><td>console (stdout-path), kernel command line, initrd location</td></tr>
+<tr><td>Check</td><td><data k="emb:dts"/> (dtc compiles it and decompiles the blob back)</td></tr>
+</table></div>
+<h3>What each stage hands to the next</h3>
+<div class="tw"><table class="tight">
+<tr><th>Handoff</th><th>Convention (RISC-V)</th></tr>
+<tr><td>a0</td><td>hart id of the hart entering the next stage</td></tr>
+<tr><td>a1</td><td>physical address of the device-tree blob (DTB)</td></tr>
+<tr><td>Privilege</td><td>OpenSBI enters the next stage in S-mode; everything after it reaches M-mode only through SBI calls</td></tr>
+<tr><td>Other harts</td><td>parked in OpenSBI; Linux starts them with the HSM extension (hart_start)</td></tr>
+<tr><td>Memory reserved by firmware</td><td>OpenSBI protects its own region with PMP and marks it reserved in the device tree, so the kernel never touches it</td></tr>
+</table></div>
+<h3>Typical RV32 memory layout at boot (OpenSBI generic, fw_jump)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Address</th><th>Content</th></tr>
+<tr><td>RAM base (0x8000_0000)</td><td>OpenSBI firmware (protected by PMP)</td></tr>
+<tr><td>RAM base + 4 MiB (0x8040_0000)</td><td>next stage: U-Boot or the kernel (FW_JUMP_ADDR)</td></tr>
+<tr><td>RAM base + 34 MiB (0x8220_0000)</td><td>device-tree blob (FW_JUMP_FDT_ADDR)</td></tr>
+</table></div>
+<p>The offsets assume at least 64 MiB of RAM, one reason the 1 MiB simulation memory of Volume 6 boots OpenSBI's test payload but not Linux.</p>
+<h3>Chain of trust</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Verifies</th><th>With</th></tr>
+<tr><td>Boot ROM (immutable)</td><td>the first-stage loader</td><td>public-key hash in OTP fuses (Volume 11)</td></tr>
+<tr><td>First-stage loader</td><td>OpenSBI + U-Boot image</td><td>signature in the image header</td></tr>
+<tr><td>U-Boot</td><td>kernel, device tree, initramfs</td><td>FIT image signatures</td></tr>
+<tr><td>Kernel</td><td>modules, root file system</td><td>module signing, dm-verity</td></tr>
+</table></div>
+<p>A broken link anywhere lets an attacker run their own code from that point on; the ROM is the anchor because it cannot be rewritten.</p>
+<h3>The device tree on this SoC</h3>
+<p>The device tree is generated with the RTL (tools/socgen/socgen.py) and the reference is checked node for node against the hand-written one (tools/opensbi/gen_dts.py). Nodes now include the peripheral subsystem (atlas,pwm-timer, atlas,i2c with an atmel,24c02 EEPROM, atlas,rtc, atlas,pinmux) and the syscon poweroff/reboot node OpenSBI uses for shutdown.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What does the kernel receive in a0 and a1 when OpenSBI jumps to it?
+<details class="ans"><summary>Answer</summary><div><p>a0 = the hart id, a1 = the physical address of the device-tree blob.</p></div></details></li>
+<li>Why must the boot ROM, not a later stage, be the root of the chain of trust?
+<details class="ans"><summary>Answer</summary><div><p>It is immutable: everything later is stored in rewritable flash. Code that verifies the next stage must itself be beyond an attacker's reach, or the attacker replaces the verifier.</p></div></details></li>
+<li>How do the second and later harts start running Linux?
+<details class="ans"><summary>Answer</summary><div><p>OpenSBI parks them; the kernel starts each with the SBI HSM extension (hart_start), giving an entry address and an argument.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="linuxpath" title="What Linux needs from this SoC">
+<p class="lede">Linux is the next phase of the book. This chapter lists exactly what the kernel requires of a RISC-V SoC, what this one already provides, and what the bring-up needs beyond simulation.</p>
+<div class="tw"><table class="tight">
+<tr><th>Requirement</th><th>This SoC</th><th>Status</th></tr>
+<tr><td>RV32IMA, Zicsr, Zifencei (rv32 Linux)</td><td>mc_core: RV32IMAFDC + Zba/Zbb/Zbc/Zbs, Zicond, Zve32f</td><td>present</td></tr>
+<tr><td>S-mode and U-mode, Sv32 MMU, TLB, SFENCE.VMA</td><td>Volume 3 privilege modes; Sv32 page-table walker</td><td>present</td></tr>
+<tr><td>SBI firmware: timer, IPI, remote fence, HSM</td><td>OpenSBI 1.5.1 boots on both harts</td><td>runs in RTL simulation</td></tr>
+<tr><td>Timer and interrupt controllers</td><td>CLINT (ACLINT MSWI + MTIMER), PLIC</td><td>present, upstream drivers</td></tr>
+<tr><td>Console</td><td>16550-compatible UART</td><td>upstream 8250 driver</td></tr>
+<tr><td>Memory: 32 MiB minimum, 64-128 MiB comfortable</td><td>1 MiB DRAM model in simulation</td><td>needs a board with DDR (Volume 10) or a larger memory model</td></tr>
+<tr><td>Storage or initramfs</td><td>SPI NOR flash with XIP</td><td>initramfs in DRAM first; MTD SPI-NOR driver later</td></tr>
+<tr><td>Custom peripheral drivers</td><td>GPIO, DMA, watchdog, PWM timer, I2C, RTC, pin mux: compatible strings "atlas,*"; the I2C EEPROM is "atmel,24c02"</td><td>platform drivers to write; the EEPROM uses the upstream at24 driver once the I2C controller driver exists</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Bring-up plan</th><th>Platform</th></tr>
+<tr><td>1. Linux on QEMU virt (rv32), same device set</td><td>buildroot: kernel, OpenSBI, BusyBox initramfs</td></tr>
+<tr><td>2. Boot the same kernel on the SoC model with a larger DRAM model</td><td>Verilator: about 10<sup>9</sup> cycles to a shell; hours of simulation</td></tr>
+<tr><td>3. FPGA board with DDR3 (Volume 6, chapter FPGA build)</td><td>real-time boot; MIG or LiteDRAM controller</td></tr>
+<tr><td>4. Drivers for atlas,gpio, atlas,dma, atlas,wdt</td><td>platform drivers, device-tree bindings</td></tr>
+</table></div>
+<h3>The drivers to write, smallest first</h3>
+<div class="tw"><table class="tight">
+<tr><th>Device</th><th>Linux subsystem</th><th>Work</th></tr>
+<tr><td>atlas,gpio</td><td>gpiolib (gpio_chip), irq_chip for edge interrupts</td><td>small; the generic MMIO GPIO helper covers the data registers</td></tr>
+<tr><td>atlas,wdt</td><td>watchdog core (watchdog_ops: start, stop, ping, set_timeout)</td><td>small</td></tr>
+<tr><td>atlas,rtc</td><td>RTC class (read_time, set_time, alarm)</td><td>small; accesses cross into the RTC clock domain and fail with a bus error while it is powered off: handle -EIO</td></tr>
+<tr><td>atlas,pwm-timer</td><td>PWM subsystem (pwm_ops.apply) and a clockevent if used as a timer</td><td>medium</td></tr>
+<tr><td>atlas,i2c</td><td>I2C adapter (master_xfer over byte commands)</td><td>medium; then at24 binds to the EEPROM node by itself</td></tr>
+<tr><td>atlas,dma</td><td>dmaengine (memcpy channel)</td><td>medium; coherent with the caches (Volume 6, "DMA and I/O coherence"), so no cache maintenance calls</td></tr>
+<tr><td>atlas,spi-xip</td><td>spi-mem / MTD SPI-NOR</td><td>larger; XIP mode and command mode must not interleave</td></tr>
+</table></div>
+<h3>Kernel configuration essentials (rv32)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Option</th><th>Why</th></tr>
+<tr><td>ARCH_RV32I, MMU, Sv32</td><td>the core's base and translation mode</td></tr>
+<tr><td>RISCV_ISA_C, FPU</td><td>match the hart's extensions, or user space built for them traps</td></tr>
+<tr><td>SERIAL_8250, SERIAL_OF_PLATFORM</td><td>16550 console found through the device tree</td></tr>
+<tr><td>SIFIVE_PLIC, RISCV_TIMER (SBI timer)</td><td>interrupt controller and timer as described in the device tree</td></tr>
+<tr><td>BLK_DEV_INITRD</td><td>root file system in RAM until a storage driver exists</td></tr>
+<tr><td>SMP</td><td>both harts, started through SBI HSM</td></tr>
+</table></div>
+<h3>Simulation cost, and why the FPGA comes next</h3>
+<div class="tw"><table class="tight">
+<tr><th>Platform</th><th>Speed</th><th>Boot to a shell (about 10<sup>9</sup> instructions)</th></tr>
+<tr><td>Verilator RTL model (this repository)</td><td>tens of kHz to about 1 MHz equivalent</td><td>hours to a day</td></tr>
+<tr><td>QEMU</td><td>hundreds of MIPS</td><td>seconds</td></tr>
+<tr><td>Arty A7 FPGA at 25-50 MHz</td><td>real time at that clock</td><td>under a minute</td></tr>
+</table></div>
+<p>The order follows: get the kernel and device tree right on QEMU, prove a few boots on the RTL model with a large memory model, then live on the FPGA where boot loops take seconds.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which minimum memory does Linux need, and why does the simulation model fall short?
+<details class="ans"><summary>Answer</summary><div><p>About 32 MiB minimum, 64-128 MiB comfortable; the Volume 6 DRAM model has 1 MiB, enough for OpenSBI and bare-metal tests but not a kernel and initramfs.</p></div></details></li>
+<li>Why can the EEPROM work under Linux without writing an EEPROM driver?
+<details class="ans"><summary>Answer</summary><div><p>Its device-tree node says compatible = "atmel,24c02", which the upstream at24 driver binds to. Only the I2C controller (atlas,i2c) needs a new adapter driver.</p></div></details></li>
+<li>Why debug the kernel on QEMU before the RTL model?
+<details class="ans"><summary>Answer</summary><div><p>QEMU boots in seconds, the RTL model in hours. Kernel, configuration and device-tree mistakes are found where iterations are cheap; the RTL model then checks only the hardware.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v14-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Topic</th><th>Source</th></tr>
+<tr><td>RTOS design</td><td>J. Labrosse, <i>µC/OS-III: The Real-Time Kernel</i>; FreeRTOS kernel source and RISC-V port (github.com/FreeRTOS)</td></tr>
+<tr><td>Priority inheritance</td><td>L. Sha, R. Rajkumar, J. Lehoczky, "Priority inheritance protocols", IEEE TC, 1990; G. Reeves, "What really happened on Mars?", 1997</td></tr>
+<tr><td>RISC-V platform</td><td>RISC-V SBI specification v2.0; RISC-V Platform Specification; ACLINT and PLIC specifications</td></tr>
+<tr><td>Device tree</td><td>Devicetree Specification v0.4 (devicetree.org); Linux Documentation/devicetree/bindings</td></tr>
+<tr><td>Boot</td><td>OpenSBI documentation; U-Boot documentation (docs.u-boot.org); buildroot manual</td></tr>
+</table></div>
+</chapter>

@@ -1,0 +1,164 @@
+<chapter id="numbers" title="Bits, hex and two's complement">
+<p class="lede">Every value in the machine is a fixed-width row of bits. The bits never say whether they are signed, unsigned, an address or a character. The instruction that uses them decides.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Convert between binary, hexadecimal and decimal without a calculator for values up to 16 bits.</li>
+<li>Read any 32-bit pattern as an unsigned or a two's complement signed number.</li>
+<li>Sign-extend and zero-extend, and say which one an instruction uses.</li>
+<li>Detect unsigned and signed overflow from operands and result.</li>
+</ul></div>
+
+<h3>Binary and hexadecimal</h3>
+<p>An n-bit pattern b<sub>n-1</sub> … b<sub>1</sub> b<sub>0</sub> read as an unsigned number has the value b<sub>n-1</sub>·2<sup>n-1</sup> + … + b<sub>1</sub>·2 + b<sub>0</sub>. With 32 bits the range is 0 to 2<sup>32</sup> − 1 = 4,294,967,295.</p>
+<p>Thirty-two binary digits are hard to read, so we group them in fours and write each group as one hexadecimal digit. Four bits have 16 combinations, and hex has 16 digits, so the mapping is exact:</p>
+<div class="tw"><table class="tight m">
+<tr><th>bin</th><td>0000</td><td>0001</td><td>0010</td><td>0011</td><td>0100</td><td>0101</td><td>0110</td><td>0111</td><td>1000</td><td>1001</td><td>1010</td><td>1011</td><td>1100</td><td>1101</td><td>1110</td><td>1111</td></tr>
+<tr><th>hex</th><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>A</td><td>B</td><td>C</td><td>D</td><td>E</td><td>F</td></tr>
+</table></div>
+<p>So <code>0b1100_0101_0011_1110</code> is <code>0xC53E</code>, and a 32-bit word is always exactly eight hex digits. Hex is only a shorter way of writing binary. Learn the sixteen patterns above until you can produce them instantly; you will use them on every page of this book.</p>
+<p>Powers of two worth knowing by heart:</p>
+<div class="tw"><table class="tight">
+<tr><th>2<sup>n</sup></th><th>Decimal</th><th>Hex</th><th>Where it shows up</th></tr>
+<tr><td class="m">2<sup>5</sup></td><td class="n">32</td><td class="m">0x20</td><td>Number of registers; a register number needs 5 bits</td></tr>
+<tr><td class="m">2<sup>11</sup></td><td class="n">2,048</td><td class="m">0x800</td><td>A 12-bit signed immediate reaches −2048 to +2047</td></tr>
+<tr><td class="m">2<sup>12</sup></td><td class="n">4,096</td><td class="m">0x1000</td><td>4 KiB: reach of a branch in each direction, and the page size</td></tr>
+<tr><td class="m">2<sup>20</sup></td><td class="n">1,048,576</td><td class="m">0x10_0000</td><td>1 MiB: reach of <code>jal</code> in each direction</td></tr>
+<tr><td class="m">2<sup>31</sup></td><td class="n">2,147,483,648</td><td class="m">0x8000_0000</td><td>The sign bit of a 32-bit word</td></tr>
+<tr><td class="m">2<sup>32</sup></td><td class="n">4,294,967,296</td><td class="m">0x1_0000_0000</td><td>Size of the RV32 address space in bytes (4 GiB)</td></tr>
+</table></div>
+
+<h3>Negative numbers: two's complement</h3>
+<p>Hardware has no minus sign, only bits. RISC-V, like every current processor, represents signed integers in <strong>two's complement</strong>. The definition is one change to the unsigned formula: the top bit has a negative weight.</p>
+<p style="font-family:var(--mono)">value = −b<sub>n-1</sub>·2<sup>n-1</sup> + b<sub>n-2</sub>·2<sup>n-2</sup> + … + b<sub>0</sub></p>
+<p>Take 4 bits so that everything fits on a line. The top bit is worth −8 instead of +8:</p>
+<div class="tw"><table class="tight m">
+<tr><th>pattern</th><td>0000</td><td>0001</td><td>0111</td><td>1000</td><td>1001</td><td>1101</td><td>1110</td><td>1111</td></tr>
+<tr><th>unsigned</th><td>0</td><td>1</td><td>7</td><td>8</td><td>9</td><td>13</td><td>14</td><td>15</td></tr>
+<tr><th>signed</th><td>0</td><td>1</td><td>7</td><td>−8</td><td>−7</td><td>−3</td><td>−2</td><td>−1</td></tr>
+</table></div>
+<p>Three facts follow directly from the definition:</p>
+<ul>
+<li>The top bit is 1 exactly when the number is negative. It is called the <strong>sign bit</strong>.</li>
+<li>All ones is −1, at every width: <code>0xFFFF_FFFF</code> is −1 as a 32-bit signed number.</li>
+<li>The range is lopsided: −2<sup>n-1</sup> to +2<sup>n-1</sup> − 1. In 32 bits, −2,147,483,648 to +2,147,483,647.</li>
+</ul>
+<p><strong>To negate a number, invert every bit and add 1.</strong> For 5 = <code>0101</code>: invert to <code>1010</code>, add 1 to get <code>1011</code>, which is −8 + 2 + 1 = −5.</p>
+<div class="box why"><b>Why it is built this way</b><p>With this representation the same adder circuit produces the correct bit pattern for signed and unsigned operands. Add <code>1101</code> and <code>0010</code>: the result is <code>1111</code>. Read unsigned, that is 13 + 2 = 15. Read signed, it is −3 + 2 = −1. Both correct, one adder. This is why RISC-V has a single <code>add</code> instruction and no separate signed and unsigned versions. Subtraction is the same adder too: a − b = a + (~b) + 1.</p></div>
+<p>Signedness matters only for operations where the interpretation changes the answer: comparing (<code>slt</code> versus <code>sltu</code>, <code>blt</code> versus <code>bltu</code>), shifting right (<code>sra</code> versus <code>srl</code>), widening a narrow value (<code>lb</code> versus <code>lbu</code>), and, in the M extension, the upper half of a product and division.</p>
+<div class="box trap"><b>Common mistake</b><p>Asking "is <code>0xFFFF_FFF0</code> negative?" The pattern alone cannot answer. As a signed value it is −16. As an unsigned value or an address it is 4,294,967,280. Always ask which instruction is about to interpret it.</p></div>
+
+<div class="tool" id="tool-num">
+<h4>Try it: one pattern, two readings</h4>
+<p class="h">Type a number in decimal, hex or binary and see its 32-bit pattern and both interpretations.</p>
+<div class="row"><label for="num-in">Number</label><input type="text" id="num-in" value="-42" spellcheck="false" autocomplete="off"></div>
+<div id="num-out"></div>
+</div>
+
+<h3>Making a number wider</h3>
+<p>Instructions carry small constants, typically 12 bits, and bytes loaded from memory are 8 bits, but registers are 32 bits. Something has to fill the upper bits.</p>
+<ul>
+<li><strong>Zero extension</strong> fills them with 0. It preserves the value of an unsigned number.</li>
+<li><strong>Sign extension</strong> fills them with copies of the sign bit. It preserves the value of a two's complement number.</li>
+</ul>
+<fig name="signext"><b>Figure 2.1.</b> The 12-bit pattern for −3 widened to 32 bits both ways. Sign extension keeps −3. Zero extension turns the same bits into 4093.</fig>
+<p>Sign extension works because copying a 1 into a new top bit adds −2<sup>k+1</sup> and turns the old top bit's weight from −2<sup>k</sup> into +2<sup>k</sup>; the two changes cancel.</p>
+<div class="box rule"><b>Rule</b><p>RISC-V sign-extends every immediate in the base instruction set. The sign bit of the immediate is always bit 31 of the instruction. The only values that are zero-extended are the 5-bit CSR immediates of chapter 13 and the results of <code>lbu</code> and <code>lhu</code>.</p></div>
+
+<h3>Overflow</h3>
+<p>Adding two 32-bit numbers can produce a result that needs 33 bits. The register keeps the low 32 and the top bit is lost. RISC-V arithmetic never traps on overflow and has no flags register. If a program cares, it checks with ordinary instructions:</p>
+<div class="tw"><table>
+<tr><th>Case</th><th>Overflow happened when</th><th>Check after <code>add t0, a0, a1</code></th></tr>
+<tr><td>Unsigned add</td><td>The result is smaller than an operand</td><td class="m">bltu t0, a0, overflow</td></tr>
+<tr><td>Signed add</td><td>Operands have the same sign and the result has the other sign</td><td class="m">slti t1, a1, 0 ; slt t2, t0, a0 ; bne t1, t2, overflow</td></tr>
+</table></div>
+<p>Worked example in 4 bits: 7 + 2 = <code>0111</code> + <code>0010</code> = <code>1001</code>. Unsigned, 9 is correct. Signed, two positive numbers produced −7: overflow, because +9 is outside −8 to +7.</p>
+<div class="box why"><b>Why it is built this way</b><p>A flags register is state that almost every instruction writes and a few read. In a fast processor that runs many instructions at once it becomes a bottleneck that every instruction has to queue for. RISC-V removes it. Languages such as C do not check overflow anyway, and those that do pay a few instructions only where they need the check.</p></div>
+
+<h3>Shifts are multiplication and division by powers of two</h3>
+<p>Shifting left by k multiplies by 2<sup>k</sup>. Shifting right divides, and here signedness matters again:</p>
+<ul>
+<li><strong>Logical</strong> right shift (<code>srl</code>) fills the vacated top bits with 0. Correct for unsigned values.</li>
+<li><strong>Arithmetic</strong> right shift (<code>sra</code>) fills them with copies of the sign bit. For signed values it divides by 2<sup>k</sup>, rounding toward minus infinity.</li>
+</ul>
+<p>Example with <code>0xFFFF_FFF0</code> (−16): <code>srl</code> by 2 gives <code>0x3FFF_FFFC</code>, a large positive number; <code>sra</code> by 2 gives <code>0xFFFF_FFFC</code>, which is −4.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Write −1, −2048 and +2047 as 12-bit two's complement patterns in hex.
+<details class="ans"><summary>Answer</summary><div><p><code>0xFFF</code>, <code>0x800</code>, <code>0x7FF</code>. These are the extremes of every 12-bit immediate in RISC-V.</p></div></details></li>
+<li>The byte <code>0x9C</code> is loaded with <code>lb</code> and with <code>lbu</code>. What is in the register in each case?
+<details class="ans"><summary>Answer</summary><div><p><code>lb</code> sign-extends: bit 7 is 1, so the register holds <code>0xFFFF_FF9C</code> (−100). <code>lbu</code> zero-extends: <code>0x0000_009C</code> (156).</p></div></details></li>
+<li>What is <code>0x7FFF_FFFF + 1</code> as a signed and as an unsigned result?
+<details class="ans"><summary>Answer</summary><div><p>The bits are <code>0x8000_0000</code>. Unsigned: 2,147,483,648, correct. Signed: −2,147,483,648, an overflow, since the true sum does not fit.</p></div></details></li>
+<li>Negate <code>0x0000_0001</code> by inverting and adding one.
+<details class="ans"><summary>Answer</summary><div><p>Invert: <code>0xFFFF_FFFE</code>. Add 1: <code>0xFFFF_FFFF</code>, which is −1.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="II" title="The RV32I instruction set">Seven chapters that cover everything software can ask of the base machine: the state, the encodings, all 40 instructions, how C becomes assembly, how functions call each other, how a program is built and started, and where the extensions fit.</part>
+
+<chapter id="state" title="The machine a program sees">
+<p class="lede">An RV32I machine has a program counter, 32 registers and a flat array of bytes. That is all the state there is at this level.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>List the registers by number and by ABI name, and say what each is conventionally used for.</li>
+<li>Explain why <code>x0</code> is hardwired to zero and what that buys.</li>
+<li>Work out which bytes a load or store touches, in little-endian order.</li>
+</ul></div>
+
+<h3>Registers</h3>
+<p>There are 32 general-purpose registers, <code>x0</code> to <code>x31</code>, each 32 bits wide. Arithmetic happens only between registers. They are the processor's working surface: fast, few, and addressed by a 5-bit number inside the instruction.</p>
+<p>As far as the hardware is concerned, <code>x1</code> to <code>x31</code> are identical. Software agrees on a role for each one so that separately compiled code can work together. This agreement is the <strong>calling convention</strong> (chapter 7), and it gives each register a second name that assemblers accept and that you should use when writing code:</p>
+<div class="tw"><table class="tight">
+<tr><th>Register</th><th>ABI name</th><th>Role</th><th>Preserved across a call?</th></tr>
+<tr><td class="m">x0</td><td class="m">zero</td><td>Always reads 0; writes are discarded</td><td>n/a</td></tr>
+<tr><td class="m">x1</td><td class="m">ra</td><td>Return address</td><td>No</td></tr>
+<tr><td class="m">x2</td><td class="m">sp</td><td>Stack pointer</td><td>Yes</td></tr>
+<tr><td class="m">x3</td><td class="m">gp</td><td>Global pointer</td><td>Not allocatable</td></tr>
+<tr><td class="m">x4</td><td class="m">tp</td><td>Thread pointer</td><td>Not allocatable</td></tr>
+<tr><td class="m">x5 – x7</td><td class="m">t0 – t2</td><td>Temporaries</td><td>No</td></tr>
+<tr><td class="m">x8</td><td class="m">s0 / fp</td><td>Saved register, or frame pointer</td><td>Yes</td></tr>
+<tr><td class="m">x9</td><td class="m">s1</td><td>Saved register</td><td>Yes</td></tr>
+<tr><td class="m">x10 – x11</td><td class="m">a0 – a1</td><td>Function arguments 1 and 2; return values</td><td>No</td></tr>
+<tr><td class="m">x12 – x17</td><td class="m">a2 – a7</td><td>Function arguments 3 to 8</td><td>No</td></tr>
+<tr><td class="m">x18 – x27</td><td class="m">s2 – s11</td><td>Saved registers</td><td>Yes</td></tr>
+<tr><td class="m">x28 – x31</td><td class="m">t3 – t6</td><td>Temporaries</td><td>No</td></tr>
+</table></div>
+<p>A quick way to remember the layout: <strong>t</strong> for temporary, <strong>s</strong> for saved, <strong>a</strong> for argument. The numbers are not contiguous within a group for a historical reason: the compressed extension and the 16-register RV32E base can only reach some registers, and the most valuable ones were placed where both can use them.</p>
+
+<h4>x0 is always zero</h4>
+<p>Register <code>x0</code> returns 0 when read and ignores writes. One register out of 32 looks like a high price, but the constant zero is so useful that it pays for itself many times over by making other instructions unnecessary:</p>
+<div class="tw"><table>
+<tr><th>You want</th><th>You write</th><th>The assembler emits</th></tr>
+<tr><td>Copy a register</td><td class="m">mv a0, a1</td><td class="m">addi a0, a1, 0</td></tr>
+<tr><td>Load a small constant</td><td class="m">li a0, 5</td><td class="m">addi a0, zero, 5</td></tr>
+<tr><td>Negate</td><td class="m">neg a0, a1</td><td class="m">sub a0, zero, a1</td></tr>
+<tr><td>Branch if zero</td><td class="m">beqz a0, L</td><td class="m">beq a0, zero, L</td></tr>
+<tr><td>Jump without saving a return address</td><td class="m">j L</td><td class="m">jal zero, L</td></tr>
+<tr><td>Do nothing</td><td class="m">nop</td><td class="m">addi zero, zero, 0</td></tr>
+</table></div>
+<p>The left-hand forms are <strong>pseudo-instructions</strong>: conveniences the assembler accepts and translates into real instructions. The hardware never sees a <code>mv</code>. Appendix A lists all of them.</p>
+
+<h4>The program counter</h4>
+<p>The <code>pc</code> holds the address of the instruction being executed. It is not one of the 32 registers and cannot be named as an operand. It changes in three ways: by 4 after an ordinary instruction, to a computed target after a taken branch or jump, and to a handler address when a trap occurs (chapter 13). Two instructions, <code>auipc</code> and <code>jal</code>/<code>jalr</code>, can copy a value derived from it into a register.</p>
+
+<h3>Memory</h3>
+<p>Memory is an array of 2<sup>32</sup> bytes, addressed 0 to <code>0xFFFF_FFFF</code>. Instructions can read or write 1, 2 or 4 bytes at a time: a <strong>byte</strong>, a <strong>halfword</strong> or a <strong>word</strong>.</p>
+<p>A word occupies four consecutive addresses, which raises a question: which of its four bytes goes at the lowest address? RISC-V is <strong>little-endian</strong>: the least significant byte goes first.</p>
+<fig name="endian"><b>Figure 3.1.</b> Storing 0x12345678 at address 0x100. The "little end" of the number is at the lowest address.</fig>
+<p>Instructions themselves are stored this way too. The instruction word <code>0x00C58533</code> appears in a memory dump as the bytes <code>33 85 C5 00</code>. If a hex dump of your program looks backwards, this is why.</p>
+<h4>Alignment</h4>
+<p>An access is <strong>aligned</strong> when its address is a multiple of its size: words at multiples of 4, halfwords at multiples of 2. Compilers align all data naturally, so ordinary programs never issue a misaligned access. What happens on one is up to the execution environment: it may work (possibly slowly) or raise an exception. The cores in Part III raise an exception. Instructions are always aligned to 4 bytes in RV32I; a jump to an address that is not a multiple of 4 raises an instruction-address-misaligned exception.</p>
+<div class="box trap"><b>Common mistake</b><p>Stepping through an array of <code>int</code> by adding 1 to the pointer register. Addresses count bytes. The next 32-bit element is at address + 4. In C, <code>p + 1</code> on an <code>int *</code> already means "+4 bytes"; in assembly you do the scaling yourself.</p></div>
+
+<h3>That is the whole machine</h3>
+<p>32 registers of 32 bits, a 32-bit pc, and memory. No flags, no hidden accumulator, no special stack register in hardware. When chapter 13 adds traps, a handful of control registers join the list. Until then, to simulate a RISC-V program on paper you need a table of 32 values, one pc and a list of the memory locations the program has written.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>After <code>addi x0, x0, 5</code>, what does <code>x0</code> contain?
+<details class="ans"><summary>Answer</summary><div><p>0. Writes to <code>x0</code> are discarded. Because the instruction has no effect it is a NOP; the canonical NOP uses immediate 0.</p></div></details></li>
+<li>Memory holds the bytes <code>EF BE AD DE</code> at addresses 0x200 to 0x203. What does a word load from 0x200 return? A halfword load from 0x202?
+<details class="ans"><summary>Answer</summary><div><p>Word: <code>0xDEADBEEF</code>. Halfword at 0x202 takes bytes <code>AD DE</code>, giving <code>0xDEAD</code>, which <code>lh</code> sign-extends to <code>0xFFFF_DEAD</code> and <code>lhu</code> zero-extends to <code>0x0000_DEAD</code>.</p></div></details></li>
+<li>Which registers may a function overwrite freely without saving them first?
+<details class="ans"><summary>Answer</summary><div><p><code>ra</code>, <code>t0</code>–<code>t6</code> and <code>a0</code>–<code>a7</code>: every register marked "No" in the last column. The caller must assume they are destroyed by any call.</p></div></details></li>
+</ol>
+</chapter>

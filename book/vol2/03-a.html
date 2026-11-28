@@ -1,0 +1,230 @@
+<chapter id="aext" title="A: atomic instructions">
+<p class="lede">As soon as two harts share memory, or one hart shares it with an interrupt handler or a DMA engine, "read a value, change it, write it back" stops being safe: someone else can write in between. The A extension provides two ways to make such updates indivisible, load-reserved/store-conditional and atomic memory operations, plus two ordering bits that tie them into the memory model.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Show the lost-update problem with a concrete interleaving.</li>
+<li>Write an atomic counter, a spinlock and a compare-and-swap with AMOs and with LR/SC.</li>
+<li>State the rules for a constrained LR/SC loop that is guaranteed to make progress.</li>
+<li>Choose the aq and rl bits for lock acquire and release.</li>
+<li>Implement LR/SC and AMOs in a core, and read the reference core's version.</li>
+</ul></div>
+
+<h3>The lost update</h3>
+<p>Two harts each execute <code>counter++</code>, compiled to three instructions. Start with counter = 5:</p>
+<div class="tw"><table class="tight m">
+<tr><th>Time</th><th>Hart 0</th><th>Hart 1</th><th>Memory</th></tr>
+<tr><td>1</td><td>lw t0, 0(a0) → 5</td><td></td><td>5</td></tr>
+<tr><td>2</td><td></td><td>lw t0, 0(a0) → 5</td><td>5</td></tr>
+<tr><td>3</td><td>addi t0, t0, 1 → 6</td><td>addi t0, t0, 1 → 6</td><td>5</td></tr>
+<tr><td>4</td><td>sw t0, 0(a0)</td><td></td><td>6</td></tr>
+<tr><td>5</td><td></td><td>sw t0, 0(a0)</td><td>6</td></tr>
+</table></div>
+<p>Two increments, one effect. The same happens on a single hart if an interrupt handler increments the counter between the load and the store. Disabling interrupts fixes the single-hart case but not the multi-hart one; what is needed is an update that no other agent can split.</p>
+
+<h3>Atomic memory operations (Zaamo)</h3>
+<p>An AMO reads a word from memory, combines it with a register, writes the result back, and returns the <em>old</em> value in rd, all as one indivisible action. Nine operations exist, in the AMO major opcode:</p>
+<bits t="AMO: funct5 selects the operation, aq/rl add ordering" f="funct5:5|aq:1|rl:1|rs2:5|rs1:5|funct3:3:010|rd:5|opcode:7:0101111"/>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>funct5</th><th>memory ← </th></tr>
+<tr><td class="m">amoswap.w rd, rs2, (rs1)</td><td class="m">00001</td><td>rs2</td></tr>
+<tr><td class="m">amoadd.w</td><td class="m">00000</td><td>old + rs2</td></tr>
+<tr><td class="m">amoxor.w / amoand.w / amoor.w</td><td class="m">00100 / 01100 / 01000</td><td>old ^ rs2, old &amp; rs2, old | rs2</td></tr>
+<tr><td class="m">amomin.w / amomax.w</td><td class="m">10000 / 10100</td><td>signed minimum / maximum of old and rs2</td></tr>
+<tr><td class="m">amominu.w / amomaxu.w</td><td class="m">11000 / 11100</td><td>unsigned minimum / maximum</td></tr>
+</table></div>
+<p>The address is rs1 with no offset and must be naturally aligned (4 bytes for <code>.w</code>, 8 for the RV64 <code>.d</code> forms). A misaligned AMO raises a store/AMO address-misaligned exception (or an access fault). Writing x0 as rd discards the old value, which is how you write an atomic increment that nobody reads:</p>
+<asm qemu march="rv32ima_zicsr" expect="a1=100,a2=105,a3=105,a4=7,a5=99">  la   a0, counter
+  li   t0, 5
+  amoadd.w  a1, t0, (a0)     # a1 = old value 100, memory = 105
+  lw        a2, 0(a0)        # 105
+  li   t1, 7
+  amoswap.w a3, t1, (a0)     # a3 = 105, memory = 7
+  lw        a4, 0(a0)
+  li   t2, 99
+  amomax.w  x0, t2, (a0)     # memory = max(7, 99), old value discarded
+  lw        a5, 0(a0)
+.data
+counter: .word 100</asm>
+<p>AMOs are the right tool when the update is one of these nine operations: counters, flags, bitmaps, the reference count of a shared object. They also scale: a memory system can execute an AMO <em>at</em> the cache or memory controller (a "far" atomic) instead of moving the line to the hart, which a server with hundreds of cores relies on for hot counters.</p>
+
+<h3>Load-reserved / store-conditional (Zalrsc)</h3>
+<p>For any other read-modify-write, the A extension provides a pair of instructions that together behave like a transaction:</p>
+<ul>
+<li><code>lr.w rd, (rs1)</code> loads the word and registers a <strong>reservation</strong> on a set of bytes containing it.</li>
+<li><code>sc.w rd, rs2, (rs1)</code> stores rs2 only if the reservation is still valid, and writes rd = 0 on success, a non-zero value (1 on current implementations) on failure. Either way the reservation is gone.</li>
+</ul>
+<p>The reservation is lost if another hart (or a device) stores to the reserved bytes, and it may be lost for many other reasons: an interrupt, a cache eviction, a second LR. Any code between the two can therefore compute a new value from the old one, and the SC tells you whether anyone interfered.</p>
+<fig name="lrsc">Hart 0 and hart 1 both read 5. Hart 0's SC lands first; its store breaks hart 1's reservation, so hart 1's SC fails and it retries with the new value 6. No update is lost.</fig>
+<p>Compare-and-swap, the building block of most lock-free algorithms, written with LR/SC:</p>
+<asm qemu march="rv32ima_zicsr" expect="a0=0,a1=1,a2=42,a3=42">  # cas(a0=addr, a1=expected, a2=new) -> a0 = 0 on success, 1 if the value was different
+  la   s0, word
+  mv   a0, s0
+  li   a1, 10           # expect 10
+  li   a2, 42           # store 42
+  call cas
+  mv   s1, a0           # 0: swapped
+  mv   a0, s0
+  li   a1, 10           # expect 10 again: it is 42 now
+  li   a2, 77
+  call cas
+  mv   a1, a0           # 1: not swapped
+  mv   a0, s1
+  lw   a2, 0(s0)        # still 42
+  mv   a3, a2
+  j    done
+cas:
+1: lr.w   t0, (a0)       # load and reserve
+  bne    t0, a1, 2f     # not the expected value: give up
+  sc.w   t1, a2, (a0)   # try to store
+  bnez   t1, 1b         # reservation lost: retry
+  li     a0, 0
+  ret
+2: li     a0, 1
+  ret
+.data
+word: .word 10
+.text
+done:</asm>
+
+<h3>The rules that guarantee progress</h3>
+<p>If anything can break a reservation, can an LR/SC loop retry forever? The specification answers with the notion of a <strong>constrained LR/SC loop</strong>. If a loop satisfies all of the following, the hardware guarantees that it eventually succeeds:</p>
+<ul>
+<li>The whole loop, LR to SC plus the retry branch, is at most 16 instructions placed sequentially in memory.</li>
+<li>Between the LR and the SC there are only base-I instructions (and their compressed forms): no loads, stores, backward jumps, taken backward branches, JALR, FENCE or SYSTEM instructions.</li>
+<li>The SC is to the same address and of the same size as the latest LR, and the memory region supports the "LR/SC eventuality" property (ordinary RAM does).</li>
+</ul>
+<p>The <code>cas</code> routine above is constrained: four instructions in the LR/SC sequence, a forward branch out, a backward branch only in the retry path. Outside these rules the code still works on most cores, but the specification no longer promises it terminates: an unconstrained loop that performs a store between LR and SC may break its own reservation on every attempt.</p>
+<div class="box trap"><b>Common mistake</b><p>Calling a function, or touching the stack, between <code>lr.w</code> and <code>sc.w</code>. The store to the stack may evict the reserved line or (on a core whose reservation set is a whole cache line that happens to contain both) break the reservation directly. The loop then fails forever on some machines and works on others, the worst kind of bug.</p></div>
+
+<h3>Ordering: the aq and rl bits</h3>
+<p>Atomicity says nothing about the order in which <em>other</em> memory accesses become visible. A lock is useless if the stores made inside the critical section can be seen by another hart before the lock is visibly taken, or after it is visibly released. Every AMO and LR/SC carries two bits for this:</p>
+<div class="tw"><table>
+<tr><th>Bits</th><th>Assembler suffix</th><th>Meaning</th><th>Use</th></tr>
+<tr><td>aq = 1</td><td class="m">.aq</td><td><strong>Acquire</strong>: no later memory access of this hart may be observed before this one</td><td>Taking a lock</td></tr>
+<tr><td>rl = 1</td><td class="m">.rl</td><td><strong>Release</strong>: this access may not be observed before any earlier access of this hart</td><td>Releasing a lock</td></tr>
+<tr><td>both</td><td class="m">.aqrl</td><td>Sequentially consistent with respect to this hart's other accesses</td><td>C/C++ <code>memory_order_seq_cst</code> read-modify-writes</td></tr>
+</table></div>
+<p>A complete spinlock, as the specification recommends it:</p>
+<asm qemu march="rv32ima_zicsr" expect="a1=1,a2=0,a3=0">  la   a0, lock
+  li   t0, 1
+again:
+  lw   t1, (a0)               # test first: spin reading, not writing
+  bnez t1, again              #   (keeps the cache line shared while it is held)
+  amoswap.w.aq t1, t0, (a0)   # try to take it: old value 0 means we got it
+  bnez t1, again
+  # ---- critical section: the acquire keeps these accesses after the swap ----
+  lw   a1, (a0)               # 1 while held
+  # ---- release: earlier accesses become visible before the lock reads 0 ----
+  amoswap.w.rl x0, x0, (a0)   # or: fence rw, w ; sw x0, (a0)
+  lw   a2, (a0)
+  mv   a3, t1                 # we saw 0 when we took it
+.data
+lock: .word 0</asm>
+<p>The release can also be written as a plain store preceded by <code>fence rw, w</code>; the next chapter explains why both are correct.</p>
+
+<h3>Implementing atomics</h3>
+<p>On the reference core there is one hart and no cache, so atomicity is easy: nothing else can access memory between the read and the write of an AMO. The core reads the old value in an ACCESS state, computes the new value, writes it in AMOW, and puts the old value in rd:</p>
+<include src="rtl/mc/mc_core.sv" from="// AMO arithmetic on the old memory value" to="default:  amo_new = (amo_old &lt; r2) ? r2 : amo_old;                     // MAXU"/>
+<p>The reservation is one valid bit and one address. LR sets it; SC succeeds only if it is valid and the address matches, and clears it either way; any trap or xRET also clears it, which the specification allows and which guarantees that a context switch cannot carry one process's reservation into another:</p>
+<include src="rtl/mc/mc_core.sv" from="// LR sets the reservation; SC (success or not), traps and xRET clear it." to="else if ((state == S_ACCESS &amp;&amp; !need_xlate &amp;&amp; kind == K_SC) || trap || do_mret || do_sret) resv_valid &lt;= 1&#x27;b0;"/>
+<p>In a multi-hart system the work moves into the cache-coherence protocol. To execute an AMO or an LR, a hart obtains its cache line in an exclusive state; while it holds the line no other hart can write it, so the read-modify-write is atomic. A reservation is typically a tag on that line; if another hart's request takes the line away, the reservation is broken and the SC fails. That is also why a constrained loop is short and free of other memory accesses: it must be able to finish before the line is stolen. To guarantee progress under contention, the hart that has just executed LR may delay answering coherence requests for a bounded number of cycles.</p>
+
+<h3>Zacas, Zabha, Zalasr and Zawrs</h3>
+<div class="tw"><table>
+<tr><th>Extension</th><th>Adds</th><th>Why</th></tr>
+<tr><td><strong>Zacas</strong></td><td><code>amocas.w</code>, <code>amocas.d</code>, <code>amocas.q</code>: compare-and-swap as one AMO. rd holds the expected value on entry and receives the old value; the store happens only if they match. The double-width forms use register pairs.</td><td>CAS is the primitive of most lock-free code and of C++ <code>compare_exchange</code>. As an AMO it can execute in the memory system, and the 2-word form enables ABA-safe pointer+counter updates.</td></tr>
+<tr><td><strong>Zabha</strong></td><td>Byte and halfword AMOs: <code>amoadd.b</code>, <code>amoswap.h</code> and so on, and <code>amocas.b/.h</code> with Zacas</td><td>C++ <code>std::atomic&lt;char&gt;</code> and <code>&lt;short&gt;</code> previously needed an LR/SC loop on the containing word, with masking.</td></tr>
+<tr><td><strong>Zalasr</strong></td><td>Load-acquire and store-release instructions (<code>lw.aq</code>, <code>sw.rl</code> and the other widths)</td><td>The cheapest correct mapping of C++ acquire loads and release stores, without a separate fence.</td></tr>
+<tr><td><strong>Zawrs</strong></td><td><code>wrs.nto</code> and <code>wrs.sto</code>: after an LR, stall until the reserved line may have changed (or a short timeout)</td><td>Spin-wait loops that sleep instead of burning power and bus bandwidth.</td></tr>
+<tr><td><strong>Zaamo, Zalrsc</strong></td><td>The two halves of A as separate names</td><td>Some systems (and some memory types) support only one of the two mechanisms.</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which single instruction atomically increments a counter at (a0) by 1 when you do not need the old value?
+<details class="ans"><summary>Answer</summary><div><p><code>li t0, 1</code> then <code>amoadd.w x0, t0, (a0)</code>. With rd = x0 the old value is discarded.</p></div></details></li>
+<li>Why does the spinlock spin on a plain <code>lw</code> before trying <code>amoswap</code>?
+<details class="ans"><summary>Answer</summary><div><p>An AMO needs the cache line exclusively. If every waiting hart retried the swap, the line would bounce between them on every attempt and slow down the holder. Reading lets all waiters share the line until the holder releases it.</p></div></details></li>
+<li>Is <code>lr.w t0,(a0); addi t0,t0,1; sw t0,8(sp); sc.w t1,t0,(a0)</code> a constrained loop?
+<details class="ans"><summary>Answer</summary><div><p>No: it contains a store between LR and SC. The specification no longer guarantees it ever succeeds.</p></div></details></li>
+<li>Which ordering bits does the lock acquire need, and which does the release need?
+<details class="ans"><summary>Answer</summary><div><p>Acquire (<code>.aq</code>) on the swap that takes the lock, so critical-section accesses cannot appear before it; release (<code>.rl</code>) on the swap or store that frees it, so they cannot appear after it.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="rvwmo" title="RVWMO: the memory model">
+<p class="lede">On one hart, memory behaves exactly as program order says. With several harts, each may see the others' stores in a different order than they were written, because store buffers, caches and out-of-order execution reorder them. The memory consistency model is the contract that says which reorderings software can observe. RISC-V's is called RVWMO, the RISC-V Weak Memory Ordering model.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain why hardware reorders memory accesses, and why one hart never notices.</li>
+<li>Work through the message-passing and store-buffering litmus tests and say which outcomes RVWMO allows.</li>
+<li>Choose the right FENCE (predecessor and successor sets) for a given ordering need.</li>
+<li>Map C/C++ atomics onto RISC-V instructions.</li>
+<li>Say what Ztso changes.</li>
+</ul></div>
+
+<h3>Why memory gets reordered</h3>
+<p>A store that misses in the cache would stall a core for a hundred cycles if the core waited for it. So every fast core puts stores in a <strong>store buffer</strong> and goes on; later loads can complete (from the cache) before the earlier store reaches memory. Out-of-order cores also execute loads early, and caches complete misses in any order. Within one hart this is invisible: the hart's own loads check its store buffer, and dependencies are respected. Another hart, looking only at memory, can see the effects in a different order.</p>
+<p>A memory model has to strike a balance. Sequential consistency (every hart sees one global interleaving of all accesses in program order) is easy to reason about but forbids the store buffer. RVWMO is close to the Arm model: weak by default, so hardware is free to reorder, with precise rules about what is preserved and fences for everything else.</p>
+
+<h3>Two litmus tests</h3>
+<p>Memory models are explained with tiny multi-hart programs called litmus tests. x and y start at 0; registers start at 0.</p>
+<p><strong>Message passing (MP)</strong>: hart 0 writes data then a flag; hart 1 reads the flag then the data.</p>
+<div class="two"><div><asm nocheck cap="hart 0">  li t0, 1
+  sw t0, 0(a0)    # x = 1   (data)
+  sw t0, 0(a1)    # y = 1   (flag)</asm></div>
+<div><asm nocheck cap="hart 1">  lw t1, 0(a1)    # r1 = y
+  lw t2, 0(a0)    # r2 = x</asm></div></div>
+<p>Can hart 1 end with r1 = 1 and r2 = 0, that is, see the flag but not the data? Under RVWMO, <strong>yes</strong>: the two stores go to different addresses and nothing orders them, and the two loads likewise. A real core can show it: if x misses in hart 0's cache and y hits, y becomes visible first. The fix orders both sides:</p>
+<div class="two"><div><asm cap="hart 0, fixed">  li t0, 1
+  sw t0, 0(a0)
+  fence w, w      # earlier stores before later stores
+  sw t0, 0(a1)</asm></div>
+<div><asm cap="hart 1, fixed">  lw t1, 0(a1)
+  fence r, r      # earlier loads before later loads
+  lw t2, 0(a0)</asm></div></div>
+<p><strong>Store buffering (SB)</strong>: each hart writes its own variable, then reads the other's.</p>
+<div class="two"><div><asm nocheck cap="hart 0">  sw t0, 0(a0)    # x = 1
+  lw t1, 0(a1)    # r1 = y</asm></div>
+<div><asm nocheck cap="hart 1">  sw t0, 0(a1)    # y = 1
+  lw t2, 0(a0)    # r2 = x</asm></div></div>
+<p>Both registers 0 is allowed: each store is still in its store buffer when the other hart's load reads memory. This outcome is allowed even on x86, which is why Dekker's and Peterson's mutual-exclusion algorithms need a full fence (<code>fence rw, rw</code>) between the store and the load on every architecture except a sequentially consistent one.</p>
+
+<h3>What RVWMO preserves</h3>
+<p>The model is defined by <strong>preserved program order</strong>: thirteen rules that say when two accesses of the same hart must appear in program order to everyone. They fall into four groups:</p>
+<div class="tw"><table>
+<tr><th>Group</th><th>Rule in plain words</th></tr>
+<tr><td>Same address</td><td>Accesses to overlapping addresses stay ordered when the later one is a store; a load reading an older value than an earlier load of the same address is forbidden; an LR/SC or AMO with overlapping addresses keeps its order.</td></tr>
+<tr><td>Explicit synchronisation</td><td>A FENCE orders the accesses its predecessor and successor sets name. An acquire orders itself before everything later; a release orders everything earlier before itself; an RCsc pair (both aq and rl) is ordered with other aq/rl accesses.</td></tr>
+<tr><td>Syntactic dependencies</td><td>A load or store whose address depends on an earlier load; a store whose data depends on an earlier load; a store after a branch that depends on an earlier load. Dependency tracking is "syntactic": through registers, even if the computed value happens not to change.</td></tr>
+<tr><td>Pipeline dependencies</td><td>Cases where real hardware could not have reordered anyway, for example a load whose address depends on a value that came from a store forwarded inside the same hart.</td></tr>
+</table></div>
+<p>Everything else may be reordered. Two further axioms complete the model: every hart sees a single global order of stores to each address (<em>coherence</em>), and an AMO or a successful LR/SC is <em>atomic</em> (no store from another hart to the same address can come between its read and write).</p>
+
+<h3>FENCE in detail</h3>
+<bits t="FENCE: predecessor and successor sets" f="fm:4|PI:1|PO:1|PR:1|PW:1|SI:1|SO:1|SR:1|SW:1|rs1:5:00000|funct3:3:000|rd:5:00000|opcode:7:0001111"/>
+<p><code>fence pred, succ</code> guarantees that every access of the kinds in <code>pred</code> that precedes the fence is observed before every access of the kinds in <code>succ</code> that follows it. The kinds are r (memory reads), w (memory writes), i (device input) and o (device output). <code>fence</code> with no operands means <code>fence iorw, iorw</code>. <code>fence.tso</code> (fm = 1000) orders everything except earlier stores against later loads, exactly the guarantee of x86, and is cheap to implement. Device I/O needs the i and o bits: <code>fence o, o</code> keeps two writes to a device's registers in order, which a memory-only fence does not.</p>
+
+<h3>From C and C++ to RISC-V</h3>
+<p>Compilers implement the C11/C++11 atomic operations with this mapping (the specification's recommended one; with Zalasr, acquire loads and release stores become single instructions):</p>
+<div class="tw"><table class="tight">
+<tr><th>C/C++ operation</th><th>RISC-V</th></tr>
+<tr><td>load relaxed / store relaxed</td><td class="m">lw / sw</td></tr>
+<tr><td>load acquire</td><td class="m">lw; fence r, rw</td></tr>
+<tr><td>load seq_cst</td><td class="m">fence rw, rw; lw; fence r, rw</td></tr>
+<tr><td>store release, store seq_cst</td><td class="m">fence rw, w; sw</td></tr>
+<tr><td>read-modify-write relaxed / acquire / release / acq_rel / seq_cst</td><td class="m">amo&lt;op&gt;.w / .aq / .rl / .aqrl / .aqrl</td></tr>
+<tr><td>fence acquire / release / acq_rel / seq_cst</td><td class="m">fence r, rw / fence rw, w / fence.tso / fence rw, rw</td></tr>
+</table></div>
+
+<h3>Ztso: the x86 model as an option</h3>
+<p>A core that implements <strong>Ztso</strong> promises total store ordering: the only reordering it ever exposes is a later load passing an earlier store (store buffering). Under Ztso the message-passing test above needs no fences at all. Binary translators that run x86 code (which assumes TSO) can then translate memory accesses one-to-one. Software compiled for RVWMO runs correctly on a Ztso core; the reverse is not true, so a binary that relies on Ztso must be marked as such.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>On the reference core (one hart, no cache), can the MP test fail?
+<details class="ans"><summary>Answer</summary><div><p>Not with one hart. With two copies of it on a shared single-port memory, also no: every access completes in order before the next one starts. The reorderings come from store buffers, caches and out-of-order execution, none of which it has. The fences are still required for code to be correct on other RISC-V cores.</p></div></details></li>
+<li>Which fence must a driver put between writing a DMA descriptor to memory and writing the device's "go" register?
+<details class="ans"><summary>Answer</summary><div><p><code>fence w, o</code>: earlier memory writes must be visible before the later device output. A plain <code>fence w, w</code> does not cover I/O.</p></div></details></li>
+<li>In MP, hart 1 computes the address of x from the flag it loaded (<code>add a0, a0, t1</code> with t1 = 0 or a fixed offset). Is the fence on hart 1 still needed?
+<details class="ans"><summary>Answer</summary><div><p>No: a syntactic address dependency on the earlier load is preserved program order, even if the value added is zero. This is how Linux's RCU readers avoid fences.</p></div></details></li>
+</ol>
+</chapter>

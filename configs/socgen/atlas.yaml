@@ -1,0 +1,18 @@
+# atlas.yaml : the reference SoC of Volume 6 (rtl/soc/soc_top.sv), described for the generator.
+# The generated top must behave exactly like the hand-written one: the full SoC regression runs on it.
+name: atlas
+description: Reference SoC - 2 harts, full device set, boot from SPI flash through the DMA engine
+harts: 2
+l1_sets: 64            # x 16 B = 1 KiB per hart
+l2_sets: 256           # x 16 B = 4 KiB shared
+l2_latency: 3
+sb_depth: 4
+clock_hz: 50_000_000
+ram: {base: 0x8000_0000, size: 0x10_0000}
+devices:
+  uart:   {base: 0x1000_0000, irq: 10}
+  spi:    {base: 0x1004_0000, irq: 6, xip: 0x2000_0000}
+  gpio:   {base: 0x1006_0000, irq: 3}
+  dma:    {base: 0x1008_0000, irq: 4}
+  wdt:    {base: 0x1009_0000, irq: 5}
+  periph: {base: 0x100A_0000, irq: [7, 8, 9]}

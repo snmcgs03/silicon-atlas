@@ -1,0 +1,241 @@
+<part n="II" title="The SoC lead's documents">
+Templates a lead writes or reviews, each filled in for something in this book: the specifications, the bring-up checklist, an erratum, the schedule, the IP checklist, and the interview questions for every role.
+</part>
+
+<chapter id="specs" title="Specifications: architecture and micro-architecture">
+<p class="lede">Two documents carry a block from idea to RTL. The architecture specification says what the block does as software and the system see it; the micro-architecture specification says how the RTL will do it, in enough detail that a reviewer can find the bugs before they are written. Both are shown filled for the timer of Volume 6.</p>
+<div class="tw"><table class="tight">
+<tr><th>Architecture spec section</th><th>Timer/PWM (filled)</th></tr>
+<tr><td>Purpose, use cases</td><td>periodic interrupts for an OS tick; one-shot delays; 4 PWM outputs for LEDs and motors</td></tr>
+<tr><td>Interfaces</td><td>APB slave 256 B; irq level; 4 PWM outputs through the pin mux</td></tr>
+<tr><td>Programmer's model</td><td>generated register map (Volume 6, "Register maps")</td></tr>
+<tr><td>Functional behaviour</td><td>count = load on enable; decrement every div+1 clocks; at zero: expired, reload or stop</td></tr>
+<tr><td>Clocks, resets, power</td><td>clk only; async reset; groups clock-gated when idle</td></tr>
+<tr><td>Performance</td><td>period resolution 1 clock; PWM 16-bit</td></tr>
+<tr><td>Safety, security</td><td>none; registers not lockable (a known gap for safety use)</td></tr>
+<tr><td>Open issues</td><td>register-level clock gating; 64-bit counter option</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Micro-architecture spec section</th><th>Timer/PWM (filled)</th></tr>
+<tr><td>Block diagram</td><td>timer_regs (generated) → prescaler → down counter → expired W1C; PWM counter → 4 comparators → polarity XOR</td></tr>
+<tr><td>State and encoding</td><td>pre[15:0], cnt[31:0], en_q, stopped, pc[15:0]</td></tr>
+<tr><td>Timing</td><td>longest path: 32-bit compare and decrement; ~4 ns on SKY130 (Volume 12 method)</td></tr>
+<tr><td>Corner cases</td><td>load = 0; div change mid-count; enable and one-shot in the same write; expired set and cleared in one clock (set wins)</td></tr>
+<tr><td>Verification hooks</td><td>coverage bins timer_reload, timer_oneshot, timer_irq; formal on the register block</td></tr>
+<tr><td>Area, power estimate</td><td>13,400 µm², 0.87-1.37 mW at 100 MHz (measured)</td></tr>
+</table></div>
+<h3>Rules that make a specification reviewable</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Bad</th><th>Good</th></tr>
+<tr><td>Every requirement testable</td><td>"the timer is accurate"</td><td>"the expired flag sets (load + 1) × (div + 1) clocks after enable"</td></tr>
+<tr><td>Every requirement numbered</td><td>prose paragraphs</td><td>TMR-F-007: one requirement per ID, cited by the test plan</td></tr>
+<tr><td>Corner cases stated, not implied</td><td>silence about load = 0</td><td>"load = 0: expired sets on the next tick, count stays 0"</td></tr>
+<tr><td>Software-visible behaviour separate from implementation</td><td>"uses a 32-bit down counter" in the architecture spec</td><td>architecture: what software sees; micro-architecture: how</td></tr>
+<tr><td>Open issues listed with an owner and a date</td><td>TBDs scattered in the text</td><td>one table: issue, owner, decision date</td></tr>
+</table></div>
+<h3>From requirement to sign-off: traceability</h3>
+<div class="tw"><table class="tight">
+<tr><th>Requirement</th><th>Test or check</th><th>Coverage item</th><th>Status</th></tr>
+<tr><td>TMR-F-003 one-shot stops at 0</td><td>tb_periph: oneshot test; sw/soc/periph.c on the SoC</td><td>timer_oneshot</td><td>covered, passing</td></tr>
+<tr><td>TMR-F-005 W1C expired, set wins</td><td>register model + scoreboard; formal on the register block</td><td>timer_irq, w1c_collision</td><td>covered, proved</td></tr>
+<tr><td>TMR-P-001 idle power reduced by clock gating</td><td>tools/power/power.py, CG=0 vs CG=1</td><td>-</td><td>measured −35 %</td></tr>
+</table></div>
+<p>Volume 4's verification plan reads this table; a requirement with no row is untested by definition.</p>
+<h3>The review</h3>
+<div class="tw"><table class="tight">
+<tr><th>Who</th><th>Checks</th></tr>
+<tr><td>Software lead</td><td>register map usable by a driver: no read side effects, W1C where flags are set by hardware, atomic multi-field updates</td></tr>
+<tr><td>Verification lead</td><td>every requirement testable; corner cases listed; coverage plan possible</td></tr>
+<tr><td>Physical design / DFT</td><td>clocks, resets, power domains, test modes</td></tr>
+<tr><td>Architect of the next block over</td><td>interface assumptions on both sides match (ordering, back-pressure, reset values)</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What belongs in the architecture specification and what in the micro-architecture specification?
+<details class="ans"><summary>Answer</summary><div><p>Architecture: what software and the system see (registers, behaviour, interfaces, performance). Micro-architecture: how the RTL does it (block diagram, state, timing paths, corner-case handling, verification hooks).</p></div></details></li>
+<li>Rewrite "the PWM output is correct" as a testable requirement.
+<details class="ans"><summary>Answer</summary><div><p>For example: "PWM channel k is high for duty<sub>k</sub> clocks of every (period + 1) clocks when enabled and polarity = 0, and inverted when polarity = 1".</p></div></details></li>
+<li>Why give every requirement an ID?
+<details class="ans"><summary>Answer</summary><div><p>So the test plan and coverage can cite it. At sign-off, any requirement without a passing test or check is visible as a gap.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="bringup" title="Bring-up checklist for this SoC">
+<p class="lede">The first hours with silicon or a new FPGA build follow a fixed order: each step needs the previous one, and each has a fallback if it fails. This is the order for the Volume 6 SoC.</p>
+<div class="tw"><table class="tight">
+<tr><th>#</th><th>Step</th><th>Pass criterion</th><th>If it fails</th></tr>
+<tr><td>1</td><td>Power rails, current at reset</td><td>each rail within ±5 %; reset current matches the estimate</td><td>shorts, wrong regulator settings, latch-up</td></tr>
+<tr><td>2</td><td>Clocks</td><td>crystal oscillates; PLL locks (lock bit, divided clock on a test pin)</td><td>PLL loop filter, reference</td></tr>
+<tr><td>3</td><td>JTAG: IDCODE 0x249511C3</td><td>OpenOCD reads it (Volume 6, Debug)</td><td>TCK/TMS wiring, TRST, IO supply</td></tr>
+<tr><td>4</td><td>Halt hart 0, read and write registers and RAM through the Debug Module</td><td>GDB connects</td><td>DMI, reset release order</td></tr>
+<tr><td>5</td><td>Boot ROM: UART banner</td><td>console text at the expected baud</td><td>boot straps, UART divisor, clock frequency</td></tr>
+<tr><td>6</td><td>SPI flash: read JEDEC ID, XIP fetch</td><td>ID matches; program runs from flash</td><td>flash mode, SPI timing (SDC spi_sck budget)</td></tr>
+<tr><td>7</td><td>Memory test of DRAM after PHY training</td><td>March test passes over all DRAM</td><td>training, termination, timing parameters</td></tr>
+<tr><td>8</td><td>Both harts: IPIs, atomics, coherence tests (Volume 5)</td><td>all pass</td><td>reset of hart 1, CLINT</td></tr>
+<tr><td>9</td><td>Interrupts: timer, PLIC sources</td><td>latency near the simulated values (Volume 6)</td><td>PLIC configuration</td></tr>
+<tr><td>10</td><td>OpenSBI, then the OS (Volume 14)</td><td>boot log to a shell</td><td>device tree</td></tr>
+<tr><td>11</td><td>Characterisation: shmoo f<sub>max</sub> × V<sub>DD</sub> × temperature</td><td>margins over the datasheet</td><td>speed paths: compare with STA</td></tr>
+</table></div>
+<h3>Triage: is it the chip, the board or the software?</h3>
+<div class="tw"><table class="tight">
+<tr><th>Symptom</th><th>First question</th><th>How to split</th></tr>
+<tr><td>No UART output</td><td>is the core running at all?</td><td>halt over JTAG: if the PC is in the boot ROM, check straps and clocks; if JTAG fails too, check power and reset first</td></tr>
+<tr><td>Fails on some boards only</td><td>board or silicon?</td><td>swap chips between boards; the problem follows the chip or stays with the board</td></tr>
+<tr><td>Fails only when hot or at low voltage</td><td>speed path?</td><td>shmoo: if f<sub>max</sub> falls with V<sub>DD</sub> along one curve, compare the failing pattern with STA's critical paths</td></tr>
+<tr><td>Random hangs</td><td>software or hardware?</td><td>reproduce on the FPGA build or the RTL model with the same image; trace through the debug module before and after the hang</td></tr>
+<tr><td>Wrong results in one function</td><td>logic bug?</td><td>run the same program on the golden model (Spike/Sail) and compare instruction by instruction (lock-step, Volume 6)</td></tr>
+</table></div>
+<h3>What to record for every step</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Why</th></tr>
+<tr><td>Part ID: lot, wafer, die position, stepping</td><td>failures that cluster by wafer or position point to process, not design</td></tr>
+<tr><td>Board ID, rails measured, clock frequency, temperature</td><td>reproducing the condition</td></tr>
+<tr><td>Software image hash and tool versions</td><td>excluding software changes</td></tr>
+<tr><td>Result and log</td><td>pass/fail per step, attached to the bring-up database, not a chat message</td></tr>
+</table></div>
+<p>Every step in the list has a simulation twin in this book (boot, JTAG, IPI, latency, OpenSBI), so a silicon result can be compared with a known-good number from the RTL.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is JTAG (step 3) before the boot ROM's UART banner (step 5)?
+<details class="ans"><summary>Answer</summary><div><p>JTAG needs only power, reset and the TAP pins; it works even if clocks, straps or the boot path are wrong, and it lets you halt the core and see where it is. The UART needs the whole boot path to work.</p></div></details></li>
+<li>Two boards fail and one passes. What is the quickest experiment?
+<details class="ans"><summary>Answer</summary><div><p>Swap a failing chip onto the passing board (or the other way round): if the failure follows the chip it is silicon (or its variation); if it stays with the board, it is the board.</p></div></details></li>
+<li>A shmoo shows f<sub>max</sub> 15 % below the STA prediction at every voltage. What do you check?
+<details class="ans"><summary>Answer</summary><div><p>Whether the failing pattern exercises the STA critical paths (a speed path), then the clock (PLL frequency, jitter) and the library corner used in sign-off versus the measured process corner.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="errata" title="Errata: documenting a silicon bug">
+<p class="lede">Every chip ships with known bugs. An erratum tells software engineers exactly when the bug bites and how to avoid it. The I2C status race found by the class-based testbench of Volume 4 is written up as it would be had it reached silicon.</p>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Example</th></tr>
+<tr><td>ID, title</td><td>ERR-001: I2C status reads "not busy, not done" for one clock after a command</td></tr>
+<tr><td>Affected</td><td>stepping A0; peripheral subsystem I2C</td></tr>
+<tr><td>Description</td><td>status.busy falls one clock before status.done is set</td></tr>
+<tr><td>Conditions</td><td>software polls status in a tight loop and the read lands in that clock</td></tr>
+<tr><td>Consequence</td><td>a driver waiting for done and treating "not busy" as finished misses completion and may time out</td></tr>
+<tr><td>Workaround</td><td>poll status.done only, or use the interrupt</td></tr>
+<tr><td>Fix</td><td>stepping A1: busy held until done is set (RTL change, metal ECO possible)</td></tr>
+<tr><td>Found by</td><td>pre-silicon class-based verification (in this book, fixed before release)</td></tr>
+</table></div>
+<h3>Lifecycle of an erratum</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Output</th></tr>
+<tr><td>Found</td><td>a failing test or a customer report with exact conditions</td></tr>
+<tr><td>Reproduced</td><td>a minimal program that fails every time; ideally reproduced in RTL simulation</td></tr>
+<tr><td>Root cause</td><td>the RTL line or circuit, and the conditions that reach it</td></tr>
+<tr><td>Workaround</td><td>a software change that avoids the conditions, measured for cost</td></tr>
+<tr><td>Published</td><td>errata sheet entry; driver or OS patch keyed to the erratum ID</td></tr>
+<tr><td>Fixed</td><td>next stepping (metal ECO if possible, Volume 12); the erratum lists which steppings are affected</td></tr>
+</table></div>
+<h3>Severity</h3>
+<div class="tw"><table class="tight">
+<tr><th>Class</th><th>Example</th><th>Typical action</th></tr>
+<tr><td>Data corruption, silent</td><td>a cache line lost under a rare coherence race</td><td>stop shipping or disable the feature; respin</td></tr>
+<tr><td>Hang, recoverable by reset</td><td>a bus deadlock under one traffic pattern</td><td>workaround plus watchdog; fix in next stepping</td></tr>
+<tr><td>Functional, avoidable</td><td>ERR-001 above</td><td>driver workaround</td></tr>
+<tr><td>Performance or cosmetic</td><td>a counter that undercounts</td><td>document</td></tr>
+</table></div>
+<h3>Second example: a timing erratum</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Example</th></tr>
+<tr><td>ID, title</td><td>ERR-002: PLIC claim may return a lower-priority source above 40 MHz</td></tr>
+<tr><td>Affected</td><td>steppings built with the chain arbiter (this book's PLIC before the tree arbiter, Volume 6 "An SoC generator")</td></tr>
+<tr><td>Description</td><td>the priority comparison over 31 sources is a 30.8 ns path on SKY130: above about 32 MHz the claim register can capture a stale choice</td></tr>
+<tr><td>Workaround</td><td>run the SoC at ≤ 32 MHz, or give interrupt sources distinct priorities and re-read pending after claim</td></tr>
+<tr><td>Fix</td><td>tree arbiter, 8.0 ns, proved equivalent (done in this book)</td></tr>
+</table></div>
+<p>In software, errata become code paths selected at boot by the chip's ID; Linux keeps them per vendor (for RISC-V in <code>arch/riscv/errata/</code>), patched in only on affected parts.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What makes an erratum useful to a driver writer?
+<details class="ans"><summary>Answer</summary><div><p>Exact conditions under which the bug occurs, its consequence, which steppings are affected, and a workaround with its cost. A vague description forces every driver to be defensive everywhere.</p></div></details></li>
+<li>Why reproduce a silicon bug in RTL simulation if it is already seen on the chip?
+<details class="ans"><summary>Answer</summary><div><p>To find the root cause with full visibility, to prove the fix (and any workaround) in the same environment, and to add the case to the regression so it never returns.</p></div></details></li>
+<li>Rank by severity: a wrong performance counter, silent data corruption, a hang cured by reset.
+<details class="ans"><summary>Answer</summary><div><p>Silent data corruption (most severe: wrong results nobody notices), then the hang, then the counter.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="schedule" title="Schedule, staffing and IP selection">
+<p class="lede">A lead turns the block list into a plan: who does what, in what order, with which bought IP. The numbers below are typical for a small SoC like the one in this book on a mature node; they scale roughly with the number of new blocks.</p>
+<div class="tw"><table class="tight">
+<tr><th>Phase</th><th>Duration</th><th>People</th><th>Exit</th></tr>
+<tr><td>Architecture, specs, IP selection</td><td>2-3 months</td><td>2-3 architects</td><td>specs reviewed; IP contracts signed</td></tr>
+<tr><td>RTL and block verification</td><td>4-6 months</td><td>4-6 design, 6-10 verification (DV:design ≈ 1.5-2:1)</td><td>RTL freeze; block coverage closed</td></tr>
+<tr><td>SoC verification, emulation or FPGA prototype, software bring-up on the model</td><td>3-4 months, overlapping</td><td>4-6 DV, 2-4 software</td><td>boot to OS on the prototype</td></tr>
+<tr><td>Physical design, DFT, sign-off</td><td>3-4 months, overlapping</td><td>3-6 PD, 1-2 DFT</td><td>tape-out checklist signed</td></tr>
+<tr><td>Fab, packaging</td><td>2-4 months (mature) to 4-6 (advanced)</td><td>-</td><td>parts on boards</td></tr>
+<tr><td>Bring-up, validation, characterisation</td><td>2-4 months</td><td>validation, software</td><td>production release</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>IP checklist (buy or reuse)</th><th>Ask for</th></tr>
+<tr><td>Deliverables</td><td>RTL or hard macro, LEF/Liberty/GDS views, constraints, UPF, integration guide, drivers</td></tr>
+<tr><td>Verification evidence</td><td>test plan, coverage report, compliance results (e.g. riscv-arch-test, protocol suites), errata list</td></tr>
+<tr><td>Silicon proof</td><td>which nodes and products it is in; characterisation data</td></tr>
+<tr><td>Configurability</td><td>parameters, area/power per configuration</td></tr>
+<tr><td>Licence</td><td>per-design or per-unit royalty; source access; export classification; open licence (Apache, Solderpad, CERN-OHL) obligations</td></tr>
+<tr><td>Support</td><td>response time, bug-fix process, roadmap</td></tr>
+</table></div>
+<h3>The critical path of the schedule</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item usually on the critical path</th><th>Why</th><th>How leads shorten it</th></tr>
+<tr><td>IP contracts and deliveries</td><td>legal and vendor lead times; RTL integration cannot start without views</td><td>start negotiation during architecture; integrate a model or stub first</td></tr>
+<tr><td>Verification closure</td><td>coverage of the last 5 % takes longer than the first 80 %</td><td>verification plan with priorities; formal for control blocks; emulation for software</td></tr>
+<tr><td>Timing closure of the largest block</td><td>late RTL changes restart physical design</td><td>early synthesis trials on RTL drafts (Volume 12); RTL freeze date respected</td></tr>
+<tr><td>Fab cycle</td><td>fixed by the foundry or shuttle calendar</td><td>book the shuttle early; plan bring-up boards to arrive before silicon</td></tr>
+</table></div>
+<h3>Estimating effort</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block type</th><th>Design effort (person-months)</th><th>Verification effort</th></tr>
+<tr><td>Reused, unchanged (e.g. UART)</td><td>0.5 (integration)</td><td>0.5-1 (integration tests)</td></tr>
+<tr><td>Reused, modified (e.g. timer with new mode)</td><td>1-2</td><td>2-3</td></tr>
+<tr><td>New, small (e.g. I2C controller)</td><td>2-3</td><td>3-5</td></tr>
+<tr><td>New, complex (e.g. coherent L2, DDR controller)</td><td>6-12</td><td>12-24</td></tr>
+</table></div>
+<p>These are planning ranges, not measurements; teams calibrate them against their own past projects. The ratio matters more than the absolute numbers: verification costs more than design for anything new.</p>
+<h3>Risk register</h3>
+<div class="tw"><table class="tight">
+<tr><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Mitigation</th><th>Owner</th></tr>
+<tr><td>DDR PHY IP late</td><td>medium</td><td>tape-out slip</td><td>FPGA prototype with a vendor memory controller; behavioural PHY model</td><td>SoC lead</td></tr>
+<tr><td>Coherence bug found late</td><td>medium</td><td>respin</td><td>random multi-core tests and checkers from day one (Volume 5)</td><td>DV lead</td></tr>
+<tr><td>f<sub>max</sub> not met</td><td>low</td><td>spec change</td><td>synthesis trials each month; critical paths tracked</td><td>PD lead</td></tr>
+<tr><td>Key engineer leaves</td><td>medium</td><td>delay</td><td>two people per critical block; reviews and documents</td><td>manager</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does the plan budget more verification engineers than designers?
+<details class="ans"><summary>Answer</summary><div><p>For new logic, verification costs more than design: test plans, environments, coverage closure and the last few per cent of corner cases. Ratios of 1.5-2 verification engineers per designer are common.</p></div></details></li>
+<li>Name two items that are often on the schedule's critical path and one way to shorten each.
+<details class="ans"><summary>Answer</summary><div><p>IP delivery: negotiate early and integrate a model meanwhile. Timing closure: run synthesis trials on draft RTL and freeze RTL on time. (Verification closure and the fab slot are also valid answers.)</p></div></details></li>
+<li>What must every risk in the register have?
+<details class="ans"><summary>Answer</summary><div><p>A likelihood, an impact, a mitigation that starts now and an owner who reports on it.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="interview" title="Interview questions by role">
+<p class="lede">Questions an interviewer asks for each role, with the chapter that answers them. They test understanding of mechanisms, which is what every volume of this book builds.</p>
+<div class="tw"><table class="tight">
+<tr><th>Role</th><th>Question</th><th>Answered in</th></tr>
+<tr><td rowspan="5">RTL design</td><td>Why must a synchroniser have no logic before it?</td><td>Vol 6, Clocks, resets and domain crossings</td></tr>
+<tr><td>How does a glitch-free clock mux work?</td><td>Vol 6, same chapter</td></tr>
+<tr><td>Design a FIFO and tell full from empty.</td><td>Vol 0, FIFOs</td></tr>
+<tr><td>Why is a Kogge-Stone adder faster, and what does it cost?</td><td>Vol 0, adders; Vol 12, synthesis</td></tr>
+<tr><td>How do you cross a 32-bit bus between unrelated clocks?</td><td>Vol 6, the APB bridge</td></tr>
+<tr><td rowspan="5">Verification</td><td>What does a scoreboard compare, and against what?</td><td>Vol 4, class-based environment</td></tr>
+<tr><td>Functional versus code coverage: which can be 100 % with a bug left?</td><td>Vol 4, same chapter</td></tr>
+<tr><td>When does k-induction fail even though the design is correct?</td><td>Vol 4, formal</td></tr>
+<tr><td>How do you know an assertion is not vacuous?</td><td>Vol 4, formal (mutation)</td></tr>
+<tr><td>How do you verify behaviour when a power domain is off?</td><td>Vol 11, power sign-off</td></tr>
+<tr><td rowspan="4">Physical design / DFT</td><td>Why fix hold after CTS and not before?</td><td>Vol 12, place and route</td></tr>
+<tr><td>What does an SDC miss if an input has no input delay?</td><td>Vol 6, SoC lead's checks</td></tr>
+<tr><td>Which faults does March C- detect that MATS+ misses?</td><td>Vol 12, memory BIST</td></tr>
+<tr><td>What is a metal-only ECO and how is it verified?</td><td>Vol 12, ECO</td></tr>
+<tr><td rowspan="3">Architecture</td><td>Why does fixed priority starve an isochronous master?</td><td>Vol 6, QoS</td></tr>
+<tr><td>Where does the power go in an idle block?</td><td>Vol 11, power sign-off</td></tr>
+<tr><td>When do chiplets beat one die?</td><td>Vol 16, economics</td></tr>
+<tr><td rowspan="3">SoC lead</td><td>What is on your tape-out checklist?</td><td>Vol 16, practice; Vol 4, verification plan</td></tr>
+<tr><td>In what order do you bring up a new chip?</td><td>Vol 16, bring-up</td></tr>
+<tr><td>What do you ask an IP vendor for?</td><td>Vol 16, schedule and IP</td></tr>
+</table></div>
+</chapter>

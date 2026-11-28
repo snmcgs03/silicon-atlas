@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use or adapt Silicon Atlas, cite it as below and keep the copyright notice (CC BY-SA 4.0 / Apache-2.0)."
+title: "Silicon Atlas: the executable chip-design book"
+type: software
+authors:
+  - family-names: "Nadig M"
+    given-names: "Shashank"
+version: "11.1"
+date-released: "2026-11-28"
+license: [Apache-2.0, CC-BY-SA-4.0]
+keywords: [RISC-V, SoC, VLSI, verification, physical design, textbook]

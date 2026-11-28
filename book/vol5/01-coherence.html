@@ -1,0 +1,152 @@
+<part n="II" title="Coherence">Private caches make each hart fast and make memory ambiguous: two caches can hold two different values for one address. Coherence protocols remove the ambiguity. First the invariants and the classic protocols, then how SiFive, Andes, Arm-based and open-source RISC-V systems build them at scale.</part>
+
+<chapter id="coherence" title="Cache coherence: invariants and protocols">
+<p class="lede">A cache is a copy. With one hart, the copy and memory can differ for as long as the cache likes, because nobody else looks. With two harts and two caches, a write into one cache leaves a stale copy in the other. A coherence protocol is the set of rules that makes every copy either current or invalid.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>State the two invariants every coherence protocol maintains.</li>
+<li>Run MSI, MESI and MOESI by hand for any sequence of accesses.</li>
+<li>Choose between snooping and a directory for a given core count.</li>
+<li>Explain false sharing and inclusive versus non-inclusive caches.</li>
+</ul></div>
+
+<h3>The problem in four steps</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Hart 0 cache</th><th>Hart 1 cache</th><th>Memory</th></tr>
+<tr><td>Hart 0 reads X</td><td class="m">X = 5</td><td class="m">-</td><td class="m">5</td></tr>
+<tr><td>Hart 1 reads X</td><td class="m">X = 5</td><td class="m">X = 5</td><td class="m">5</td></tr>
+<tr><td>Hart 0 writes X = 6 (write-back cache)</td><td class="m">X = 6</td><td class="m">X = 5</td><td class="m">5</td></tr>
+<tr><td>Hart 1 reads X</td><td class="m">X = 6</td><td class="m">X = 5 (stale!)</td><td class="m">5</td></tr>
+</table></div>
+
+<h3>The two invariants</h3>
+<div class="tw"><table>
+<tr><th>Invariant</th><th>Statement</th><th>Checked in this volume by</th></tr>
+<tr><td>Single writer, multiple readers (SWMR)</td><td>At any time, a line has either one cache that may write it, or any number that may only read it</td><td>Testbench checker 3, every clock</td></tr>
+<tr><td>Data value</td><td>A read returns the value of the last write to that location in the global order of writes</td><td>Testbench checkers 1 (golden memory) and 4 (clean copies equal memory)</td></tr>
+</table></div>
+
+<h3>MSI, MESI, MOESI</h3>
+<div class="tw"><table>
+<tr><th>State</th><th>Valid</th><th>May write</th><th>Dirty (memory stale)</th><th>Others may hold it</th><th>In</th></tr>
+<tr><td><b>M</b>odified</td><td>yes</td><td>yes</td><td>yes</td><td>no</td><td>MSI, MESI, MOESI</td></tr>
+<tr><td><b>O</b>wned</td><td>yes</td><td>no</td><td>yes: this cache must supply data and write back</td><td>yes, in S</td><td>MOESI (AMD, Arm CHI "SD")</td></tr>
+<tr><td><b>E</b>xclusive</td><td>yes</td><td>yes, silently becomes M</td><td>no</td><td>no</td><td>MESI, MOESI</td></tr>
+<tr><td><b>S</b>hared</td><td>yes</td><td>no: must upgrade first</td><td>no (MESI) / maybe (MOESI)</td><td>yes</td><td>all</td></tr>
+<tr><td><b>I</b>nvalid</td><td>no</td><td>no</td><td>-</td><td>-</td><td>all</td></tr>
+<tr><td><b>F</b>orward</td><td>yes</td><td>no</td><td>no</td><td>yes; this one answers requests</td><td>MESIF (Intel)</td></tr>
+</table></div>
+<div class="box why"><b>Why E exists</b><p>Most data is private: read, then written by the same hart. In MSI that costs two bus transactions (read, then upgrade). E records "nobody else has it", so the write needs no transaction. O lets a dirty line be shared without first writing it back to memory: valuable when memory is far away.</p></div>
+
+<figure><div class="figwrap"><svg class="fig" viewBox="0 0 880 400" role="img" aria-label="MESI state diagram">
+  <rect class="fb" x="60" y="40" width="130" height="56" rx="28"/><text x="125" y="74" text-anchor="middle" class="b">M  modified</text>
+  <rect class="fb st" x="560" y="40" width="130" height="56" rx="28"/><text x="625" y="74" text-anchor="middle" class="b">E  exclusive</text>
+  <rect class="fb isa" x="60" y="270" width="130" height="56" rx="28"/><text x="125" y="304" text-anchor="middle" class="b">S  shared</text>
+  <rect class="fb" x="560" y="270" width="130" height="56" rx="28"/><text x="625" y="304" text-anchor="middle" class="b">I  invalid</text>
+  <!-- E -> M silent -->
+  <path class="fw fwd2" d="M560 60 H190"/><text x="375" y="52" text-anchor="middle" class="c2">write hit: silent, no bus transaction</text>
+  <!-- I -> E and E -> I on the right -->
+  <path class="fw acc" d="M610 270 V96"/><text x="604" y="190" text-anchor="end" class="c">read miss,</text><text x="604" y="205" text-anchor="end" class="c">nobody has it:</text><text x="604" y="220" text-anchor="end" class="c">BusRd</text>
+  <path class="fw red" d="M650 96 V270"/><text x="660" y="190" class="r">snoop BusRdX /</text><text x="660" y="205" class="r">BusUpgr: invalidate</text><text x="660" y="220" class="r">snoop BusRd: to S</text>
+  <!-- S <-> M on the left -->
+  <path class="fw acc" d="M105 270 V96"/><text x="99" y="190" text-anchor="end" class="c">write:</text><text x="99" y="205" text-anchor="end" class="c">BusUpgr</text>
+  <path class="fw red" d="M145 96 V270"/><text x="155" y="190" class="r">snoop BusRd:</text><text x="155" y="205" class="r">supply data, to S</text>
+  <!-- I <-> S at the bottom -->
+  <path class="fw acc" d="M560 290 H190"/><text x="375" y="282" text-anchor="middle" class="c">read miss, others have it: BusRd</text>
+  <path class="fw red" d="M190 318 C 300 370, 450 370, 560 318"/><text x="375" y="384" text-anchor="middle" class="r">snoop BusRdX / BusUpgr: invalidate</text>
+  <!-- I -> M and M -> I diagonals -->
+  <path class="fw acc" d="M575 276 C 470 200, 330 140, 190 88"/><text x="300" y="128" class="c">write or AMO miss: BusRdX</text>
+  <path class="fw red" d="M190 92 C 340 170, 460 220, 568 272"/><text x="300" y="250" text-anchor="middle" class="r">snoop BusRdX: supply data, invalidate</text>
+</svg></div><figcaption><b>MESI as built in <code>rtl/mp/mp_l1.sv</code>.</b> Blue: this hart's requests. Green: the silent E to M write. Red: reactions to another hart's bus transaction (a snooped BusRd also moves E to S).</figcaption></figure>
+
+<fig name="mesi">The MESI protocol for one line in one cache.</fig>
+<h3>Snooping or a directory</h3>
+<div class="tw"><table>
+<tr><th>Aspect</th><th>Snooping (broadcast)</th><th>Directory</th></tr>
+<tr><td>How requests find the copies</td><td>Every request is seen by every cache</td><td>A directory at the home of the line records which caches hold it; only they are contacted</td></tr>
+<tr><td>Ordering point</td><td>The bus (or a broadcast hub) orders all requests</td><td>The directory serialises requests per line</td></tr>
+<tr><td>Traffic per miss</td><td>O(N) snoops</td><td>O(sharers)</td></tr>
+<tr><td>Latency</td><td>Low: one broadcast</td><td>Higher: request to home, home to owner, owner to requester (3 hops)</td></tr>
+<tr><td>Scales to</td><td>A few to roughly 8-16 cores</td><td>Tens to thousands</td></tr>
+<tr><td>Storage</td><td>None beyond the caches (a snoop filter reduces lookups)</td><td>Directory bits per line: full bit vector, limited pointers, or sparse/snoop-filter style</td></tr>
+<tr><td>Examples</td><td>Andes 25-series MP, Rocket Chip broadcast hub, CVA6 Culsans (ACE), this volume's cluster</td><td>Andes 45-series Coherence Manager, OpenPiton P-Mesh, CHI home nodes, SiFive inclusive L2</td></tr>
+</table></div>
+
+<fig name="snoopdir">The two ways to find the other copies of a line.</fig>
+<h3>False sharing</h3>
+<p>Coherence works on lines, not variables. Two harts writing different variables that share a line fight over that line exactly as if they shared the variable: each write needs M, so the line moves cache to cache on almost every store. The cure is layout: align per-hart data to the line size. Measured on the cluster in chapter <a href="@mpperf">Performance</a>.</p>
+
+<h3>Inclusion</h3>
+<div class="tw"><table>
+<tr><th>Policy</th><th>Meaning</th><th>Consequence</th></tr>
+<tr><td>Inclusive</td><td>Every line in an L1 is also in the shared L2</td><td>The L2 can act as the directory/snoop filter; an L2 eviction must back-invalidate L1 copies</td></tr>
+<tr><td>Exclusive</td><td>A line is in L1 or L2, never both</td><td>More total capacity; swaps on every L1 miss</td></tr>
+<tr><td>Non-inclusive (NINE)</td><td>Neither guaranteed</td><td>Needs a separate snoop filter or directory</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>MESI, two harts. Hart 0 reads X, hart 0 writes X, hart 1 reads X. List each cache's state after each step and the bus transactions.
+<details class="ans"><summary>Answer</summary><div><p>Read: BusRd, nobody has it → hart 0 E. Write: E→M silently, no transaction. Hart 1 read: BusRd; hart 0 snoops it in M, supplies the line (memory is updated), goes to S; hart 1 gets S. Two transactions in total (MSI would need three).</p></div></details></li>
+<li>Why does a snooping protocol need a single ordering point?
+<details class="ans"><summary>Answer</summary><div><p>Two harts may request write permission for the same line at the same time. All caches must agree which request came first, or each would believe it owns the line. The bus (or hub) grants one request at a time, so every cache sees the same order.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="interconnects" title="Coherent interconnects in industry">
+<p class="lede">A one-transaction-at-a-time bus is the clearest way to learn coherence and the slowest way to build it. Production systems pipeline requests, split each transaction into messages on separate channels, and add transient states to keep the protocol correct while messages are in flight. This chapter maps the RISC-V systems you are most likely to meet.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain why split transactions need transient states.</li>
+<li>Read TileLink TL-C and AMBA CHI transaction names and map them to MESI.</li>
+<li>Compare the coherence choices of SiFive, Andes, XiangShan, OpenPiton and CVA6 clusters.</li>
+</ul></div>
+
+<h3>From an atomic bus to split transactions</h3>
+<div class="tw"><table>
+<tr><th>Atomic bus (this volume's cluster)</th><th>Split-transaction protocol (industry)</th></tr>
+<tr><td>One transaction at a time, complete in the clock it is granted (or after a fixed latency, holding the bus)</td><td>Many requests in flight; request, probe, data and acknowledge are separate messages</td></tr>
+<tr><td>Only stable states (M, E, S, I)</td><td>Transient states such as "IS_D": was I, sent a read, waiting for data. Requests that arrive in a transient state are stalled or nacked</td></tr>
+<tr><td>Ordering by the bus grant</td><td>Ordering at the home node (directory or L2 slice), per line</td></tr>
+<tr><td>Deadlock impossible by construction</td><td>Deadlock avoided by separate channels or virtual networks with strict priority (responses never wait for requests)</td></tr>
+</table></div>
+
+<h3>TileLink (SiFive, Rocket Chip, Chipyard)</h3>
+<p>TileLink is the interconnect protocol of SiFive's cores and of the open-source Rocket Chip and Chipyard generators. Its cached variant <strong>TL-C</strong> uses five channels with fixed priority A &lt; B &lt; C &lt; D &lt; E, which makes conforming systems deadlock-free.</p>
+<div class="tw"><table>
+<tr><th>Channel</th><th>Direction</th><th>Main TL-C messages</th><th>MESI equivalent</th></tr>
+<tr><td class="m">A</td><td>client → manager</td><td class="m">AcquireBlock, AcquirePerm</td><td>BusRd / BusRdX / BusUpgr</td></tr>
+<tr><td class="m">B</td><td>manager → client</td><td class="m">ProbeBlock, ProbePerm</td><td>the snoop</td></tr>
+<tr><td class="m">C</td><td>client → manager</td><td class="m">ProbeAck, ProbeAckData, Release, ReleaseData</td><td>snoop response, write-back of a victim</td></tr>
+<tr><td class="m">D</td><td>manager → client</td><td class="m">Grant, GrantData, ReleaseAck</td><td>the fill</td></tr>
+<tr><td class="m">E</td><td>client → manager</td><td class="m">GrantAck</td><td>closes the transaction (makes it safe to probe again)</td></tr>
+</table></div>
+<p>Permissions are named for a tree: <em>Nothing</em> (I), <em>Branch</em> (read-only, S), <em>Trunk</em> / <em>Tip</em> (write permission, E/M). Rocket Chip offers a broadcast hub (snooping-like) or SiFive's inclusive L2, which tracks the L1 copies (directory-like).</p>
+
+<h3>AMBA ACE and CHI</h3>
+<div class="tw"><table>
+<tr><th>Protocol</th><th>Style</th><th>States</th><th>RISC-V users</th></tr>
+<tr><td>ACE (AXI Coherency Extensions)</td><td>Snooping on AXI channels plus snoop channels</td><td>MOESI (UniqueDirty, SharedDirty, UniqueClean, SharedClean, Invalid)</td><td>OpenHW CVA6 "Culsans" cluster: snoop-based MOESI</td></tr>
+<tr><td>CHI (Coherent Hub Interface)</td><td>Packetised, for meshes: request node (RN-F), home node (HN-F) with snoop filter, subordinate (SN-F)</td><td>Same five plus partial states</td><td>XiangShan Kunminghu V2: L2 is a fully coherent request node; transactions such as ReadNotSharedDirty, ReadUnique, MakeUnique, WriteBackFull, Evict</td></tr>
+</table></div>
+
+<h3>Map of RISC-V multi-core designs</h3>
+<div class="tw"><table>
+<tr><th>Design</th><th>Cores</th><th>Coherence</th><th>Notes</th></tr>
+<tr><td>Andes 25-series MP (A25MP, AX25MP)</td><td>up to 4</td><td>Snooping</td><td>Predecessor of the 45-series MP</td></tr>
+<tr><td>Andes 45-series MP (A45MP, AX45MP)</td><td>up to 4; AX45MPV up to 8</td><td>Directory-based Coherence Manager, optional L2 (up to 8 MB on AX45MPV)</td><td>I/O coherence port (IOCP) for DMA masters; used in Renesas RZ/Five</td></tr>
+<tr><td>SiFive core complexes (U74-MC and later)</td><td>several cores per complex</td><td>TileLink TL-C, inclusive L2 as point of coherence</td><td>Generated with Rocket Chip/diplomacy heritage</td></tr>
+<tr><td>Rocket Chip / Chipyard (open source)</td><td>configurable</td><td>TL-C with broadcast hub or SiFive inclusive cache</td><td>The common academic starting point</td></tr>
+<tr><td>XiangShan Kunminghu (open source)</td><td>multi-core tiles</td><td>MESI-based CoupledL2 as a CHI request node; OpenLLC shared L3; RVWMO</td><td>The TileLink-based L3 path was removed in favour of CHI</td></tr>
+<tr><td>OpenPiton + CVA6 (open source)</td><td>tiles in a 2-D mesh, addressing up to 500 million cores</td><td>P-Mesh: directory MESI at distributed shared-L2 slices, private L1.5 per tile, three NoCs</td><td>Manycore research platform</td></tr>
+<tr><td>CVA6 Culsans (open source)</td><td>small clusters</td><td>Snoop-based MOESI over ACE, HPDCache</td><td>Aimed at embedded/automotive SMP</td></tr>
+<tr><td>This volume's cluster</td><td>1-4 (parameter N)</td><td>Snooping MESI on an atomic bus</td><td>Built to be read in an afternoon and verified on every clock</td></tr>
+</table></div>
+<div class="box rule"><b>Rule of thumb</b><p>Up to about 4-8 cores, snooping (with a snoop filter) is simpler and lower latency. Beyond that, a directory at the shared cache level. Andes' move from a snooping protocol in the 25-series MP cores to a directory-based Coherence Manager in the 45-series is this rule applied in a product line.</p></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>In TL-C, why must a client send GrantAck on channel E?
+<details class="ans"><summary>Answer</summary><div><p>Until the manager knows the client has received the Grant, a probe for the same line could overtake the Grant and reach a client that does not yet know it owns the line. GrantAck tells the manager the transaction is closed, so later probes for that line are safe.</p></div></details></li>
+<li>Your SoC has 32 cores. Why would a snooping bus be a poor choice, and what replaces it?
+<details class="ans"><summary>Answer</summary><div><p>Every miss would be broadcast to 31 caches: bandwidth and snoop power grow with N per miss, and one bus cannot carry the traffic. A directory (or snoop filter) at the shared L2/L3 slices on a mesh contacts only actual sharers.</p></div></details></li>
+</ol>
+</chapter>

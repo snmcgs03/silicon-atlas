@@ -1,0 +1,117 @@
+<part n="III" title="Synchronising and signalling">Coherence makes memory agree; it does not make a read-modify-write safe or tell a hart that work is waiting. Locks, barriers and inter-processor interrupts do, and each one has a hardware cost you can measure.</part>
+
+<chapter id="locks" title="Locks and barriers on real hardware">
+<p class="lede">Volume 2 introduced AMOs and LR/SC (<a href="@aext">The A extension</a>). Here they run on four harts with coherent caches: four correct ways to update a shared counter, one incorrect way, and what each costs in bus traffic.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write a spinlock, a ticket lock and a barrier with RISC-V atomics and the right ordering bits.</li>
+<li>Explain what the cache must guarantee for an AMO and for LR/SC on a multi-core.</li>
+<li>Know why test-and-test-and-set beats test-and-set, and when a ticket lock is worth it.</li>
+<li>Recognise a race that passes tests by luck.</li>
+</ul></div>
+
+<h3>Four correct counters and one wrong one</h3>
+<p><code>sw/mp/sync.c</code>: every hart adds 300 to each counter.</p>
+<div class="tw"><table>
+<tr><th>Method</th><th>Code</th><th>Hardware requirement</th></tr>
+<tr><td>AMO</td><td class="m">amoadd.w.aqrl</td><td>Line held in M from the read to the write: <code>mem_lock</code> holds the bus</td></tr>
+<tr><td>LR/SC</td><td class="m">lr.w; add; sc.w; bnez retry</td><td>Reservation lost when another hart takes the line: <code>resv_kill</code></td></tr>
+<tr><td>Test-and-test-and-set spinlock</td><td class="m">while (*l); amoswap.w.aq; ...; fence rw,w; sw 0</td><td>Spinning reads hit in the local cache (S): no bus traffic while waiting</td></tr>
+<tr><td>Ticket lock</td><td class="m">t = amoadd.w(next); while (serving != t); ...; serving = t+1 (release)</td><td>Fair: harts enter in arrival order</td></tr>
+<tr><td>No lock</td><td class="m">c = c + 1</td><td>None: two harts load the same value and both store value + 1</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Harts</th><th>Bus latency</th><th>AMO</th><th>LR/SC</th><th>Spinlock</th><th>Ticket</th><th>No lock</th></tr>
+<tr><td class="n">2</td><td class="n">0</td><td class="n">600</td><td class="n">600</td><td class="n">600</td><td class="n">600</td><td class="n"><b>302</b></td></tr>
+<tr><td class="n">4</td><td class="n">0</td><td class="n">1200</td><td class="n">1200</td><td class="n">1200</td><td class="n">1200</td><td class="n"><b>466</b></td></tr>
+<tr><td class="n">2</td><td class="n">10</td><td class="n">600</td><td class="n">600</td><td class="n">600</td><td class="n">600</td><td class="n">600</td></tr>
+<tr><td class="n">4</td><td class="n">10</td><td class="n">1200</td><td class="n">1200</td><td class="n">1200</td><td class="n">1200</td><td class="n">1200</td></tr>
+</table></div>
+<div class="box trap"><b>Pitfall: the race that passes</b><p>With a 10-clock bus latency the unlocked counter came out right on 2 and 4 harts: the loop's timing happened to keep the two harts' load-increment-store sequences from overlapping. With latency 0 it lost half the updates. Same code, different timing. A race is a bug even when every test passes; only synchronisation, never timing, makes it correct.</p></div>
+
+<h3>What the hardware must do for atomics</h3>
+<div class="tw"><table>
+<tr><th>Operation</th><th>Single core</th><th>Multi-core requirement</th><th>Built as</th></tr>
+<tr><td>AMO</td><td>Read, then write</td><td>No other write to the line between them</td><td>Read obtains the line in E/M; while the core's <code>mem_lock</code> is high the L1 asserts <code>b_lock</code> and the arbiter grants nobody (a pending transaction is frozen)</td></tr>
+<tr><td>Production alternative</td><td>-</td><td>Same</td><td>"Cache locking": the L1 delays its snoop response for the line until the AMO's write (no bus lock), or the AMO executes at the L2/home node ("far atomics")</td></tr>
+<tr><td>LR</td><td>Load and set reservation</td><td>Reservation must observe other harts' writes</td><td>Cache kills the reservation on a snooped BusRdX/BusUpgr of the line or on its eviction</td></tr>
+<tr><td>SC</td><td>Store if reservation</td><td>Must not succeed if another hart wrote the line after the LR</td><td>The SC's write needs M; it completes in its bus transaction; a kill before that drops the write (the core then reports failure)</td></tr>
+<tr><td>Forward progress</td><td>-</td><td>A constrained LR/SC loop must eventually succeed</td><td>Reads that would evict the reserved line are served without allocating (chapter <a href="@mpverify">Verifying</a> shows the livelock this prevents)</td></tr>
+</table></div>
+
+<h3>Spinning politely</h3>
+<asm>
+# test-and-test-and-set lock: a0 = address of the lock word
+acquire:
+  lw      t0, 0(a0)          # test: spins in the local cache, no bus traffic
+  bnez    t0, acquire
+  li      t1, 1
+  amoswap.w.aq t0, t1, (a0)  # test-and-set: one bus transaction
+  bnez    t0, acquire        # someone else won: back to reading
+  ret
+release:
+  fence   rw, w              # everything in the critical section first
+  sw      zero, 0(a0)        # one store invalidates the waiters' copies
+  ret
+</asm>
+<div class="box why"><b>Why test before test-and-set</b><p>A bare <code>amoswap</code> loop issues a BusRdX on every iteration, so waiting harts steal the lock line from each other and from the holder. Reading first keeps every waiter in S until the release; the release's single upgrade invalidates them, and they race once.</p></div>
+
+<h3>Barriers</h3>
+<p>The runtime (<code>sw/mp/mp.h</code>) uses a sense-reversing barrier: each hart flips a private sense, adds 1 to a shared count with <code>amoadd</code>, and the last arriver resets the count and publishes the new sense with a release store; the others spin on the sense (in their caches) and then <code>fence r, rw</code>. Resetting the count before releasing is what lets the same barrier be reused immediately.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does the ticket lock still need <code>store_release</code> (fence rw,w) when it hands the lock on?
+<details class="ans"><summary>Answer</summary><div><p>The next holder must see every write made inside the critical section. Without the fence, on a RISC-V core with a store buffer, the store to <code>now_serving</code> could become visible before the counter update.</p></div></details></li>
+<li>An LR/SC loop runs forever on a 4-hart system with tiny caches, but works with large ones. Name a hardware cause.
+<details class="ans"><summary>Answer</summary><div><p>The loop's own instruction fetches or page-table reads map to the reserved line's set and evict it on every iteration, killing the reservation. The ISA's forward-progress guarantee obliges the hardware to prevent this.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="ipi" title="Inter-processor interrupts and the multi-hart platform">
+<p class="lede">Shared memory lets harts exchange data; it does not wake a hart that is asleep in WFI. Inter-processor interrupts do. This chapter covers the per-hart layout of the CLINT, how an IPI travels, how supervisor software asks for one through SBI, and how a multi-hart system boots.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Send and acknowledge an IPI with the CLINT/ACLINT registers.</li>
+<li>Explain remote fences (TLB shootdown) and why they need IPIs.</li>
+<li>Describe how secondary harts are started (SBI HSM).</li>
+</ul></div>
+
+<h3>Per-hart registers</h3>
+<div class="tw"><table>
+<tr><th>Register</th><th>Address (CLINT, QEMU virt, this cluster)</th><th>Function</th></tr>
+<tr><td class="m">msip[h]</td><td class="m">0x0200_0000 + 4·h</td><td>Bit 0 drives hart h's <code>mip.MSIP</code>: write 1 to interrupt it, 0 to acknowledge</td></tr>
+<tr><td class="m">mtimecmp[h]</td><td class="m">0x0200_4000 + 8·h</td><td>Timer interrupt for hart h when <code>mtime &gt;= mtimecmp[h]</code></td></tr>
+<tr><td class="m">mtime</td><td class="m">0x0200_BFF8</td><td>One shared 64-bit time base</td></tr>
+</table></div>
+<p>The ACLINT specification splits these into separate devices (MTIMER, MSWI, and SSWI for supervisor-level IPIs) and stays backward compatible with the SiFive CLINT layout above. Volume 3 covers the controllers (<a href="@interrupts">Interrupt controllers</a>); the AIA's per-hart IMSIC delivers IPIs and device interrupts as memory writes (message-signalled interrupts).</p>
+
+<h3>An IPI, step by step (sw/mp/ipi.c)</h3>
+<div class="tw"><table>
+<tr><th>Step</th><th>Hart</th><th>Action</th></tr>
+<tr><td class="n">1</td><td>receiver</td><td>Enables only <code>mie.MSIE</code> and <code>mstatus.MIE</code>, sleeps in <code>wfi</code></td></tr>
+<tr><td class="n">2</td><td>sender</td><td>Stores 1 to <code>msip[receiver]</code> (an uncached device write on the bus)</td></tr>
+<tr><td class="n">3</td><td>receiver</td><td>Wakes, traps with <code>mcause = 0x8000_0003</code> (machine software interrupt)</td></tr>
+<tr><td class="n">4</td><td>receiver</td><td>Handler stores 0 to its own <code>msip</code> (acknowledge), records the wake-up, returns</td></tr>
+<tr><td class="n">5</td><td>receiver</td><td>Finds its work (here: increments the token) and IPIs the next hart</td></tr>
+</table></div>
+<p>Measured: the token went round 4 harts 20 times, 80 IPIs, in 36,764 clocks with a 10-clock bus: about 460 clocks per hop including the trap, the handler, the shared-counter AMO and the next device write.</p>
+
+<h3>From M-mode to the operating system: SBI</h3>
+<div class="tw"><table>
+<tr><th>SBI extension</th><th>Function</th><th>Hardware underneath</th></tr>
+<tr><td>IPI (<code>sbi_send_ipi</code>)</td><td>S-mode asks firmware to interrupt a set of harts</td><td>Firmware writes their <code>msip</code> (or uses SSWI / IMSIC directly)</td></tr>
+<tr><td>RFENCE (<code>remote_sfence_vma</code>, <code>remote_fence_i</code>)</td><td>Make other harts drop stale TLB entries or instruction-cache contents</td><td>IPI each target; its handler executes <code>sfence.vma</code> or <code>fence.i</code> locally</td></tr>
+<tr><td>HSM (hart state management)</td><td><code>hart_start</code>, <code>hart_stop</code>, <code>hart_get_status</code></td><td>Firmware holds secondary harts in a loop (or in reset) and releases them at a given address</td></tr>
+</table></div>
+<div class="box why"><b>Why TLB shootdown needs IPIs</b><p>TLBs are not kept coherent by hardware. When the kernel changes a page-table entry that other harts may have cached, it must make each of them execute <code>sfence.vma</code>, and the only way to make another hart execute an instruction now is to interrupt it. On large systems this is one of the main costs of unmapping memory.</p></div>
+
+<h3>Booting many harts</h3>
+<p>All harts leave reset at the same address. <code>sw/mp/crt0.S</code> does what firmware does: each hart reads <code>mhartid</code>, sets its own stack (4 KiB per hart), installs the trap vector; hart 0 clears <code>.bss</code> and then publishes a flag with <code>fence w, w</code>; the other harts spin on the flag, <code>fence r, rw</code>, and only then touch shared data. Harts beyond the number the program was built for sleep in <code>wfi</code>.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why must the receiver clear its own <code>msip</code> in the handler, and what happens if it forgets?
+<details class="ans"><summary>Answer</summary><div><p><code>msip</code> is level-sensitive: while it is 1 the interrupt stays pending, so after <code>mret</code> the hart traps again at once and never makes progress.</p></div></details></li>
+<li>Hart 0 changes a PTE and executes <code>sfence.vma</code>. Hart 1 still uses the old translation. Why, and how does Linux fix it?
+<details class="ans"><summary>Answer</summary><div><p><code>sfence.vma</code> affects only the executing hart's TLB. Linux sends a remote fence (SBI RFENCE or an IPI) so hart 1 executes its own <code>sfence.vma</code>.</p></div></details></li>
+</ol>
+</chapter>

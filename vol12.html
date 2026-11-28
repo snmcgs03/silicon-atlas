@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silicon Atlas · Volume 12: Physical Design and Tape-out</title>
+<meta name="description" content="Silicon Atlas, Volume 12: The SKY130 PDK, synthesis to real cells, place and route, sign-off, scan and ATPG, and a Tiny Tapeout project ready to submit. By Shashank Nadig M.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Lato:wght@700;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+/* Silicon Atlas : "navy & iris" theme.
+   Chrome (contents rail, heroes, dark bands) is deep navy with soft blue and iris (violet) glows, glass "HUD" cards
+   with corner brackets and iris gradient accents. The reading surface is a calm off-white page with white
+   cards. Colours keep one meaning everywhere:
+     iris   = structure and emphasis (kickers, numbers, active items)   blue/cyan = links, interaction
+     green  = verified, rules                                           coral     = pitfalls            */
+:root {
+  --bg: #f6f7fb; --surface: #ffffff; --ink: #14223d; --muted: #5a6680; --rule: #e3e7ef; --rule-2: #eef1f6;
+  --accent: #1f6fd1; --accent-soft: #e8f1fd; --cyan: #22b8cf;
+  --warn: #d2513a; --warn-soft: #fdeeea; --good: #12946a; --good-soft: #e3f5ee;
+  --gold-1: #dccfff; --gold-2: #a68bff; --gold-3: #6b4fd8; --gold: #8f6cf5; --gold-soft: #f3efff;
+  --gold-grad: linear-gradient(135deg, #cfc0ff 0%, #9a7cff 45%, #6a46e0 100%);
+  --code-bg: #eef1f6; --code-ink: #1b2a47;
+  /* navy chrome */
+  --n0: #070f1f; --n1: #0b1a33; --n2: #102446; --n3: #17305a; --n-ink: #e6ecf7; --n-muted: #93a3c0;
+  --n-line: rgba(140, 175, 230, .14); --glass: rgba(16, 36, 70, .55);
+  --shadow: 0 1px 2px rgba(16, 35, 66, .05), 0 8px 28px rgba(16, 35, 66, .08);
+  --shadow-lg: 0 2px 6px rgba(16, 35, 66, .06), 0 22px 50px rgba(16, 35, 66, .14);
+  /* instruction-field colours, used the same way in every figure and table */
+  --f-op: #e3e7ee; --f-rd: #cdeedd; --f-f3: #f8e6b8; --f-rs1: #d3e3fb; --f-rs2: #e5d9f9; --f-f7: #fad6ca; --f-imm: #c8ecef;
+  --display: "Lato", "Segoe UI", system-ui, sans-serif;
+  --body: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --r: 14px; --r-sm: 9px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #081226; --surface: #0e1d38; --ink: #e5ebf6; --muted: #9eadc8; --rule: #1f3358; --rule-2: #172a4b;
+    --accent: #74b3ff; --accent-soft: #13284a; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d27;
+    --gold-soft: #211a3a; --code-bg: #0a1730; --code-ink: #d9e3f3;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .35); --shadow-lg: 0 20px 50px rgba(0, 0, 0, .45);
+    --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #081226; --surface: #0e1d38; --ink: #e5ebf6; --muted: #9eadc8; --rule: #1f3358; --rule-2: #172a4b;
+  --accent: #74b3ff; --accent-soft: #13284a; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d27;
+  --gold-soft: #211a3a; --code-bg: #0a1730; --code-ink: #d9e3f3;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .35); --shadow-lg: 0 20px 50px rgba(0, 0, 0, .45);
+  --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 18px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16.5px/1.7 var(--body); -webkit-text-size-adjust: 100%;
+  font-feature-settings: "kern", "liga"; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; border-radius: 4px; }
+::selection { background: rgba(166, 139, 255, .35); }
+.gold-text { background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ---------- shared navy "chrome" background: grid + glows ---------- */
+.navy-bg {
+  background-color: var(--n1);
+  background-image:
+    radial-gradient(ellipse 60% 50% at 85% 0%, rgba(166, 139, 255, .16), transparent 70%),
+    radial-gradient(ellipse 55% 60% at 0% 100%, rgba(31, 111, 209, .30), transparent 70%),
+    radial-gradient(ellipse 40% 40% at 55% 55%, rgba(34, 184, 207, .08), transparent 70%),
+    linear-gradient(var(--n-line) 1px, transparent 1px), linear-gradient(90deg, var(--n-line) 1px, transparent 1px),
+    linear-gradient(180deg, var(--n1), var(--n2));
+  background-size: auto, auto, auto, 32px 32px, 32px 32px, auto;
+}
+/* HUD corner brackets: put .hud on a positioned element */
+.hud { position: relative; }
+.hud::before, .hud::after { content: ""; position: absolute; width: 18px; height: 18px; pointer-events: none; }
+.hud::before { left: 10px; top: 10px; border-left: 2px solid var(--gold-2); border-top: 2px solid var(--gold-2); border-top-left-radius: 4px; }
+.hud::after { right: 10px; bottom: 10px; border-right: 2px solid var(--gold-2); border-bottom: 2px solid var(--gold-2); border-bottom-right-radius: 4px; }
+/* pill kicker with a dot, and the diamond divider */
+.pillk { display: inline-flex; align-items: center; gap: 8px; font: 700 11px/1 var(--display); letter-spacing: .18em; text-transform: uppercase;
+  padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .55); color: var(--gold-3); background: var(--gold-soft); }
+.pillk::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold-2); box-shadow: 0 0 0 3px rgba(166, 139, 255, .25); }
+.on-navy .pillk { color: var(--gold-1); background: rgba(166, 139, 255, .1); }
+.diamond { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px auto 0; width: 120px; }
+.diamond::before, .diamond::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-2)); }
+.diamond::after { background: linear-gradient(90deg, var(--gold-2), transparent); }
+.diamond i { width: 7px; height: 7px; transform: rotate(45deg); background: var(--gold-2); flex: none; }
+.diamond.left { margin-left: 0; justify-content: flex-start; }
+
+/* ---------- shell: the contents rail ---------- */
+.shell { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100%; }
+nav.toc { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 22px 14px 40px 18px; color: var(--n-ink); font-size: 14px;
+  scrollbar-width: thin; scrollbar-color: var(--n3) transparent; border-right: 1px solid rgba(166, 139, 255, .18);
+  background-color: var(--n1);
+  background-image: radial-gradient(ellipse 120% 40% at 0% 0%, rgba(166, 139, 255, .12), transparent 60%),
+    radial-gradient(ellipse 120% 50% at 100% 100%, rgba(31, 111, 209, .22), transparent 60%),
+    linear-gradient(var(--n-line) 1px, transparent 1px), linear-gradient(90deg, var(--n-line) 1px, transparent 1px),
+    linear-gradient(180deg, var(--n1), var(--n2));
+  background-size: auto, auto, 28px 28px, 28px 28px, auto; background-attachment: local; }
+nav.toc .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 900 22px/1.1 var(--display); letter-spacing: .01em; color: #fff; text-decoration: none; }
+nav.toc .brand::before { content: ""; width: 30px; height: 30px; flex: none; border-radius: 8px; background: var(--gold-grad);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='6' y='6' width='12' height='12' rx='2'/%3E%3Cpath d='M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3'/%3E%3C/svg%3E") center / 24px no-repeat, linear-gradient(#000, #000);
+  -webkit-mask-composite: xor; mask-composite: exclude; box-shadow: 0 6px 18px rgba(166, 139, 255, .25); }
+nav.toc .brand small { flex-basis: 100%; font: 600 11px/1.4 var(--mono); color: var(--n-muted); margin-top: 4px; letter-spacing: .06em; text-transform: uppercase; }
+nav.toc h4 { font: 800 10.5px/1.3 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1); margin: 24px 0 8px 10px; opacity: .9; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; }
+nav.toc li a { display: flex; gap: 10px; padding: 6px 10px; border-radius: 9px; color: var(--n-ink); text-decoration: none; line-height: 1.38; transition: background .15s; }
+nav.toc li a .n { color: var(--n-muted); font: 600 11.5px/1.5 var(--mono); min-width: 20px; }
+nav.toc li a:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+nav.toc li a.cur { background: linear-gradient(90deg, rgba(166, 139, 255, .2), rgba(166, 139, 255, .04)); color: #fff; font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--gold-2); }
+nav.toc li a.cur .n { color: var(--gold-1); }
+nav.toc .vols { display: flex; gap: 5px; margin: 16px 0 6px; }
+nav.toc .vols a { flex: 1; text-align: center; font: 700 13px/1 var(--display); padding: 9px 0; border: 1px solid rgba(147, 163, 192, .25); border-radius: 999px;
+  color: var(--n-ink); text-decoration: none; background: rgba(255, 255, 255, .03); transition: all .15s; }
+nav.toc .vols a:hover { border-color: var(--gold-2); color: #fff; }
+nav.toc .vols a.cur { background: var(--gold-grad); border-color: transparent; color: #ffffff; box-shadow: 0 4px 14px rgba(166, 139, 255, .35); }
+main { min-width: 0; padding: 0 clamp(16px, 4vw, 64px) 120px; }
+main > section, main > header, main > .part, main > footer { max-width: 1010px; margin-left: auto; margin-right: auto; }
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 1fr; }
+  nav.toc { position: static; height: auto; max-height: 48vh; border-right: 0; border-bottom: 2px solid var(--gold-2); }
+}
+
+/* ---------- volume hero (top of every volume page) ---------- */
+.vhero { max-width: none !important; margin: 0 calc(-1 * clamp(16px, 4vw, 64px)) !important; padding: 54px clamp(16px, 4vw, 64px) 46px; color: var(--n-ink); border-bottom: 1px solid rgba(166, 139, 255, .3); }
+.vhero-in { max-width: 1010px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 34px; align-items: center; }
+.vhero h1 { font: 900 clamp(40px, 5.6vw, 66px)/1.02 var(--display); margin: 18px 0 12px; letter-spacing: -.01em; color: #fff; }
+.vhero h1 span { display: block; }
+.vhero .sub { font-size: 19px; color: #c9d5ea; max-width: 46ch; margin: 0; }
+.vhero .card { border-radius: var(--r); padding: 26px 26px 22px; background: var(--glass); border: 1px solid rgba(147, 163, 192, .25);
+  backdrop-filter: blur(6px); box-shadow: 0 20px 50px rgba(0, 0, 0, .35); }
+.vhero dl { margin: 0; display: grid; gap: 12px; }
+.vhero dt { font: 700 10.5px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--n-muted); margin-bottom: 4px; }
+.vhero dd { margin: 0; font-size: 15px; color: #fff; font-weight: 600; }
+.vhero dd.big { font: 900 30px/1 var(--display); }
+@media (max-width: 900px) { .vhero-in { grid-template-columns: 1fr; } }
+
+/* ---------- type ---------- */
+h1, h2, h3, h4 { font-family: var(--display); text-wrap: balance; line-height: 1.18; letter-spacing: -.005em; color: var(--ink); }
+.part { margin-top: 90px; padding: 34px 34px 30px; border-radius: 20px; color: var(--n-ink); box-shadow: var(--shadow-lg); overflow: hidden; }
+.part .pn { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--gold-1);
+  padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .5); background: rgba(166, 139, 255, .1); }
+.part h2 { font: 900 clamp(28px, 3.4vw, 38px)/1.12 var(--display); margin: 16px 0 10px; color: #fff; }
+.part p { color: #c6d2e8; max-width: 70ch; margin: 0; }
+section.ch { padding-top: 70px; }
+section.ch > h2 { font: 900 clamp(28px, 3.2vw, 36px)/1.15 var(--display); margin: 0 0 8px; display: flex; gap: 16px; align-items: center; }
+section.ch > h2 .num { flex: none; display: inline-grid; place-items: center; min-width: 46px; height: 46px; padding: 0 8px; border-radius: 12px;
+  font: 800 16px/1 var(--display); color: #ffffff; background: var(--gold-grad); box-shadow: 0 6px 16px rgba(106, 70, 224, .3); }
+section.ch > .lede { font-size: 18.5px; color: var(--muted); max-width: 68ch; margin: 10px 0 26px; line-height: 1.65; }
+h3 { font-size: 24px; font-weight: 800; margin: 50px 0 12px; padding-left: 16px; position: relative; }
+h3::before { content: ""; position: absolute; left: 0; top: .18em; bottom: .18em; width: 4px; border-radius: 4px; background: var(--gold-grad); }
+h4 { font-size: 17.5px; font-weight: 800; margin: 28px 0 6px; }
+p, ul, ol, dl { max-width: 72ch; }
+p { margin: 0 0 14px; }
+li { margin-bottom: 5px; }
+li::marker { color: var(--gold-3); }
+strong { font-weight: 700; }
+code, kbd { font: 500 .86em var(--mono); background: var(--code-bg); color: var(--code-ink); padding: 1px 6px; border-radius: 6px; }
+.goals { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 20px 22px 12px; margin: 0 0 28px; max-width: 72ch;
+  box-shadow: var(--shadow); overflow: hidden; }
+.goals::before { content: ""; position: absolute; left: 22%; right: 22%; top: 0; height: 3px; border-radius: 0 0 4px 4px; background: var(--gold-grad); }
+.goals b { display: inline-flex; font: 800 11px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--gold-3); margin-bottom: 8px; }
+.goals ul { margin: 0; padding: 0; list-style: none; }
+.goals li { position: relative; padding-left: 30px; margin-bottom: 8px; }
+.goals li::before { content: ""; position: absolute; left: 0; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--good-soft);
+  box-shadow: inset 0 0 0 1.5px var(--good); }
+.goals li::after { content: ""; position: absolute; left: 6px; top: 8px; width: 5px; height: 8px; border: solid var(--good); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+/* ---------- callouts ---------- */
+.box { position: relative; border-radius: var(--r); padding: 16px 20px 6px; margin: 22px 0; max-width: 72ch; border: 1px solid var(--rule); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+.box::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; }
+.box > b:first-child { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .16em; text-transform: uppercase;
+  padding: 7px 12px; border-radius: 999px; margin-bottom: 10px; }
+.box.why::before { background: linear-gradient(90deg, var(--accent), var(--cyan)); }
+.box.why > b:first-child { color: var(--accent); background: var(--accent-soft); }
+.box.trap::before { background: linear-gradient(90deg, var(--warn), #f0a35a); }
+.box.trap > b:first-child { color: var(--warn); background: var(--warn-soft); }
+.box.rule::before { background: linear-gradient(90deg, var(--good), #3fc6a0); }
+.box.rule > b:first-child { color: var(--good); background: var(--good-soft); }
+.box.wide { max-width: none; }
+
+/* ---------- code ---------- */
+pre.code { background: linear-gradient(180deg, #0c1a33, #0a1529); color: #dbe5f5; border: 1px solid #0a1428; border-radius: var(--r); padding: 16px 18px; overflow-x: auto;
+  font: 400 13.5px/1.65 var(--mono); margin: 14px 0 22px; position: relative; tab-size: 4; box-shadow: var(--shadow); }
+pre.code .c { color: #7d8eab; font-style: italic; }
+pre.code .k { color: #7cc4ff; font-weight: 600; }
+pre.code .r { color: #7ee2b6; }
+pre.code .l { color: #f3c879; }
+.codewrap { position: relative; }
+.codewrap .cap { font: 600 12px/1 var(--mono); color: #c9d5ea; margin: 18px 0 -14px; display: flex; justify-content: space-between; gap: 10px; align-items: center;
+  background: #12254a; padding: 9px 10px 9px 16px; border-radius: var(--r) var(--r) 0 0; border: 1px solid #0a1428; border-bottom: 1px solid rgba(166, 139, 255, .35); }
+.codewrap .cap::before { content: ""; width: 34px; height: 8px; flex: none; margin-right: 4px;
+  background: radial-gradient(circle at 4px 4px, #f07a6a 3.5px, transparent 4px), radial-gradient(circle at 17px 4px, #f3c879 3.5px, transparent 4px), radial-gradient(circle at 30px 4px, #6fd3a5 3.5px, transparent 4px); }
+.codewrap .cap > :first-child { flex: 1; }
+.codewrap .cap + pre.code, .codewrap .cap ~ pre.code { border-top-left-radius: 0; border-top-right-radius: 0; }
+.codewrap .cap button.copy { background: transparent; color: #c9d5ea; border-color: rgba(255, 255, 255, .2); }
+.codewrap .cap button.copy:hover { border-color: var(--gold-2); color: #fff; }
+button, .btn { font: 600 13.5px/1 var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 8px 14px; cursor: pointer; transition: all .15s; }
+button:hover { border-color: var(--accent); color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { color: #fff; filter: brightness(1.1); }
+button.copy { padding: 5px 10px; font-size: 12px; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 22px; align-items: start; }
+
+/* ---------- tables ---------- */
+.tw { overflow-x: auto; margin: 18px 0 24px; border-radius: var(--r); box-shadow: var(--shadow); }
+table { border-collapse: separate; border-spacing: 0; font-size: 14.5px; background: var(--surface); min-width: 420px; width: max-content; max-width: 100%;
+  border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; }
+.tw > table { width: 100%; }
+th, td { border-bottom: 1px solid var(--rule-2); padding: 9px 13px; text-align: left; vertical-align: top; }
+tr:last-child > td { border-bottom: 0; }
+th { font: 800 11px/1.3 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-1); white-space: nowrap;
+  background: linear-gradient(180deg, var(--n2), var(--n1)); border-bottom: 1px solid rgba(166, 139, 255, .35); }
+tbody tr:nth-child(even) td, table tr:nth-child(even) td { background: color-mix(in srgb, var(--bg) 60%, var(--surface)); }
+tr:hover td { background: var(--accent-soft) !important; }
+td.m, th.m, .m { font-family: var(--mono); font-size: 13px; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+table.tight td, table.tight th { padding: 6px 10px; }
+
+/* ---------- bit-field diagrams ---------- */
+.bits { margin: 16px 0 6px; overflow-x: auto; }
+.bits .grid { display: grid; grid-template-columns: repeat(var(--n, 32), minmax(17px, 1fr)); min-width: 640px; max-width: 900px; font-family: var(--mono); }
+.bits .pos { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; padding: 0 3px 2px; }
+.bits .fld { border: 1.5px solid var(--ink); border-left-width: 0; text-align: center; padding: 7px 2px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.bits .fld.first { border-left-width: 1.5px; border-radius: 8px 0 0 8px; } .bits .fld.last { border-radius: 0 8px 8px 0; }
+.bits .val { font-size: 12.5px; text-align: center; padding-top: 3px; color: var(--muted); letter-spacing: .04em; white-space: nowrap; overflow: hidden; }
+.bits .title { font: 700 12px/1 var(--mono); letter-spacing: .04em; margin-bottom: 7px; }
+.op { background: var(--f-op); } .rd { background: var(--f-rd); } .f3 { background: var(--f-f3); } .rs1 { background: var(--f-rs1); }
+.rs2 { background: var(--f-rs2); } .f7 { background: var(--f-f7); } .imm { background: var(--f-imm); } .zero { background: var(--surface); }
+.chip { font: 600 12.5px/1 var(--mono); padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+figure { margin: 26px 0 30px; }
+figcaption { font-size: 14px; color: var(--muted); max-width: 78ch; margin-top: 12px; padding-left: 14px; border-left: 3px solid var(--gold-2); }
+figcaption b { color: var(--ink); }
+.figwrap { overflow-x: auto; background-color: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 16px; box-shadow: var(--shadow);
+  background-image: radial-gradient(color-mix(in srgb, var(--rule) 90%, transparent) 1px, transparent 1.4px); background-size: 18px 18px; }
+
+/* ---------- SVG figures ---------- */
+svg.fig { display: block; width: 100%; height: auto; min-width: 640px; color: var(--ink); font-family: var(--body); }
+svg.fig .fb { fill: var(--surface); stroke: currentColor; stroke-width: 1.4; }
+svg.fig .fb.st { fill: var(--accent-soft); } svg.fig .fb.isa { fill: var(--good-soft); stroke: var(--good); }
+svg.fig .fb.ghost { stroke-dasharray: 4 3; fill: none; } svg.fig .fb.mux { fill: var(--f-f3); }
+svg.fig .fb.preg { fill: var(--f-rs2); } svg.fig .stage { fill: none; stroke: var(--rule); stroke-dasharray: 5 4; }
+svg.fig .fb.stg.if { fill: var(--f-op); } svg.fig .fb.stg.id { fill: var(--f-rs1); } svg.fig .fb.stg.ex { fill: var(--f-f3); }
+svg.fig .fb.stg.mem { fill: var(--f-f7); } svg.fig .fb.stg.wb { fill: var(--f-rd); }
+svg.fig .fw { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+svg.fig .fw.bus { stroke-width: 2.6; } svg.fig .fw.brace { stroke-width: 3; stroke: var(--rule); }
+svg.fig .fw.acc, svg.fig .fw.fwd { stroke: var(--accent); stroke-width: 2; } svg.fig .fw.fwd2 { stroke: var(--good); stroke-width: 2; }
+svg.fig .fw.red { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 6 3; }
+svg.fig .fw.gold { stroke: var(--gold-3); stroke-width: 2.4; }
+svg.fig .fd { fill: currentColor; }
+svg.fig text { fill: currentColor; font-size: 13px; }
+svg.fig text.b { font-weight: 700; } svg.fig text.s, svg.fig text.t { font-size: 11.5px; fill: var(--muted); }
+svg.fig text.t, svg.fig text.m { font-family: var(--mono); } svg.fig text.m { font-size: 12.5px; }
+svg.fig text.l { font-size: 12px; fill: var(--muted); font-style: italic; }
+svg.fig text.c { font-size: 12px; fill: var(--accent); font-weight: 700; } svg.fig text.c2 { font-size: 12px; fill: var(--good); font-weight: 700; }
+svg.fig text.r { font-size: 12px; fill: var(--warn); font-weight: 700; }
+svg.fig .bitc { fill: var(--bg); stroke: var(--rule); } svg.fig .bitc.hi { fill: var(--f-imm); } svg.fig .bitc.sg { fill: var(--f-f7); stroke: currentColor; }
+svg.fig.sel [data-on] { opacity: .16; transition: opacity .15s; }
+svg.fig.sel [data-on].on { opacity: 1; }
+svg.fig.sel .fw.on { stroke: var(--accent); stroke-width: 2.6; } svg.fig.sel .fd.on { fill: var(--accent); }
+svg.fig.sel .fb.on { stroke: var(--accent); stroke-width: 2.2; }
+
+/* ---------- interactive tools ---------- */
+.tool { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 0 20px 20px; margin: 26px 0 32px; overflow: hidden; box-shadow: var(--shadow); }
+.tool > h4 { margin: 0 -20px 12px; font: 800 12px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1); padding: 14px 20px;
+  background: linear-gradient(180deg, var(--n2), var(--n1)); border-bottom: 1px solid rgba(166, 139, 255, .35); display: flex; align-items: center; gap: 10px; }
+.tool > h4::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #5ee0a8; box-shadow: 0 0 0 3px rgba(94, 224, 168, .25), 0 0 12px #5ee0a8; }
+.tool > p.h { color: var(--muted); font-size: 14.5px; margin-bottom: 12px; max-width: 80ch; }
+.tool .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.tool label { font: 700 12px/1 var(--mono); letter-spacing: .03em; }
+.tool input[type="text"], .tool textarea, .tool select { font: 500 14px/1.5 var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 8px 10px; }
+.tool input[type="text"] { min-width: 0; flex: 1 1 240px; } .tool textarea { width: 100%; min-height: 250px; resize: vertical; tab-size: 4; white-space: pre; }
+.tool .out { font: 500 13.5px/1.6 var(--mono); } .tool .err { color: var(--warn); font-weight: 700; } .tool .ok { color: var(--good); font-weight: 700; }
+.pg { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; } @media (max-width: 1100px) { .pg { grid-template-columns: 1fr; } }
+.regs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font: 500 12px/1.3 var(--mono); }
+.regs div { background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 3px 6px; overflow: hidden; white-space: nowrap; }
+.regs div span { color: var(--muted); display: inline-block; min-width: 34px; } .regs div.chg { background: var(--good-soft); border-color: var(--good); }
+.lst { max-height: 300px; overflow: auto; border: 1px solid var(--rule); border-radius: var(--r-sm); font: 500 12.5px/1.55 var(--mono); background: var(--bg); }
+.lst div { padding: 0 8px; white-space: pre; } .lst div.pc { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.lst div span { color: var(--muted); }
+.pipe { overflow-x: auto; } .pipe table { font: 500 12px/1.2 var(--mono); min-width: 0; }
+.pipe td, .pipe th { padding: 4px 6px; text-align: center; min-width: 38px; } .pipe td.ins { text-align: left; white-space: nowrap; }
+.pipe td.note { text-align: left; white-space: nowrap; color: var(--muted); font-family: var(--body); border: 0; background: var(--bg); }
+.pipe .IF { background: var(--f-op) !important; } .pipe .ID { background: var(--f-rs1) !important; } .pipe .EX { background: var(--f-f3) !important; } .pipe .MEM { background: var(--f-f7) !important; } .pipe .WB { background: var(--f-rd) !important; }
+.pipe tr.sq td.ins { color: var(--muted); text-decoration: line-through; } .pipe tr.sq td.IF, .pipe tr.sq td.ID { background: repeating-linear-gradient(45deg, var(--warn-soft), var(--warn-soft) 4px, var(--surface) 4px, var(--surface) 8px) !important; color: var(--warn); }
+.stat { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 10px 0; font-size: 14px; } .stat b { font: 900 22px/1 var(--display); display: block; color: var(--gold-3); }
+details.ans { margin: 6px 0 10px; max-width: 72ch; } details.ans summary { cursor: pointer; color: var(--accent); font: 700 13px/1.4 var(--body); }
+details.ans > div { border-left: 3px solid var(--good); padding: 8px 0 4px 14px; margin-top: 6px; background: linear-gradient(90deg, var(--good-soft), transparent 70%); border-radius: 0 8px 8px 0; }
+ol.q > li { margin-bottom: 12px; } ol.q > li::marker { font-family: var(--display); font-weight: 800; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 10px 0 16px; }
+footer.end { margin: 90px auto 0; max-width: 1010px; padding-top: 20px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+
+/* ================= catalogue (index.html) ================= */
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 22px; padding: 12px clamp(16px, 4vw, 40px);
+  background: rgba(9, 22, 44, .82); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(166, 139, 255, .18); }
+.topbar .mark { display: flex; align-items: center; gap: 10px; font: 900 18px/1 var(--display); color: #fff; text-decoration: none; margin-right: auto; }
+.topbar .mark::before { content: ""; width: 26px; height: 26px; border-radius: 7px; background: var(--gold-grad); box-shadow: 0 4px 14px rgba(166, 139, 255, .3); }
+.topbar nav { display: flex; gap: 4px; }
+.topbar nav a { color: #d4deef; text-decoration: none; font: 600 14px/1 var(--body); padding: 9px 12px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--gold-1); background: rgba(255, 255, 255, .05); }
+.btn-gold { display: inline-flex; align-items: center; gap: 8px; font: 800 13px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: #ffffff !important;
+  text-decoration: none; padding: 13px 20px; border-radius: 999px; background: var(--gold-grad); box-shadow: 0 8px 22px rgba(166, 139, 255, .35); transition: transform .15s, box-shadow .15s; }
+.btn-gold:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(166, 139, 255, .45); }
+.btn-ghost { display: inline-flex; align-items: center; gap: 8px; font: 700 14px/1 var(--body); color: #e8eef9; text-decoration: none; padding: 12px 18px;
+  border-radius: 999px; border: 1px solid rgba(201, 213, 234, .35); background: rgba(255, 255, 255, .04); }
+.btn-ghost:hover { border-color: var(--gold-2); color: #fff; }
+.topbar .btn-gold { padding: 10px 16px; font-size: 12px; }
+@media (max-width: 760px) { .topbar nav { display: none; } }
+
+.hero { color: var(--n-ink); padding: 70px clamp(16px, 4vw, 40px) 64px; position: relative; overflow: hidden; }
+.hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-2), transparent); }
+.hero-in { position: relative; z-index: 1; max-width: 1220px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 44px; align-items: center; }
+.hero h1 { font: 900 clamp(54px, 8.2vw, 104px)/.95 var(--display); margin: 22px 0 6px; letter-spacing: -.02em; }
+.hero h1 .g1 { display: block; background: linear-gradient(180deg, #ffffff 30%, #a9c6ef); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero h1 .g2 { display: block; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .flow { display: grid; grid-template-columns: auto auto auto; gap: 10px 14px; align-items: center; justify-content: start; margin: 18px 0 18px;
+  font: 800 clamp(18px, 2vw, 23px)/1.1 var(--display); }
+.hero .flow .a { color: #fff; } .hero .flow .b { color: var(--gold-1); }
+.hero .flow i { display: inline-flex; align-items: center; gap: 0; color: var(--n-muted); font-style: normal; }
+.hero .flow i::before { content: ""; width: 34px; height: 1px; background: linear-gradient(90deg, transparent, var(--n-muted)); }
+.hero .flow i::after { content: "→"; font-size: 13px; width: 26px; height: 20px; display: grid; place-items: center; border: 1px solid rgba(147, 163, 192, .4); border-radius: 999px; margin-left: 4px; }
+.hero .tag { font-size: 18px; max-width: 54ch; color: #c9d5ea; margin: 0 0 24px; }
+.hero .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.search { position: relative; max-width: 640px; }
+.search input { width: 100%; font: 500 16px/1.3 var(--body); padding: 16px 18px 16px 48px; border-radius: 999px; border: 1px solid rgba(201, 213, 234, .3);
+  background: rgba(255, 255, 255, .97) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%235a6680' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m13 13 4 4'/%3E%3C/svg%3E") 19px 50% no-repeat;
+  color: #14223d; box-shadow: 0 14px 40px rgba(0, 0, 0, .35); }
+.search input:focus { outline: none; box-shadow: 0 0 0 3px rgba(166, 139, 255, .55), 0 14px 40px rgba(0, 0, 0, .35); }
+#qres { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 30; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--r); box-shadow: var(--shadow-lg); max-height: 60vh; overflow: auto; }
+#qres a { display: flex; gap: 12px; padding: 10px 16px; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule-2); }
+#qres a:last-child { border-bottom: 0; } #qres a.sel, #qres a:hover { background: var(--accent-soft); }
+#qres .v { font: 800 11px/2 var(--display); letter-spacing: .08em; color: var(--gold-3); white-space: nowrap; }
+#qres small { display: block; color: var(--muted); font-size: 12.5px; } #qres .none { padding: 12px 16px; color: var(--muted); }
+/* the HUD card on the right of the hero */
+.hcard { border-radius: 18px; padding: 30px 28px 24px; background: linear-gradient(160deg, rgba(23, 48, 90, .72), rgba(11, 26, 51, .78));
+  border: 1px solid rgba(147, 163, 192, .28); box-shadow: 0 30px 70px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06); backdrop-filter: blur(8px); }
+.hcard .top { text-align: center; font: 800 11px/1 var(--display); letter-spacing: .22em; text-transform: uppercase; color: var(--gold-1); }
+.hcard .top::before, .hcard .top::after { content: "★"; margin: 0 8px; color: var(--gold-2); }
+.hcard h2 { text-align: center; font: 900 25px/1.2 var(--display); color: #fff; margin: 14px 0 4px; }
+.hcard .core { text-align: center; font: 600 12.5px/1.5 var(--mono); color: #7fd9e8; margin: 0 0 16px; }
+.hcard .sep { text-align: center; font: 800 10px/1 var(--display); letter-spacing: .22em; text-transform: uppercase; color: var(--n-muted); margin: 6px 0 14px; display: flex; gap: 10px; align-items: center; }
+.hcard .sep::before, .hcard .sep::after { content: ""; flex: 1; height: 1px; background: rgba(147, 163, 192, .3); }
+.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.theme { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 16px 6px 12px; border-radius: 12px;
+  background: rgba(7, 15, 31, .65); border: 1px solid rgba(147, 163, 192, .2); color: #dbe5f5; text-decoration: none; font: 800 11px/1.25 var(--display);
+  letter-spacing: .04em; text-transform: uppercase; transition: transform .15s, border-color .15s; overflow: hidden; }
+.theme::before { content: ""; position: absolute; left: 22%; right: 22%; top: 0; height: 6px; border-radius: 0 0 8px 8px; background: var(--tc, var(--gold-2)); }
+.theme:hover { transform: translateY(-3px); border-color: var(--tc, var(--gold-2)); }
+.theme svg { width: 30px; height: 30px; stroke: var(--tc, var(--gold-2)); }
+.theme small { font: 700 10px/1 var(--mono); color: var(--n-muted); letter-spacing: .08em; }
+.hcard dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid rgba(147, 163, 192, .25); }
+.hcard dt { font: 800 10px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--n-muted); text-align: center; margin-bottom: 6px; }
+.hcard dd { margin: 0; text-align: center; font: 800 16px/1.2 var(--display); color: #fff; }
+@media (max-width: 1000px) { .hero-in { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .themes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* sections and their centred headers */
+.band { padding: 80px clamp(16px, 4vw, 40px); }
+.band-in { max-width: 1220px; margin: 0 auto; }
+.sechead { text-align: center; max-width: 760px; margin: 0 auto 40px; }
+.sechead h2 { font: 900 clamp(30px, 4vw, 44px)/1.1 var(--display); margin: 16px 0 0; }
+.sechead h2 em { font-style: normal; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sechead p { color: var(--muted); font-size: 17px; margin: 16px auto 0; max-width: 60ch; }
+.on-navy .sechead h2 { color: #fff; } .on-navy .sechead p { color: #b9c7de; }
+/* by the numbers */
+.ncards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+.ncard { position: relative; text-align: center; background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 30px 18px 24px; box-shadow: var(--shadow); }
+.ncard::before { content: ""; position: absolute; left: 25%; right: 25%; top: -1px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--nc, var(--gold-2)), transparent); }
+.ncard svg { width: 30px; height: 30px; stroke: var(--nc, var(--gold-2)); }
+.ncard b { display: block; font: 900 clamp(30px, 3.4vw, 40px)/1 var(--display); margin: 14px 0 12px; color: var(--ink); }
+.ncard span { display: block; font: 800 11px/1.4 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.ncard span::before { content: ""; display: block; width: 26px; height: 2px; margin: 0 auto 12px; background: var(--nc, var(--gold-2)); border-radius: 2px; }
+/* volumes on navy: glass phase cards */
+.vcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+.vcard { position: relative; border-radius: 18px; padding: 26px 26px 22px; color: var(--n-ink); background: linear-gradient(160deg, rgba(23, 48, 90, .65), rgba(9, 20, 40, .8));
+  border: 1px solid rgba(147, 163, 192, .25); box-shadow: 0 20px 50px rgba(0, 0, 0, .3); overflow: hidden; }
+.vcard::before { content: ""; position: absolute; left: 30%; right: 30%; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--vc, var(--gold-2)), transparent); }
+.vcard .vtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vcard .vn { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1);
+  padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .5); background: rgba(166, 139, 255, .08); text-decoration: none; }
+.vcard .vn::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold-2); }
+.vcard .ph { font: 800 12px/1 var(--mono); color: var(--gold-2); letter-spacing: .1em; }
+.vcard h3 { font: 900 25px/1.15 var(--display); margin: 18px 0 8px; padding: 0; color: #fff; } .vcard h3::before { display: none; }
+.vcard h3 a { color: #fff; text-decoration: none; } .vcard h3 a:hover { color: var(--gold-1); }
+.vcard p { color: #b9c7de; font-size: 15px; margin: 0 0 14px; }
+.vcard .tags { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 14px; border-top: 1px solid rgba(147, 163, 192, .2); }
+.vcard .tags span { font: 600 12px/1 var(--body); padding: 7px 11px; border-radius: 999px; border: 1px solid rgba(147, 163, 192, .3); color: #d5dfef; background: rgba(255, 255, 255, .03); }
+.vcard details { margin-top: 12px; } .vcard summary { cursor: pointer; font: 700 13px/1.4 var(--body); color: var(--gold-1); }
+.vcard ol { list-style: none; padding: 0; margin: 10px 0 0; font-size: 14px; columns: 2 200px; column-gap: 18px; }
+.vcard li a { display: flex; gap: 8px; padding: 3px 0; color: #dbe5f5; text-decoration: none; break-inside: avoid; }
+.vcard li a span { font: 600 11.5px/1.9 var(--mono); color: var(--n-muted); min-width: 18px; } .vcard li a:hover { color: var(--gold-1); }
+.vcard.soon { opacity: .7; }
+/* learning paths */
+.paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
+.path { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 24px 22px 16px; box-shadow: var(--shadow); overflow: hidden; }
+.path::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--pc, var(--gold-grad)); }
+.path h4 { margin: 0 0 12px; font: 900 18px/1.25 var(--display); }
+.path ol { margin: 0; padding: 0; list-style: none; counter-reset: s; font-size: 14.5px; }
+.path li { position: relative; padding: 5px 0 5px 34px; counter-increment: s; }
+.path li::before { content: counter(s); position: absolute; left: 0; top: 4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font: 800 11px/1 var(--display); color: var(--gold-3); background: var(--gold-soft); border: 1px solid rgba(166, 139, 255, .5); }
+.path li a { color: var(--ink); text-decoration: none; } .path li a:hover { color: var(--accent); }
+/* the map */
+.lead { color: var(--muted); max-width: 82ch; margin: 0 auto 18px; text-align: center; }
+.filters { position: sticky; top: 58px; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); padding: 12px 0; margin-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.filters .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; justify-content: center; }
+.filters .chip { font: 600 13px/1 var(--body); padding: 9px 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+.filters .chip:hover { border-color: var(--gold-2); } .filters .chip.on { background: var(--n1); color: #fff; border-color: var(--n1); }
+.filters .chip.clear { border-style: dashed; color: var(--muted); }
+.cgroup h3 { font: 800 12px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--gold-3); margin: 34px 0 12px; padding: 0; } .cgroup h3::before { display: none; }
+.cgroup h3 span { font-family: var(--mono); margin-left: 6px; color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.tile { position: relative; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; padding: 16px 16px 12px;
+  color: var(--ink); text-decoration: none; transition: transform .15s, box-shadow .15s, border-color .15s; box-shadow: 0 1px 2px rgba(16, 35, 66, .04); overflow: hidden; }
+.tile::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rule); }
+a.tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: rgba(166, 139, 255, .6); }
+.tile .tn { font: 900 18px/1.15 var(--display); } .tile .tf { font-size: 13.5px; font-weight: 700; margin: 4px 0 4px; color: var(--muted); }
+.tile .tl { font-size: 13.5px; color: var(--muted); flex: 1; line-height: 1.5; }
+.tile .tm { display: flex; flex-wrap: wrap; gap: 5px 8px; margin-top: 10px; font: 600 11px/1.7 var(--mono); color: var(--muted); }
+.tile .loc.soon { color: var(--warn); }
+.tile .ev { padding: 0 7px; border-radius: 999px; } .tile .ev.ok { background: var(--good-soft); color: var(--good); } .tile .ev.bad { background: var(--warn-soft); color: var(--warn); }
+.tile.d-built::before { background: var(--good); } .tile.d-run::before { background: var(--accent); }
+.tile.d-taught::before { background: var(--gold-2); } .tile.d-map::before { background: repeating-linear-gradient(180deg, var(--muted) 0 4px, transparent 4px 8px); }
+.dchip.d-built::before, .dchip.d-run::before, .dchip.d-taught::before, .dchip.d-map::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+.dchip.d-built::before { background: var(--good); } .dchip.d-run::before { background: var(--accent); } .dchip.d-taught::before { background: var(--gold-2); } .dchip.d-map::before { border: 1px dashed var(--muted); }
+.hide { display: none !important; }
+.foot { color: #b9c7de; padding: 40px clamp(16px, 4vw, 40px); text-align: center; font-size: 14px; }
+.foot p { max-width: 80ch; margin: 0 auto; }
+.foot b { color: #fff; }
+@media print {
+  nav.toc, button, .tool, .topbar { display: none !important; } .shell { display: block; } body { background: #fff; } section.ch { break-before: page; }
+  pre.code { background: #f4f4f4; color: #000; box-shadow: none; } th { background: #e8e8e8; color: #000; } .vhero, .part { background: #fff !important; color: #000; }
+}
+/* Before-you-read strip (book/prereq.py) */
+.prereq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0 18px; padding: 10px 14px; background: var(--gold-soft);
+  border: 1px solid var(--rule); border-left: 3px solid var(--gold-2); border-radius: var(--r-sm); font-size: 13.5px; }
+.prereq .pk { font: 800 11px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-3); margin-right: 4px; }
+.prereq a { padding: 3px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--rule); color: var(--accent); text-decoration: none; }
+.prereq a:hover { border-color: var(--gold-2); }
+.prereq .pa { flex-basis: 100%; color: var(--muted); }
+/* extra figure classes for Volumes 0, 4-6 */
+svg.fig .fb.hot { fill: var(--warn-soft); stroke: var(--warn); } svg.fig .fb.ok { fill: var(--good-soft); stroke: var(--good); }
+svg.fig .fb.iris { fill: var(--gold-soft); stroke: var(--gold-3); } svg.fig .fb.blue { fill: var(--accent-soft); stroke: var(--accent); }
+svg.fig .fb.n { fill: var(--f-rd); } svg.fig .fb.p { fill: var(--f-rs1); } svg.fig .fb.ox { fill: var(--f-f3); }
+svg.fig .fw.thin { stroke-width: 1; stroke: var(--muted); } svg.fig .fw.dash { stroke-dasharray: 5 4; }
+svg.fig .fw.wave { stroke: var(--accent); stroke-width: 2; } svg.fig .fw.wave2 { stroke: var(--good); stroke-width: 2; } svg.fig .fw.wave3 { stroke: var(--warn); stroke-width: 2; }
+svg.fig .fill { fill: var(--accent-soft); stroke: none; } svg.fig .fill2 { fill: var(--good-soft); stroke: none; } svg.fig .fill3 { fill: var(--warn-soft); stroke: none; }
+svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
+.paths-who { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: 14px 0 6px; }
+.paths-who div { padding: 14px 16px; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--rule); box-shadow: var(--shadow); }
+.paths-who b { display: block; font: 800 14px/1.3 var(--display); color: var(--ink); margin-bottom: 4px; }
+.paths-who i { display: block; font-style: normal; color: var(--accent); font-size: 13.5px; margin-bottom: 4px; }
+.paths-who span { display: block; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+/* ---------- mind map (index.html#mindmap) ---------- */
+.mm { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: 28px; align-items: start; margin-top: 10px; }
+#mmring { width: 100%; height: auto; overflow: visible; }
+#mmring .br { fill: none; stroke-width: 2.2; opacity: .45; transition: opacity .2s, stroke-width .2s; }
+#mmring .vn { cursor: pointer; outline: none; }
+#mmring .vn circle { fill: #0f1f3a; stroke-width: 2.6; transition: r .2s; }
+#mmring .vn text { fill: #e8eefc; font: 600 21px var(--sans, system-ui); text-anchor: middle; }
+#mmring .vn .num { font: 700 20px var(--sans, system-ui); }
+#mmring .vn:hover circle, #mmring .vn:focus circle { r: 31; }
+#mmring .vn.on circle { fill: var(--vc); r: 33; }
+#mmring .vn.on .num { fill: #0b1426; }
+#mmring .br.on { opacity: 1; stroke-width: 4; }
+#mmring .root circle { fill: url(#mmg); }
+#mmring .root text { fill: #0b1426; font: 800 24px var(--sans, system-ui); text-anchor: middle; }
+#mmring .root .sub { font: 700 10px var(--sans, system-ui); letter-spacing: .1em; }
+.mmtree { --vc: #e2b65a; border-left: 3px solid var(--vc); padding: 4px 0 4px 22px; min-height: 200px; }
+.mmtree h3 { margin: 0 0 4px; color: #fff; font-size: 22px; }
+.mmtree h3 a { color: inherit; text-decoration: none; }
+.mmtree .mmv { color: var(--vc); font: 700 12px var(--sans, system-ui); letter-spacing: .14em; text-transform: uppercase; }
+.mmtree .mmp { position: relative; margin: 16px 0 0 0; padding-left: 18px; }
+.mmtree .mmp::before { content: ""; position: absolute; left: -22px; top: 11px; width: 34px; border-top: 2px solid var(--vc); opacity: .7; }
+.mmtree .mmp > b { display: inline-block; color: var(--vc); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 2px 12px; }
+.mmtree ul { list-style: none; margin: 8px 0 0; padding: 0 0 0 16px; border-left: 1px dashed rgba(255,255,255,.22); }
+.mmtree li { position: relative; padding: 3px 0 3px 14px; }
+.mmtree li::before { content: ""; position: absolute; left: -16px; top: 14px; width: 24px; border-top: 1px dashed rgba(255,255,255,.3); }
+.mmtree li a { color: #dbe4f5; text-decoration: none; font-size: 15px; }
+.mmtree li a:hover { color: #fff; text-decoration: underline; text-decoration-color: var(--vc); }
+.mmtree li span { color: var(--vc); font: 600 12px var(--mono, monospace); margin-right: 8px; }
+.mmtree .mmall { margin-top: 18px; font-size: 13px; color: #9fb0cc; }
+@media (max-width: 820px) { .mm { grid-template-columns: 1fr; } #mmring { max-width: 440px; margin: 0 auto; } }
+@media print { #mmring { display: none; } .mm { display: block; } }
+
+.prereq.next { margin: 26px 0 6px; background: rgba(91,149,245,.08); }
+.prereq.next .pk { color: var(--accent); }
+.prereq .vv { font: 700 10px var(--display); letter-spacing: .08em; color: var(--muted); margin-right: 6px; text-transform: uppercase; }
+.mmtree .mmd { color: #a9b8d3; margin: 2px 0 6px; font-size: 15px; max-width: 60ch; }
+
+/* phone: topic groups folded into one line each (203 tiles would be ~36,000 px of scrolling) */
+@media (max-width: 820px) {
+  #map:not(.filtering) .cgroup:not(.open) .tiles { display: none; }
+  .cgroup h3 { cursor: pointer; display: flex; align-items: center; padding: 14px 0; margin: 0; border-bottom: 1px solid var(--rule); }
+  .cgroup h3::after { content: "+"; margin-left: auto; font: 700 18px var(--mono); color: var(--muted); }
+  .cgroup.open h3::after, #map.filtering .cgroup h3::after { content: "\2212"; }
+  .cgroup.open .tiles, #map.filtering .tiles { margin-top: 12px; }
+}
+
+</style>
+</head>
+<body>
+<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 12 · Physical Design and Tape-out</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" title="The Extensions">2</a><a href="vol3.html" title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" class=cur title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" title="Practice, Economics and Review">16</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><h4>Part I · From RTL to layout</h4><ol><li><a href="#pdkintro"><span class="n">1</span><span>The PDK and the standard-cell library</span></a></li><li><a href="#synthasic"><span class="n">2</span><span>Synthesis to standard cells, and timing it</span></a></li><li><a href="#pnr"><span class="n">3</span><span>Floorplan, placement, clock tree, routing</span></a></li><li><a href="#pdsignoff"><span class="n">4</span><span>Physical sign-off</span></a></li></ol><h4>Part II · Test and tape-out</h4><ol><li><a href="#scanatpg"><span class="n">5</span><span>Design for test: scan and ATPG</span></a></li><li><a href="#tapeout"><span class="n">6</span><span>A Tiny Tapeout project, ready to submit</span></a></li><li><a href="#postsi"><span class="n">7</span><span>After tape-out: packaging, test, bring-up</span></a></li><li><a href="#mbistch"><span class="n">8</span><span>Memory BIST</span></a></li><li><a href="#ecoch"><span class="n">9</span><span>Engineering change orders (ECO)</span></a></li><li><a href="#v12-sources"><span class="n">A</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 12 of 0-16</span><h1><span>Physical</span><span class="gold-text">Design and Tape-out</span></h1><p class="sub">The SKY130 PDK, synthesis to real cells, place and route, sign-off, scan and ATPG, and a Tiny Tapeout project ready to submit.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">9 <small style="font-size:14px;color:#93a3c0">in 2 parts</small></dd></div><div><dt>Verified</dt><dd>13 blocks synthesised to SKY130 HD and timed; Atlas-8 passes gate-level simulation, scan insertion and ATPG (99.9 % test coverage)</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Checked against</dt><dd>Yosys, sv2v, Icarus, Python STA and ATPG</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v12-part-i"><div class="pn">Part I</div><h2>From RTL to layout</h2><p>The process design kit, synthesis to real standard cells, and the physical steps that turn a netlist into polygons, with this repository's blocks synthesised and timed in SKY130.</p></div>
+
+<section class="ch" id="pdkintro"><h2><span class="num">1</span>The PDK and the standard-cell library</h2><div class="prereq"><span class="pk">Before you read</span><a href="vol0.html#cmosgates">CMOS gates: from NAND to a standard-cell library</a> <a href="vol0.html#fab">How a chip is made</a> <a href="vol0.html#chipflow">The chip flow, end to end</a><span class="pa">Assumes: CMOS gates and fabrication (Volume 0).</span></div>
+<p class="lede">A foundry sells a process; the process design kit (PDK) is how designers use it. Every later step in this volume reads files from it. SKY130 (SkyWater 130 nm) is fully open, so every number in this volume comes from its real cell library.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>List the files in a PDK and a standard-cell library and which tool reads each.</li>
+<li>Read a Liberty cell: area, pin capacitance, NLDM delay tables, setup tables.</li>
+<li>Name the open PDKs and what each is used for.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>File</th><th>Contents</th><th>Read by</th></tr>
+<tr><td>SPICE models (BSIM4)</td><td>transistor behaviour per corner</td><td>ngspice, Spectre, HSPICE (Volume 9)</td></tr>
+<tr><td>Liberty (.lib)</td><td>per cell: function, area, pin capacitance, delay and slew tables, setup/hold, power; one file per PVT corner</td><td>synthesis, STA, power analysis</td></tr>
+<tr><td>Tech LEF</td><td>metal layers, pitches, widths, via rules</td><td>place and route</td></tr>
+<tr><td>Cell LEF</td><td>cell outline and pin shapes (abstract view)</td><td>place and route</td></tr>
+<tr><td>GDSII / OASIS</td><td>full cell layouts, polygons per layer</td><td>merged at tape-out</td></tr>
+<tr><td>Verilog models</td><td>cell behaviour</td><td>gate-level simulation</td></tr>
+<tr><td>DRC / LVS / PEX decks</td><td>layout rules; device extraction; parasitic extraction</td><td>Magic, KLayout, Netgen; Calibre, Pegasus, StarRC, Quantus</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>SKY130 HD library (this volume)</th><th>Value</th></tr>
+<tr><td>Corner used</td><td>tt_025C_1v80: typical process, 25 °C, 1.8 V</td></tr>
+<tr><td>Cells in the Liberty file</td><td>428 (gates, flip-flops, scan flops, latches, buffers, clock cells, tie and fill cells)</td></tr>
+<tr><td>Row height, site</td><td>2.72 µm; 0.46 µm site width</td></tr>
+<tr><td>Example: nand2_1</td><td>3.75 µm², input A 2.3 fF, ~57 ps fall into 5 fF with a 50 ps input edge</td></tr>
+<tr><td>Read here by</td><td>tools/pd/liberty.py (a 150-line Liberty reader); fetched by tools/pd/fetch_pdk.sh</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Open PDK</th><th>Node</th><th>Shuttles</th></tr>
+<tr><td>SkyWater SKY130</td><td>130 nm, 5 metals</td><td>Tiny Tapeout SKY runs, ChipFoundry</td></tr>
+<tr><td>GlobalFoundries GF180MCU</td><td>180 nm</td><td>wafer.space, Tiny Tapeout GF runs</td></tr>
+<tr><td>IHP SG13G2</td><td>130 nm SiGe BiCMOS</td><td>IHP research shuttles, Tiny Tapeout IHP runs</td></tr>
+<tr><td>ASAP7, FreePDK45, NanGate45</td><td>7 nm and 45 nm predictive</td><td>academic only: no fab</td></tr>
+</table></div>
+<h3 id="pdkintro--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Which PDK file does place and route need that synthesis does not, and why?
+<details class="ans"><summary>Answer</summary><div><p>LEF (technology and cell): layer rules, pitches and cell outlines with pin shapes. Synthesis needs only function, area and timing from Liberty; placement and routing need geometry.</p></div></details></li>
+<li>What does the corner name tt_025C_1v80 tell you?
+<details class="ans"><summary>Answer</summary><div><p>Typical process, 25 °C, 1.80 V supply: one Liberty file per process-voltage-temperature corner.</p></div></details></li>
+<li>Why can ASAP7 or FreePDK45 not be taped out?
+<details class="ans"><summary>Answer</summary><div><p>They are predictive PDKs for research: no foundry manufactures them.</p></div></details></li>
+</ol>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol6.html#tosilicon"><span class="vv">Vol 6</span>From RTL to a chip</a> <a href="vol15.html#moreMoore"><span class="vv">Vol 15</span>Transistors and integration after FinFET</a></div></section>
+
+<section class="ch" id="synthasic"><h2><span class="num">2</span>Synthesis to standard cells, and timing it</h2><div class="prereq"><span class="pk">Before you read</span><a href="#pdkintro">The PDK and the standard-cell library</a> <a href="vol0.html#timing">Static timing: how fast can it clock</a> <a href="vol0.html#arith">Adders and multipliers</a><span class="pa">Assumes: Setup timing and adders (Volume 0).</span></div>
+<p class="lede">Logic synthesis turns RTL into a netlist of library cells that meets timing. Below, thirteen blocks from Volumes 0-11 are synthesised to SKY130 HD with Yosys and ABC, and timed with a static timing analyser written for this book (Volume 13 explains how it works).</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Run synthesis to a real library and read the area and timing it reports.</li>
+<li>Explain why the adder architecture decides the period of most datapaths.</li>
+<li>Write the SDC constraints a real flow needs.</li>
+</ul></div>
+
+<h3 id="synthasic--the-flow-tools-pd-asic-py">The flow (tools/pd/asic.py)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Command</th><th>Does</th></tr>
+<tr><td>Front end</td><td class="m">sv2v</td><td>SystemVerilog to Verilog-2005</td></tr>
+<tr><td>Generic synthesis</td><td class="m">synth -top T -flatten</td><td>elaborate, optimise, map to generic gates and flip-flops</td></tr>
+<tr><td>Flip-flop mapping</td><td class="m">dfflibmap -liberty L</td><td>pick library flops (dfxtp, dfrtp, dfstp)</td></tr>
+<tr><td>Gate mapping</td><td class="m">abc -liberty L -script +strash;dretime;map,-D,5000;topo;buffer;upsize,-D,5000;dnsize,-D,5000</td><td>technology mapping with a 5 ns target, then buffering and gate sizing; no choice-based restructuring, so the architecture written in RTL survives</td></tr>
+<tr><td>Ties</td><td class="m">hilomap ... conb_1</td><td>constants from tie cells, not from the rails</td></tr>
+<tr><td>Fanout repair</td><td>tools/pd/sta.py</td><td>buffer trees on nets with more than 10 loads</td></tr>
+<tr><td>Timing</td><td>tools/pd/sta.py</td><td>NLDM delays, ideal clock, wire 1.5 fF per fanout</td></tr>
+</table></div>
+
+<h3 id="synthasic--results-sky130-hd-typical-corner">Results: SKY130 HD, typical corner</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Vol</th><th>Cells</th><th>Flops</th><th>Area (<span style="text-transform:none">µm²</span>)</th><th>Period (ns)</th><th>f<sub>max</sub> (MHz)</th><th>Logic levels</th></tr>
+<tr><td>32-bit ripple-carry adder</td><td>0</td><td>141</td><td>0</td><td>878.3</td><td>6.07</td><td>164.7</td><td>33</td></tr>
+<tr><td>32-bit carry-lookahead adder</td><td>0</td><td>291</td><td>0</td><td>1473.9</td><td>4.458</td><td>224.3</td><td>21</td></tr>
+<tr><td>32-bit Kogge-Stone adder</td><td>0</td><td>413</td><td>0</td><td>2029.4</td><td>2.156</td><td>463.8</td><td>10</td></tr>
+<tr><td>32-bit barrel shifter</td><td>0</td><td>421</td><td>0</td><td>2376.0</td><td>2.18</td><td>458.7</td><td>12</td></tr>
+<tr><td>16-bit Booth multiplier</td><td>0</td><td>1,595</td><td>0</td><td>8737.1</td><td>6.54</td><td>152.9</td><td>34</td></tr>
+<tr><td>Atlas-8 CPU</td><td>0</td><td>2,416</td><td>289</td><td>15936.5</td><td>4.195</td><td>238.4</td><td>10</td></tr>
+<tr><td>RV32I single-cycle core</td><td>1</td><td>13,031</td><td>1,186</td><td>79540.0</td><td>7.148</td><td>139.9</td><td>43</td></tr>
+<tr><td>RV32I 5-stage pipeline</td><td>1</td><td>12,996</td><td>1,360</td><td>82341.5</td><td>7.098</td><td>140.9</td><td>40</td></tr>
+<tr><td>CRC-32 (8 bits/clock)</td><td>7</td><td>286</td><td>32</td><td>2478.6</td><td>2.833</td><td>353.0</td><td>11</td></tr>
+<tr><td>4x4 INT8 systolic array</td><td>8</td><td>12,850</td><td>871</td><td>88607.5</td><td>6.835</td><td>146.3</td><td>37</td></tr>
+<tr><td>8b/10b encoder</td><td>10</td><td>257</td><td>11</td><td>1468.9</td><td>6.863</td><td>145.7</td><td>39</td></tr>
+<tr><td>SHA-256 engine</td><td>11</td><td>11,095</td><td>1,033</td><td>77810.9</td><td>7.535</td><td>132.7</td><td>39</td></tr>
+<tr><td>SECDED (39,32) enc+dec</td><td>11</td><td>722</td><td>0</td><td>4359.2</td><td>6.051</td><td>165.3</td><td>26</td></tr>
+</table></div>
+<figure><div class="figwrap"><svg class="fig" id="fig-v12add" viewBox="0 0 900 280" role="img" aria-label="Three 32-bit adders from Volume 0, synthesised to SKY130 HD and timed with the same model: the parallel-prefix Kogge-Stone is 2.8× faster than ripple-carry for 2.3× the area. With a structure-preserving mapping script, synthesis keeps the architecture you write."><defs><marker id="v12add-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs><text class="ft b" x="150" y="60" text-anchor="end">ripple-carry</text><rect class="fb hot" x="160" y="40" width="191" height="26"/><text class="ft t" x="356.7714285714286" y="58" text-anchor="start">6.07 ns, 33 levels</text><rect class="fb ok" x="620" y="40" width="72" height="26"/><text class="ft t" x="697.8609090909091" y="58" text-anchor="start">878 µm²</text><text class="ft b" x="150" y="130" text-anchor="end">carry-lookahead</text><rect class="fb hot" x="160" y="110" width="140" height="26"/><text class="ft t" x="306.10857142857145" y="128" text-anchor="start">4.46 ns, 21 levels</text><rect class="fb ok" x="620" y="110" width="121" height="26"/><text class="ft t" x="746.5918181818182" y="128" text-anchor="start">1474 µm²</text><text class="ft b" x="150" y="200" text-anchor="end">Kogge-Stone</text><rect class="fb hot" x="160" y="180" width="68" height="26"/><text class="ft t" x="233.76" y="198" text-anchor="start">2.16 ns, 10 levels</text><rect class="fb ok" x="620" y="180" width="166" height="26"/><text class="ft t" x="792.0418181818181" y="198" text-anchor="start">2029 µm²</text><text class="ft s" x="160" y="24" text-anchor="start">critical path</text><text class="ft s" x="620" y="24" text-anchor="start">cell area</text></svg></div><figcaption>Three adders, one library.</figcaption></figure>
+<div class="tw"><table class="tight">
+<tr><th>Reading the table</th><th>Explanation</th></tr>
+<tr><td>Architecture beats tools</td><td>the Kogge-Stone adder is ~3× faster than ripple-carry at 32 bits for ~2.3× the area; commercial synthesis chooses an adder architecture by timing (DesignWare, ChipWare), open synthesis maps what you write, so the RTL choice matters</td></tr>
+<tr><td>Mapping script matters</td><td>ABC's default script uses structural choices that can rewrite a prefix adder back into a ripple chain; the script above preserves structure and sizes gates instead</td></tr>
+<tr><td>Ports bound the cores</td><td>the cores' memories are outside the block, so the single-cycle period shown excludes instruction and data memory access: its real cycle adds both, while the pipeline gives each its own stage</td></tr>
+<tr><td>Memories as flip-flops</td><td>register files and Atlas-8's 32 bytes are flip-flop arrays: fine at this size; above a few hundred bytes, use an SRAM macro (OpenRAM, a foundry compiler)</td></tr>
+<tr><td>130 nm is slow</td><td>the same RTL is ~5-10× faster at 7 nm; 50-100 MHz is typical for SKY130 designs</td></tr>
+</table></div>
+
+<h3 id="synthasic--constraints-sdc-a-real-flow-needs">Constraints (SDC) a real flow needs</h3>
+<div class="tw"><table class="tight">
+<tr><th>Command</th><th>Purpose</th></tr>
+<tr><td class="m">create_clock -period 20 [get_ports clk]</td><td>the clock and its period</td></tr>
+<tr><td class="m">set_clock_uncertainty 0.25 [all_clocks]</td><td>jitter and pre-CTS skew margin</td></tr>
+<tr><td class="m">set_input_delay / set_output_delay</td><td>budget for the logic outside the block</td></tr>
+<tr><td class="m">set_driving_cell, set_load</td><td>what drives the inputs and loads the outputs</td></tr>
+<tr><td class="m">set_false_path, set_multicycle_path</td><td>paths that are not single-cycle (CDC synchronisers, slow configuration)</td></tr>
+<tr><td class="m">set_max_fanout, set_max_transition</td><td>design-rule limits for repair</td></tr>
+</table></div>
+<h3 id="synthasic--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why is a 32-bit Kogge-Stone adder faster but larger than ripple-carry?
+<details class="ans"><summary>Answer</summary><div><p>It computes carries in log2(32) = 5 prefix levels instead of a 32-stage chain, using many more generate/propagate cells and wires.</p></div></details></li>
+<li>What does fanout repair change in a netlist, and why does it help timing?
+<details class="ans"><summary>Answer</summary><div><p>It inserts buffer trees on nets with many loads, so no gate drives a huge capacitance; delays from such drivers fall sharply.</p></div></details></li>
+</ol>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol13.html#edaintro"><span class="vv">Vol 13</span>EDA: the problems and their algorithms</a> <a href="vol13.html#statiming"><span class="vv">Vol 13</span>Inside static timing analysis</a></div></section>
+
+<section class="ch" id="pnr"><h2><span class="num">3</span>Floorplan, placement, clock tree, routing</h2><div class="prereq"><span class="pk">Before you read</span><a href="#synthasic">Synthesis to standard cells, and timing it</a></div>
+<p class="lede">Place and route turns a netlist into geometry. Each step has one job and one figure of merit; together they decide whether the timing of the previous chapter survives contact with real wires.</p>
+<figure><div class="figwrap"><svg class="fig" id="fig-v12flow" viewBox="0 0 1000 330" role="img" aria-label="The RTL-to-GDSII flow. Top row: the steps; middle: what each produces; bottom: the open tool (OpenROAD/LibreLane flow) and the commercial equivalents. Each step is followed by a check: equivalence after synthesis, STA after every physical step, DRC/LVS/antenna before tape-out."><defs><marker id="v12flow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs><rect class="fb iris" x="14" y="30" width="128" height="50" rx="4"/><text class="ft b" x="78.0" y="59.0" text-anchor="middle">Synthesis</text><text class="ft s" x="78.0" y="110" text-anchor="middle">gate netlist</text><rect class="fb ox" x="14" y="140" width="128" height="60" rx="4"/><rect class="fb " x="14" y="220" width="128" height="60" rx="4"/><text class="ft t" x="78.0" y="170.0" text-anchor="middle">Yosys + ABC</text><text class="ft t" x="78.0" y="250.0" text-anchor="middle">Genus, DC</text><polyline class="fw " points="142,55 152,55" marker-end="url(#v12flow-a)"/><rect class="fb " x="152" y="30" width="128" height="50" rx="4"/><text class="ft b" x="216.0" y="59.0" text-anchor="middle">Floorplan</text><text class="ft s" x="216.0" y="110" text-anchor="middle">die, rows, macros, IO</text><rect class="fb ox" x="152" y="140" width="128" height="60" rx="4"/><rect class="fb " x="152" y="220" width="128" height="60" rx="4"/><text class="ft t" x="216.0" y="170.0" text-anchor="middle">OpenROAD ifp</text><text class="ft t" x="216.0" y="250.0" text-anchor="middle">Innovus, ICC2</text><polyline class="fw " points="280,55 290,55" marker-end="url(#v12flow-a)"/><rect class="fb " x="290" y="30" width="128" height="50" rx="4"/><text class="ft b" x="354.0" y="59.0" text-anchor="middle">Power grid</text><text class="ft s" x="354.0" y="110" text-anchor="middle">rings, straps, rails</text><rect class="fb ox" x="290" y="140" width="128" height="60" rx="4"/><rect class="fb " x="290" y="220" width="128" height="60" rx="4"/><text class="ft t" x="354.0" y="170.0" text-anchor="middle">pdngen</text><text class="ft t" x="354.0" y="250.0" text-anchor="middle">Innovus, ICC2</text><polyline class="fw " points="418,55 428,55" marker-end="url(#v12flow-a)"/><rect class="fb " x="428" y="30" width="128" height="50" rx="4"/><text class="ft b" x="492.0" y="59.0" text-anchor="middle">Placement</text><text class="ft s" x="492.0" y="110" text-anchor="middle">cell positions</text><rect class="fb ox" x="428" y="140" width="128" height="60" rx="4"/><rect class="fb " x="428" y="220" width="128" height="60" rx="4"/><text class="ft t" x="492.0" y="170.0" text-anchor="middle">RePlAce, DPL</text><text class="ft t" x="492.0" y="250.0" text-anchor="middle">Innovus, ICC2</text><polyline class="fw " points="556,55 566,55" marker-end="url(#v12flow-a)"/><rect class="fb " x="566" y="30" width="128" height="50" rx="4"/><text class="ft b" x="630.0" y="59.0" text-anchor="middle">CTS</text><text class="ft s" x="630.0" y="110" text-anchor="middle">clock tree</text><rect class="fb ox" x="566" y="140" width="128" height="60" rx="4"/><rect class="fb " x="566" y="220" width="128" height="60" rx="4"/><text class="ft t" x="630.0" y="170.0" text-anchor="middle">TritonCTS</text><text class="ft t" x="630.0" y="250.0" text-anchor="middle">CCOpt, ICC2 CTS</text><polyline class="fw " points="694,55 704,55" marker-end="url(#v12flow-a)"/><rect class="fb " x="704" y="30" width="128" height="50" rx="4"/><text class="ft b" x="768.0" y="59.0" text-anchor="middle">Routing</text><text class="ft s" x="768.0" y="110" text-anchor="middle">wires, vias</text><rect class="fb ox" x="704" y="140" width="128" height="60" rx="4"/><rect class="fb " x="704" y="220" width="128" height="60" rx="4"/><text class="ft t" x="768.0" y="170.0" text-anchor="middle">TritonRoute</text><text class="ft t" x="768.0" y="242.0" text-anchor="middle">NanoRoute</text><text class="ft t" x="768.0" y="258.0" text-anchor="middle">Zroute</text><polyline class="fw " points="832,55 842,55" marker-end="url(#v12flow-a)"/><rect class="fb iris" x="842" y="30" width="128" height="50" rx="4"/><text class="ft b" x="906.0" y="59.0" text-anchor="middle">Sign-off</text><text class="ft s" x="906.0" y="110" text-anchor="middle">GDSII</text><rect class="fb ox" x="842" y="140" width="128" height="60" rx="4"/><rect class="fb " x="842" y="220" width="128" height="60" rx="4"/><text class="ft t" x="906.0" y="146.0" text-anchor="middle">OpenSTA</text><text class="ft t" x="906.0" y="162.0" text-anchor="middle">Magic</text><text class="ft t" x="906.0" y="178.0" text-anchor="middle">KLayout</text><text class="ft t" x="906.0" y="194.0" text-anchor="middle">Netgen</text><text class="ft t" x="906.0" y="234.0" text-anchor="middle">Tempus</text><text class="ft t" x="906.0" y="250.0" text-anchor="middle">PrimeTime</text><text class="ft t" x="906.0" y="266.0" text-anchor="middle">Calibre</text><text class="ft c" x="14" y="135" text-anchor="start">open</text><text class="ft s" x="14" y="215" text-anchor="start">commercial</text><text class="ft s" x="500" y="315" text-anchor="middle">checks between steps: logic equivalence (LEC), static timing, IR drop and EM, DRC, LVS, antenna</text></svg></div><figcaption>The RTL-to-GDSII flow and its tools.</figcaption></figure>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Decides</th><th>Figure of merit</th><th>Typical settings (SKY130)</th></tr>
+<tr><td>Floorplan</td><td>die and core size, aspect ratio, IO placement, macro placement, blockages</td><td>utilisation: cell area / core area</td><td>40-60 % for standard cells</td></tr>
+<tr><td>Power grid (PDN)</td><td>rings, straps on upper metals, rails along cell rows; tap and endcap cells</td><td>static IR drop &lt; 5 % of V<sub>DD</sub>; EM limits</td><td>met4/met5 straps every 50-150 µm</td></tr>
+<tr><td>Global placement</td><td>approximate cell positions minimising wirelength with density limits</td><td>half-perimeter wirelength (HPWL), overflow</td><td>analytic: electrostatic (RePlAce, Volume 13)</td></tr>
+<tr><td>Legalisation, detailed placement</td><td>cells snapped to rows and sites without overlap</td><td>displacement</td><td></td></tr>
+<tr><td>Resizing and buffering</td><td>gate sizes, buffer trees, fixing slew, cap and fanout</td><td>slack</td><td>the fanout repair of the previous chapter</td></tr>
+<tr><td>Clock tree synthesis (CTS)</td><td>buffered tree from the clock pin to every flip-flop</td><td>skew, insertion delay, clock power</td><td>skew &lt; 100 ps; H-tree or clustered tree</td></tr>
+<tr><td>Global routing</td><td>route each net through a grid of tiles</td><td>congestion (demand / capacity)</td><td></td></tr>
+<tr><td>Detailed routing</td><td>exact wires and vias obeying every rule</td><td>DRC violations = 0</td><td>maze routing (Volume 13)</td></tr>
+<tr><td>Fill, antenna repair</td><td>density fill on every layer; diodes or jumpers on long wires</td><td>density windows, antenna ratio</td><td></td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Problem</th><th>Symptom</th><th>Fix</th></tr>
+<tr><td>Congestion</td><td>detailed router cannot finish</td><td>lower utilisation, cell padding, re-floorplan macros</td></tr>
+<tr><td>Timing after routing worse than placement</td><td>wire RC higher than estimated</td><td>timing-driven placement, layer assignment, upsizing</td></tr>
+<tr><td>Hold violations after CTS</td><td>real skew makes short paths too fast</td><td>delay buffers on hold paths (after setup is met)</td></tr>
+<tr><td>Crosstalk</td><td>coupling noise and delta delay</td><td>spacing, shielding, signal-integrity-aware STA</td></tr>
+</table></div>
+<h3 id="pnr--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why is hold fixed after clock tree synthesis and not before?
+<details class="ans"><summary>Answer</summary><div><p>Before CTS the clocks are ideal (zero skew). Hold depends on the real skew between launch and capture flip-flops, which exists only after the tree is built.</p></div></details></li>
+<li>The detailed router cannot finish. Name three fixes in increasing order of effort.
+<details class="ans"><summary>Answer</summary><div><p>Pad cells or lower placement density in the hot spot; lower overall utilisation; re-floorplan (move macros, change the aspect ratio).</p></div></details></li>
+<li>Why can timing after routing be worse than after placement?
+<details class="ans"><summary>Answer</summary><div><p>Placement estimates wires as straight lines with average RC; real routes detour, use thinner layers and add vias, so RC and delay grow.</p></div></details></li>
+</ol>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol13.html#edaintro"><span class="vv">Vol 13</span>EDA: the problems and their algorithms</a> <a href="vol13.html#placeroute"><span class="vv">Vol 13</span>Inside placement and routing</a></div></section>
+
+<section class="ch" id="pdsignoff"><h2><span class="num">4</span>Physical sign-off</h2><div class="prereq"><span class="pk">Before you read</span><a href="#pnr">Floorplan, placement, clock tree, routing</a> <a href="vol6.html#signoff">Sign-off: the audit, lint, bus checkers, golden-model lock-step, synthesis</a><span class="pa">Assumes: Timing sign-off (Volume 6).</span></div>
+<p class="lede">Before a design leaves for the foundry, every check must be clean: timing at every corner, power integrity, and the layout against the foundry's rules. Volume 6 introduced timing sign-off; this is the complete list.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Pick the corners and modes each check runs in.</li>
+<li>Apply an on-chip-variation derate to a setup check by hand.</li>
+<li>Read a sign-off checklist and say what each zero means.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Verifies</th><th>Open tool</th><th>Commercial</th></tr>
+<tr><td>STA, multi-corner multi-mode</td><td>setup at slow corners, hold at fast corners, every mode (functional, scan, low power)</td><td>OpenSTA</td><td>PrimeTime, Tempus</td></tr>
+<tr><td>OCV / AOCV / POCV</td><td>on-chip variation derates per path depth and distance</td><td>OpenSTA (derates)</td><td>PrimeTime, Tempus</td></tr>
+<tr><td>Signal integrity</td><td>crosstalk delta delay and glitches</td><td></td><td>PrimeTime SI, Tempus SI</td></tr>
+<tr><td>IR drop, EM</td><td>static and dynamic voltage drop; current density in wires and vias</td><td>OpenROAD PSM</td><td>Voltus, RedHawk</td></tr>
+<tr><td>DRC</td><td>widths, spacings, enclosures, densities</td><td>Magic, KLayout</td><td>Calibre, Pegasus, IC Validator</td></tr>
+<tr><td>LVS</td><td>layout devices and connections equal the netlist</td><td>Netgen</td><td>Calibre, Pegasus</td></tr>
+<tr><td>Antenna, ERC</td><td>charge on long wires during fabrication; floating gates, shorts</td><td>OpenROAD, Magic</td><td>Calibre</td></tr>
+<tr><td>Logic equivalence</td><td>netlist after every step equals the RTL</td><td>Yosys eqy</td><td>Conformal, Formality</td></tr>
+<tr><td>Gate-level simulation</td><td>reset, X propagation, timing with SDF</td><td>Icarus, Verilator</td><td>Xcelium, VCS</td></tr>
+</table></div>
+<h3 id="pdsignoff--corners-for-sky130-hd">Corners for SKY130 HD</h3>
+<div class="tw"><table class="tight">
+<tr><th>Library corner</th><th>Process, temperature, voltage</th><th>Checked for</th></tr>
+<tr><td>ss_100C_1v60</td><td>slow transistors, 100 °C, 1.60 V</td><td>setup (slowest data paths); EM at high temperature</td></tr>
+<tr><td>tt_025C_1v80</td><td>typical, 25 °C, 1.80 V</td><td>power estimates; the only corner fetched and timed in this book</td></tr>
+<tr><td>ff_n40C_1v95</td><td>fast transistors, −40 °C, 1.95 V</td><td>hold (fastest data paths); dynamic IR drop and peak current</td></tr>
+</table></div>
+<p>Each corner is combined with each mode (functional, scan shift, scan capture, low-power states): multi-corner multi-mode. A path that meets setup at the typical corner, as in this book, can still fail at ss; real sign-off fetches all three libraries.</p>
+<h3 id="pdsignoff--on-chip-variation-by-hand">On-chip variation, by hand</h3>
+<div class="tw"><table class="tight">
+<tr><th>Setup check, clock period 10 ns</th><th>No derate</th><th>5 % late derate on launch and data, 5 % early on capture</th></tr>
+<tr><td>Launch clock arrival</td><td>1.00 ns</td><td>1.05 ns</td></tr>
+<tr><td>Data path delay</td><td>8.20 ns</td><td>8.61 ns</td></tr>
+<tr><td>Capture clock arrival</td><td>10 + 1.00 ns</td><td>10 + 0.95 ns</td></tr>
+<tr><td>Setup time</td><td>0.10 ns</td><td>0.10 ns</td></tr>
+<tr><td>Slack = capture − setup − (launch + data)</td><td>11.00 − 0.10 − 9.20 = <b>+1.70 ns</b></td><td>10.95 − 0.10 − 9.66 = <b>+1.19 ns</b></td></tr>
+</table></div>
+<p>The common part of the launch and capture clock paths cannot be fast and slow at once; tools remove that pessimism (CRPR, clock reconvergence pessimism removal). AOCV and POCV replace the flat 5 % with derates that shrink for deep paths, where random variation averages out.</p>
+<h3 id="pdsignoff--the-checklist-as-numbers">The checklist, as numbers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Pass means</th></tr>
+<tr><td>Setup, all corners and modes</td><td>WNS ≥ 0, TNS = 0</td></tr>
+<tr><td>Hold, all corners</td><td>WNS ≥ 0 after CTS with propagated clocks</td></tr>
+<tr><td>Max transition, max capacitance, max fanout</td><td>0 violations</td></tr>
+<tr><td>Static IR drop</td><td>below the budget, typically under 5 % of V<sub>DD</sub></td></tr>
+<tr><td>Dynamic IR drop</td><td>below the budget, typically under 10 %, with a realistic activity vector</td></tr>
+<tr><td>EM (power and signal)</td><td>0 violations at the reliability temperature</td></tr>
+<tr><td>DRC, antenna, density</td><td>0 violations (waivers signed by the foundry)</td></tr>
+<tr><td>LVS</td><td>layout netlist = schematic netlist, no shorts or opens</td></tr>
+<tr><td>Equivalence</td><td>final netlist equivalent to the RTL (Volume 13), including after every ECO (this volume)</td></tr>
+</table></div>
+<h3 id="pdsignoff--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why is setup checked at the slow corner and hold at the fast corner?
+<details class="ans"><summary>Answer</summary><div><p>Setup fails when data arrives too late: slowest transistors, low voltage, high temperature. Hold fails when data changes too early after the clock: fastest transistors, high voltage, low temperature.</p></div></details></li>
+<li>In the derate example, why does slack fall from 1.70 to 1.19 ns, and what does CRPR give back?
+<details class="ans"><summary>Answer</summary><div><p>Launch and data are made 5 % slower and capture 5 % faster. CRPR removes the derate on the common clock path, which cannot be both slow and fast at once.</p></div></details></li>
+<li>What does LVS prove, and what does it not?
+<details class="ans"><summary>Answer</summary><div><p>That the layout's devices and connections equal the netlist. It says nothing about timing, power or whether the netlist is functionally right; STA, IR/EM and equivalence checking cover those.</p></div></details></li>
+</ol>
+</section>
+
+<div class="part navy-bg hud" id="v12-part-ii"><div class="pn">Part II</div><h2>Test and tape-out</h2><p>Design for test with scan and ATPG on a real netlist, a Tiny Tapeout project ready to submit, and what happens after silicon returns.</p></div>
+
+<section class="ch" id="scanatpg"><h2><span class="num">5</span>Design for test: scan and ATPG</h2><div class="prereq"><span class="pk">Before you read</span><a href="#pdsignoff">Physical sign-off</a> <a href="vol6.html#jtagdebug">Debug: JTAG, the Debug Module, triggers and GDB</a><span class="pa">Assumes: JTAG (Volume 6).</span></div>
+<p class="lede">Every manufactured die must be tested in seconds on a tester. Scan turns every flip-flop into a shift-register stage, so the tester can set and read the whole state; ATPG then finds patterns that expose each possible manufacturing defect. Both are run below on the Atlas-8 netlist.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Insert a scan chain and explain the shift and capture cycles.</li>
+<li>Define the stuck-at fault model, fault coverage and test coverage.</li>
+<li>Estimate test time, and list the other test structures: MBIST, LBIST, boundary scan, compression.</li>
+</ul></div>
+
+<h3 id="scanatpg--scan-insertion-tools-pd-netlist-py-insert-scan">Scan insertion (tools/pd/netlist.py, insert_scan)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Replacement</td><td>dfxtp → sdfxtp, dfrtp → sdfrtp: a flop with a 2:1 mux (SCE selects SCD)</td></tr>
+<tr><td>Chain</td><td>scan_in → 288 flops → scan_out, one chain</td></tr>
+<tr><td>Area</td><td>15662.5 → 17464.2 µm² (+11.5 %)</td></tr>
+<tr><td>Gate-level check (tb_tt.v)</td><td>functional mode: TT PASS: 314 checks (both programs plus a full shift through the chain)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Cycle</th><th>scan_en</th><th>Effect</th></tr>
+<tr><td>Shift (N clocks)</td><td>1</td><td>load the next pattern into all flops while unloading the previous response</td></tr>
+<tr><td>Capture (1 clock)</td><td>0</td><td>the combinational logic computes; flops capture the response</td></tr>
+</table></div>
+
+<h3 id="scanatpg--atpg-tools-pd-atpg-py">ATPG (tools/pd/atpg.py)</h3>
+<figure><div class="figwrap"><svg class="fig" id="fig-v12atpg" viewBox="0 0 900 290" role="img" aria-label="Stuck-at fault coverage of the scanned Tiny Tapeout Atlas-8 against random patterns (4814 faults on 309 controllable and 581 observable points). Coverage climbs fast and then flattens: the last faults are redundant (untestable by any pattern) or random-resistant, which is where deterministic ATPG earns its keep."><defs><marker id="v12atpg-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs><line class="grid" x1="210.5" y1="20" x2="210.5" y2="240"/><text class="ft t" x="210.477507882181" y="256" text-anchor="middle">1</text><line class="grid" x1="341.0" y1="20" x2="341.0" y2="240"/><text class="ft t" x="340.955015764362" y="256" text-anchor="middle">2</text><line class="grid" x1="471.4" y1="20" x2="471.4" y2="240"/><text class="ft t" x="471.43252364654296" y="256" text-anchor="middle">3</text><line class="grid" x1="80" y1="240.0" x2="600" y2="240.0"/><text class="ft t" x="72" y="244.0" text-anchor="end">80</text><line class="grid" x1="80" y1="185.0" x2="600" y2="185.0"/><text class="ft t" x="72" y="189.0" text-anchor="end">85</text><line class="grid" x1="80" y1="130.0" x2="600" y2="130.0"/><text class="ft t" x="72" y="134.0" text-anchor="end">90</text><line class="grid" x1="80" y1="75.0" x2="600" y2="75.0"/><text class="ft t" x="72" y="79.0" text-anchor="end">95</text><line class="grid" x1="80" y1="20.0" x2="600" y2="20.0"/><text class="ft t" x="72" y="24.0" text-anchor="end">100</text><rect x="80" y="20" width="520" height="220" fill="none" stroke="currentColor" stroke-width="1"/><text class="ft s" x="340.0" y="274" text-anchor="middle">log₁₀ patterns</text><text class="ft s" x="40" y="130.0" text-anchor="middle" transform="rotate(-90 40 130.0)">fault coverage (%)</text><polyline class="fw wave" points="315.7,389.0 354.9,270.2 377.9,210.8 394.2,151.4 406.9,118.5 417.2,104.8 425.9,92.7 433.5,83.5 440.2,75.3 446.1,65.0 451.5,61.1 456.5,59.3 461.0,57.0 465.2,55.9 469.1,54.0 472.8,51.8 476.2,50.6 479.5,47.9 482.5,47.4 485.4,47.4 488.2,46.5 490.8,45.6 493.3,45.6 495.8,44.7 498.1,44.7 500.3,44.7 502.4,44.4 504.5,43.5 506.5,42.2 508.4,41.7 510.3,41.7 512.1,40.8 513.8,40.8 515.5,40.6 517.1,40.6 518.7,40.6 520.3,40.6 521.8,40.6 523.3,40.6 524.7,40.1 526.1,40.1 527.5,39.7 528.8,39.7 530.1,39.7 531.4,39.4 532.6,39.4 533.8,39.4 535.0,39.2 536.2,39.2 537.3,39.2 538.5,39.2 539.6,39.2 540.6,39.2 541.7,39.2 542.7,39.2 543.8,39.2 544.8,39.2 545.8,39.2 546.7,39.2 547.7,39.2 548.6,39.2 549.5,39.2 550.4,39.2 551.3,39.2 552.2,39.2 553.1,39.2 553.9,39.2 554.8,39.2 555.6,39.2 556.4,39.2 557.2,39.2 558.0,39.2 558.8,39.2 559.6,39.2 560.3,39.2 561.1,39.2 561.8,39.2 562.5,39.2 563.3,39.2 564.0,39.2 564.7,39.2 565.4,39.2 566.1,39.2 566.7,39.2 567.4,39.2 568.1,39.2 568.7,39.2 569.4,39.2 570.0,39.2 570.7,39.2 571.3,39.2 571.9,39.2 572.5,39.2 573.1,39.2 573.7,39.2 574.3,39.2 574.9,39.2 575.5,39.2 576.1,39.2 576.6,39.2 577.2,39.2 577.7,39.2 578.3,39.2 578.8,39.2 579.4,39.2 579.9,39.2 580.5,39.2 581.0,39.2 581.5,39.2 582.0,39.2 582.5,39.2 583.0,39.2 583.5,39.2 584.0,39.2 584.5,39.2 585.0,39.2 585.5,39.2 586.0,39.2 586.5,39.2 587.0,39.2"/><text class="ft c" x="640" y="60" text-anchor="start">detected 4730 of 4814</text><text class="ft s" x="640" y="80" text-anchor="start">redundant 80, random-resistant 4</text><text class="ft s" x="640" y="100" text-anchor="start">fault coverage 98.26 %</text><text class="ft s" x="640" y="120" text-anchor="start">test coverage 99.92 %</text><text class="ft s" x="640" y="140" text-anchor="start">2048 useful patterns</text></svg></div><figcaption>Fault coverage against pattern count.</figcaption></figure>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Fault model</td><td>stuck-at-0 and stuck-at-1 on every net: 4,814 faults</td></tr>
+<tr><td>Controllable / observable points</td><td>309 (pins + scan flops) / 581</td></tr>
+<tr><td>Detected</td><td>4,730: fault coverage 98.26 %</td></tr>
+<tr><td>Proven redundant (exhaustive over the fault's cone)</td><td>80: tie-cell nets and logic that cannot change any output</td></tr>
+<tr><td>Test coverage (detected / testable)</td><td>99.92 %</td></tr>
+<tr><td>Patterns kept</td><td>2,048</td></tr>
+<tr><td>Tester cycles (patterns × (chain + 1))</td><td>591,872: 11.8 ms at 50 MHz</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Structure</th><th>Purpose</th></tr>
+<tr><td>Deterministic ATPG (PODEM, FAN, SAT)</td><td>targets the faults random patterns miss; commercial: Modus, TetraMAX/TestMAX, Tessent</td></tr>
+<tr><td>Fault models beyond stuck-at</td><td>transition delay (at-speed launch-capture), path delay, bridging, cell-aware</td></tr>
+<tr><td>Scan compression</td><td>many short internal chains fed by a decompressor: 10-100× less tester data and time</td></tr>
+<tr><td>MBIST</td><td>on-chip March algorithms test every SRAM; repair with spare rows and columns</td></tr>
+<tr><td>LBIST</td><td>LFSR patterns and a MISR signature: self-test in the field (ISO 26262)</td></tr>
+<tr><td>Boundary scan (IEEE 1149.1)</td><td>test board connections through the JTAG TAP (Volume 6)</td></tr>
+<tr><td>IEEE 1687 (IJTAG), 1500</td><td>access networks to embedded instruments and cores</td></tr>
+</table></div>
+<h3 id="scanatpg--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why does scan make a sequential circuit testable by combinational ATPG?
+<details class="ans"><summary>Answer</summary><div><p>Every flop becomes controllable (shift a value in) and observable (shift it out), so the logic between flops can be tested as combinational logic.</p></div></details></li>
+<li>What is the difference between fault coverage and test coverage?
+<details class="ans"><summary>Answer</summary><div><p>Fault coverage divides detected faults by all faults; test coverage excludes faults proven untestable (redundant) from the denominator.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="tapeout"><h2><span class="num">6</span>A Tiny Tapeout project, ready to submit</h2><div class="prereq"><span class="pk">Before you read</span><a href="#scanatpg">Design for test: scan and ATPG</a> <a href="vol0.html#computer">A computer from the parts: Atlas-8</a><span class="pa">Assumes: Atlas-8 (Volume 0).</span></div>
+<p class="lede">Tiny Tapeout puts hundreds of small designs on one shared die and sells a slice of it, so an individual can get a chip made. Atlas-8 from Volume 0 is packaged here as a complete project: the harness, the pin map, a testbench that passes on RTL and on the SKY130 gate-level netlist, and the info.yaml. Submission is the one step you do yourself.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Fit a design to the Tiny Tapeout harness and size it in tiles.</li>
+<li>Run the same testbench on RTL and on the gate-level netlist.</li>
+<li>Follow the submission steps and compare shuttle options.</li>
+</ul></div>
+
+<h3 id="tapeout--the-project-rtl-tt-tt-info-yaml-tb-tb-tt-v">The project (rtl/tt, tt/info.yaml, tb/tb_tt.v)</h3>
+<div class="codewrap"><div class="cap"><span>rtl/tt/tt_um_silicon_atlas8.sv</span><button class="copy" type="button">Copy</button></div><pre class="code">module tt_um_silicon_atlas8 (
+  input  wire [7:0] ui_in,  output wire [7:0] uo_out,
+  input  wire [7:0] uio_in, output wire [7:0] uio_out, output wire [7:0] uio_oe,
+  input  wire ena, input wire clk, input wire rst_n);
+  wire out_valid, halted, carry;
+  v0_atlas8 cpu (.clk(clk), .rst_n(rst_n), .out(uo_out), .out_valid(out_valid), .halted(halted), .carry(carry),
+                 .ld_we(uio_in[5] &amp; ~rst_n), .ld_addr(uio_in[4:0]), .ld_data(ui_in));
+  assign uio_out = {halted, out_valid, 6&#x27;b0};
+  assign uio_oe  = 8&#x27;b1100_0000;
+  wire _unused = &amp;{ena, carry, uio_in[7:6], 1&#x27;b0};
+endmodule</pre></div>
+<div class="tw"><table class="tight">
+<tr><th>Pin</th><th>Use</th></tr>
+<tr><td>ui_in[7:0]</td><td>program byte</td></tr>
+<tr><td>uio_in[4:0], uio_in[5]</td><td>load address; load strobe while rst_n is low</td></tr>
+<tr><td>uo_out[7:0]</td><td>OUT register</td></tr>
+<tr><td>uio_out[6], uio_out[7]</td><td>out_valid, halted</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Result (tests/run_pd.sh)</th><th>Value</th></tr>
+<tr><td>Cell area</td><td>15662.5 µm² (after 116 fanout buffers)</td></tr>
+<tr><td>Critical path, f<sub>max</sub></td><td>4.741 ns, 210.9 MHz pre-layout; the project declares 25 MHz</td></tr>
+<tr><td>Tiles (SKY130 tile ≈ 160 × 100 µm)</td><td>2 (1×2), 48.9 % cell utilisation</td></tr>
+<tr><td>Gate-level simulation, SKY130 netlist</td><td>TT PASS: 26 checks: countdown and Fibonacci programs</td></tr>
+</table></div>
+<figure><div class="figwrap"><svg class="fig" id="fig-v12cells" viewBox="0 0 900 300" role="img" aria-label="What the Tiny Tapeout Atlas-8 is made of: the twelve most used SKY130 HD cells. The 32-byte memory is 256 plain flip-flops (dfxtp) read through mux4 trees; 116 buf_4 cells were inserted to split high-fanout nets (the read-address and write-enable lines)."><defs><marker id="v12cells-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs><text class="ft t" x="200" y="30" text-anchor="end">nand2_1</text><rect class="fb iris" x="210" y="16" width="520" height="16"/><text class="ft t" x="736.0" y="29" text-anchor="start">767</text><text class="ft t" x="200" y="52" text-anchor="end">o21ai_0</text><rect class="fb iris" x="210" y="38" width="411" height="16"/><text class="ft t" x="626.8474576271187" y="51" text-anchor="start">606</text><text class="ft t" x="200" y="74" text-anchor="end">dfxtp_1</text><rect class="fb iris" x="210" y="60" width="174" height="16"/><text class="ft t" x="389.5593220338983" y="73" text-anchor="start">256</text><text class="ft t" x="200" y="96" text-anchor="end">inv_1</text><rect class="fb iris" x="210" y="82" width="106" height="16"/><text class="ft t" x="322.4406779661017" y="95" text-anchor="start">157</text><text class="ft t" x="200" y="118" text-anchor="end">a21oi_1</text><rect class="fb iris" x="210" y="104" width="105" height="16"/><text class="ft t" x="321.08474576271186" y="117" text-anchor="start">155</text><text class="ft t" x="200" y="140" text-anchor="end">buf_4</text><rect class="fb iris" x="210" y="126" width="79" height="16"/><text class="ft t" x="294.64406779661016" y="139" text-anchor="start">116</text><text class="ft t" x="200" y="162" text-anchor="end">nor2_1</text><rect class="fb iris" x="210" y="148" width="56" height="16"/><text class="ft t" x="271.59322033898303" y="161" text-anchor="start">82</text><text class="ft t" x="200" y="184" text-anchor="end">lpflow_clkbufkapwr_1</text><rect class="fb iris" x="210" y="170" width="47" height="16"/><text class="ft t" x="263.45762711864404" y="183" text-anchor="start">70</text><text class="ft t" x="200" y="206" text-anchor="end">nand3_1</text><rect class="fb iris" x="210" y="192" width="25" height="16"/><text class="ft t" x="241.08474576271186" y="205" text-anchor="start">37</text><text class="ft t" x="200" y="228" text-anchor="end">mux2i_1</text><rect class="fb iris" x="210" y="214" width="23" height="16"/><text class="ft t" x="239.05084745762713" y="227" text-anchor="start">34</text><text class="ft t" x="200" y="250" text-anchor="end">dfrtp_1</text><rect class="fb iris" x="210" y="236" width="22" height="16"/><text class="ft t" x="237.6949152542373" y="249" text-anchor="start">32</text><text class="ft t" x="200" y="272" text-anchor="end">clkbuf_1</text><rect class="fb iris" x="210" y="258" width="12" height="16"/><text class="ft t" x="227.52542372881356" y="271" text-anchor="start">17</text></svg></div><figcaption>Cell usage of the Tiny Tapeout design.</figcaption></figure>
+
+<h3 id="tapeout--submitting">Submitting</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Action</th></tr>
+<tr><td>1</td><td>Create a repository from the Tiny Tapeout template of the target shuttle (github.com/TinyTapeout)</td></tr>
+<tr><td>2</td><td>Copy rtl/tt/tt_um_silicon_atlas8.sv and rtl/vol0/v0_atlas8.sv to src/, tt/info.yaml to the root, tb/tb_tt.v to test/</td></tr>
+<tr><td>3</td><td>Push: GitHub Actions runs the hardening flow (LibreLane/OpenROAD), DRC, LVS, and the gate-level test; fix until all are green</td></tr>
+<tr><td>4</td><td>Buy tiles and submit at app.tinytapeout.com before the shuttle closes</td></tr>
+<tr><td>5</td><td>Chips arrive ~6-12 months later on a demo board with an RP2040 that sets ui_in and reads uo_out</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Route to silicon</th><th>Scale</th><th>Notes</th></tr>
+<tr><td>Tiny Tapeout (SKY130, IHP, GF180)</td><td>a few tiles of ~0.016 mm²</td><td>lowest cost; shared IO through a mux; runs every few months (tinytapeout.com/runs)</td></tr>
+<tr><td>ChipFoundry, wafer.space</td><td>full small dies, 10-20 mm²</td><td>open PDKs; own IO ring</td></tr>
+<tr><td>Europractice, MOSIS-style MPW</td><td>commercial nodes 180 nm to 16 nm and below</td><td>academic pricing; NDA PDKs</td></tr>
+<tr><td>India: SCL 180 nm (Mohali), ChipIN centre</td><td>MPW for Indian academia and startups</td><td>through the Chips to Startup (C2S) programme</td></tr>
+<tr><td>Full mask set</td><td>whole wafers</td><td>~$100 k at 130 nm to tens of millions at 3 nm</td></tr>
+</table></div>
+<h3 id="tapeout--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why must the Tiny Tapeout testbench pass on the gate-level netlist as well as on RTL?
+<details class="ans"><summary>Answer</summary><div><p>The netlist is what is fabricated. Synthesis can expose X propagation, reset problems or a mismatch between RTL and gates that RTL simulation never shows.</p></div></details></li>
+<li>Which route to silicon fits a 10 mm² SoC with its own IO ring on an open PDK?
+<details class="ans"><summary>Answer</summary><div><p>A full small-die shuttle such as ChipFoundry or wafer.space; Tiny Tapeout tiles are far smaller and share a common IO mux.</p></div></details></li>
+</ol>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol16.html#practice"><span class="vv">Vol 16</span>Engineering practice: from specification to production</a></div></section>
+
+<section class="ch" id="postsi"><h2><span class="num">7</span>After tape-out: packaging, test, bring-up</h2><div class="prereq"><span class="pk">Before you read</span><a href="#tapeout">A Tiny Tapeout project, ready to submit</a> <a href="vol11.html#aging">Reliability: aging and wear-out</a><span class="pa">Assumes: Reliability (Volume 11).</span></div>
+<p class="lede">Months after tape-out, wafers come back. Each die is tested, the good ones are packaged and tested again, and engineers bring the first parts up on a board. This is where yield, binning and debug decide the economics (Volume 16).</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Estimate good dies per wafer from die size and yield.</li>
+<li>Explain why test time is a cost line and how it is cut.</li>
+<li>Describe binning and what DPPM means to a customer.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Activity</th><th>Output</th></tr>
+<tr><td>Wafer sort (probe)</td><td>ATE applies scan, MBIST, IDDQ and parametric tests through a probe card</td><td>wafer map of good and bad dies; yield</td></tr>
+<tr><td>Dicing, packaging</td><td>wire bond (QFN, BGA) or flip chip; 2.5D/3D for chiplets</td><td>packaged parts</td></tr>
+<tr><td>Final test</td><td>same tests at temperature; speed binning</td><td>bins by f<sub>max</sub> and leakage</td></tr>
+<tr><td>Burn-in (automotive, server)</td><td>stress at high voltage and temperature to remove infant mortality</td><td>screened parts</td></tr>
+<tr><td>Bring-up</td><td>power rails, clocks, JTAG IDCODE, boot ROM, memory test, then software (Volume 14)</td><td>first boot</td></tr>
+<tr><td>Characterisation</td><td>shmoo plots of f<sub>max</sub> against voltage and temperature, across corner lots</td><td>datasheet limits</td></tr>
+<tr><td>Silicon debug</td><td>scan dumps, on-chip trace, FIB edits, failure analysis</td><td>fixes for the next stepping (ECO via metal-only spin)</td></tr>
+<tr><td>Qualification</td><td>JEDEC / AEC-Q100 stress tests (Volume 11)</td><td>production release</td></tr>
+</table></div>
+<h3 id="postsi--from-wafer-to-good-dies">From wafer to good dies</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Example: 300 mm wafer, 25 mm² die</th></tr>
+<tr><td>Gross dies ≈ π·r²/A − π·d/√(2A)</td><td>π·150²/25 − π·300/√50 = 2,827 − 133 ≈ 2,694</td></tr>
+<tr><td>Yield (defect density 0.4/cm², Poisson e<sup>−D·A</sup>)</td><td>e<sup>−0.1</sup> = 90.5 %</td></tr>
+<tr><td>Good dies</td><td>≈ 2,438</td></tr>
+<tr><td>Second term of the gross-die formula</td><td>partial dies lost around the wafer edge</td></tr>
+</table></div>
+<h3 id="postsi--test-is-a-cost">Test is a cost</h3>
+<div class="tw"><table class="tight">
+<tr><th>Lever</th><th>Mechanism</th></tr>
+<tr><td>Test time per die</td><td>ATE time is billed per second; seconds per die × dies per year is a budget line</td></tr>
+<tr><td>Scan compression</td><td>many short internal chains fed by a decompressor: fewer tester cycles for the same coverage (Volume 12, DFT)</td></tr>
+<tr><td>Multi-site testing</td><td>test several dies at once on one probe card</td></tr>
+<tr><td>BIST</td><td>memories test themselves (MBIST, Volume 12): the tester only starts it and reads pass/fail</td></tr>
+<tr><td>Adaptive test</td><td>drop tests that never fail on mature lots; add them back when yield moves</td></tr>
+</table></div>
+<h3 id="postsi--binning-and-quality">Binning and quality</h3>
+<div class="tw"><table class="tight">
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Speed bin</td><td>parts sorted by measured f<sub>max</sub> and leakage: fast parts sold at a premium, slow ones at lower clocks</td></tr>
+<tr><td>Harvesting</td><td>a die with a defective core or cache way is sold with that unit disabled (fuses)</td></tr>
+<tr><td>DPPM</td><td>defective parts per million shipped: escapes that pass test but fail at the customer. Consumer parts tolerate tens to hundreds; automotive targets near zero</td></tr>
+<tr><td>Test coverage and DPPM</td><td>untested faults become escapes: transition-fault coverage, not just stuck-at, is what drives DPPM down</td></tr>
+</table></div>
+<h3 id="postsi--silicon-debug-tools">Silicon debug tools</h3>
+<div class="tw"><table class="tight">
+<tr><th>Tool</th><th>Use</th></tr>
+<tr><td>Scan dump</td><td>stop the clock, shift out every flip-flop: the full state at the failure</td></tr>
+<tr><td>On-chip trace</td><td>record the program flow before the failure (Volume 6, debug)</td></tr>
+<tr><td>Shmoo</td><td>pass/fail map over voltage and frequency: speed paths versus logic bugs</td></tr>
+<tr><td>FIB (focused ion beam)</td><td>cut and add wires on a die to test a fix before a metal spin</td></tr>
+<tr><td>Failure analysis</td><td>emission microscopy, cross-sections: locate a physical defect</td></tr>
+</table></div>
+<h3 id="postsi--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Estimate the good dies from a 300 mm wafer for a 100 mm² die at 0.2 defects/cm².
+<details class="ans"><summary>Answer</summary><div><p>Gross ≈ π·150²/100 − π·300/√200 = 707 − 67 ≈ 640; yield e<sup>−0.2</sup> = 82 %; about 524 good dies.</p></div></details></li>
+<li>Why does scan compression cut test cost?
+<details class="ans"><summary>Answer</summary><div><p>Test cost scales with tester time. Compression feeds many short internal chains from a few pins, so a pattern shifts in far fewer clocks with the same fault coverage.</p></div></details></li>
+<li>What is DPPM, and why does transition-fault coverage matter for it?
+<details class="ans"><summary>Answer</summary><div><p>Defective parts per million that reach customers. Stuck-at tests miss timing defects; untested transition faults pass the factory and fail in use, so higher transition coverage lowers DPPM.</p></div></details></li>
+</ol>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol16.html#economics"><span class="vv">Vol 16</span>Chip economics: wafers, yield and chiplets</a></div></section>
+
+<section class="ch" id="mbistch"><h2><span class="num">8</span>Memory BIST</h2><div class="prereq"><span class="pk">Before you read</span><a href="#postsi">After tape-out: packaging, test, bring-up</a> <a href="#scanatpg">Design for test: scan and ATPG</a><span class="pa">Assumes: Scan and ATPG (this volume).</span></div>
+<p class="lede">Memories are the densest structures on a chip and fail differently from logic: a cell stuck, a transition that does not happen, an address that reaches the wrong row, one cell disturbing another. Scan cannot reach them; an on-chip controller runs March algorithms through every word. The controller below is verified by injecting 1,400 faults.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read March notation and say which fault classes an algorithm detects.</li>
+<li>Build a BIST controller and an SRAM wrapper.</li>
+<li>Verify a BIST by fault injection.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Algorithm</th><th>Elements</th><th>Operations</th></tr>
+<tr><td>MATS+</td><td class="m">⇕(w0); ⇑(r0,w1); ⇓(r1,w0)</td><td>5N</td></tr>
+<tr><td>March C-</td><td class="m">⇕(w0); ⇑(r0,w1); ⇑(r1,w0); ⇓(r0,w1); ⇓(r1,w0); ⇕(r0)</td><td>10N</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Block (rtl/mbist/mbist.sv)</th><th>Function</th></tr>
+<tr><td>mb_march</td><td>element table, address up/down, read-compare one clock after issue; fail flag, first failing address, failure count</td></tr>
+<tr><td>mb_wrap</td><td>2:1 mux: the controller owns the memory while bist_en is high (a memory compiler's BIST collar)</td></tr>
+<tr><td>mb_sram (verification)</td><td>behavioural SRAM with injectable SA0/SA1, TF up/down, AF, CFin, CFid</td></tr>
+</table></div>
+<figure><div class="figwrap"><svg class="fig" id="fig-vxmb" viewBox="0 0 900 290" role="img" aria-label="Faults detected out of 200 injected per class, March C- (1346 cycles for 64 words) against MATS+ (642 cycles). MATS+ never reads after its last write, so it misses every down-transition fault and half of the idempotent coupling faults."><defs><marker id="vxmb-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs><rect class="fb ok" x="90" y="40" width="34" height="180"/><text class="ft t" x="107" y="34.0" text-anchor="middle">200</text><rect class="fb hot" x="130" y="40" width="34" height="180"/><text class="ft t" x="147" y="34.0" text-anchor="middle">200</text><text class="ft s" x="127" y="240" text-anchor="middle">SA0</text><rect class="fb ok" x="200" y="40" width="34" height="180"/><text class="ft t" x="217" y="34.0" text-anchor="middle">200</text><rect class="fb hot" x="240" y="40" width="34" height="180"/><text class="ft t" x="257" y="34.0" text-anchor="middle">200</text><text class="ft s" x="237" y="240" text-anchor="middle">SA1</text><rect class="fb ok" x="310" y="40" width="34" height="180"/><text class="ft t" x="327" y="34.0" text-anchor="middle">200</text><rect class="fb hot" x="350" y="40" width="34" height="180"/><text class="ft t" x="367" y="34.0" text-anchor="middle">200</text><text class="ft s" x="347" y="240" text-anchor="middle">TF up</text><rect class="fb ok" x="420" y="40" width="34" height="180"/><text class="ft t" x="437" y="34.0" text-anchor="middle">200</text><rect class="fb hot" x="460" y="220" width="34" height="0"/><text class="ft t" x="477" y="214.0" text-anchor="middle">0</text><text class="ft s" x="457" y="240" text-anchor="middle">TF down</text><rect class="fb ok" x="530" y="40" width="34" height="180"/><text class="ft t" x="547" y="34.0" text-anchor="middle">200</text><rect class="fb hot" x="570" y="40" width="34" height="180"/><text class="ft t" x="587" y="34.0" text-anchor="middle">200</text><text class="ft s" x="567" y="240" text-anchor="middle">AF</text><rect class="fb ok" x="640" y="40" width="34" height="180"/><text class="ft t" x="657" y="34.0" text-anchor="middle">200</text><rect class="fb hot" x="680" y="40" width="34" height="180"/><text class="ft t" x="697" y="34.0" text-anchor="middle">200</text><text class="ft s" x="677" y="240" text-anchor="middle">CFin</text><rect class="fb ok" x="750" y="40" width="34" height="180"/><text class="ft t" x="767" y="34.0" text-anchor="middle">200</text><rect class="fb hot" x="790" y="130" width="34" height="90"/><text class="ft t" x="807" y="124.0" text-anchor="middle">100</text><text class="ft s" x="787" y="240" text-anchor="middle">CFid</text><line class="ax" x1="80" y1="220" x2="870" y2="220"/><text class="ft s" x="90" y="268" text-anchor="start">green: March C-   red: MATS+</text></svg></div><figcaption>Detection per fault class.</figcaption></figure>
+<div class="tw"><table class="tight">
+<tr><th>Practice</th><th>Detail</th></tr>
+<tr><td>Data backgrounds</td><td>solid backgrounds miss coupling inside a word; production BIST adds checkerboard and column stripes</td></tr>
+<tr><td>Repair</td><td>failing rows/columns are replaced by spares; the repair signature is blown into fuses (BIRA/BISR)</td></tr>
+<tr><td>Where it runs</td><td>wafer test, final test, and at power-up in automotive parts (ISO 26262 latent-fault coverage)</td></tr>
+</table></div>
+<h3 id="mbistch--walkthrough-march-c-catching-a-down-transition-f">Walkthrough: March C- catching a down-transition fault</h3>
+<p>Cell 2 of a 4-word memory cannot change from 1 to 0 (TF down). The elements run in order:</p>
+<div class="tw"><table class="tight">
+<tr><th>Element</th><th>Effect on cell 2</th><th>Detected?</th></tr>
+<tr><td>⇕(w0)</td><td>cell starts at 0 (a write of 0 from an unknown state; assume it was 0)</td><td>-</td></tr>
+<tr><td>⇑(r0, w1)</td><td>reads 0 correctly, then 0 → 1 works</td><td>no</td></tr>
+<tr><td>⇑(r1, w0)</td><td>reads 1 correctly, then the write of 0 fails: cell stays 1</td><td>no</td></tr>
+<tr><td>⇓(r0, w1)</td><td>expects 0, reads 1</td><td><b>yes</b>: fail flag, first failing address = 2</td></tr>
+</table></div>
+<p>MATS+ ends with ⇓(r1, w0) and never reads again, so the failed 1 → 0 write is never observed: exactly the 0 / 200 in the measured table.</p>
+<h3 id="mbistch--fault-models-and-what-catches-them">Fault models and what catches them</h3>
+<div class="tw"><table class="tight">
+<tr><th>Fault</th><th>Physical cause</th><th>Needs</th></tr>
+<tr><td>Stuck-at 0/1</td><td>short to a rail, broken access transistor</td><td>read both values in every cell</td></tr>
+<tr><td>Transition up/down</td><td>a cell that holds but cannot flip one way</td><td>write a transition, then read it</td></tr>
+<tr><td>Address decoder fault</td><td>an address selects no cell, the wrong cell, or two cells</td><td>ascending and descending passes with reads between writes</td></tr>
+<tr><td>Coupling (inversion, idempotent)</td><td>a write to one cell flips or forces a neighbour</td><td>both address orders, both data values, read after each neighbour write</td></tr>
+<tr><td>Data retention</td><td>a weak cell leaks its value over time</td><td>write, wait (pause element), read</td></tr>
+</table></div>
+<h3 id="mbistch--test-time-scaled-up">Test time, scaled up</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Measured, 64 words</td><td>March C- 1,346 clocks; MATS+ 642 clocks (about 2 clocks per operation: read, then compare one clock later)</td></tr>
+<tr><td>A 128 KiB cache data array, 32-bit words (32,768 words)</td><td>10N = 327,680 operations, about 0.65 M clocks: 6.5 ms at 100 MHz</td></tr>
+<tr><td>Many memories</td><td>controllers run in parallel per memory or group; total test time is set by the largest memory, not the sum</td></tr>
+</table></div>
+<h3 id="mbistch--from-detection-to-repair">From detection to repair</h3>
+<p>Large memories have spare rows and columns. Built-in redundancy analysis records failing addresses during BIST, decides which spare replaces which row or column, and blows the result into fuses; at every power-up the address decoder steers around the bad lines. A die with more failures than spares is discarded, which is why memory repair is a yield lever (Volume 16, economics).</p>
+<h3 id="mbistch--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why does MATS+ miss down-transition faults?
+<details class="ans"><summary>Answer</summary><div><p>Its last element writes 0 and nothing reads afterwards. A cell that fails to go from 1 to 0 is never observed.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="ecoch"><h2><span class="num">9</span>Engineering change orders (ECO)</h2><div class="prereq"><span class="pk">Before you read</span><a href="#mbistch">Memory BIST</a> <a href="#tapeout">A Tiny Tapeout project, ready to submit</a><span class="pa">Assumes: The Tiny Tapeout netlist (this volume).</span></div>
+<p class="lede">When a bug or a spec change arrives after layout, re-running synthesis and place-and-route throws away weeks of timing closure. An ECO edits the netlist directly, ideally using only spare cells placed in advance, so only metal layers change. The ECO must then be proved equivalent to what it is supposed to implement.</p>
+<div class="tw"><table class="tight">
+<tr><th>Step (tools/pd/eco.py)</th><th>Here</th></tr>
+<tr><td>Change</td><td>pin uio[5] of the Tiny Tapeout Atlas-8 must show "running" (not halted), as an output (rtl/tt/eco)</td></tr>
+<tr><td>Patch</td><td>one spare sky130 inv_1 from the halted net to uio_out[5]; uio_oe[5] moved from the LO tie to the HI tie; no other cell touched</td></tr>
+<tr><td>Proof</td><td>Yosys equiv_make / equiv_simple / equiv_induct against the signed-off netlist with the change written as RTL equations: 340 / 340 points proved</td></tr>
+<tr><td>Negative</td><td>the same patch without the inverter: 3 points unproven</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>ECO practice</th><th>Rule</th></tr>
+<tr><td>Spare cells</td><td>sprinkle 1-3 % spare gates and flops, tied off, across the die</td></tr>
+<tr><td>Metal-only</td><td>reuses the base-layer masks: weeks and a fraction of the mask cost; a full respin needs a new mask set</td></tr>
+<tr><td>Verification</td><td>LEC of the patched netlist against the new RTL (Conformal, Formality); STA again; DRC/LVS on the changed layers</td></tr>
+<tr><td>Functional ECO tools</td><td>Conformal ECO, Formality ECO compute the minimal patch from the RTL change</td></tr>
+</table></div>
+<h3 id="ecoch--the-eco-flow-step-by-step">The ECO flow, step by step</h3>
+<div class="tw"><table class="tight">
+<tr><th>#</th><th>Step</th><th>Tool (open / commercial)</th></tr>
+<tr><td>1</td><td>Change the RTL and get it reviewed like any change</td><td>-</td></tr>
+<tr><td>2</td><td>Compute the minimal netlist patch: which cones of logic differ</td><td>by hand here; Conformal ECO, Formality ECO</td></tr>
+<tr><td>3</td><td>Map the patch onto spare cells near the affected logic</td><td>tools/pd/eco.py; Innovus ecoChangeCell / ecoAddRepeater</td></tr>
+<tr><td>4</td><td>Route only metal and via layers to the spares</td><td>ECO routing in the P&amp;R tool</td></tr>
+<tr><td>5</td><td>Prove the patched netlist equals the new RTL</td><td>Yosys equiv_* here; Conformal LEC, Formality</td></tr>
+<tr><td>6</td><td>Re-extract parasitics, rerun STA on all corners, DRC/LVS on the changed layers</td><td>OpenSTA, Magic/Netgen; PrimeTime, Calibre</td></tr>
+</table></div>
+<h3 id="ecoch--kinds-of-eco">Kinds of ECO</h3>
+<div class="tw"><table class="tight">
+<tr><th>Kind</th><th>Example</th><th>Typical patch</th></tr>
+<tr><td>Functional, before masks</td><td>a late spec change</td><td>any cells may be added; layout changes freely</td></tr>
+<tr><td>Functional, after base masks (metal-only)</td><td>this chapter's pin change; ERR-001's fix (Volume 16)</td><td>spare gates and flops only</td></tr>
+<tr><td>Timing</td><td>a setup violation found at sign-off</td><td>resize a cell, add a buffer, re-route a net on a faster layer</td></tr>
+<tr><td>Metal-programmable spare cells</td><td>gate-array style filler cells</td><td>the function of the cell is set by its metal connections: more flexible than fixed spare gates</td></tr>
+</table></div>
+<p>Why spare flops as well as gates: many bug fixes need a little state (a delayed signal, a sticky flag), and a fix without a free flop nearby cannot be done in metal.</p>
+<h3 id="ecoch--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why is a metal-only ECO cheaper than a respin?
+<details class="ans"><summary>Answer</summary><div><p>Only the masks of the changed metal and via layers are remade. The expensive base-layer masks and the wafers held at those layers are reused, saving weeks and most of the mask cost.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="v12-sources"><h2><span class="num">A</span>Sources and further reading</h2>
+<div class="tw"><table class="tight">
+<tr><th>Topic</th><th>Source</th></tr>
+<tr><td>SKY130 PDK and cell library</td><td>skywater-pdk.readthedocs.io; github.com/google/skywater-pdk-libs-sky130_fd_sc_hd; Liberty file taken from github.com/The-OpenROAD-Project/OpenROAD-flow-scripts</td></tr>
+<tr><td>Liberty format</td><td>Synopsys Liberty User Guide and Reference Manual (open-source release on opensourceliberty.org)</td></tr>
+<tr><td>Open flow</td><td>OpenROAD (theopenroadproject.org); LibreLane (successor of OpenLane); Yosys and ABC</td></tr>
+<tr><td>Physical design</td><td>A. B. Kahng, J. Lienig, I. L. Markov, J. Hu, <i>VLSI Physical Design: From Graph Partitioning to Timing Closure</i>, 2nd ed., Springer, 2022</td></tr>
+<tr><td>Test</td><td>M. Bushnell, V. Agrawal, <i>Essentials of Electronic Testing</i>, Springer, 2000; L.-T. Wang, C.-W. Wu, X. Wen, <i>VLSI Test Principles and Architectures</i>, 2006</td></tr>
+<tr><td>Tiny Tapeout</td><td>tinytapeout.com (runs, pinouts, templates, FAQ)</td></tr>
+</table></div>
+</section>
+</main></div>
+<script>
+/* rv.js : a small RV32I assembler, disassembler, simulator and pipeline scheduler.
+   Runs in the browser (window.RV) and in Node (module.exports). */
+(function (root) {
+  "use strict";
+  var ABI = ["zero","ra","sp","gp","tp","t0","t1","t2","s0","s1","a0","a1","a2","a3","a4","a5","a6","a7",
+             "s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","t3","t4","t5","t6"];
+  var REG = {}; ABI.forEach(function (n, i) { REG[n] = i; REG["x" + i] = i; }); REG.fp = 8;
+
+  // name: [format, opcode, funct3, funct7]
+  var I = {
+    lui:["U",0x37], auipc:["U",0x17], jal:["J",0x6f], jalr:["I",0x67,0],
+    beq:["B",0x63,0], bne:["B",0x63,1], blt:["B",0x63,4], bge:["B",0x63,5], bltu:["B",0x63,6], bgeu:["B",0x63,7],
+    lb:["L",0x03,0], lh:["L",0x03,1], lw:["L",0x03,2], lbu:["L",0x03,4], lhu:["L",0x03,5],
+    sb:["S",0x23,0], sh:["S",0x23,1], sw:["S",0x23,2],
+    addi:["I",0x13,0], slti:["I",0x13,2], sltiu:["I",0x13,3], xori:["I",0x13,4], ori:["I",0x13,6], andi:["I",0x13,7],
+    slli:["SH",0x13,1,0x00], srli:["SH",0x13,5,0x00], srai:["SH",0x13,5,0x20],
+    add:["R",0x33,0,0x00], sub:["R",0x33,0,0x20], sll:["R",0x33,1,0x00], slt:["R",0x33,2,0x00], sltu:["R",0x33,3,0x00],
+    xor:["R",0x33,4,0x00], srl:["R",0x33,5,0x00], sra:["R",0x33,5,0x20], or:["R",0x33,6,0x00], and:["R",0x33,7,0x00],
+    ecall:["SYS",0x73,0,0], ebreak:["SYS",0x73,0,1], fence:["FENCE",0x0f]
+  };
+
+  function AsmError(msg, line) { this.message = msg; this.line = line; }
+  function reg(tok, ln) {
+    var r = REG[(tok || "").toLowerCase()];
+    if (r === undefined) throw new AsmError("'" + tok + "' is not a register (use x0-x31 or ABI names such as a0, sp, ra)", ln);
+    return r;
+  }
+  function num(tok, ln) {
+    var t = (tok || "").trim(), m;
+    if ((m = /^'(.)'$/.exec(t))) return m[1].charCodeAt(0);
+    if (/^[-+]?(0x[0-9a-f]+|0b[01]+|\d+)$/i.test(t)) {
+      var neg = t[0] === "-"; t = t.replace(/^[-+]/, "");
+      var v = /^0b/i.test(t) ? parseInt(t.slice(2), 2) : Number(t);
+      return neg ? -v : v;
+    }
+    throw new AsmError("'" + tok + "' is not a number", ln);
+  }
+  function isNum(tok) { try { num(tok, 0); return true; } catch (e) { return false; } }
+  function fits(v, bits, ln, what) {
+    var lo = -Math.pow(2, bits - 1), hi = Math.pow(2, bits - 1) - 1;
+    if (v < lo || v > hi) throw new AsmError(what + " " + v + " does not fit in " + bits + " signed bits (" + lo + " to " + hi + ")", ln);
+    return v;
+  }
+  function mem(tok, ln) {           // "imm(reg)"  ->  [imm, reg]
+    var m = /^(.*)\(\s*([\w]+)\s*\)$/.exec(tok || "");
+    if (!m) throw new AsmError("expected offset(register), for example 8(sp)", ln);
+    return [m[1].trim() === "" ? 0 : num(m[1], ln), reg(m[2], ln)];
+  }
+
+  function enc(name, a, ln, pc, labels) {
+    var d = I[name], f = d[0], op = d[1], f3 = d[2] || 0, f7 = d[3] || 0, w, imm, r;
+    function target(tok) {
+      if (labels && labels[tok] !== undefined) return labels[tok] - pc;
+      if (isNum(tok)) return num(tok, ln);
+      throw new AsmError("unknown label '" + tok + "'", ln);
+    }
+    function need(n) { if (a.length !== n) throw new AsmError(name + " takes " + n + " operand" + (n === 1 ? "" : "s"), ln); }
+    switch (f) {
+      case "R": need(3); w = (f7 << 25) | (reg(a[2], ln) << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "I":
+        if (name === "jalr" && a.length === 2 && /\(/.test(a[1])) { r = mem(a[1], ln); a = [a[0], "x" + r[1], String(r[0])]; }
+        need(3); imm = fits(num(a[2], ln), 12, ln, "immediate");
+        w = ((imm & 0xfff) << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "SH": need(3); imm = num(a[2], ln);
+        if (imm < 0 || imm > 31) throw new AsmError("shift amount must be 0 to 31", ln);
+        w = (f7 << 25) | (imm << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "L": need(2); r = mem(a[1], ln); imm = fits(r[0], 12, ln, "offset");
+        w = ((imm & 0xfff) << 20) | (r[1] << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "S": need(2); r = mem(a[1], ln); imm = fits(r[0], 12, ln, "offset") & 0xfff;
+        w = ((imm >> 5) << 25) | (reg(a[0], ln) << 20) | (r[1] << 15) | (f3 << 12) | ((imm & 31) << 7) | op; break;
+      case "B": need(3); imm = fits(target(a[2]), 13, ln, "branch offset");
+        if (imm & 1) throw new AsmError("branch offset must be even", ln);
+        w = (((imm >> 12) & 1) << 31) | (((imm >> 5) & 0x3f) << 25) | (reg(a[1], ln) << 20) | (reg(a[0], ln) << 15) |
+            (f3 << 12) | (((imm >> 1) & 0xf) << 8) | (((imm >> 11) & 1) << 7) | op; break;
+      case "U": need(2); imm = num(a[1], ln);
+        if (imm < 0 || imm > 0xfffff) throw new AsmError("upper immediate must be 0 to 0xfffff", ln);
+        w = (imm << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "J":
+        if (a.length === 1) a = ["ra", a[0]];
+        need(2); imm = fits(target(a[1]), 21, ln, "jump offset");
+        if (imm & 1) throw new AsmError("jump offset must be even", ln);
+        w = (((imm >> 20) & 1) << 31) | (((imm >> 1) & 0x3ff) << 21) | (((imm >> 11) & 1) << 20) |
+            (((imm >> 12) & 0xff) << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "SYS": need(0); w = (f7 << 20) | op; break;
+      case "FENCE": w = 0x0ff0000f; break;
+    }
+    return w >>> 0;
+  }
+
+  // Pseudo-instructions: return a list of [name, operands] real instructions.
+  function expand(name, a, ln) {
+    var z = "x0";
+    function hiLo(v) { v = v | 0; var lo = (v << 20) >> 20; return [((v - lo) >>> 12) & 0xfffff, lo]; }
+    switch (name) {
+      case "nop":  return [["addi", [z, z, "0"]]];
+      case "mv":   return [["addi", [a[0], a[1], "0"]]];
+      case "not":  return [["xori", [a[0], a[1], "-1"]]];
+      case "neg":  return [["sub",  [a[0], z, a[1]]]];
+      case "seqz": return [["sltiu",[a[0], a[1], "1"]]];
+      case "snez": return [["sltu", [a[0], z, a[1]]]];
+      case "sltz": return [["slt",  [a[0], a[1], z]]];
+      case "sgtz": return [["slt",  [a[0], z, a[1]]]];
+      case "beqz": return [["beq", [a[0], z, a[1]]]];
+      case "bnez": return [["bne", [a[0], z, a[1]]]];
+      case "bgez": return [["bge", [a[0], z, a[1]]]];
+      case "bltz": return [["blt", [a[0], z, a[1]]]];
+      case "blez": return [["bge", [z, a[0], a[1]]]];
+      case "bgtz": return [["blt", [z, a[0], a[1]]]];
+      case "bgt":  return [["blt", [a[1], a[0], a[2]]]];
+      case "ble":  return [["bge", [a[1], a[0], a[2]]]];
+      case "bgtu": return [["bltu",[a[1], a[0], a[2]]]];
+      case "bleu": return [["bgeu",[a[1], a[0], a[2]]]];
+      case "j":    return [["jal", [z, a[0]]]];
+      case "call": return [["jal", ["ra", a[0]]]];
+      case "jr":   return [["jalr",[z, a[0], "0"]]];
+      case "ret":  return [["jalr",[z, "ra", "0"]]];
+      case "li":
+        if (a.length !== 2) throw new AsmError("li takes a register and a number", ln);
+        var v = num(a[1], ln);
+        if (v < -2147483648 || v > 4294967295) throw new AsmError("li value does not fit in 32 bits", ln);
+        v = v | 0;
+        if (v >= -2048 && v <= 2047) return [["addi", [a[0], z, String(v)]]];
+        var p = hiLo(v), out = [["lui", [a[0], String(p[0])]]];
+        if (p[1] !== 0) out.push(["addi", [a[0], a[0], String(p[1])]]);
+        return out;
+      case "la":   return [["__la_hi", a], ["__la_lo", a]];
+    }
+    if (name === "jalr" && a.length === 1) return [["jalr", ["ra", a[0], "0"]]];
+    return null;
+  }
+
+  function assemble(src, base) {
+    base = base || 0;
+    var items = [], labels = {}, errors = [], pc = base;
+    src.split("\n").forEach(function (raw, idx) {
+      var ln = idx + 1, line = raw.replace(/(#|\/\/).*$/, "").trim(), m;
+      try {
+        while ((m = /^([A-Za-z_.][\w.]*):\s*/.exec(line))) {
+          if (labels[m[1]] !== undefined) throw new AsmError("label '" + m[1] + "' is defined twice", ln);
+          labels[m[1]] = pc; line = line.slice(m[0].length);
+        }
+        if (!line) return;
+        var sp = line.search(/\s/), name = (sp < 0 ? line : line.slice(0, sp)).toLowerCase();
+        var rest = sp < 0 ? "" : line.slice(sp).trim();
+        var args = rest === "" ? [] : rest.split(",").map(function (s) { return s.trim(); });
+        if (name === ".word") { args.forEach(function (t) { items.push({ pc: pc, ln: ln, src: raw.trim(), word: num(t, ln) >>> 0 }); pc += 4; }); return; }
+        if (name[0] === ".") return;                       // other directives are accepted and ignored
+        var list = expand(name, args, ln) || (I[name] ? [[name, args]] : null);
+        if (!list) throw new AsmError("unknown instruction '" + name + "'", ln);
+        list.forEach(function (it, k) { items.push({ pc: pc, ln: ln, src: k === 0 ? raw.trim() : "", name: it[0], args: it[1] }); pc += 4; });
+      } catch (e) { if (e instanceof AsmError) errors.push(e); else throw e; }
+    });
+    items.forEach(function (it) {
+      if (it.word !== undefined) return;
+      try {
+        if (it.name === "__la_hi" || it.name === "__la_lo") {
+          var t = labels[it.args[1]];
+          if (t === undefined) throw new AsmError("unknown label '" + it.args[1] + "'", it.ln);
+          var anchor = it.name === "__la_hi" ? it.pc : it.pc - 4, off = (t - anchor) | 0, lo = (off << 20) >> 20;
+          it.word = it.name === "__la_hi" ? enc("auipc", [it.args[0], String(((off - lo) >>> 12) & 0xfffff)], it.ln, it.pc, labels)
+                                          : enc("addi", [it.args[0], it.args[0], String(lo)], it.ln, it.pc, labels);
+        } else it.word = enc(it.name, it.args.slice(), it.ln, it.pc, labels);
+      } catch (e) { if (e instanceof AsmError) { errors.push(e); it.word = 0x13; } else throw e; }
+    });
+    return { items: items, labels: labels, errors: errors, base: base, end: pc };
+  }
+
+  // ---------- decode ----------
+  function sx(v, bits) { return (v << (32 - bits)) >> (32 - bits); }
+  function decode(w) {
+    w = w >>> 0;
+    var op = w & 0x7f, rd = (w >>> 7) & 31, f3 = (w >>> 12) & 7, rs1 = (w >>> 15) & 31, rs2 = (w >>> 20) & 31, f7 = w >>> 25;
+    var d = { word: w, opcode: op, rd: rd, funct3: f3, rs1: rs1, rs2: rs2, funct7: f7, fmt: "?", name: "illegal", imm: 0, uses: [], writes: 0 };
+    var x = function (r) { return ABI[r]; }, k;
+    function find(fmt, f7m) { for (k in I) if (I[k][0] === fmt && I[k][1] === op && I[k][2] === f3 && (f7m === undefined || I[k][3] === f7m)) return k; return null; }
+    switch (op) {
+      case 0x33: d.fmt = "R"; d.name = find("R", f7) || "illegal"; d.uses = [rs1, rs2]; d.writes = rd;
+        d.text = d.name + " " + x(rd) + ", " + x(rs1) + ", " + x(rs2); break;
+      case 0x13: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.uses = [rs1]; d.writes = rd;
+        if (f3 === 1 || f3 === 5) { d.name = find("SH", f7) || "illegal"; d.imm = rs2; }
+        else d.name = find("I");
+        d.text = d.name + " " + x(rd) + ", " + x(rs1) + ", " + d.imm; break;
+      case 0x03: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.name = find("L") || "illegal"; d.uses = [rs1]; d.writes = rd; d.load = true;
+        d.text = d.name + " " + x(rd) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x67: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.name = f3 === 0 ? "jalr" : "illegal"; d.uses = [rs1]; d.writes = rd;
+        d.text = "jalr " + x(rd) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x23: d.fmt = "S"; d.imm = sx((f7 << 5) | rd, 12); d.name = find("S") || "illegal"; d.uses = [rs1, rs2]; d.store = true;
+        d.text = d.name + " " + x(rs2) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x63: d.fmt = "B"; d.name = find("B") || "illegal"; d.uses = [rs1, rs2];
+        d.imm = sx(((w >>> 31) << 12) | (((w >>> 7) & 1) << 11) | (((w >>> 25) & 0x3f) << 5) | (((w >>> 8) & 0xf) << 1), 13);
+        d.text = d.name + " " + x(rs1) + ", " + x(rs2) + ", " + (d.imm >= 0 ? "+" : "") + d.imm; break;
+      case 0x37: case 0x17: d.fmt = "U"; d.name = op === 0x37 ? "lui" : "auipc"; d.imm = (w & 0xfffff000) | 0; d.writes = rd;
+        d.text = d.name + " " + x(rd) + ", 0x" + (w >>> 12).toString(16); break;
+      case 0x6f: d.fmt = "J"; d.name = "jal"; d.writes = rd;
+        d.imm = sx(((w >>> 31) << 20) | (((w >>> 12) & 0xff) << 12) | (((w >>> 20) & 1) << 11) | (((w >>> 21) & 0x3ff) << 1), 21);
+        d.text = "jal " + x(rd) + ", " + (d.imm >= 0 ? "+" : "") + d.imm; break;
+      case 0x73: d.fmt = "I"; if (w === 0x73) d.name = "ecall"; else if (w === 0x100073) d.name = "ebreak"; d.text = d.name; break;
+      case 0x0f: d.fmt = "I"; d.name = "fence"; d.text = "fence"; break;
+    }
+    if (d.name === "illegal") { d.text = "illegal"; d.uses = []; d.writes = 0; }
+    if (!d.name) { d.name = "illegal"; d.text = "illegal"; }
+    d.uses = d.uses.filter(function (r, i, arr) { return r !== 0 && arr.indexOf(r) === i; });
+    return d;
+  }
+
+  // ---------- simulate ----------
+  function Machine(prog, memBytes) {
+    this.size = memBytes || 65536;
+    this.mem = new Uint8Array(this.size);
+    this.x = new Int32Array(32);
+    this.base = prog.base; this.end = prog.end; this.pc = prog.base;
+    this.halted = false; this.reason = ""; this.steps = 0; this.trace = [];
+    this.lastReg = -1; this.lastMem = -1;
+    var m = this;
+    prog.items.forEach(function (it) { m.write(it.pc, it.word, 4); });
+    this.x[2] = this.size;                               // sp starts at the top of memory
+    this.lastMem = -1;
+  }
+  Machine.prototype.read = function (a, n) {
+    a = a >>> 0; if (a + n > this.size) throw new Error("load from address 0x" + a.toString(16) + " is outside the " + this.size + "-byte memory");
+    var v = 0; for (var i = 0; i < n; i++) v |= this.mem[a + i] << (8 * i); return v;
+  };
+  Machine.prototype.write = function (a, v, n) {
+    a = a >>> 0; if (a + n > this.size) throw new Error("store to address 0x" + a.toString(16) + " is outside the " + this.size + "-byte memory");
+    for (var i = 0; i < n; i++) this.mem[a + i] = (v >>> (8 * i)) & 0xff; this.lastMem = a;
+  };
+  Machine.prototype.step = function () {
+    if (this.halted) return false;
+    var pc = this.pc, x = this.x;
+    if (pc < this.base || pc >= this.end) { this.halted = true; this.reason = "pc left the program (0x" + (pc >>> 0).toString(16) + ")"; return false; }
+    var w = this.read(pc, 4) >>> 0, d = decode(w), a = x[d.rs1], b = x[d.rs2], imm = d.imm, next = pc + 4, res, wr = false, taken = false;
+    this.lastReg = -1; this.lastMem = -1;
+    try {
+      switch (d.name) {
+        case "add": res = a + b; wr = true; break;      case "sub": res = a - b; wr = true; break;
+        case "sll": res = a << (b & 31); wr = true; break; case "srl": res = a >>> (b & 31); wr = true; break;
+        case "sra": res = a >> (b & 31); wr = true; break; case "slt": res = a < b ? 1 : 0; wr = true; break;
+        case "sltu": res = (a >>> 0) < (b >>> 0) ? 1 : 0; wr = true; break;
+        case "xor": res = a ^ b; wr = true; break; case "or": res = a | b; wr = true; break; case "and": res = a & b; wr = true; break;
+        case "addi": res = a + imm; wr = true; break;   case "slti": res = a < imm ? 1 : 0; wr = true; break;
+        case "sltiu": res = (a >>> 0) < (imm >>> 0) ? 1 : 0; wr = true; break;
+        case "xori": res = a ^ imm; wr = true; break; case "ori": res = a | imm; wr = true; break; case "andi": res = a & imm; wr = true; break;
+        case "slli": res = a << imm; wr = true; break; case "srli": res = a >>> imm; wr = true; break; case "srai": res = a >> imm; wr = true; break;
+        case "lui": res = imm; wr = true; break;        case "auipc": res = pc + imm; wr = true; break;
+        case "jal": res = pc + 4; wr = true; next = pc + imm; taken = true; break;
+        case "jalr": res = pc + 4; wr = true; next = (a + imm) & ~1; taken = true; break;
+        case "beq": taken = a === b; break; case "bne": taken = a !== b; break;
+        case "blt": taken = a < b; break;   case "bge": taken = a >= b; break;
+        case "bltu": taken = (a >>> 0) < (b >>> 0); break; case "bgeu": taken = (a >>> 0) >= (b >>> 0); break;
+        case "lb": res = (this.read(a + imm, 1) << 24) >> 24; wr = true; break;
+        case "lh": res = (this.read(a + imm, 2) << 16) >> 16; wr = true; break;
+        case "lw": res = this.read(a + imm, 4); wr = true; break;
+        case "lbu": res = this.read(a + imm, 1); wr = true; break;
+        case "lhu": res = this.read(a + imm, 2); wr = true; break;
+        case "sb": this.write(a + imm, b, 1); break; case "sh": this.write(a + imm, b, 2); break; case "sw": this.write(a + imm, b, 4); break;
+        case "fence": break;
+        case "ecall": this.halted = true; this.reason = "ecall: program finished"; break;
+        case "ebreak": this.halted = true; this.reason = "ebreak: breakpoint"; break;
+        default: this.halted = true; this.reason = "illegal instruction 0x" + w.toString(16).padStart(8, "0") + " at pc 0x" + pc.toString(16); return false;
+      }
+    } catch (e) { this.halted = true; this.reason = e.message; return false; }
+    if (d.fmt === "B" && taken) next = pc + imm;
+    if (wr && d.rd !== 0) { x[d.rd] = res | 0; this.lastReg = d.rd; }
+    this.trace.push({ pc: pc, d: d, taken: taken });
+    this.pc = next | 0; this.steps++;
+    return !this.halted;
+  };
+  Machine.prototype.run = function (max) { var n = 0; while (n < (max || 100000) && this.step()) n++; return n; };
+
+  // ---------- pipeline timing ----------
+  // Given the executed instruction trace, place each instruction in the five stages.
+  // opts.forward: forwarding paths present. Branches and jumps resolve in EX.
+  function schedule(trace, opts, fetchAt) {
+    var fw = opts.forward, rows = [], lastWriter = {}, prev = null;
+    trace.forEach(function (t) {
+      var r = { text: t.d.text, pc: t.pc, notes: [], squashed: false };
+      r.IF = prev ? (prev.redirect ? prev.EX + 1 : prev.IDs) : 1;
+      r.IDs = Math.max(r.IF + 1, prev && !prev.redirect ? prev.IDe + 1 : 0);
+      var need = r.IDs;
+      t.d.uses.forEach(function (reg) {
+        var p = lastWriter[reg]; if (!p) return;
+        if (fw) { if (p.load && p.MEM > need) { need = p.MEM; r.notes.push("load-use stall on " + ABI[reg]); } }
+        else if (p.WB > need) { need = p.WB; r.notes.push("waits for " + ABI[reg] + " to be written"); }
+      });
+      r.IDe = need; r.EX = r.IDe + 1; r.MEM = r.EX + 1; r.WB = r.MEM + 1;
+      if (fw) t.d.uses.forEach(function (reg) {
+        var p = lastWriter[reg]; if (!p) return;
+        if (r.EX === p.MEM && !p.load) r.notes.push(ABI[reg] + " forwarded from EX/MEM");
+        else if (r.EX === p.WB) r.notes.push(ABI[reg] + " forwarded from MEM/WB");
+      });
+      r.load = !!t.d.load;
+      r.redirect = t.taken;
+      rows.push(r);
+      if (t.taken) {                                    // two wrong-path fetches get squashed
+        var a1 = { text: fetchAt ? fetchAt(t.pc + 4) : "", squashed: true, IF: r.IDs, IDs: r.EX, IDe: r.EX, kill: r.EX + 1, notes: ["flushed"] };
+        var a2 = { text: fetchAt ? fetchAt(t.pc + 8) : "", squashed: true, IF: r.EX, IDs: r.EX + 1, IDe: r.EX, kill: r.EX + 1, notes: ["flushed"] };
+        rows.push(a1, a2);
+      }
+      if (t.d.writes) lastWriter[t.d.writes] = r;
+      prev = r;
+    });
+    var total = 0; rows.forEach(function (r) { if (!r.squashed) total = Math.max(total, r.WB); });
+    return { rows: rows, cycles: total };
+  }
+  function stageAt(r, c) {
+    if (r.squashed) { if (c < r.IF || c >= r.kill) return ""; return c < r.IDs ? "IF" : "ID"; }
+    if (c < r.IF || c > r.WB) return "";
+    if (c < r.IDs) return "IF"; if (c <= r.IDe) return "ID";
+    return c === r.EX ? "EX" : c === r.MEM ? "MEM" : "WB";
+  }
+
+  var api = { ABI: ABI, REG: REG, assemble: assemble, decode: decode, Machine: Machine, schedule: schedule, stageAt: stageAt, INSTR: I };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.RV = api;
+})(typeof window !== "undefined" ? window : this);
+
+/* app.js : page behaviour. Everything degrades to a readable static page without it. */
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
+  function hex(v, n) { return (v >>> 0).toString(16).padStart(n || 8, "0"); }
+  function bin(v, n) { return (v >>> 0).toString(2).padStart(n || 32, "0"); }
+
+  // ----- contents rail: mark the chapter in view -----
+  var links = $$("nav.toc a[href^='#']"), secs = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
+  function mark() {
+    var cur = 0, y = window.scrollY + 120;
+    secs.forEach(function (s, i) { if (s && s.offsetTop <= y) cur = i; });
+    links.forEach(function (a, i) { a.classList.toggle("cur", i === cur); });
+  }
+  window.addEventListener("scroll", mark, { passive: true }); mark();
+
+  // ----- copy buttons -----
+  $$("button.copy").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var pre = b.closest(".codewrap").querySelector("pre");
+      try { navigator.clipboard.writeText(pre.textContent).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1400); }, function () { b.textContent = "Select and copy"; }); }
+      catch (e) { b.textContent = "Select and copy"; }
+    });
+  });
+
+  // ----- field layout per format, msb first: [name, hi, lo, css class] -----
+  var LAYOUT = {
+    R: [["funct7", 31, 25, "f7"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    I: [["imm[11:0]", 31, 20, "imm"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    S: [["imm[11:5]", 31, 25, "imm"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["imm[4:0]", 11, 7, "imm"], ["opcode", 6, 0, "op"]],
+    B: [["imm[12|10:5]", 31, 25, "imm"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["imm[4:1|11]", 11, 7, "imm"], ["opcode", 6, 0, "op"]],
+    U: [["imm[31:12]", 31, 12, "imm"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    J: [["imm[20|10:1|11|19:12]", 31, 12, "imm"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]]
+  };
+  function bitsHTML(w, fmt) {
+    var L = LAYOUT[fmt] || LAYOUT.I, h = '<div class="bits"><div class="grid" style="--n:32">';
+    L.forEach(function (f) { h += '<div class="pos" style="grid-column:span ' + (f[1] - f[2] + 1) + '"><span>' + f[1] + "</span><span>" + (f[1] === f[2] ? "" : f[2]) + "</span></div>"; });
+    L.forEach(function (f, i) { h += '<div class="fld ' + f[3] + (i === 0 ? " first" : "") + (i === L.length - 1 ? " last" : "") + '" style="grid-column:span ' + (f[1] - f[2] + 1) + '">' + f[0] + "</div>"; });
+    L.forEach(function (f) { h += '<div class="val" style="grid-column:span ' + (f[1] - f[2] + 1) + '">' + bin(w, 32).slice(31 - f[1], 32 - f[2]) + "</div>"; });
+    return h + "</div></div>";
+  }
+  function explain(d) {
+    var R = RV.ABI, p = [];
+    p.push("Format <b>" + d.fmt + "</b>, opcode <code>" + bin(d.opcode, 7) + "</code>.");
+    if (d.fmt === "R") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), rs2 = x" + d.rs2 + " (" + R[d.rs2] + "). funct3 and funct7 together select <b>" + d.name + "</b>.");
+    if (d.fmt === "I") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), immediate = " + d.imm + " (0x" + hex(d.imm & 0xfff, 3) + " before sign extension).");
+    if (d.fmt === "S") p.push("Base rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), data rs2 = x" + d.rs2 + " (" + R[d.rs2] + "), offset = " + d.imm + ", split across bits 31:25 and 11:7.");
+    if (d.fmt === "B") p.push("Compares x" + d.rs1 + " (" + R[d.rs1] + ") with x" + d.rs2 + " (" + R[d.rs2] + "). Offset = " + d.imm + " bytes from this instruction; bit 0 is not stored because it is always 0.");
+    if (d.fmt === "U") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), upper 20 bits = 0x" + hex(d.imm >>> 12, 5) + ", so the value is 0x" + hex(d.imm) + ".");
+    if (d.fmt === "J") p.push("rd = x" + d.rd + " (" + R[d.rd] + ") receives pc + 4. Offset = " + d.imm + " bytes from this instruction.");
+    return p.join(" ");
+  }
+
+  // ----- tool: encoder / decoder -----
+  (function () {
+    var box = $("#tool-enc"); if (!box) return;
+    var ia = $("#enc-asm"), ih = $("#enc-hex"), out = $("#enc-out");
+    function show(w, note) {
+      var d = RV.decode(w);
+      out.innerHTML = '<div class="out">' + (note || "") + "<b>0x" + hex(w) + "</b> &nbsp; " + esc(d.text) + "</div>" + bitsHTML(w, d.fmt) +
+        (d.name === "illegal" ? '<p class="err">These 32 bits are not an RV32I instruction.</p>' : "<p>" + explain(d) + "</p>");
+    }
+    function fromAsm() {
+      var p = RV.assemble(ia.value);
+      if (p.errors.length) { out.innerHTML = '<p class="err">' + esc(p.errors[0].message) + "</p>"; return; }
+      if (!p.items.length) { out.innerHTML = '<p class="err">Type one instruction, for example: addi a0, a0, 1</p>'; return; }
+      ih.value = "0x" + hex(p.items[0].word);
+      show(p.items[0].word, p.items.length > 1 ? "This pseudo-instruction expands to " + p.items.length + " instructions; showing the first. " : "");
+    }
+    function fromHex() {
+      var t = ih.value.trim().replace(/^0x/i, "").replace(/_/g, "");
+      if (!/^[0-9a-f]{1,8}$/i.test(t)) { out.innerHTML = '<p class="err">Enter up to 8 hex digits, for example 00b50533</p>'; return; }
+      var w = parseInt(t, 16) >>> 0; ia.value = RV.decode(w).text.replace(/, \+/, ", "); show(w);
+    }
+    $("#enc-go").addEventListener("click", fromAsm); $("#dec-go").addEventListener("click", fromHex);
+    ia.addEventListener("keydown", function (e) { if (e.key === "Enter") fromAsm(); });
+    ih.addEventListener("keydown", function (e) { if (e.key === "Enter") fromHex(); });
+    $$("[data-enc]", box).forEach(function (b) { b.addEventListener("click", function () { ia.value = b.getAttribute("data-enc"); fromAsm(); }); });
+    fromAsm();
+  })();
+
+  // ----- tool: number converter -----
+  (function () {
+    var i = $("#num-in"); if (!i) return; var out = $("#num-out");
+    function go() {
+      var t = i.value.trim().replace(/_/g, ""), v;
+      if (/^-?\d+$/.test(t)) v = Number(t); else if (/^0x[0-9a-f]+$/i.test(t)) v = parseInt(t.slice(2), 16); else if (/^0b[01]+$/i.test(t)) v = parseInt(t.slice(2), 2);
+      else { out.innerHTML = '<p class="err">Enter a decimal (-42), hex (0xFFD6) or binary (0b1010) number.</p>'; return; }
+      if (v < -2147483648 || v > 4294967295) { out.innerHTML = '<p class="err">That does not fit in 32 bits.</p>'; return; }
+      var w = v >>> 0, s = w | 0, b = bin(w).replace(/(.{4})(?=.)/g, "$1 ");
+      var fit = s >= -2048 && s <= 2047;
+      out.innerHTML = '<div class="tw"><table class="tight"><tr><th>32-bit pattern</th><td class="m">' + b + "</td></tr><tr><th>Hex</th><td class=\"m\">0x" + hex(w).toUpperCase() +
+        "</td></tr><tr><th>Read as unsigned</th><td class=\"m\">" + w + "</td></tr><tr><th>Read as signed (two's complement)</th><td class=\"m\">" + s +
+        "</td></tr><tr><th>Fits a 12-bit immediate?</th><td>" + (fit ? '<span class="ok">Yes</span>: one <code>addi</code> can produce it.' : '<span class="err">No</span>: needs <code>lui</code> + <code>addi</code> (upper = 0x' +
+        hex(((s - ((s << 20) >> 20)) >>> 12) & 0xfffff, 5) + ", lower = " + ((s << 20) >> 20) + ").") + "</td></tr></table></div>";
+    }
+    i.addEventListener("input", go); go();
+  })();
+
+  // ----- tool: playground -----
+  var EX = {
+    sum: "# Sum the integers 1..10. Result in a1 (expect 55).\n    li   a0, 10          # counter\n    li   a1, 0           # running total\nloop:\n    add  a1, a1, a0      # total += counter\n    addi a0, a0, -1      # counter--\n    bnez a0, loop        # repeat until counter is 0\n    ecall                # stop\n",
+    array: "# Find the largest element of an array. Result in a0 (expect 88).\n    la   t0, nums        # t0 = address of the array\n    li   t1, 6           # elements left\n    lw   a0, 0(t0)       # best so far = first element\nnext:\n    addi t1, t1, -1\n    beqz t1, done\n    addi t0, t0, 4       # each int is 4 bytes\n    lw   t2, 0(t0)\n    bge  a0, t2, next    # keep the old best\n    mv   a0, t2          # new best\n    j    next\ndone:\n    ecall\nnums: .word 17, 3, 88, -5, 42, 60\n",
+    call: "# A function call. square_plus_one(7): result in a0 (expect 50).\n    li   a0, 7           # first argument goes in a0\n    call f               # ra = address of the next line, pc = f\n    ecall\n\nf:                       # returns a0*a0 + 1 (multiply by repeated add: RV32I has no mul)\n    mv   t0, a0          # t0 = n (loop count)\n    mv   t1, a0          # t1 = n (addend)\n    li   a0, 1           # result starts at 1\nmul:\n    add  a0, a0, t1\n    addi t0, t0, -1\n    bnez t0, mul\n    ret                  # pc = ra\n",
+    fact: "# Recursive factorial: fact(5) in a0 (expect 120). Watch sp and ra.\n    li   a0, 5\n    call fact\n    ecall\n\nfact:\n    addi sp, sp, -8      # make a frame\n    sw   ra, 4(sp)       # this function calls another, so ra must be saved\n    sw   a0, 0(sp)       # n is needed after the call\n    li   t0, 2\n    bge  a0, t0, recurse\n    li   a0, 1           # fact(0) = fact(1) = 1\n    addi sp, sp, 8\n    ret\nrecurse:\n    addi a0, a0, -1\n    call fact            # a0 = fact(n-1)\n    lw   t1, 0(sp)       # t1 = n\n    lw   ra, 4(sp)\n    addi sp, sp, 8\n    mv   t2, a0          # multiply a0 = t2 * t1 by repeated addition\n    li   a0, 0\nm:  add  a0, a0, t2\n    addi t1, t1, -1\n    bnez t1, m\n    ret\n",
+    hazard: "# Pipeline demo: dependencies, a load-use pair and a taken branch.\n    li   t0, 64\n    sw   t0, 0(t0)\n    lw   t1, 0(t0)       # load ...\n    add  t2, t1, t1      # ... used immediately: one stall even with forwarding\n    sub  t3, t2, t0      # needs t2 from the instruction before: forwarded\n    beq  t3, t0, skip    # 64 == 64: taken\n    addi a0, a0, 1       # wrong path\n    addi a0, a0, 2       # wrong path\nskip:\n    or   a1, t3, t2\n    ecall\n"
+  };
+  (function () {
+    var box = $("#tool-pg"); if (!box) return;
+    var src = $("#pg-src"), lst = $("#pg-lst"), regs = $("#pg-regs"), msg = $("#pg-msg"), sel = $("#pg-ex"), M = null, P = null;
+    function drawRegs() {
+      var h = "";
+      for (var i = 0; i < 32; i++) h += '<div class="' + (M && M.lastReg === i ? "chg" : "") + '"><span>' + RV.ABI[i] + "</span>" + (M ? hex(M.x[i]) : "00000000") + "</div>";
+      regs.innerHTML = h;
+    }
+    function drawLst() {
+      if (!P) { lst.innerHTML = ""; return; }
+      lst.innerHTML = P.items.map(function (it) {
+        return '<div class="' + (M && !M.halted && it.pc === M.pc ? "pc" : "") + '" data-pc="' + it.pc + '"><span>' + hex(it.pc, 4) + "  " + hex(it.word) + "</span>  " + esc(it.src || "") + "</div>";
+      }).join("");
+      var cur = $(".pc", lst); if (cur) lst.scrollTop = Math.max(0, cur.offsetTop - lst.clientHeight / 2);
+    }
+    function status() {
+      if (!M) return;
+      var t = "pc = 0x" + hex(M.pc) + " &nbsp; instructions executed: " + M.steps;
+      if (M.halted) t = '<span class="ok">Stopped</span> (' + esc(M.reason) + "). a0 = " + M.x[10] + ", a1 = " + M.x[11] + ". " + t;
+      else if (M.lastMem >= 0) t += " &nbsp; last store: memory[0x" + hex(M.lastMem, 4) + "]";
+      msg.innerHTML = t;
+    }
+    function build() {
+      P = RV.assemble(src.value);
+      if (P.errors.length) { M = null; msg.innerHTML = '<span class="err">Line ' + P.errors[0].line + ": " + esc(P.errors[0].message) + "</span>"; lst.innerHTML = ""; drawRegs(); return false; }
+      M = new RV.Machine(P); drawLst(); drawRegs(); status(); return true;
+    }
+    $("#pg-asm").addEventListener("click", build);
+    $("#pg-step").addEventListener("click", function () { if (!M && !build()) return; M.step(); drawLst(); drawRegs(); status(); });
+    $("#pg-run").addEventListener("click", function () { if (!build()) return; var n = M.run(200000); if (!M.halted) { M.halted = true; M.reason = "stopped after " + n + " instructions: is there an ecall?"; } M.lastReg = -1; drawLst(); drawRegs(); status(); });
+    sel.addEventListener("change", function () { src.value = EX[sel.value]; build(); });
+    src.value = EX.sum; build();
+  })();
+
+  // ----- tool: pipeline chart -----
+  (function () {
+    var box = $("#tool-pipe"); if (!box) return;
+    var src = $("#pipe-src"), out = $("#pipe-out"), fw = true;
+    function draw() {
+      var P = RV.assemble(src.value);
+      if (P.errors.length) { out.innerHTML = '<p class="err">Line ' + P.errors[0].line + ": " + esc(P.errors[0].message) + "</p>"; return; }
+      var M = new RV.Machine(P); M.run(40);
+      var tr = M.trace.slice(0, 24), byPc = {}; P.items.forEach(function (it) { byPc[it.pc] = RV.decode(it.word).text; });
+      var S = RV.schedule(tr, { forward: fw }, function (pc) { return byPc[pc] || "(nothing)"; });
+      var n = Math.min(S.cycles, 60), h = '<div class="pipe"><table><tr><th style="text-align:left">instruction</th>';
+      for (var c = 1; c <= n; c++) h += "<th>" + c + "</th>";
+      h += "<th style=\"border:0;background:none\"></th></tr>";
+      S.rows.forEach(function (r) {
+        h += '<tr class="' + (r.squashed ? "sq" : "") + '"><td class="ins">' + esc(r.text) + "</td>";
+        for (var c = 1; c <= n; c++) { var s = RV.stageAt(r, c); h += '<td class="' + s + '">' + s + "</td>"; }
+        h += '<td class="note">' + esc(r.notes.join("; ")) + "</td></tr>";
+      });
+      h += "</table></div>";
+      var ideal = tr.length + 4;
+      out.innerHTML = '<div class="stat"><div><b>' + tr.length + "</b>instructions completed</div><div><b>" + S.cycles + "</b>cycles</div><div><b>" + (S.cycles - ideal) +
+        "</b>cycles lost to hazards</div><div><b>" + ((S.cycles - 4) / tr.length).toFixed(2) + "</b>cycles per instruction</div></div>" + h;
+    }
+    $("#pipe-go").addEventListener("click", draw);
+    $$("[data-fw]", box).forEach(function (b) { b.addEventListener("click", function () { fw = b.getAttribute("data-fw") === "1"; $$("[data-fw]", box).forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); draw(); }); });
+    src.value = EX.hazard; draw();
+  })();
+
+  // ----- datapath: highlight the wires one instruction class uses -----
+  (function () {
+    var svg = $("#fig-dp"), bar = $("#dp-bar"); if (!svg || !bar) return;
+    var info = $("#dp-info"), rows = $$("#dp-ctl tbody tr");
+    function pick(k) {
+      $$("button", bar).forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-k") === k ? "true" : "false"); });
+      svg.classList.toggle("sel", !!k);
+      $$("[data-on]", svg).forEach(function (el) { el.classList.toggle("on", !!k && (" " + el.getAttribute("data-on") + " ").indexOf(" " + k + " ") >= 0); });
+      rows.forEach(function (r) { r.style.background = r.getAttribute("data-k") === k ? "var(--accent-soft)" : ""; });
+      var b = $('button[data-k="' + k + '"]', bar); info.textContent = b ? b.getAttribute("data-info") : "";
+    }
+    $$("button", bar).forEach(function (b) { b.addEventListener("click", function () { pick(b.getAttribute("data-k")); }); });
+    pick("");
+  })();
+})();
+
+</script>
+</body>
+</html>

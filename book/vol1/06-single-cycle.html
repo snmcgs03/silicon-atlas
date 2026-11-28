@@ -1,0 +1,196 @@
+<part n="III" title="Building the processor">You know exactly what each instruction must do. Now build the hardware that does it: first the simplest machine that is correct, then a pipelined one that is fast, then traps and interrupts, and finally the evidence that it works.</part>
+
+<chapter id="performance" title="Performance: what fast means">
+<p class="lede">Before designing anything, fix the yardstick. A processor is faster when it finishes your program in less time, and one equation splits that time into three factors, each owned by a different part of the design.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Compute execution time from instruction count, CPI and clock period.</li>
+<li>Explain which design decisions affect which factor.</li>
+<li>Apply Amdahl's law to decide whether an optimisation is worth building.</li>
+</ul></div>
+
+<h3>The equation</h3>
+<p style="font-family:var(--mono);font-size:17px">time = instructions × cycles per instruction × seconds per cycle</p>
+<div class="tw"><table>
+<tr><th>Factor</th><th>Symbol</th><th>Decided by</th></tr>
+<tr><td>Instructions executed</td><td>IC</td><td>The program, the compiler and the ISA</td></tr>
+<tr><td>Cycles per instruction, averaged over the run</td><td>CPI</td><td>The microarchitecture: how many cycles each instruction takes, plus stalls and flushes</td></tr>
+<tr><td>Clock period</td><td>T<sub>c</sub></td><td>The longest path of logic between two registers, and the circuit technology</td></tr>
+</table></div>
+<p>No factor can be judged alone. A design change that halves the clock period but doubles CPI has achieved nothing. Most of computer architecture is the search for changes that improve one factor more than they hurt the others.</p>
+
+<h3>The two processors in this book, measured</h3>
+<p>The program from chapter 8 was run on both cores in simulation. The cycle counts are real; they are printed by the test bench.</p>
+<div class="tw"><table>
+<tr><th></th><th>Single-cycle (ch. 11)</th><th>Five-stage pipeline (ch. 12)</th></tr>
+<tr><td>Instructions executed</td><td class="n">22,236</td><td class="n">22,236</td></tr>
+<tr><td>Clock cycles</td><td class="n">22,236</td><td class="n">27,874</td></tr>
+<tr><td>CPI</td><td class="n">1.00</td><td class="n">1.25</td></tr>
+</table></div>
+<p>The single-cycle core takes exactly one cycle per instruction by construction. The pipeline needs 25 percent more cycles for the same work, and it is still the faster machine, because its clock can tick several times faster. Suppose, purely for illustration, that the single-cycle core's longest path is 4.0 ns and one pipeline stage is 1.0 ns:</p>
+<div class="tw"><table class="tight">
+<tr><th></th><th>Cycles</th><th>× period</th><th>= time</th></tr>
+<tr><td>Single-cycle</td><td class="n">22,236</td><td class="n">4.0 ns</td><td class="n">88.9 µs</td></tr>
+<tr><td>Pipeline</td><td class="n">27,874</td><td class="n">1.0 ns</td><td class="n">27.9 µs</td></tr>
+</table></div>
+<p>The pipeline wins by a factor of 3.2, not 4, because CPI rose from 1.00 to 1.25. Chapter 12 accounts for every one of the 5,638 extra cycles: 22 are load-use stalls, 5,612 are instructions flushed after 2,806 taken branches and jumps, and 4 fill the pipeline at the start.</p>
+
+<h3>Amdahl's law</h3>
+<p>Speeding up one part of a system helps only in proportion to how much time that part was using. If a fraction <em>f</em> of the time is made <em>s</em> times faster:</p>
+<p style="font-family:var(--mono);font-size:17px">speedup = 1 / ((1 − f) + f / s)</p>
+<p><strong>Worked example.</strong> A program spends 20 percent of its time in a software multiply routine. Adding a hardware multiplier makes multiplication 10 times faster. Overall speedup = 1 / (0.8 + 0.2 / 10) = 1 / 0.82 = 1.22. Even an infinitely fast multiplier could not exceed 1 / 0.8 = 1.25. Measure where the time goes before deciding what to build.</p>
+<div class="box rule"><b>Rule</b><p>Make the common case fast. An improvement to something that happens rarely is worth little, however dramatic it looks in isolation.</p></div>
+
+<h3>Power is the other budget</h3>
+<p>The dynamic power of CMOS logic is roughly capacitance × voltage² × frequency. For decades, shrinking transistors let designers raise frequency while lowering voltage to keep power in check. That stopped around 2005, when voltage could no longer fall and heat became the limit. Since then single-core clock rates have grown slowly, and performance has come from doing more per cycle and from multiple cores. For a small embedded core the consequence is direct: every gate that toggles costs battery, and a simpler core is often the better one.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Program A executes 10 million instructions at CPI 1.5 on a 2 ns clock. How long does it take?
+<details class="ans"><summary>Answer</summary><div><p>10<sup>7</sup> × 1.5 × 2 ns = 30 ms.</p></div></details></li>
+<li>A compiler flag reduces instruction count by 10 percent but the instructions it now prefers raise CPI from 1.20 to 1.30. Better or worse?
+<details class="ans"><summary>Answer</summary><div><p>0.9 × 1.30 / 1.20 = 0.975 of the original time: 2.5 percent faster.</p></div></details></li>
+<li>Branches are 15 percent of instructions, and a new predictor would save an average of 1 cycle on each in a machine with CPI 1.4. What is the speedup?
+<details class="ans"><summary>Answer</summary><div><p>CPI drops by 0.15 to 1.25. Speedup = 1.4 / 1.25 = 1.12.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="single-cycle" title="A single-cycle RV32I processor">
+<p class="lede">The single-cycle processor does everything for one instruction between two clock edges. It is slow, and it is the clearest possible statement of what the instruction set requires. Every faster design is this one with registers inserted.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name every block in the datapath and say which instructions need it.</li>
+<li>Derive the control signals for any instruction from its opcode.</li>
+<li>Trace an instruction through the datapath with actual numbers.</li>
+<li>Read, simulate and modify the SystemVerilog source of a complete core.</li>
+</ul></div>
+
+<h3>Two kinds of hardware</h3>
+<p><strong>Combinational logic</strong> has outputs that depend only on its present inputs: adders, multiplexers, decoders. <strong>State elements</strong> remember: the pc, the register file, the memories. A state element changes only at the rising edge of the clock.</p>
+<p>The discipline of a single-cycle design follows from that. During a cycle, the current state flows through combinational logic and settles on a set of next-state values. At the clock edge every state element captures its next value at once. The clock period must be long enough for the slowest instruction to settle.</p>
+
+<h3>The parts list</h3>
+<div class="tw"><table>
+<tr><th>Block</th><th>Kind</th><th>Job</th></tr>
+<tr><td>PC</td><td>State, 32 bits</td><td>Address of the current instruction</td></tr>
+<tr><td>Instruction memory</td><td>State (read-only here)</td><td>Returns the 32-bit instruction at the pc</td></tr>
+<tr><td>Register file</td><td>State, 31 × 32 bits</td><td>Two read ports (rs1, rs2), one write port (rd)</td></tr>
+<tr><td>Immediate generator</td><td>Combinational</td><td>Builds the 32-bit immediate for the instruction's format</td></tr>
+<tr><td>ALU</td><td>Combinational</td><td>Add, subtract, shift, compare, and, or, xor</td></tr>
+<tr><td>Branch comparator</td><td>Combinational</td><td>Evaluates the branch condition</td></tr>
+<tr><td>Data memory</td><td>State</td><td>Loads read it, stores write it</td></tr>
+<tr><td>Two adders</td><td>Combinational</td><td>pc + 4, and pc + immediate for branch and jump targets</td></tr>
+<tr><td>Decoder / control</td><td>Combinational</td><td>Turns the instruction bits into the select and enable signals for everything else</td></tr>
+</table></div>
+
+<h3>Building it one instruction class at a time</h3>
+<p>The datapath is easiest to understand as a sequence of small additions, each forced by one class of instruction.</p>
+<p><strong>1. Fetch.</strong> The pc drives the instruction memory's address; the memory returns the instruction. An adder computes pc + 4 and feeds it back to the pc. This alone executes a program of NOPs.</p>
+<p><strong>2. R-type</strong> (<code>add rd, rs1, rs2</code>). Wire instruction bits 19:15 and 24:20 to the register file's read addresses, send the two values to the ALU, and wire the ALU result back to the register file's write port with bits 11:7 as the write address. The ALU operation comes from funct3 and bit 30.</p>
+<p><strong>3. I-type arithmetic</strong> (<code>addi</code>). The second ALU operand must now be able to come from the immediate generator. That needs a multiplexer in front of the ALU's B input: the first control signal, <code>b_sel</code>.</p>
+<p><strong>4. Loads and stores.</strong> The address rs1 + imm is something the ALU can already compute. Add a data memory whose address is the ALU result. For a load, the value written to rd must come from memory instead of the ALU: a second multiplexer, <code>wb_sel</code>. For a store, rs2 goes to the memory's write-data input and the register file must <em>not</em> be written: <code>reg_write</code> and <code>mem_write</code>.</p>
+<p><strong>5. Branches.</strong> A comparator looks at rs1 and rs2. A second adder computes pc + imm. A multiplexer in front of the pc, <code>pc_sel</code>, chooses pc + imm when the branch is taken.</p>
+<p><strong>6. Jumps.</strong> <code>jal</code> reuses the branch target adder and always takes it; the value written to rd is pc + 4, a third input to the write-back mux. <code>jalr</code> computes its target rs1 + imm in the ALU, so the ALU result becomes a third input to the pc mux.</p>
+<p><strong>7. Upper immediates.</strong> <code>lui</code> needs 0 + imm and <code>auipc</code> needs pc + imm. Give the ALU's A input a multiplexer, <code>a_sel</code>, that can select rs1, the pc, or zero.</p>
+
+<h3>The complete datapath</h3>
+<p>Seven steps, three multiplexers on the main path, one on the pc. Pick an instruction class to see exactly which wires it uses. Everything greyed out is still switching in the real circuit; its result is simply not selected.</p>
+<div class="row" id="dp-bar" style="display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px">
+<button type="button" data-k="" data-info="" aria-pressed="true">All wires</button>
+<button type="button" data-k="R" data-info="R-type: two registers are read, the ALU combines them, the result is written to rd. Memory is idle. pc advances by 4.">R-type (add)</button>
+<button type="button" data-k="I" data-info="I-type arithmetic: as R-type, but the B input of the ALU takes the immediate.">addi</button>
+<button type="button" data-k="L" data-info="Load: the ALU adds rs1 and the immediate to form the address; the data memory is read; the write-back mux selects memory. This is the longest path in the design.">Load (lw)</button>
+<button type="button" data-k="S" data-info="Store: the ALU forms the address; rs2 goes to the memory's write-data input. Nothing is written to the register file.">Store (sw)</button>
+<button type="button" data-k="B" data-info="Branch: the comparator checks rs1 against rs2 while the lower adder computes pc + imm. pc_sel picks the target only if the condition holds. The ALU is not used.">Branch (beq)</button>
+<button type="button" data-k="J" data-info="jal: the target is pc + imm and is always taken. The write-back mux selects pc + 4 as the link value for rd.">jal</button>
+<button type="button" data-k="JR" data-info="jalr: the ALU computes rs1 + imm; with bit 0 cleared this becomes the next pc. rd receives pc + 4.">jalr</button>
+<button type="button" data-k="U" data-info="lui: the A mux selects zero, so the ALU passes the upper immediate straight through to rd.">lui</button>
+<button type="button" data-k="UA" data-info="auipc: the A mux selects the pc, the B mux the upper immediate; their sum goes to rd.">auipc</button>
+</div>
+<p id="dp-info" style="min-height:3.2em;color:var(--accent);font-weight:500"></p>
+<fig name="datapath"><b>Figure 11.1.</b> The single-cycle datapath. Thin wires carry 32 bits. Control signals are named in blue next to the block they steer; they all come from the decoder and are omitted as wires to keep the picture readable.</fig>
+
+<h3>Control: one row per instruction class</h3>
+<p>The decoder is a truth table from the opcode (and for a few signals funct3 and bit 30) to the control signals. "x" means the value does not matter because the result is not used.</p>
+<div class="tw"><table class="tight" id="dp-ctl">
+<thead><tr><th>Class</th><th>opcode</th><th>a_sel</th><th>b_sel</th><th>alu_op</th><th>wb_sel</th><th>reg_write</th><th>mem_read</th><th>mem_write</th><th>next pc</th></tr></thead>
+<tbody class="m">
+<tr data-k="R"><td>R-type</td><td>0110011</td><td>rs1</td><td>rs2</td><td>{bit 30, funct3}</td><td>ALU</td><td>1</td><td>0</td><td>0</td><td>pc + 4</td></tr>
+<tr data-k="I"><td>I-type arith</td><td>0010011</td><td>rs1</td><td>imm</td><td>{srai?, funct3}</td><td>ALU</td><td>1</td><td>0</td><td>0</td><td>pc + 4</td></tr>
+<tr data-k="L"><td>Load</td><td>0000011</td><td>rs1</td><td>imm</td><td>add</td><td>memory</td><td>1</td><td>1</td><td>0</td><td>pc + 4</td></tr>
+<tr data-k="S"><td>Store</td><td>0100011</td><td>rs1</td><td>imm</td><td>add</td><td>x</td><td>0</td><td>0</td><td>1</td><td>pc + 4</td></tr>
+<tr data-k="B"><td>Branch</td><td>1100011</td><td>x</td><td>x</td><td>x</td><td>x</td><td>0</td><td>0</td><td>0</td><td>taken ? pc + imm : pc + 4</td></tr>
+<tr data-k="J"><td>jal</td><td>1101111</td><td>x</td><td>x</td><td>x</td><td>pc + 4</td><td>1</td><td>0</td><td>0</td><td>pc + imm</td></tr>
+<tr data-k="JR"><td>jalr</td><td>1100111</td><td>rs1</td><td>imm</td><td>add</td><td>pc + 4</td><td>1</td><td>0</td><td>0</td><td>(rs1 + imm) &amp; ~1</td></tr>
+<tr data-k="U"><td>lui</td><td>0110111</td><td>zero</td><td>imm</td><td>add</td><td>ALU</td><td>1</td><td>0</td><td>0</td><td>pc + 4</td></tr>
+<tr data-k="UA"><td>auipc</td><td>0010111</td><td>pc</td><td>imm</td><td>add</td><td>ALU</td><td>1</td><td>0</td><td>0</td><td>pc + 4</td></tr>
+</tbody></table></div>
+<div class="box why"><b>Why it is built this way</b><p>The ALU operation code is simply bit 30 of the instruction followed by funct3. Look back at the R-type table in chapter 5: funct3 already numbers the eight operation families, and bit 30 picks the alternate of the two families that have one (add/sub and srl/sra). The instruction set was encoded so that these four bits can be wired to the ALU with no translation. For every other class the decoder forces <code>0000</code>, which is "add".</p></div>
+
+<h3>Tracing one instruction with numbers</h3>
+<p>Take <code>lw a0, 8(sp)</code> = <enc i="lw a0, 8(sp)"/> at pc = <code>0x8000_0010</code>, with sp = <code>0x8000_4FF0</code> and the word <code>0x0000_002A</code> stored at <code>0x8000_4FF8</code>.</p>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Signal</th><th>Value</th></tr>
+<tr><td>Fetch</td><td>instr = M[pc]</td><td class="m">0x00812503</td></tr>
+<tr><td>Decode</td><td>opcode / funct3</td><td class="m">0000011 (LOAD) / 010 (word)</td></tr>
+<tr><td></td><td>rs1 = instr[19:15], rd = instr[11:7]</td><td class="m">2 (sp), 10 (a0)</td></tr>
+<tr><td></td><td>imm = sext(instr[31:20])</td><td class="m">0x00000008</td></tr>
+<tr><td></td><td>control</td><td class="m">a_sel=rs1 b_sel=imm alu_op=add wb_sel=memory reg_write=1 mem_read=1</td></tr>
+<tr><td>Register read</td><td>rs1 value</td><td class="m">0x80004FF0</td></tr>
+<tr><td>Execute</td><td>ALU result = rs1 + imm</td><td class="m">0x80004FF8</td></tr>
+<tr><td>Memory</td><td>read data = M[0x80004FF8]</td><td class="m">0x0000002A</td></tr>
+<tr><td>Write back</td><td>at the clock edge: x10 ← read data</td><td class="m">a0 = 0x0000002A</td></tr>
+<tr><td>Next pc</td><td>pc ← pc + 4</td><td class="m">0x80000014</td></tr>
+</table></div>
+<p>This is also the <strong>critical path</strong> of the design. A load passes through instruction memory, register file, ALU, data memory and the write-back mux before reaching the register file's input, more blocks in series than any other instruction. The clock period has to cover that chain even though an <code>add</code> or a branch would be finished much sooner. That waste is the reason for chapter 12.</p>
+
+<h3>The source code</h3>
+<p>What follows is the complete, tested SystemVerilog of the core: five small modules and a top level. These are the exact files in the <code>rtl/</code> directory of the repository. Read them next to Figure 11.1; every block in the picture is a few lines of code.</p>
+
+<h4>ALU</h4>
+<p>Ten operations selected by the 4-bit code {bit 30, funct3}.</p>
+<include src="rtl/rv_alu.sv"/>
+
+<h4>Register file</h4>
+<p>Thirty-one real registers. Reading register 0 returns zero and writing it does nothing, which is all it takes to implement <code>x0</code>. The <code>BYPASS</code> parameter is off here and is explained in chapter 12.</p>
+<include src="rtl/rv_regfile.sv"/>
+
+<h4>Decoder</h4>
+<p>The five <code>imm_*</code> wires are the immediate table from chapter 4, written as concatenations. The <code>case</code> statement is the control table above, one arm per opcode. The decoder also flags encodings that are not valid instructions, which chapter 13 turns into an illegal-instruction exception.</p>
+<include src="rtl/rv_decode.sv"/>
+
+<h4>Load/store unit</h4>
+<p>Memory is 32 bits wide. A byte store must write only one of the four byte lanes, and a byte load must pick the right lane and extend it. This small block handles both, using the low two address bits.</p>
+<include src="rtl/rv_lsu.sv"/>
+
+<h4>Top level</h4>
+<p>The top level instantiates the blocks and adds the multiplexers. Everything that mentions <code>trap</code>, <code>csr</code>, <code>mret</code> or <code>irq</code> belongs to chapter 13; on a first read, treat <code>trap</code> as 0 and the design is exactly Figure 11.1.</p>
+<include src="rtl/rv_core_single.sv"/>
+
+<h3>Simulating it</h3>
+<p>The test bench in <code>tb/tb_top.sv</code> supplies what the core expects from the outside world: a memory that answers in the same cycle, a place to print characters and a way to stop.</p>
+<code lang="sh" cap="run the C program from chapter 8, then the official instruction tests">
+make hello                                   # builds the program, simulates both cores
+
+git clone --recursive https://github.com/riscv-software-src/riscv-tests.git ../riscv-tests
+make riscv-tests RT=../riscv-tests           # last line should read: passed 127, failed 0
+</code>
+<p>To watch individual signals, add <code>$dumpfile("wave.vcd"); $dumpvars(0, tb_top);</code> to the test bench's <code>initial</code> block and open the resulting file in GTKWave. Start with <code>pc</code>, <code>instr</code>, <code>alu_y</code> and <code>wb_data</code>: with those four you can follow any program by eye.</p>
+
+<h3>What this design assumes</h3>
+<ul>
+<li><strong>Memories that read combinationally.</strong> Real on-chip RAMs and FPGA block RAMs are clocked: the data arrives the cycle after the address. Using them forces at least a two-stage design, which is one more reason real cores are pipelined.</li>
+<li><strong>Separate instruction and data ports.</strong> An instruction and a load are both read from memory in the same cycle, so the core needs two memory ports.</li>
+<li><strong>No misaligned access.</strong> Chapter 13 makes them raise exceptions.</li>
+</ul>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>For <code>sw</code>, why does <code>wb_sel</code> not matter?
+<details class="ans"><summary>Answer</summary><div><p><code>reg_write</code> is 0, so whatever the write-back mux outputs is never stored.</p></div></details></li>
+<li>Which three multiplexer inputs exist only because of <code>jal</code>, <code>jalr</code>, <code>lui</code> and <code>auipc</code>?
+<details class="ans"><summary>Answer</summary><div><p>pc + 4 on the write-back mux (jal, jalr); the ALU result on the pc mux (jalr); zero and pc on the A mux (lui, auipc).</p></div></details></li>
+<li>If the branch comparator were removed and the ALU used to compare instead, what else would have to change?
+<details class="ans"><summary>Answer</summary><div><p>The ALU would be busy with the comparison, which it is not today for branches, so nothing else would be displaced; but the six conditions would have to be derived from ALU outputs (subtract, then look at zero, sign and carry). This is the textbook arrangement. A separate comparator costs a little area and keeps the condition off the ALU's path.</p></div></details></li>
+<li>Change the core so that <code>x0</code> is an ordinary register. Which lines change, and which programs break?
+<details class="ans"><summary>Answer</summary><div><p>Remove the two <code>== 5'd0</code> tests in <code>rv_regfile.sv</code> and widen the array to 32 entries. Every program breaks: <code>li</code>, <code>mv</code>, <code>beqz</code>, <code>j</code> and <code>ret</code> all rely on x0 reading as zero and absorbing writes.</p></div></details></li>
+</ol>
+</chapter>

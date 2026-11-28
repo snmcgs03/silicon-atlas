@@ -1,0 +1,91 @@
+<part n="I" title="Finding your way">The base ISA is frozen; everything else in RISC-V is an extension. Two chapters: how extensions are named, grouped and ratified, and the reference core that implements most of this volume so that every claim can be tested.</part>
+
+<chapter id="landscape" title="The extension landscape">
+<p class="lede">Volume 1 built a complete computer from 40 instructions. Real chips add dozens of extensions on top. This chapter is the map: what the names mean, how a feature becomes a standard, which extensions a Linux-class processor must have, and where in the 32-bit encoding space each one lives.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read an ISA string such as <code>rv64imafdcv_zicsr_zifencei_zba_zbb_zbs</code> and say exactly what it promises.</li>
+<li>Name the categories of extension (single-letter, Z, S, Sv, Sm, Ss, Sh, X) and what each prefix signals.</li>
+<li>Explain what a profile is and list the headline contents of RVA23.</li>
+<li>Find any extension's instructions in the major-opcode map.</li>
+<li>Read the specification's vocabulary: WARL, WLRL, WPRI, reserved, UNSPECIFIED, hint.</li>
+</ul></div>
+
+<h3>One frozen base, many optional pieces</h3>
+<p>RISC-V separates a small base that will never change from extensions that a design may include or omit. Four bases exist: <strong>RV32I</strong> and <strong>RV64I</strong> (Volume 1 and <a href="@rv64">chapter 9 of this volume</a>), and <strong>RV32E</strong> and <strong>RV64E</strong>, which have only 16 integer registers for the smallest cores. Everything else is an extension, and ratified extensions are never revised: a fix or an improvement becomes a new extension with a new name. That is why a binary compiled for <code>rv32imc</code> in 2019 runs unchanged on any later core that claims <code>rv32imc</code>.</p>
+<div class="box why"><b>Why it is built this way</b><p>Older ISAs grew by accretion: every generation was a superset of the last, so the decoder of a 2020 x86 core must still handle instructions from 1978. RISC-V lets a microcontroller stay small (an RV32EC core decodes a few dozen instructions) while a server core takes everything. The cost is fragmentation, which profiles exist to control.</p></div>
+
+<h3>Reading an ISA string</h3>
+<p>The string starts with the base, then single-letter extensions in a fixed order, then multi-letter extensions separated by underscores. The single letters must appear in the canonical order <code>IMAFDQLCBKJTPVH</code> (the order the specification lists them in); multi-letter names are sorted by category and then alphabetically.</p>
+<div class="tw"><table>
+<tr><th>Part</th><th>Example</th><th>Meaning</th></tr>
+<tr><td>Base</td><td class="m">rv64i</td><td>64-bit integer base, 32 registers. <code>rv32e</code> would be 32-bit with 16 registers.</td></tr>
+<tr><td>Single letters</td><td class="m">mafdc</td><td>Multiply/divide, atomics, single and double floating point, compressed</td></tr>
+<tr><td>G</td><td class="m">rv64g</td><td>Shorthand for <code>imafd_zicsr_zifencei</code>, the "general-purpose" set</td></tr>
+<tr><td>Z extensions</td><td class="m">_zba_zbb_zbs</td><td>Unprivileged extensions; the letter after Z names the closest single-letter category (<code>Zb*</code> relates to B, <code>Zf*</code> to F, <code>Zi*</code> to the integer base)</td></tr>
+<tr><td>S extensions</td><td class="m">_svinval_sstc</td><td>Privileged: <code>Sv*</code> virtual memory, <code>Ss*</code> supervisor level, <code>Sm*</code> machine level, <code>Sh*</code> hypervisor</td></tr>
+<tr><td>X extensions</td><td class="m">_xtheadba</td><td>Vendor-specific, outside the standard; these use the custom opcode space</td></tr>
+<tr><td>Versions</td><td class="m">rv32i2p1_m2p0</td><td>Optional version numbers: <code>2p1</code> means version 2.1. Tools usually omit them.</td></tr>
+</table></div>
+<p>Dependencies are implied: <code>D</code> requires <code>F</code>, and <code>F</code> requires <code>Zicsr</code>, so <code>rv32id</code> means <code>rv32ifd_zicsr</code>. Some single letters are now just names for groups of Z extensions: <strong>B</strong> is <code>Zba + Zbb + Zbs</code>, and <strong>C</strong> is <code>Zca</code> plus <code>Zcf</code>/<code>Zcd</code> when F/D are present.</p>
+<asm cap="the same text is the -march option of clang and GCC">  # clang --target=riscv64 -march=rv64imafdcv_zicsr_zifencei_zba_zbb_zbs
+  # clang --target=riscv32 -march=rv32imac_zicsr        (a typical microcontroller)
+  nop</asm>
+
+<h3>How an extension becomes a standard</h3>
+<p>An extension is developed by a task group of RISC-V International members, in public, and passes through fixed stages before anyone should build hardware for it:</p>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>What it means for you</th></tr>
+<tr><td>Inception, planning, development</td><td>Ideas and drafts. Encodings can change. Toolchains may expose them only as "experimental".</td></tr>
+<tr><td>Frozen</td><td>No more feature changes expected; public review follows. Safe to prototype.</td></tr>
+<tr><td>Ratified</td><td>Final. The encodings and semantics will never change. Build silicon against this.</td></tr>
+</table></div>
+<p>Ratified extensions are merged into the two ISA manuals (unprivileged and privileged), which are republished periodically. This book follows the release of 20 January 2026.</p>
+
+<h3>Profiles: the answer to fragmentation</h3>
+<p>With hundreds of optional pieces, "a RISC-V processor" says almost nothing to a software distributor. A <strong>profile</strong> names a fixed set of mandatory extensions plus a short list of options, so that an operating system can be compiled once for every compliant chip. The name encodes the family, the year, the privilege level and the width: <code>RVA23U64</code> is the <em>application</em> family, 2023 edition, user mode, 64-bit.</p>
+<div class="tw"><table>
+<tr><th>Profile family</th><th>Target</th><th>Examples</th></tr>
+<tr><td>RVI20</td><td>Bare minimum: just a base ISA</td><td>RVI20U32, RVI20U64</td></tr>
+<tr><td>RVA</td><td>Application processors running rich operating systems (Linux, Android)</td><td>RVA20, RVA22, <strong>RVA23</strong> (ratified October 2024)</td></tr>
+<tr><td>RVB</td><td>Customised application processors in a closed software environment</td><td>RVB23</td></tr>
+</table></div>
+<p><strong>RVA23U64</strong> is the profile that matters most today. On top of RV64I it mandates, among others: M, A, F, D, C, B (Zba, Zbb, Zbs), Zicsr, Zicntr, Zihpm, the cache-management operations Zicbom/Zicbop/Zicboz, Zfhmin, Zkt, the <strong>vector extension V</strong> with Zvfhmin and Zvbb, Zihintntl, Zihintpause, <strong>Zicond</strong>, Zimop, Zcmop, <strong>Zcb</strong>, <strong>Zfa</strong> and Zawrs. RVA23S64 adds the supervisor side: Sv39 virtual memory, Svpbmt, Svinval, Svnapot, Sstc, Sscofpmf and the <strong>hypervisor extension H</strong>. Options include Zbc, Zfh, Zvkng (vector crypto) and the control-flow-integrity pair Zicfilp/Zicfiss. Every one of these has a section in this book; the <a href="index.html#map">catalogue</a> shows where.</p>
+
+<h3>Where the instructions live</h3>
+<p>Every 32-bit instruction has <code>11</code> in bits 1:0. Bits 6:2 select one of 32 <strong>major opcodes</strong>, and each extension fills part of one or more of them. 16-bit compressed instructions use the other three values of bits 1:0, so the length of any instruction is known from its first two bits.</p>
+<div class="tw"><table class="tight m">
+<tr><th>inst[6:5] \ inst[4:2]</th><th>000</th><th>001</th><th>010</th><th>011</th><th>100</th><th>101</th><th>110</th></tr>
+<tr><td>00</td><td>LOAD</td><td>LOAD-FP</td><td>custom-0</td><td>MISC-MEM</td><td>OP-IMM</td><td>AUIPC</td><td>OP-IMM-32</td></tr>
+<tr><td>01</td><td>STORE</td><td>STORE-FP</td><td>custom-1</td><td>AMO</td><td>OP</td><td>LUI</td><td>OP-32</td></tr>
+<tr><td>10</td><td>MADD</td><td>MSUB</td><td>NMSUB</td><td>NMADD</td><td>OP-FP</td><td>OP-V</td><td>custom-2</td></tr>
+<tr><td>11</td><td>BRANCH</td><td>JALR</td><td><i>reserved</i></td><td>JAL</td><td>SYSTEM</td><td>OP-VE</td><td>custom-3</td></tr>
+</table></div>
+<p>Reading the map tells you a lot: M, Zba, Zbb, Zbs, Zbc and Zicond all live inside <code>OP</code> and <code>OP-IMM</code>, distinguished by funct7, which is why adding them to a core touches only the decoder and the ALU. A gets its own major opcode (AMO), F and D take seven (loads, stores, four fused multiply-add opcodes and OP-FP), V takes LOAD-FP/STORE-FP space for memory access plus OP-V. Fence instructions (FENCE, FENCE.I, CMO) share MISC-MEM. <code>OP-32</code> and <code>OP-IMM-32</code> hold the RV64 word instructions. The four <code>custom</code> opcodes are promised to stay free for your own instructions.</p>
+
+<h3>Words the specification uses</h3>
+<div class="tw"><table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><strong>WARL</strong></td><td>Write Any values, Read Legal values. A CSR field accepts any write but only ever holds a legal value; software can write and read back to discover what is implemented (this is how you probe whether <code>mtvec</code> supports vectored mode).</td></tr>
+<tr><td><strong>WLRL</strong></td><td>Write Legal, Read Legal. Software must only write legal values; anything else gives an unspecified result.</td></tr>
+<tr><td><strong>WPRI</strong></td><td>Reserved for future use: preserve the value when writing, ignore it when reading.</td></tr>
+<tr><td><strong>Reserved</strong></td><td>An encoding that a future standard extension may use. Executing it raises illegal instruction today, or does something else tomorrow. Do not use it for your own instructions.</td></tr>
+<tr><td><strong>Hint</strong></td><td>An encoding that does nothing architecturally (for example <code>addi x0, x0, 1</code>) but may carry advice to the hardware. Hints are always safe to execute.</td></tr>
+<tr><td><strong>UNSPECIFIED</strong></td><td>The specification allows any behaviour within stated limits (it may say "the value is UNSPECIFIED" but never allows a security hole).</td></tr>
+<tr><td><strong>Implementation-defined</strong></td><td>The implementation chooses, and should document the choice.</td></tr>
+</table></div>
+
+<h3>How this volume is organised</h3>
+<p>Each extension chapter follows the same pattern: the problem it solves, the instructions and their encodings, the exact semantics including corner cases, worked examples that are executed when this book is built, how it is implemented in hardware (with the tested RTL wherever this repository has it), and what compilers do with it. Examples marked <em>runs on QEMU</em> are assembled with clang and executed on QEMU user mode; the register values shown are checked at build time. Hardware claims refer to the reference core of the next chapter, which passes the official tests for RV32IMAC, Zba, Zbb, Zbc, Zbs, Zicond, machine and supervisor mode, and Sv32 paging.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What does <code>rv32gc</code> expand to?
+<details class="ans"><summary>Answer</summary><div><p><code>rv32imafdc_zicsr_zifencei</code>: G is IMAFD plus Zicsr and Zifencei, and C adds compressed instructions (including the compressed float and double loads and stores, since F and D are present).</p></div></details></li>
+<li>A chip vendor adds a dot-product instruction. Which opcode space should it use, and how should it be named?
+<details class="ans"><summary>Answer</summary><div><p>One of custom-0 to custom-3 (which standard extensions promise never to use), named with an X prefix, for example <code>Xvendordot</code>. Using a reserved opcode risks a clash with a future standard extension.</p></div></details></li>
+<li>Why is it safe for software to write all ones to a WARL field and read it back?
+<details class="ans"><summary>Answer</summary><div><p>WARL fields accept any write and keep only a legal value, so the read-back shows which bits or modes are implemented. That is the standard way to probe optional features such as the number of PMP address bits.</p></div></details></li>
+<li>Which RVA23 extensions does the reference core in this book implement?
+<details class="ans"><summary>Answer</summary><div><p>Of the integer pieces: M, A, C, Zba, Zbb, Zbs (so B), Zbc, Zicond, Zicsr, Zicntr, Zifencei. It is RV32, has no F, D or V hardware, and implements Sv32 instead of Sv39, so it is a teaching core, not an RVA23 implementation.</p></div></details></li>
+</ol>
+</chapter>

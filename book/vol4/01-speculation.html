@@ -1,0 +1,122 @@
+<part n="II" title="Prediction and memory">The two things that stall a pipeline most are not knowing where to fetch next and waiting for memory. This part builds a branch predictor, a cache and a TLB in RTL and measures each one on real programs.</part>
+
+<chapter id="bpred" title="Branch prediction">
+<p class="lede">One instruction in five is a branch or jump. If the pipeline waits until EX to learn where it goes, every taken one costs two clocks in a five-stage pipeline and fifteen or more in a modern core. A predictor guesses the outcome and the target at fetch time, and the pipeline only pays when the guess is wrong. This chapter builds four predictors into the p5 pipeline and measures them.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Separate the three questions a predictor answers: is this a branch, is it taken, and where does it go.</li>
+<li>Explain static, bimodal and gshare prediction, the BTB and the return-address stack.</li>
+<li>Compute the CPI gain from a misprediction rate and penalty.</li>
+<li>Read the p5 predictor RTL and its training logic.</li>
+<li>Say what TAGE and perceptron predictors add, and why they dominate high-end cores.</li>
+</ul></div>
+
+<h3>Three questions at fetch time</h3>
+<p>In the IF stage the pipeline has only the pc and the fetched bits. To redirect fetch in the next clock, it must answer: <em>is</em> the instruction at this pc a control transfer (a BTB hit says it was last time); <em>is</em> it taken (a direction predictor); and <em>where</em> to (the BTB's stored target, or the return-address stack for returns). EX computes the real answer and redirects only if any part was wrong. Predictions never need to be right, only usually right: correctness comes from the check in EX, which is why the predictor tables need no reset and can even be corrupted by aliasing without consequence.</p>
+
+<h3>The four predictors in p5</h3>
+<div class="tw"><table>
+<tr><th>BP</th><th>Predictor</th><th>Mechanism</th></tr>
+<tr><td>0</td><td>Not taken</td><td>Always fetch pc + 4. Volume 1's behaviour.</td></tr>
+<tr><td>1</td><td>Static, pre-decode</td><td>Look at the fetched bits: JAL always taken; a conditional branch taken if its offset is negative (backward branches close loops). Target computed in IF from the immediate.</td></tr>
+<tr><td>2</td><td>Bimodal + BTB</td><td>A 64-entry BTB tagged by pc holds the last target of every taken branch or jump. A table of 512 two-bit saturating counters indexed by pc predicts direction: 00, 01 not taken, 10, 11 taken; a branch must be wrong twice to flip a strongly biased counter.</td></tr>
+<tr><td>3</td><td>gshare + BTB + RAS</td><td>The counter index is pc XOR a 9-bit global history of recent branch outcomes, so the same branch gets different counters in different contexts (a loop exit, an if that depends on the previous if). A 4-entry return-address stack predicts returns.</td></tr>
+</table></div>
+<fig name="bpred">Branch prediction in two pictures: the 2-bit saturating counter every table entry holds, and the gshare organisation of predictor 3.</fig>
+<include src="rtl/p5/p5_core.sv" from="wire [BTB_BITS-1:0] f_bidx" to="always_ff @(posedge clk or negedge rst_n)"/>
+<p>Training happens in EX with the real outcome: counters move one step toward the outcome, the BTB records the target of every taken transfer, and gshare shifts the outcome into the history:</p>
+<include src="rtl/p5/p5_core.sv" from="// ---- predictor training (in EX, with the real outcome) ----" to="else if (ras_up &amp;&amp; f_ret)"/>
+
+<h3>Measured</h3>
+<p>Two programs on the p5 pipeline with each predictor: the Volume 1 test program (sorting, Fibonacci, console output) and CoreMark for RV32I (two iterations, multiplication in software). A misprediction costs two clocks.</p>
+<div class="tw"><table class="tight">
+<tr><th rowspan="2">Predictor</th><th colspan="3">Volume 1 program (22,236 instructions, 4,062 branches/jumps)</th><th colspan="3">CoreMark RV32I (1,838,101 instructions, 343,865 branches/jumps)</th></tr>
+<tr><th>Mispredicted</th><th>Clocks</th><th>CPI</th><th>Mispredicted</th><th>Clocks</th><th>CPI</th></tr>
+<tr><td>BP 0: not taken</td><td>2,806 (69%)</td><td>27,873</td><td>1.254</td><td>242,233 (70%)</td><td>2,378,521</td><td>1.294</td></tr>
+<tr><td>BP 1: static</td><td>2,989 (74%)</td><td>28,239</td><td>1.270</td><td>94,859 (28%)</td><td>2,083,773</td><td>1.134</td></tr>
+<tr><td>BP 2: bimodal + BTB</td><td>1,014 (25%)</td><td>24,289</td><td>1.092</td><td>48,565 (14%)</td><td>1,991,185</td><td>1.083</td></tr>
+<tr><td>BP 3: gshare + BTB + RAS</td><td>243 (6%)</td><td>22,747</td><td>1.023</td><td>24,833 (7%)</td><td>1,943,721</td><td>1.057</td></tr>
+</table></div>
+<p>Both programs also have load-use stalls (22 and 55,951), the same for every predictor. On CoreMark the static predictor is a large win over not-taken, as the textbooks say; the bimodal predictor halves its misses, and gshare with a return stack halves them again, bringing the pipeline to within 6% of one instruction per clock. The pipeline with the best predictor needs 18% fewer clocks than with none.</p>
+<p>Static prediction loses on the Volume 1 program, and the trace shows exactly why. Of its 1,013 wrong branch predictions, 987 come from two branches in the recursive <code>fib</code> function, which the compiler turned into a loop around one recursive call: the backward branch that closes that loop is taken only 376 times out of 986, because most calls are near the leaves of the recursion and exit at once. "Backward means taken" is a rule about typical loops, and this one is not typical. The other large source is the 1,976 returns (<code>jalr</code>): a BTB remembers only the last return address of each return instruction, but <code>fib</code> returns alternately to itself and to <code>main</code>. The return-address stack predicts those exactly, which is most of the difference between BP = 2 and BP = 3.</p>
+<p>The cost model is simple: CPI = base CPI + (mispredictions per instruction) × penalty. With a 2-clock penalty a misprediction rate per instruction of 1% costs 0.02 CPI; in a core with a 15-clock penalty and four instructions per clock, the same rate costs 0.15 cycles per instruction against a base of 0.25, more than half the time. That is why high-end cores spend so much area on prediction.</p>
+
+<h3>Beyond gshare</h3>
+<ul>
+<li><strong>Tournament</strong> predictors run a local (per-branch history) and a global predictor and learn which to trust for each branch (Alpha 21264).</li>
+<li><strong>TAGE</strong> keeps several tables indexed with geometrically increasing lengths of global history (for example 5, 15, 44 and 130 branches), each entry tagged to avoid aliasing; the longest-history table that hits makes the prediction. TAGE and its variants are the basis of most modern high-performance predictors, including SonicBOOM's and XiangShan's.</li>
+<li><strong>Perceptron</strong> predictors learn a weight per history bit and predict from the sign of a dot product, capturing correlations over very long histories.</li>
+<li><strong>Decoupled front ends</strong> run the predictor ahead of fetch, producing a queue of predicted fetch blocks so that the instruction cache can prefetch along the predicted path (XiangShan's fetch target queue, for example).</li>
+</ul>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A loop runs 10 iterations each time it is entered. How many times per entry does a 2-bit counter mispredict its closing branch, once warmed up?
+<details class="ans"><summary>Answer</summary><div><p>Once: the exit. The counter, saturated at "strongly taken", drops to "weakly taken" on the exit and is taken again on the next entry. A 1-bit predictor would mispredict twice (exit, then the first iteration of the next entry).</p></div></details></li>
+<li>Why does the RAS not need to be repaired when a misprediction squashes a call it already pushed, in p5?
+<details class="ans"><summary>Answer</summary><div><p>Every predicted target is checked in EX. A corrupted RAS costs extra mispredictions, never wrong results. High-end cores do checkpoint and repair the RAS, because those mispredictions are expensive.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="caches" title="Caches and the TLB">
+<p class="lede">Memory is far slower than logic: a DRAM access costs 50 to 100 ns, hundreds of clocks of a modern core. A cache keeps recently used data close and answers in one or a few clocks. This chapter gives the reference core a ten-clock memory, measures how badly that hurts, then adds a cache built in RTL and a TLB for address translation, and measures again.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Split an address into tag, index and offset for any cache geometry.</li>
+<li>Explain direct-mapped and set-associative caches, LRU replacement, and the three kinds of miss.</li>
+<li>Choose between write-through and write-back, and write-allocate and no-allocate.</li>
+<li>Compute average memory access time and its effect on CPI.</li>
+<li>Explain what a TLB caches, how it is flushed, and measure what it saves.</li>
+</ul></div>
+
+<h3>Anatomy of a cache</h3>
+<p>The cache in <code>rtl/mc/mc_cache.sv</code> has 16-byte lines (four words), SETS sets and one or two ways. For 64 sets, a 32-bit address splits into a 4-bit offset (bits 3:0, the byte in the line, of which bits 3:2 pick the word), a 6-bit index (bits 9:4, the set) and a 22-bit tag (bits 31:10). A read compares the tag stored in each way of the selected set; a match with the valid bit set is a hit.</p>
+<fig name="cacheaddr">Address split and lookup in a 2-way set-associative cache.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Policy</th><th>mc_cache</th><th>Alternative</th></tr>
+<tr><td>Placement</td><td>Direct-mapped or 2-way set-associative</td><td>Higher associativity (8 to 16 ways is common in L1/L2), fully associative for small structures</td></tr>
+<tr><td>Replacement</td><td>LRU (one bit per set for 2 ways)</td><td>Pseudo-LRU trees, random, RRIP</td></tr>
+<tr><td>Writes</td><td>Write-through: every store goes to memory; the line is updated if present</td><td>Write-back: stores update only the cache and mark the line dirty; memory is written on eviction</td></tr>
+<tr><td>Write miss</td><td>No-allocate: the line is not fetched</td><td>Write-allocate: fetch the line, then write it (usual with write-back)</td></tr>
+<tr><td>Fill</td><td>Four sequential word reads, then the hit</td><td>Critical word first, wider memory bus, non-blocking caches with miss-status holding registers</td></tr>
+</table></div>
+<include src="rtl/mc/mc_cache.sv" from="wire [IB-1:0] idx" to="wire       victim"/>
+<p>The core needed one change to work with it: a <code>mem_ready</code> input. While a memory access is not ready, the core's state machine holds every register; nothing else is different, which is the advantage of having one place (the ACCESS and WALK states) where memory is touched.</p>
+
+<h3>Measured: a ten-clock memory</h3>
+<p>The testbench (<code>tb/tb_mc.sv</code>, option <code>+lat=10</code>) makes every RAM access take ten extra clocks, roughly the ratio of an on-chip SRAM to a slow off-chip memory for a small microcontroller. Devices and the timer are not cached.</p>
+<div class="tw"><table class="tight">
+<tr><th rowspan="2">Configuration (memory latency 10 clocks)</th><th colspan="3">Volume 1 program (22,237 instructions, 26,278 reads)</th><th colspan="3">CoreMark RV32IM, 1 iteration (393,811 instructions, 464,657 reads)</th></tr>
+<tr><th>Line fills</th><th>Read miss rate</th><th>Clocks</th><th>Line fills</th><th>Read miss rate</th><th>Clocks (CPI)</th></tr>
+<tr><td>No cache</td><td>none</td><td>100%</td><td>377,285</td><td colspan="3">not run (about 20 million clocks)</td></tr>
+<tr><td>256 B, direct-mapped (16 sets)</td><td>2,316</td><td>8.8%</td><td>216,409</td><td>91,959</td><td>19.8%</td><td>5,578,928 (14.2)</td></tr>
+<tr><td>1 KiB, direct-mapped (64 sets)</td><td>58</td><td>0.2%</td><td>117,057</td><td>20,023</td><td>4.3%</td><td>2,413,744 (6.1)</td></tr>
+<tr><td>4 KiB, direct-mapped (256 sets)</td><td>58</td><td>0.2%</td><td>117,057</td><td>4,264</td><td>0.9%</td><td>1,720,409 (4.4)</td></tr>
+<tr><td>4 KiB, 2-way (128 sets)</td><td>56</td><td>0.2%</td><td>116,969</td><td>1,455</td><td>0.3%</td><td>1,596,813 (4.1)</td></tr>
+<tr><td><i>Ideal memory (latency 0, no cache)</i></td><td></td><td></td><td><i>74,775</i></td><td></td><td></td><td><i>1,279,293 (3.2)</i></td></tr>
+</table></div>
+<p>The Volume 1 program fits in 1 KiB: its 58 fills are its compulsory misses, and a bigger cache cannot help. CoreMark's working set is larger: each quadrupling of the cache cuts its misses by about four, and two ways remove two thirds of the remaining misses of the 4 KiB cache, which were therefore conflict misses. Why does the Volume 1 program still take 117,057 clocks rather than the 74,775 of ideal memory, with almost no misses? Because the cache is write-through: each of its 4,023 stores waits ten clocks for memory, 40,230 clocks in all. A <strong>write buffer</strong> (stores queue and the core continues) or a <strong>write-back</strong> cache removes almost all of that, which is why every real data cache has one or the other.</p>
+<p>The average memory access time is hit time + miss rate × miss penalty. With a four-word line fill costing 4 × 11 clocks, a miss rate of 1% adds about 0.44 clocks to every access, and this core makes about 1.3 accesses per instruction (every fetch, plus loads and stores), so every percent of miss rate costs about 0.6 CPI. The cache turns a core that is useless with slow memory into one that runs almost as fast as with ideal memory.</p>
+<p>Misses come in three kinds (the "three Cs"): <strong>compulsory</strong> misses on the first touch of a line, which only larger lines or prefetching reduce; <strong>capacity</strong> misses when the working set does not fit, which only a larger cache reduces; and <strong>conflict</strong> misses when two hot lines map to the same set, which associativity reduces.</p>
+
+<h3>The TLB</h3>
+<p>The reference core walks the page table on every access in S and U mode: two extra memory reads per fetch, load or store. A <strong>translation lookaside buffer</strong> caches recently used leaf PTEs. The core's TLB (parameter <code>TLB_N</code>) is fully associative, records the PTE and whether it came from a megapage, re-checks permissions on every hit against the current privilege, SUM and MXR, and is flushed by SFENCE.VMA and by any write to satp. (This TLB has no ASIDs, so a context switch flushes it; real TLBs tag entries with the ASID.)</p>
+<include src="rtl/mc/mc_core.sv" from="// TLB fill after a successful walk" to="tlb_next &lt;= (tlb_next"/>
+<div class="tw"><table class="tight">
+<tr><th>TLB entries</th><th>Clocks</th><th>Instructions</th><th>CPI</th><th>Clocks saved</th></tr>
+<tr><td>none (walk every access)</td><td>1,823,345</td><td>242,308</td><td>7.52</td><td></td></tr>
+<tr><td>4</td><td>1,484,972</td><td>240,376</td><td>6.18</td><td>18.6%</td></tr>
+<tr><td>8</td><td>1,484,967</td><td>240,376</td><td>6.18</td><td>18.6%</td></tr>
+<tr><td>16</td><td>1,484,967</td><td>240,376</td><td>6.18</td><td>18.6%</td></tr>
+</table></div>
+<p>The instruction count differs slightly between runs because the user program polls for timer ticks, and how often it polls depends on how fast it runs. The output of every run is identical, and identical to QEMU's.</p>
+<p>The mini kernel of Volume 3 runs with paging on in S and U mode. Four entries already hold its whole working set (more entries change nothing), because a program uses few pages at a time: the code page, the stack page, a data page and the kernel's megapage. The remaining cost is the extra clock this simple design spends on every TLB lookup; a pipelined core looks up the TLB in parallel with the cache (a virtually indexed, physically tagged cache) and pays nothing on a hit.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A 2-way cache of 8 KiB with 64-byte lines on a 32-bit machine: how many sets, and how many tag bits?
+<details class="ans"><summary>Answer</summary><div><p>8192 / 64 = 128 lines, / 2 ways = 64 sets. Offset 6 bits, index 6 bits, tag 32 − 12 = 20 bits.</p></div></details></li>
+<li>Why is a write-through cache easier for a core with a single memory port, and what does it cost?
+<details class="ans"><summary>Answer</summary><div><p>No dirty lines means no write-backs on eviction and no extra state; memory always has current data, which also keeps DMA simple. The cost is memory traffic on every store; real write-through caches put a write buffer in front of memory so the core does not wait.</p></div></details></li>
+<li>Why must the TLB be flushed when satp changes, in a design without ASIDs?
+<details class="ans"><summary>Answer</summary><div><p>Its entries describe the old address space; the new process's virtual addresses would otherwise translate through the previous process's page tables.</p></div></details></li>
+</ol>
+</chapter>

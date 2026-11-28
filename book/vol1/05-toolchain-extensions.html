@@ -1,0 +1,248 @@
+<chapter id="toolchain" title="From source file to running program">
+<p class="lede">Four programs stand between a C file and a running processor: compiler, assembler, linker and loader. Each leaves a specific kind of unfinished business for the next. Knowing which is which turns most build errors from mysteries into one-line fixes.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Say what each tool consumes, what it produces and what it cannot know yet.</li>
+<li>Read an object file: sections, symbols and relocations.</li>
+<li>Write the linker script and startup code for a bare-metal program, and explain every line.</li>
+<li>Build a C program and run it on the processors of Part III.</li>
+</ul></div>
+<fig name="toolchain"><b>Figure 8.1.</b> The translation pipeline. Each stage narrows down what is still unknown: first which instructions, then their encodings, then every address.</fig>
+
+<h3>Stage 1: the compiler chooses instructions</h3>
+<p>The compiler translates each C file, on its own, into assembly. Internally it works in three steps: a <strong>front end</strong> parses C into an intermediate representation and checks types; an <strong>optimiser</strong> rewrites that representation (removing dead code, hoisting work out of loops, replacing a multiply by a shift); a <strong>back end</strong> selects RISC-V instructions and decides which values live in which registers.</p>
+<p>Here is a real function and what Clang 18 produces for it at <code>-O1</code>, with only the directives removed:</p>
+<div class="two">
+<code lang="c" cap="sum.c">
+extern int scale;
+int helper(int x);
+
+int sum(const int *v, int n) {
+    int s = 0;
+    for (int i = 0; i < n; i++)
+        s += helper(v[i]);
+    return s + scale;
+}
+</code>
+<asm cap="clang --target=riscv32 -march=rv32i -mabi=ilp32 -O1 -fno-pic -S sum.c">
+sum:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    sw   s0, 8(sp)
+    sw   s1, 4(sp)
+    sw   s2, 0(sp)
+    blez a1, .LBB0_3        # n <= 0: skip the loop
+    mv   s0, a0             # s0 = p
+    li   s1, 0              # s1 = s
+    slli a1, a1, 2
+    add  s2, a0, a1         # s2 = end = v + 4n
+.LBB0_2:
+    lw   a0, 0(s0)
+    call helper
+    addi s0, s0, 4
+    add  s1, a0, s1
+    bne  s0, s2, .LBB0_2
+    j    .LBB0_4
+.LBB0_3:
+    li   s1, 0
+.LBB0_4:
+    lui  a0, %hi(scale)
+    lw   a0, %lo(scale)(a0)
+    add  a0, a0, s1
+    lw   ra, 12(sp)
+    lw   s0, 8(sp)
+    lw   s1, 4(sp)
+    lw   s2, 0(sp)
+    addi sp, sp, 16
+    ret
+</asm>
+</div>
+<p>Everything from the last three chapters is here. The index loop has become a pointer loop with an end pointer. The three values that must survive the call to <code>helper</code> sit in s0, s1 and s2, which are saved in the prologue along with <code>ra</code>. The frame is 16 bytes. The global <code>scale</code> is reached with a <code>lui</code> for the upper 20 bits of its address and a load whose offset supplies the lower 12; <code>%hi</code> and <code>%lo</code> ask the assembler to apply the +0x800 correction of chapter 5.</p>
+<p>What the compiler does <em>not</em> know: where <code>helper</code> and <code>scale</code> are. They are defined in some other file.</p>
+
+<h3>Stage 2: the assembler encodes, and leaves holes</h3>
+<p>The assembler turns each line into its 32-bit encoding, expands pseudo-instructions and collects the result into an <strong>object file</strong>. An object file has three parts that matter:</p>
+<ul>
+<li><strong>Sections</strong>: <code>.text</code> (instructions), <code>.rodata</code> (constants), <code>.data</code> (initialised variables), <code>.bss</code> (variables that start as zero; only their size is stored).</li>
+<li>A <strong>symbol table</strong>: names this file defines, and names it needs from elsewhere.</li>
+<li><strong>Relocations</strong>: a list of places where an address has to be filled in later, and how.</li>
+</ul>
+<p>Disassembling the object file shows the holes. Addresses start at 0 because the assembler has no idea where this code will finally live.</p>
+<code lang="text" cap="llvm-objdump -d -r sum.o   (extract)">
+0000002c:  97 00 00 00   auipc ra, 0x0          <- upper 20 bits: unknown, left as 0
+               R_RISCV_CALL_PLT  helper
+00000030:  e7 80 00 00   jalr  ra, 0x0(ra)      <- lower 12 bits: unknown, left as 0
+...
+00000048:  37 05 00 00   lui   a0, 0x0
+               R_RISCV_HI20      scale
+0000004c:  03 25 05 00   lw    a0, 0x0(a0)
+               R_RISCV_LO12_I    scale
+
+llvm-nm sum.o
+00000000 T sum          <- defined here, in .text, visible to other files
+         U helper       <- undefined: someone else must provide it
+         U scale
+</code>
+<p>Each relocation says: "at this offset, patch in this symbol's address, using this recipe". <code>R_RISCV_HI20</code> is the recipe for the 20-bit field of a <code>lui</code>; <code>R_RISCV_LO12_I</code> for the 12-bit field of an I-type instruction; <code>R_RISCV_CALL_PLT</code> covers the <code>auipc</code>/<code>jalr</code> pair of a call. The bytes are shown in memory order, so the word <code>0x00000097</code> appears as <code>97 00 00 00</code>.</p>
+
+<h3>Stage 3: the linker assigns addresses and fills the holes</h3>
+<p>The linker takes all the object files and libraries and produces one executable. It does three things in order:</p>
+<ol>
+<li><strong>Lays out memory.</strong> All <code>.text</code> sections are placed one after another, then all <code>.rodata</code>, and so on, at addresses given by a <strong>linker script</strong>.</li>
+<li><strong>Resolves symbols.</strong> Every undefined name is matched to a definition in some other file. If none exists you get <code>undefined reference to 'helper'</code>. If two exist, <code>multiple definition</code>.</li>
+<li><strong>Applies relocations.</strong> Now that every symbol has an address, each hole is patched.</li>
+</ol>
+<p>On a desktop system a default linker script is used and you never see it. On bare metal you write it, because only you know where your hardware has memory. This is the complete script used by every program in this book:</p>
+<include src="tests/link.ld"/>
+<p>Read it as a list of statements about the location counter <code>.</code>: start at <code>0x8000_0000</code> (where the memory of our test system begins); put the startup code first so that it sits at the reset address; then all other code; then data. The lines that assign to names, such as <code>__bss_start = .;</code>, create symbols that code can refer to. The startup code uses them next.</p>
+<div class="box why"><b>Why it is built this way</b><p>Separate compilation is what makes large programs practical: change one file and only that file is recompiled, then everything is relinked in a fraction of the time. The price is that no single compiler run sees the whole program, so addresses must be resolved in a later step. Relocations are the notes the compiler leaves for that step.</p></div>
+<p><strong>Static and dynamic linking.</strong> Everything above describes static linking: library code is copied into the executable. Systems with an operating system usually link the C library dynamically: the executable records only the names it needs, and a dynamic linker maps the shared library into memory and patches the references when the program starts. The file is smaller, many programs share one copy of the library in memory, and the library can be updated without relinking. Bare-metal programs are always statically linked.</p>
+
+<h3>Stage 4: something has to start the program</h3>
+<p>C code assumes three things are true before <code>main</code> runs: the stack pointer points at usable memory, every variable in <code>.bss</code> is zero, and every variable in <code>.data</code> holds its initial value. On reset a processor guarantees none of them. A few assembly instructions, traditionally called <strong>crt0</strong> ("C run-time zero"), bridge the gap.</p>
+<include src="sw/start.S"/>
+<p>With an operating system, a <strong>loader</strong> in the kernel reads the executable, copies or maps each segment into memory, zeroes <code>.bss</code>, creates a stack and jumps to the entry point, where the C library's own crt0 takes over. On a microcontroller the "loader" is whoever programs the flash, and crt0 must additionally copy <code>.data</code> from flash to RAM. Our test system loads the whole image directly into RAM, so that step is not needed.</p>
+<fig name="memmap"><b>Figure 8.2.</b> Where the pieces end up. Bare-metal programs without <code>malloc</code> have no heap; the stack simply starts at the top of RAM.</fig>
+
+<h3>Lab: C on the processors from Part III</h3>
+<p>The repository that accompanies this book contains two RISC-V cores, a simulation test bench and this program. No library and no operating system: the only way out is a memory-mapped byte at <code>0x1000_0000</code> that the test bench prints.</p>
+<include src="sw/hello.c"/>
+<p>You need an LLVM toolchain with the RISC-V target (most distributions' <code>clang</code> and <code>lld</code> packages include it) and Icarus Verilog. On Ubuntu 24.04:</p>
+<code lang="sh" cap="install the tools">
+sudo apt install clang lld llvm iverilog make python3
+</code>
+<code lang="sh" cap="build by hand, one tool at a time">
+# compile and assemble each file to an object file
+clang --target=riscv32 -march=rv32i_zicsr -mabi=ilp32 -O1 -ffreestanding -fno-builtin -c sw/start.S -o start.o
+clang --target=riscv32 -march=rv32i_zicsr -mabi=ilp32 -O1 -ffreestanding -fno-builtin -c sw/hello.c -o hello.o
+
+# link with our script; no standard library, no default startup files
+ld.lld -T tests/link.ld --no-relax start.o hello.o -o hello.elf
+
+# look at what was built
+llvm-objdump -d hello.elf | less        # final addresses, holes filled
+llvm-nm -n hello.elf                    # every symbol and its address
+llvm-size hello.elf                     # bytes of text, data, bss
+
+# turn the ELF into a plain memory image, then into one hex word per line for the simulator
+llvm-objcopy -O binary hello.elf hello.bin
+python3 tools/bin2hex.py hello.bin hello.hex
+</code>
+<code lang="sh" cap="or let make do all of it and run both processors">
+make hello
+</code>
+<code lang="text" cap="expected output">
+hello from RV32I
+sorted ok, fib(15) = 0x00000262
+PASS (22236 cycles)          <- single-cycle core
+hello from RV32I
+sorted ok, fib(15) = 0x00000262
+PASS (27874 cycles)          <- five-stage pipeline
+</code>
+<p>The flags are worth understanding once. <code>-march=rv32i_zicsr</code> names the instructions the compiler may use. <code>-mabi=ilp32</code> selects the calling convention of chapter 7. <code>-ffreestanding</code> and <code>-fno-builtin</code> tell the compiler there is no C library to lean on. If you prefer the GNU toolchain, replace <code>clang --target=riscv32</code> with <code>riscv64-unknown-elf-gcc</code> and <code>ld.lld</code> with <code>riscv64-unknown-elf-ld -m elf32lriscv</code>; the flags are the same.</p>
+<div class="box trap"><b>Common mistake</b><p>The first version of <code>hello.c</code> printed decimal numbers with a loop that subtracted 10 repeatedly. The link failed with <code>undefined symbol: __udivsi3</code>. The optimiser had recognised the loop as a division and, since RV32I has no divide instruction, emitted a call to a library routine that a <code>-nostdlib</code> build does not have. When the linker asks for <code>__mulsi3</code>, <code>__udivsi3</code> or <code>__modsi3</code>, your code multiplies or divides on a core without the M extension. Either link the compiler's support library or, as here, avoid the operation.</p></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which tool reports "undefined reference", and why can the compiler not report it?
+<details class="ans"><summary>Answer</summary><div><p>The linker. The compiler sees one file at a time and must assume that a declared but undefined function lives in another file.</p></div></details></li>
+<li>Why does <code>.bss</code> take no space in the executable file?
+<details class="ans"><summary>Answer</summary><div><p>Its contents are all zero, so only its address and size are recorded. Startup code or the loader writes the zeros.</p></div></details></li>
+<li>In the object file, <code>call helper</code> is two instructions with zero in their immediate fields. Who fills them in, and with what?
+<details class="ans"><summary>Answer</summary><div><p>The linker, with the distance from the <code>auipc</code> to <code>helper</code>, split into upper 20 and lower 12 bits with the +0x800 correction.</p></div></details></li>
+<li>What happens if crt0 forgets to set <code>sp</code>?
+<details class="ans"><summary>Answer</summary><div><p>The first function prologue stores registers relative to whatever sp held at reset, typically 0, so it writes below address 0 (wrapping to the top of the address space). Depending on the system that faults at once or silently corrupts memory.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="extensions" title="Beyond RV32I: the extension system">
+<p class="lede">RV32I is the fixed centre. Around it is a catalogue of optional extensions. This chapter is a map of that catalogue: enough to read any ISA string and to know what each letter would add to your processor.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Decode an ISA string such as <code>rv32imac_zicsr_zifencei</code>.</li>
+<li>Summarise what M, A, F, D, C and RV64I add, and the hardware cost of each.</li>
+<li>Explain what a profile is and why it exists.</li>
+</ul></div>
+
+<h3>Reading an ISA string</h3>
+<div class="tw"><table class="tight">
+<tr><th>Piece</th><th>Meaning</th></tr>
+<tr><td class="m">rv32 / rv64</td><td>Register width (XLEN) and base</td></tr>
+<tr><td class="m">i / e</td><td>Base integer set with 32 registers, or the embedded base with 16</td></tr>
+<tr><td class="m">m a f d c b v h</td><td>Single-letter extensions, written in this conventional order</td></tr>
+<tr><td class="m">g</td><td>Shorthand for <code>imafd_zicsr_zifencei</code>, the "general-purpose" set</td></tr>
+<tr><td class="m">_zicsr, _zba ...</td><td>Multi-letter extensions, separated by underscores. <code>Z</code> = unprivileged, <code>S</code> = supervisor-level, <code>X</code> = vendor-specific</td></tr>
+</table></div>
+<p>So <code>rv32imac_zicsr_zifencei</code> is a 32-bit core with multiply/divide, atomics, compressed instructions, CSR access and instruction-cache flush: a typical microcontroller. <code>rv64gc</code> is the long-standing baseline for Linux distributions.</p>
+
+<h3>M: multiply and divide</h3>
+<p>Eight R-type instructions on the same opcode as <code>add</code>, with funct7 = <code>0000001</code>.</p>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>rd receives</th></tr>
+<tr><td class="m">mul</td><td>Low 32 bits of rs1 × rs2 (the same for signed and unsigned)</td></tr>
+<tr><td class="m">mulh / mulhu / mulhsu</td><td>High 32 bits of the 64-bit product: signed×signed / unsigned×unsigned / signed×unsigned</td></tr>
+<tr><td class="m">div / divu</td><td>Quotient, rounded toward zero</td></tr>
+<tr><td class="m">rem / remu</td><td>Remainder; its sign follows the dividend</td></tr>
+</table></div>
+<p>Division never traps. The results in the awkward cases are defined instead:</p>
+<div class="tw"><table class="tight">
+<tr><th>Case</th><th>Quotient</th><th>Remainder</th></tr>
+<tr><td>Divide by zero</td><td>All ones (−1 signed, 2<sup>32</sup>−1 unsigned)</td><td>The dividend</td></tr>
+<tr><td>Signed overflow: −2<sup>31</sup> ÷ −1</td><td>−2<sup>31</sup></td><td>0</td></tr>
+</table></div>
+<p>Hardware cost: a multiplier is the largest single block in a small core, and a divider usually takes around 32 cycles using one subtractor. The <code>Zmmul</code> subset has only the multiplies, for designs that cannot afford a divider.</p>
+
+<h3>C: compressed instructions</h3>
+<p>The C extension gives the most frequent instructions a second, 16-bit encoding. Each compressed instruction expands to exactly one ordinary 32-bit instruction, so C adds no new behaviour, only density. The manual reports that typically 50 to 60 percent of the instructions in a program can be replaced, making code 25 to 30 percent smaller.</p>
+<p>The saving comes from restrictions: small immediates, destination equal to a source, or only the eight most popular registers x8 to x15. <code>c.addi sp, -16</code> is 16 bits and means <code>addi sp, sp, -16</code>.</p>
+<p>The processor tells the two lengths apart by the two lowest bits: <code>11</code> means 32 bits, anything else means 16. That is why every RV32I opcode ends in <code>11</code>. For the hardware, C means instructions may start at any even address, and a 32-bit instruction can straddle two memory words. A fetch unit that copes with this is a real piece of design work, which is why the cores in this volume leave C out.</p>
+
+<h3>A, F and D in one paragraph each</h3>
+<p><strong>A (atomics)</strong> lets several processors update shared memory safely. <code>lr.w</code> (load-reserved) and <code>sc.w</code> (store-conditional) form a pair: the store succeeds only if nothing else wrote the location in between. The <code>amo*</code> instructions read, modify and write a word in one indivisible step. Locks, reference counts and lock-free queues are built from these. <a href="@rvwmo">Volume 2</a> covers them with the memory model.</p>
+<p><strong>F and D (floating point)</strong> add 32 floating-point registers f0 to f31, a control register <code>fcsr</code> for rounding mode and exception flags, and IEEE 754 arithmetic in single (F) and double (D) precision. The calling convention gains floating-point argument registers fa0 to fa7. A floating-point unit is typically larger than the entire integer core.</p>
+
+<h3>Zicsr and Zifencei</h3>
+<p><strong>Zicsr</strong> adds six instructions that read and write control and status registers. Any core that handles interrupts or exceptions needs it. Chapter 13 uses it throughout. <strong>Zifencei</strong> adds <code>fence.i</code>, which a program executes after writing instructions into memory (a JIT compiler, a boot loader) so that the processor discards any stale copies in its instruction cache or pipeline.</p>
+
+<h3>RV64I: the same ideas, twice as wide</h3>
+<p>RV64I widens the registers and the pc to 64 bits. The 32-bit encodings keep their meaning, operating on all 64 bits. What changes:</p>
+<ul>
+<li><code>ld</code> and <code>sd</code> load and store 64-bit doublewords; <code>lwu</code> loads a word zero-extended.</li>
+<li>Shift amounts are 6 bits, so shifts reach 63.</li>
+<li>A set of <strong>W instructions</strong> (<code>addw</code>, <code>subw</code>, <code>addiw</code>, <code>sllw</code>, <code>srlw</code>, <code>sraw</code> and immediate forms) compute a 32-bit result and sign-extend it to 64 bits. They make C's 32-bit <code>int</code> arithmetic behave exactly as on a 32-bit machine.</li>
+<li>The ABI becomes LP64: <code>long</code> and pointers are 64 bits, <code>int</code> stays 32.</li>
+</ul>
+<p>RV32I and RV64I are separate bases, not subset and superset: an RV32I binary does not run on an RV64I core without a compatibility mode. Everything you learn in this volume carries over unchanged otherwise.</p>
+
+<h3>The larger extensions</h3>
+<div class="tw"><table>
+<tr><th>Extension</th><th>Adds</th><th>Covered in</th></tr>
+<tr><td class="m">B (Zba, Zbb, Zbs)</td><td>Bit manipulation: shift-and-add for addressing, count leading zeros, rotates, byte reverse, single-bit set/clear/test</td><td><a href="@bext">Volume 2</a></td></tr>
+<tr><td class="m">V</td><td>Vector registers and instructions whose vector length is discovered at run time, so one binary runs on hardware with any vector width</td><td><a href="@vext">Volume 2</a></td></tr>
+<tr><td class="m">S-mode, Sv32/Sv39</td><td>Supervisor privilege level and page-based virtual memory: what an operating system kernel runs on</td><td><a href="@vm">Volume 3</a></td></tr>
+<tr><td class="m">H</td><td>Hypervisor support: running guest operating systems with two-stage address translation</td><td><a href="@hyp">Volume 3</a></td></tr>
+<tr><td class="m">Zk*, Zvk*</td><td>Scalar and vector cryptography: AES, SHA-2, SM3/SM4 and entropy</td><td><a href="@crypto">Volume 2</a></td></tr>
+</table></div>
+
+<h3>Profiles: agreeing on a combination</h3>
+<p>With this much choice, a software distributor faces a problem: which extensions can a binary assume? A <strong>profile</strong> answers it by naming one fixed set. RVA profiles target application processors that run full operating systems. RVA23, ratified in October 2024, is the current major one; it makes the vector and hypervisor extensions mandatory along with a long list of smaller ones. A program built for RVA23 runs on any RVA23 processor. Microcontrollers are less standardised: there, you read the ISA string in the data sheet and pass the same string to the compiler.</p>
+
+<h3>What real small cores implement</h3>
+<div class="tw"><table class="tight">
+<tr><th>Open-source core</th><th>ISA</th><th>Pipeline</th></tr>
+<tr><td>PicoRV32</td><td class="m">RV32I[M][C]</td><td>Multi-cycle, size-optimised</td></tr>
+<tr><td>Ibex (lowRISC)</td><td class="m">RV32IMC or RV32EMC, Zicsr, Zifencei</td><td>2 stages</td></tr>
+<tr><td>CV32E40P (OpenHW)</td><td class="m">RV32IMC[F], Zicsr, Zifencei</td><td>4 stages</td></tr>
+<tr><td>Rocket (Berkeley)</td><td class="m">RV64GC</td><td>5 stages, in order</td></tr>
+<tr><td><strong>This book, chapter 11 and 13</strong></td><td class="m">RV32I, Zicsr, M-mode traps</td><td>Single cycle</td></tr>
+<tr><td><strong>This book, chapter 12</strong></td><td class="m">RV32I</td><td>5 stages</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What does <code>div a0, a1, zero</code> put in a0, and does it trap?
+<details class="ans"><summary>Answer</summary><div><p><code>0xFFFF_FFFF</code>. It does not trap; no RISC-V arithmetic instruction does.</p></div></details></li>
+<li>A word fetched from memory has low bits <code>...01</code>. How long is the instruction at that address?
+<details class="ans"><summary>Answer</summary><div><p>16 bits. Only <code>11</code> in the two lowest bits marks a 32-bit instruction.</p></div></details></li>
+<li>Your core is RV32IM. Which <code>-march</code> string do you give the compiler, and what happens if you say <code>rv32imc</code> by mistake?
+<details class="ans"><summary>Answer</summary><div><p><code>-march=rv32im</code> (plus <code>_zicsr</code> if the code touches CSRs). With <code>rv32imc</code> the compiler emits 16-bit instructions, which your core will decode as garbage or as illegal instructions.</p></div></details></li>
+</ol>
+</chapter>

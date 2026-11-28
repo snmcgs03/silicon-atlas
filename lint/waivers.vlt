@@ -1,0 +1,46 @@
+`verilator_config
+// lint/waivers.vlt : reviewed Verilator -Wall waivers for the SoC (Volume 6). Each waiver is a class of warning
+// that was read and judged intended; anything not listed here is an error in tests/run_lint.sh.
+//
+// Third-party, silicon-proven IP is linted by its owners: not by us.
+lint_off -file "*/ip/pulp/*"
+lint_off -file "ip/pulp/*"
+// Register decoders compare an address offset against int-typed expressions (26'h2000 + 26'h80 * c): the
+// widths extend with zeros, the comparison is exact.
+lint_off -rule WIDTHEXPAND -file "*rtl/soc/soc_plic.sv"
+lint_off -rule WIDTHEXPAND -file "*rtl/soc/soc_clint.sv"
+lint_off -rule WIDTHTRUNC  -file "*rtl/soc/soc_plic.sv"
+lint_off -rule WIDTHEXPAND -file "*rtl/soc/soc_sb.sv"
+lint_off -rule WIDTHTRUNC  -file "*rtl/soc/soc_uart.sv"
+// APB slaves decode only the address bits of their own window; unused PADDR/PWDATA/PSTRB bits are by design.
+lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/*"
+lint_off -rule UNUSEDPARAM  -file "*rtl/soc/*"
+// Optional outputs of the Debug Module left open (dmactive, tdo output-enable: no tri-state pad in simulation).
+lint_off -rule PINCONNECTEMPTY -file "*rtl/soc/soc_top.sv"
+// sys_rst_n resets flops asynchronously and is also sampled as data (the ndmreset acknowledge pulse).
+lint_off -rule SYNCASYNCNET -file "*rtl/soc/soc_top.sv"
+// soc_rom's array is named rom, like its instance in soc_top (the testbench loads dut.rom.rom).
+lint_off -rule VARHIDDEN -file "*rtl/soc/soc_rom.sv"
+// The core (Volumes 1-4): decoders compare int-sized constants; TLB arrays sized by TLB_N may be 1 entry; the
+// vector unit's element arithmetic mixes widths deliberately; unused bits of decoded fields.
+lint_off -rule WIDTHEXPAND -file "*rtl/mc/*"
+lint_off -rule WIDTHTRUNC  -file "*rtl/mc/*"
+lint_off -rule WIDTHEXPAND -file "*rtl/vec/*"
+lint_off -rule WIDTHTRUNC  -file "*rtl/vec/*"
+lint_off -rule WIDTHEXPAND -file "*rtl/fpu/*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/mc/*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/vec/*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/fpu/*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/mp/*"
+lint_off -rule UNUSEDPARAM  -file "*rtl/mc/*"
+lint_off -rule UNUSEDPARAM  -file "*rtl/fpu/*"
+lint_off -rule UNSIGNED     -file "*rtl/mc/mc_pmp.sv"
+lint_off -rule PINCONNECTEMPTY -file "*rtl/vec/*"
+lint_off -rule VARHIDDEN    -file "*rtl/mp/mp_l1.sv"
+// The shared FP encoding header is included in modules that use only part of it.
+lint_off -rule UNUSEDPARAM -file "*rtl/fpu/fpu_defs.svh"
+lint_off -rule UNUSEDPARAM -file "*rtl/mc/mc_defs.svh"
+// Libraries of small modules kept in one file each (clock/reset cells; the peripheral subsystem's blocks):
+// the file name names the library, not one module.
+lint_off -rule DECLFILENAME -file "*rtl/soc/soc_clkrst.sv"
+lint_off -rule DECLFILENAME -file "*rtl/periph/ps_periph.sv"

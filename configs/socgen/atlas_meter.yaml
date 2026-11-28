@@ -1,0 +1,18 @@
+# atlas_meter.yaml : smart-meter class SoC. 2 harts (metrology + application), peripheral subsystem (RTC on
+# its own power domain, I2C EEPROM, PWM), watchdog, DMA; no SPI flash: the image is loaded into RAM by the
+# debugger or a secure loader (boot mode "dram"). New map and interrupt numbering.
+name: atlas_meter
+description: Smart-meter class - 2 harts, RTC/I2C/PWM subsystem, watchdog, DMA, RAM boot
+harts: 2
+l1_sets: 32
+l2_sets: 128
+l2_latency: 3
+sb_depth: 4
+clock_hz: 50_000_000
+ram: {base: 0x8000_0000, size: 0x10_0000}
+devices:
+  uart:   {base: 0x1300_0000, irq: 20}
+  gpio:   {base: 0x1300_1000, irq: 21}
+  dma:    {base: 0x1300_2000, irq: 22}
+  wdt:    {base: 0x1300_3000, irq: 23}
+  periph: {base: 0x1300_4000, irq: [24, 25, 26]}

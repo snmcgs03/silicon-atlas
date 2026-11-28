@@ -1,0 +1,375 @@
+<part n="V" title="Debug, firmware and sign-off">What turns a verified RTL design into something a team can bring up and ship: a standard debug port that OpenOCD and GDB understand, firmware that boots through the industry's standard interface (OpenSBI and the SBI), and the sign-off evidence: lint, protocol checkers, lock-step comparison against a golden model, synthesis.</part>
+
+<chapter id="jtagdebug" title="Debug: JTAG, the Debug Module, triggers and GDB">
+<p class="lede">Every RISC-V chip that ships has the same debug path: JTAG pins, a Debug Transport Module, a Debug Module that halts and inspects harts, and a hart that knows a special debug mode. This SoC uses the PULP riscv-dbg Debug Module, the one in CVA6, CORE-V and many taped-out PULP chips, and adds debug mode and hardware triggers to the core, so the standard tools (OpenOCD 0.12 and GDB) debug it unchanged.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Trace a GDB command down to JTAG scans, DMI accesses, abstract commands and the hart's debug mode.</li>
+<li>Add debug mode to a core: dcsr, dpc, DRET, entry causes, the park loop.</li>
+<li>Explain system bus access and why it must be coherent.</li>
+<li>Use hardware breakpoints and watchpoints (Sdtrig mcontrol triggers).</li>
+</ul></div>
+
+<h3>The stack</h3>
+<div class="tw"><table>
+<tr><th>Layer</th><th>Here</th><th>Standard</th></tr>
+<tr><td>Debugger</td><td>GDB (gdb-multiarch), remote protocol on TCP 3333</td><td>GDB remote serial protocol</td></tr>
+<tr><td>Debug server</td><td>OpenOCD 0.12, <code>tools/openocd/soc.cfg</code></td><td>RISC-V Debug Spec 0.13 support in OpenOCD</td></tr>
+<tr><td>Probe</td><td>remote_bitbang over TCP 9823 into the Verilator model (<code>tb/jtag_dpi.cc</code>, PULP's remote_bitbang.c); on a board, an FTDI or J-Link probe</td><td>-</td></tr>
+<tr><td>JTAG TAP + DTM</td><td><code>dmi_jtag</code> (riscv-dbg): IR 5 bits, IDCODE 0x249511C3, DTMCS 0x10, DMI 0x11; clock-domain crossing into the system clock</td><td>IEEE 1149.1, Debug Spec 0.13 chapter 6</td></tr>
+<tr><td>Debug Module</td><td><code>dm_top</code> (riscv-dbg): dmcontrol, dmstatus, abstract commands, 8-word program buffer, 2 data registers, system bus access, ndmreset</td><td>Debug Spec 0.13 chapter 3</td></tr>
+<tr><td>Hart</td><td><code>mc_core</code>: debug mode, dcsr/dpc/dscratch0/1, DRET, 2 Sdtrig triggers</td><td>Debug Spec 0.13 chapters 4 and 5</td></tr>
+</table></div>
+
+<fig name="dbgstack">From GDB to the hart.</fig>
+<h3>Debug mode in the core (rtl/mc/mc_core.sv)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Event</th><th>Where</th><th>Action</th></tr>
+<tr><td>haltreq from the DM (level)</td><td>between instructions (S_FETCH)</td><td>enter debug mode, dcsr.cause = 3, dpc = the next pc</td></tr>
+<tr><td>dcsr.step and one instruction (or trap) done</td><td>next S_FETCH</td><td>enter, cause = 4; interrupts masked while stepping unless dcsr.stepie</td></tr>
+<tr><td>EBREAK with dcsr.ebreak{m,s,u} for the current privilege</td><td>S_EXEC</td><td>enter, cause = 1, dpc = the EBREAK (no exception)</td></tr>
+<tr><td>trigger with action = 1</td><td>S_EXEC, before the instruction</td><td>enter, cause = 2</td></tr>
+<tr><td>enter</td><td>-</td><td>dcsr.prv = privilege, privilege = M, pc = 0x800 (the DM's park loop); no other CSR changes</td></tr>
+<tr><td>exception in debug mode</td><td>any</td><td>pc = 0x808 (the DM reports "exception"), no CSR changes</td></tr>
+<tr><td>EBREAK in debug mode</td><td>S_EXEC</td><td>back to 0x800 (the end of every program buffer)</td></tr>
+<tr><td>DRET</td><td>S_EXEC (illegal outside debug mode)</td><td>pc = dpc, privilege = dcsr.prv (MPRV cleared if below M), leave debug mode</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>CSR</th><th>Fields implemented</th><th>Access</th></tr>
+<tr><td class="m">dcsr 0x7B0</td><td>xdebugver = 4, ebreakm/s/u, stepie, cause, mprven = 1, step, prv</td><td>debug mode only</td></tr>
+<tr><td class="m">dpc 0x7B1, dscratch0/1 0x7B2/3</td><td>32 bits</td><td>debug mode only</td></tr>
+<tr><td class="m">tselect 0x7A0</td><td>0..NTRIG-1 (WARL: other values keep the old one, which is how OpenOCD counts triggers)</td><td>M</td></tr>
+<tr><td class="m">tdata1 0x7A1</td><td>mcontrol (type 2): dmode, action (0 breakpoint exception, 1 debug mode), match (=, &gt;=, &lt;), m/s/u, execute, store, load</td><td>M; a dmode trigger only from debug mode</td></tr>
+<tr><td class="m">tdata2 0x7A2</td><td>the compare address (virtual)</td><td>M</td></tr>
+<tr><td class="m">tinfo 0x7A4</td><td>0x4: type 2 only</td><td>M</td></tr>
+</table></div>
+<include src="rtl/mc/mc_core.sv" from="      // between instructions: a halt request" to="               else if (irq_pending"/>
+
+<h3>Integration (rtl/soc/soc_top.sv)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Connection</th><th>How</th></tr>
+<tr><td>DM memory (debug ROM, flags, program buffer, data)</td><td>APB slot 10 at 0x0000_0000; request in the APB setup phase, data in the access phase. Harts fetch it uncached through the L2's device path</td></tr>
+<tr><td>haltreq</td><td>debug_req_o[h] to each hart</td></tr>
+<tr><td>system bus access</td><td><code>soc_sba</code>: DRAM addresses to the L2's coherent agent port (shared with the DMA engine through <code>soc_coh_mux</code>), other addresses as AXI4-Lite on fabric port 2</td></tr>
+<tr><td>ndmreset</td><td>system reset: harts, caches, devices; the DM and JTAG stay alive. Asserted asynchronously, released through two flops</td></tr>
+<tr><td>hartinfo</td><td>2 scratch registers, data registers memory-mapped (riscv-dbg's layout)</td></tr>
+</table></div>
+<div class="box why"><b>Why system bus access goes through the coherence home</b><p>A debugger reading a variable must see the value the hart last wrote, which may be dirty in that hart's L1. Through the home, an SBA read probes the owner exactly like a DMA read; an SBA write invalidates every cached copy. A debugger that read DRAM directly would show stale values and its writes (a software breakpoint) could be lost on the next eviction.</p></div>
+<div class="box trap"><b>Pitfall: software breakpoints before the image is copied</b><p>In the first OpenOCD session GDB attached while the boot ROM was still copying the program from flash. GDB set its breakpoint by writing an EBREAK into DRAM through SBA; the DMA engine then wrote the same word, or the boot ROM's checksum saw the EBREAK, and the boot failed with code 3 (bad checksum). That is the hardware working correctly. The remedies: attach after the copy (the testbench waits for the program's "running" GPIO), or use hardware breakpoints, which is why the core now has triggers.</p></div>
+
+<h3>Proof 1: the JTAG test in every regression (tb/jtag_bfm.sv, sw/soc/dbg.c)</h3>
+<p>A bus-functional model drives the JTAG pins exactly like a probe (TAP state machine, IR/DR scans, DMI with busy retry) while two harts run:</p>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Check</th></tr>
+<tr><td>IDCODE, DTMCS</td><td>0x249511C3; DTM version 0.13, abits 7</td></tr>
+<tr><td>dmcontrol.dmactive, dmstatus</td><td>version 0.13, authenticated</td></tr>
+<tr><td>ndmreset</td><td>harts and devices reset (GPIO OUT cleared), dmstatus.allhavereset, ackhavereset, the SoC boots again from flash</td></tr>
+<tr><td>haltreq hart 0</td><td>allhalted; dcsr.cause = 3, xdebugver 4; dpc inside the program; a1 = 0; mhartid = 0</td></tr>
+<tr><td>single step</td><td>halted again, cause = 4, dpc moved by one instruction</td></tr>
+<tr><td>abstract register write</td><td>a1 = 0x12345678 written and read back</td></tr>
+<tr><td>SBA reads while hart 0 is halted</td><td>hart 1's counter (dirty in its L1) read twice through the coherent port: it moves; the boot ROM read through the device fabric</td></tr>
+<tr><td>resume, SBA write of the release flag</td><td>allresumeack; the hart leaves its loop and halts on EBREAK (cause 1, dcsr.ebreakm)</td></tr>
+<tr><td>dpc += 4, resume</td><td>the program prints a1 = 0x12345678 (the value the debugger wrote) and passes</td></tr>
+</table></div>
+<p>Result: all 22 checks pass, 162 JTAG scans, 0 DMI busy retries; the bus checkers watch the SBA's AXI4-Lite port too.</p>
+
+<h3>Proof 2: OpenOCD and GDB (tests/run_soc_openocd.sh)</h3>
+<pre class="code">bash tests/run_soc_openocd.sh      # builds the model with -DOPENOCD, starts it, OpenOCD, then GDB in batch mode</pre>
+<div class="tw"><table class="tight">
+<tr><th>GDB command</th><th>What happens underneath</th><th>Result</th></tr>
+<tr><td class="m">target extended-remote :3333</td><td>OpenOCD scans the chain (IDCODE 0x249511c3), reads dmstatus, finds 1 hart, XLEN 32, misa 0x4014112f, 2 data registers, 8-word program buffer; halts the hart (haltreq)</td><td>stopped in tick()</td></tr>
+<tr><td class="m">break tick; continue</td><td>software breakpoint: OpenOCD writes EBREAK at tick through SBA (coherent), sets dcsr.ebreakm, resumes</td><td>Breakpoint 1, tick</td></tr>
+<tr><td class="m">print counter; set var counter = 5000</td><td>memory read and write through SBA</td><td>$1 = 993, $2 = 5000</td></tr>
+<tr><td class="m">stepi; stepi</td><td>dcsr.step = 1, resume, the hart halts after one instruction (cause 4)</td><td>pc 0x8000047c, 0x80000480</td></tr>
+<tr><td class="m">hbreak tick</td><td>OpenOCD finds 2 triggers (tselect, tdata1 type 2), programs tdata1 = execute, m/s/u, action = debug mode; tdata2 = tick</td><td>Breakpoint 2, tick</td></tr>
+<tr><td class="m">watch seen</td><td>trigger with store = 1, match equal, tdata2 = &amp;seen</td><td>Hardware watchpoint: old 5001, new 5002</td></tr>
+<tr><td class="m">detach</td><td>triggers cleared, resume</td><td>program keeps running</td></tr>
+</table></div>
+<pre class="code">The target architecture is set to &quot;riscv:rv32&quot;.
+0x80000494 in tick (i=&lt;optimized out&gt;) at sw/soc/gdb_demo.c:6
+6	__attribute__((noinline)) void tick(uint32_t i) { counter += 1; if (counter &gt; 5000) seen = counter; (void)i; }
+GDB: connected, pc in DRAM
+ra             0x80000684	0x80000684 &lt;test+476&gt;
+sp             0x800fffe0	0x800fffe0
+Breakpoint 1 at 0x80000478: file sw/soc/gdb_demo.c, line 6.
+
+Breakpoint 1, tick (i=&lt;optimized out&gt;) at sw/soc/gdb_demo.c:6
+6	__attribute__((noinline)) void tick(uint32_t i) { counter += 1; if (counter &gt; 5000) seen = counter; (void)i; }
+GDB: stopped in tick (software breakpoint: EBREAK written through system bus access)
+$1 = 993
+$2 = 5000
+0x8000047c	6	__attribute__((noinline)) void tick(uint32_t i) { counter += 1; if (counter &gt; 5000) seen = counter; (void)i; }
+0x80000480	6	__attribute__((noinline)) void tick(uint32_t i) { counter += 1; if (counter &gt; 5000) seen = counter; (void)i; }
+GDB: after 2 stepi, pc = 0x80000480
+0x80000000 &lt;_start&gt;:	0xf1402573	0x00100293	0x06557e63	0x00100117
+Hardware assisted breakpoint 2 at 0x80000478: file sw/soc/gdb_demo.c, line 6.
+
+Breakpoint 2, tick (i=&lt;optimized out&gt;) at sw/soc/gdb_demo.c:6
+6	__attribute__((noinline)) void tick(uint32_t i) { counter += 1; if (counter &gt; 5000) seen = counter; (void)i; }
+GDB: stopped by the hardware breakpoint (Sdtrig execute trigger)
+Hardware watchpoint 3: seen
+
+Hardware watchpoint 3: seen
+
+Old value = 5001
+New value = 5002
+0x800004a4 in tick (i=&lt;optimized out&gt;) at sw/soc/gdb_demo.c:6
+6	__attribute__((noinline)) void tick(uint32_t i) { counter += 1; if (counter &gt; 5000) seen = counter; (void)i; }
+GDB: stopped by the watchpoint (Sdtrig store trigger), seen = 5002
+pc (/32): 0x800004a4
+[Inferior 1 (Remote target) detached]</pre>
+<p>Recorded by <code>tests/run_soc_openocd.sh</code> (build/soc_openocd_session.txt); the run passes when all 8 expected lines appear.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Trace a GDB "read register" down to the hardware.
+<details class="ans"><summary>Answer</summary><div><p>GDB → OpenOCD (remote protocol) → JTAG scans into the DTM → DMI writes to the Debug Module's abstract command register → the halted hart, in debug mode, runs the access in its park loop → the value comes back through the data registers and DMI to OpenOCD and GDB.</p></div></details></li>
+<li>Why must system bus access be coherent with the caches?
+<details class="ans"><summary>Answer</summary><div><p>The debugger reads and writes memory while harts hold lines in their L1s; a non-coherent access would read stale data or have its write overwritten by a dirty line later.</p></div></details></li>
+<li>What does EBREAK do when dcsr.ebreakm is set in M-mode?
+<details class="ans"><summary>Answer</summary><div><p>Enters debug mode (cause 1, dpc = the EBREAK) instead of raising a breakpoint exception, so the debugger, not the program's trap handler, takes control.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="opensbi" title="Firmware: OpenSBI and the SBI on the SoC">
+<p class="lede">Operating systems do not program a RISC-V machine's M-mode hardware directly: they call the Supervisor Binary Interface, implemented by M-mode firmware, almost always OpenSBI. If OpenSBI's generic platform runs on a chip from a device tree alone, Linux, FreeBSD and RTOSes that use the SBI can follow. This chapter boots OpenSBI 1.5.1 on the SoC and exercises the SBI from an S-mode program.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write the device tree of an SoC: cpus, interrupt controllers, CLINT, PLIC contexts, UART, reset.</li>
+<li>Build OpenSBI's fw_payload for a custom 32-bit SoC with clang.</li>
+<li>Use SBI extensions from S-mode: BASE, DBCN, TIME, IPI, HSM, SRST.</li>
+</ul></div>
+<h3>What OpenSBI needs from the hardware, and where it is</h3>
+<div class="tw"><table class="tight">
+<tr><th>OpenSBI driver</th><th>Device tree node</th><th>Hardware</th></tr>
+<tr><td>serial uart8250</td><td class="m">ns16550a at 0x10000000, reg-shift 0, clock-frequency 1843200, current-speed 115200</td><td>soc_uart (16550, DLL = 1)</td></tr>
+<tr><td>ipi mswi, timer mtimer</td><td class="m">riscv,clint0 at 0x2000000; interrupts-extended per hart: 3 (MSIP), 7 (MTIP)</td><td>soc_clint</td></tr>
+<tr><td>irqchip plic</td><td class="m">sifive,plic-1.0.0 at 0xc000000, riscv,ndev 31; contexts: hart h M = 11, S = 9</td><td>soc_plic (context 2h = M, 2h+1 = S)</td></tr>
+<tr><td>reset syscon</td><td class="m">syscon at 0x100000; syscon-poweroff value 0x5555, syscon-reboot 0x7777</td><td>soc_testdev (0x5555 = pass)</td></tr>
+<tr><td>hart</td><td class="m">riscv,isa, mmu-type riscv,sv32, timebase-frequency</td><td>mc_core: M/S/U, Sv32, PMP, misa</td></tr>
+</table></div>
+<pre class="code">python3 tools/opensbi/gen_dts.py 2 &gt; build/opensbi/atlas_2.dts            # every address from rtl/soc
+dtc -I dts -O dtb -o build/opensbi/atlas_2.dtb build/opensbi/atlas_2.dts
+make -C ../opensbi LLVM=1 PLATFORM=generic PLATFORM_RISCV_XLEN=32 \
+     PLATFORM_RISCV_ISA=rv32ima_zicsr_zifencei PLATFORM_RISCV_ABI=ilp32 \
+     FW_TEXT_START=0x80000000 FW_PAYLOAD=y FW_PAYLOAD_OFFSET=0x60000 \
+     FW_PAYLOAD_PATH=build/opensbi/payload_2.bin FW_FDT_PATH=build/opensbi/atlas_2.dtb \
+     O=build/opensbi/o2
+bash tests/run_soc_opensbi.sh 2                                           # all of the above, then boots it</pre>
+<h3>The boot, on the RTL (2 harts, 47.5 M clocks)</h3>
+<pre class="code">OpenSBI v1.5.1
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | &#x27;_ \ / _ \ &#x27;_ \ \___ \|  _ &lt; | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name             : Silicon Atlas SoC (2 harts)
+Platform Features         : medeleg
+Platform HART Count       : 2
+Platform IPI Device       : aclint-mswi
+Platform Timer Device     : aclint-mtimer @ 50000000Hz
+Platform Console Device   : uart8250
+Platform HSM Device       : ---
+Platform PMU Device       : ---
+Platform Reboot Device    : syscon-reboot
+Platform Shutdown Device  : syscon-poweroff
+Platform Suspend Device   : ---
+Platform CPPC Device      : ---
+Firmware Base             : 0x80000000
+Firmware Size             : 329 KB
+Firmware RW Offset        : 0x40000
+Firmware RW Size          : 73 KB
+Firmware Heap Offset      : 0x49000
+Firmware Heap Size        : 37 KB (total), 2 KB (reserved), 10 KB (used), 24 KB (free)
+Firmware Scratch Size     : 4096 B (total), 244 B (used), 3852 B (free)
+Runtime SBI Version       : 2.0
+
+Domain0 Name              : root
+Domain0 Boot HART         : 1
+Domain0 HARTs             : 0*,1*
+Domain0 Next Address      : 0x80060000
+Domain0 Next Arg1         : 0x800f0000
+Domain0 Next Mode         : S-mode
+Domain0 SysReset          : yes
+Domain0 SysSuspend        : yes
+
+Boot HART ID              : 1
+Boot HART Domain          : root
+Boot HART Priv Version    : v1.12
+Boot HART Base ISA        : rv32imafdcb
+Boot HART ISA Extensions  : zicntr,sdtrig
+Boot HART PMP Count       : 16
+Boot HART PMP Granularity : 2 bits
+Boot HART PMP Address Bits: 32
+Boot HART MHPM Info       : 0 (0x00000000)
+Boot HART Debug Triggers  : 2 triggers
+Boot HART MIDELEG         : 0x00000222
+Boot HART MEDELEG         : 0x0000b109
+
+[payload] S-mode on OpenSBI, boot hart 1, device tree at 0x800f0000
+[payload] SBI spec 2.0, implementation id 0x00000001 (OpenSBI)
+[payload]   + TIME
+[payload]   + IPI
+[payload]   + HSM
+[payload]   + SRST
+[payload]   + DBCN
+[payload] timer interrupt in S-mode through sbi_set_timer: ok
+[payload] hart 0 started through SBI HSM in S-mode
+[payload] hart 0 took a supervisor software interrupt (SBI IPI)
+[payload] all SBI checks passed, shutting down through SBI SRST</pre>
+<div class="tw"><table class="tight">
+<tr><th>Line</th><th>What it proves about the hardware</th></tr>
+<tr><td class="m">Platform IPI / Timer Device: aclint-mswi, aclint-mtimer</td><td>OpenSBI drove the CLINT from the device tree alone</td></tr>
+<tr><td class="m">Boot HART ID 1</td><td>hart 1 won OpenSBI's boot lottery (an AMO race in DRAM): both harts ran the firmware coherently</td></tr>
+<tr><td class="m">Base ISA rv32imafdcb, Extensions zicntr, sdtrig, Debug Triggers 2</td><td>OpenSBI probed misa, the counters and the trigger module by trapping on CSR accesses</td></tr>
+<tr><td class="m">PMP Count 16, granularity 2 bits</td><td>OpenSBI programmed the PMP to protect itself from S-mode (Domain0 regions)</td></tr>
+<tr><td class="m">MIDELEG 0x222, MEDELEG 0xb109</td><td>interrupt and exception delegation to S-mode</td></tr>
+<tr><td class="m">timer interrupt in S-mode</td><td>sbi_set_timer -&gt; CLINT mtimecmp -&gt; MTIP -&gt; OpenSBI injects STIP</td></tr>
+<tr><td class="m">hart 0 started through SBI HSM; supervisor software interrupt</td><td>HSM start through an M-mode IPI; SBI IPI -&gt; MSIP -&gt; SSIP</td></tr>
+<tr><td class="m">shutting down through SBI SRST</td><td>syscon-poweroff writes 0x5555 to the test device: the run ends with PASS</td></tr>
+</table></div>
+<div class="box trap"><b>Pitfalls met on the way</b><p>(1) OpenSBI copies the device tree to <code>FW_PAYLOAD_FDT_ADDR</code>, by default far above 1 MiB: on this SoC that store faulted before the console existed, so the run was silent. Fix: FW_PAYLOAD_FDT_ADDR=0x800F0000. Checking the same firmware on QEMU virt first (same device addresses) separated firmware problems from hardware problems. (2) The payload first assumed hart 0 boots: OpenSBI's lottery picks any hart, so the first hart to enter the payload is now the boot hart.</p></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which device-tree nodes must be right for OpenSBI's generic platform to boot?
+<details class="ans"><summary>Answer</summary><div><p>The cpus (ISA, MMU type, timebase), the CLINT (MSIP/MTIP per hart), the PLIC (contexts), the 16550 UART (clock and speed) and the syscon poweroff/reboot device.</p></div></details></li>
+<li>What do the SBI extensions TIME, IPI and HSM give an S-mode kernel?
+<details class="ans"><summary>Answer</summary><div><p>TIME: programming the timer through firmware; IPI: interrupts to other harts; HSM: starting, stopping and querying harts.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fpgabuild" title="On a board: the Arty A7 build, and the road to Linux">
+<p class="lede">Everything so far ran in simulation. This chapter puts the SoC on a real FPGA board, the Digilent Arty A7-100T: a board top with the clock, reset, flash, UART, LEDs and JTAG pins, the constraints, a Vivado build script, and a simulation of the board top itself at the real baud rate. It ends with exactly what Linux needs beyond that.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Wrap an SoC for a board: clock generation, reset synchronisation, I/O, configuration-flash sharing.</li>
+<li>Explain why the flash clock goes through STARTUPE2 and why the boot image sits at 4 MiB.</li>
+<li>Build the bitstream and flash image, and connect OpenOCD to the board's JTAG.</li>
+<li>List what Linux requires that the board build does not have yet.</li>
+</ul></div>
+<h3>Board mapping (rtl/fpga/atlas_arty_top.sv, fpga/arty_a7/atlas.xdc)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Board resource</th><th>Pins</th><th>Connected to</th></tr>
+<tr><td>100 MHz oscillator</td><td class="m">E3</td><td>MMCME2_BASE: VCO 1000 MHz, CLKOUT0 / 20 = 50 MHz system clock (also the timebase in the device tree)</td></tr>
+<tr><td>ck_rst button (active low)</td><td class="m">C2</td><td>reset, released through 4 flops after the MMCM locks; the watchdog's reset request holds it 16 clocks</td></tr>
+<tr><td>USB-UART</td><td class="m">D10 (out), A9 (in)</td><td>soc_uart; 115200 baud = DLL 27 at 50 MHz (programs built with -DUART_DIV=27)</td></tr>
+<tr><td>QSPI flash (16 MiB)</td><td class="m">L13 CS#, K17/K18/L14/M14 DQ0-3; SCK = CCLK</td><td>soc_spi; SCK through STARTUPE2.USRCCLKO (the configuration clock pin is not a user pin); DQ0 tri-stated by mosi_oe in quad phases; pull-ups on DQ1-3 (WP#, HOLD#)</td></tr>
+<tr><td>LEDs LD4-LD7</td><td class="m">H5 J5 T9 T10</td><td>GPIO OUT[3:0]</td></tr>
+<tr><td>Switches SW0-SW3</td><td class="m">A8 C11 C10 A10</td><td>GPIO IN[3:0]; SW0 = boot strap (1: jump to RAM, for images loaded by the debugger)</td></tr>
+<tr><td>Pmod JA</td><td class="m">G13 TCK, B11 TMS, A11 TDI, D12 TDO, D13 TRST#</td><td>dmi_jtag; any FT2232H/FT232H probe with OpenOCD's ftdi driver; TCK is a separate asynchronous clock (CLOCK_DEDICATED_ROUTE FALSE, set_clock_groups)</td></tr>
+<tr><td>Main memory</td><td>on chip</td><td>axi_bram: 256 KiB of block RAM at 0x8000_0000 behind the L2's AXI4 port (IDs echoed)</td></tr>
+</table></div>
+<div class="box why"><b>Why the boot image is at 4 MiB in the flash</b><p>The same flash holds the FPGA's bitstream from address 0 (about 3.8 MB for the XC7A100T uncompressed, less with BITSTREAM.GENERAL.COMPRESS). The SPI controller's <code>XIP_OFFSET</code> parameter (0x40_0000 on this board, 0 in simulation) makes window offset 0 = flash address 4 MiB, so the boot ROM is unchanged: it still reads the header at 0x2000_0000. <code>write_cfgmem</code> in build.tcl puts the bitstream at 0 and the image at 0x400000 into one .mcs file.</p></div>
+<h3>Build and run</h3>
+<pre class="code">bash fpga/arty_a7/make_image.sh sw/soc/hello.c        # build/fpga/app.flash.bin (1 hart, 256 KiB, UART_DIV 27)
+cd fpga/arty_a7 &amp;&amp; vivado -mode batch -source build.tcl   # atlas.bit, atlas.mcs, timing and utilisation reports
+# program the flash (Vivado hardware manager: s25fl128sxxxxxx0-spi-x1_x2_x4 or mt25ql128-spi-x1_x2_x4, by board revision)
+# terminal: 115200 8N1 on the board's USB-UART; JTAG: openocd -f interface/ftdi/&lt;your probe&gt;.cfg -f tools/openocd/soc.cfg
+#   (replace the remote_bitbang lines of soc.cfg by your probe's interface file)
+bash tests/run_fpga_sim.sh sw/soc/hello.c              # the board top in simulation (Xilinx primitives stubbed)</pre>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Board top in simulation (tb/tb_arty.sv): MMCM and reset, flash boot at 4 MiB through STARTUPE2, block-RAM memory, UART at 434 clocks per bit (115200 baud at 50 MHz)</td><td>PASS: "booted from flash" printed at 115200 baud, program exit after 375,779 clocks (7.5 ms at 50 MHz)</td></tr>
+<tr><td>Resource estimate, Yosys synth_xilinx (xc7), 1 hart, PULP debug IP as a black box</td><td>Not completed on the 8 GB, 2-core build machine: the flattened Xilinx techmap of the 1-hart SoC ran out of memory after about 50 minutes. Generic Yosys count for the same netlist: 469,148 gates, 15,545 flip-flops (<span class="m">build/synth.txt</span>). The flip-flop count fits the XC7A100T (126,800); the gate count is the risk, mostly cache arrays held in flip-flops. Authoritative numbers: <span class="m">report_utilization</span> after <span class="m">build.tcl</span>, or <span class="m">bash tools/fpga/yosys_arty.sh</span> on a machine with 16 GB or more.</td></tr>
+<tr><td>Vivado implementation, timing at 50 MHz, the board itself</td><td>not run here (no Vivado, no board in this environment): the script, constraints and image are ready</td></tr>
+</table></div>
+<div class="box trap"><b>Fit</b><p>One hart only: each hart carries Volume 4's double-precision FPU and vector unit, and the caches and register files are flip-flops (they have reset loops and combinational reads; the L2 data array maps to LUT RAM at best). A 2-hart build needs a bigger part (Kintex-7, Virtex UltraScale+) or caches rewritten for block RAM (registered reads, an extra pipeline clock in the L1 and L2).</p></div>
+<h3>The road to Linux, item by item</h3>
+<div class="tw"><table class="tight">
+<tr><th>Linux needs</th><th>Status here</th></tr>
+<tr><td>RV32IMA (+FD optional), S-mode, U-mode, Sv32 MMU, SFENCE.VMA</td><td>done (Volumes 3-4; v-* riscv-tests pass with the MMU)</td></tr>
+<tr><td>SBI firmware: timer, IPI, HSM, SRST, console</td><td>done: OpenSBI 1.5.1 runs (previous chapter)</td></tr>
+<tr><td>CLINT, PLIC, ns16550a, device tree</td><td>done: tools/opensbi/gen_dts.py, the same nodes Linux binds</td></tr>
+<tr><td>At least 32 MiB of RAM (a minimal rv32 kernel + initramfs)</td><td><b>missing on the board</b>: 256 KiB of block RAM. Next step: Xilinx MIG for the Arty's 256 MiB DDR3 (AXI4 slave port, connects to the L2 directly), RAM_SIZE parameter and the device tree's memory node</td></tr>
+<tr><td>A kernel image and initramfs</td><td>not built here: Buildroot qemu_riscv32_virt_defconfig is the starting point (same CLINT/PLIC/UART bindings)</td></tr>
+<tr><td>Time</td><td>in simulation a Linux boot is about 10<sup>9</sup> clocks: hours to days in Verilator; on the board at 50 MHz, about 20 seconds</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does the boot image sit at 4 MiB in the board's flash?
+<details class="ans"><summary>Answer</summary><div><p>The FPGA bitstream occupies the flash from address 0 (about 3.8 MB uncompressed); XIP_OFFSET = 0x40_0000 maps the SoC's flash window past it.</p></div></details></li>
+<li>Why does the flash clock go through STARTUPE2?
+<details class="ans"><summary>Answer</summary><div><p>On the Artix-7, the configuration clock pin (CCLK) is not a user I/O; user logic can drive it only through the STARTUPE2 primitive's USRCCLKO input.</p></div></details></li>
+<li>Why is TCK declared asynchronous to the system clock in the constraints?
+<details class="ans"><summary>Answer</summary><div><p>JTAG's TCK comes from the probe, unrelated to the SoC clock; the DTM crosses domains with synchronisers, so timing paths between them must not be analysed as synchronous.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="signoff" title="Sign-off: the audit, lint, bus checkers, golden-model lock-step, synthesis">
+<p class="lede">Before a design leaves the RTL stage, a team asks the same questions every time: does it lint clean, does every bus obey its protocol, does every instruction match a golden model, does it synthesise to gates without latches, and is every test result reproducible from one command. This chapter answers them for the SoC, and lists what the audit of the earlier volumes' code found and fixed.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write protocol checkers for AXI4, AXI4-Lite and APB and prove they bite.</li>
+<li>Run a lock-step comparison of a whole SoC against Spike.</li>
+<li>Get a SystemVerilog design through open-source synthesis (sv2v + Yosys).</li>
+<li>Recognise the RTL constructs that simulate but do not synthesise as intended.</li>
+</ul></div>
+
+<h3>What the audit found in code that already passed every test</h3>
+<div class="tw"><table class="tight">
+<tr><th>Finding</th><th>Why it matters</th><th>Fix</th></tr>
+<tr><td><code>unique casez</code> in mc_csr with overlapping arms (0x320 mcountinhibit inside the mhpmevent wildcard; the counter wildcards over mcycle/minstret)</td><td>simulation takes the first arm; <code>unique</code> lets synthesis build a parallel mux, in which both arms drive <code>exists</code>: mcountinhibit could become an illegal CSR in silicon</td><td>one arm per address range, decoded inside it; Verilator CASEOVERLAP now clean</td></tr>
+<tr><td>soc_top and mp_cluster read <code>core.ir</code> by hierarchical reference</td><td>not synthesisable; sv2v and Yosys reject it</td><td>a real port, <code>insn</code>, on mc_core</td></tr>
+<tr><td>The L2 ignored DRAM RRESP/BRESP</td><td>a DRAM error (ECC, decode) would have filled the cache with garbage silently</td><td>a fill with an error response is not installed and the requester gets an access fault; every DRAM error raises <code>ev_buserr</code>, which the testbench asserts never happens</td></tr>
+<tr><td>The L2 indexed hart-sized arrays with the (N+1)-wide requester index</td><td>out-of-range reads when the requester is the DMA port (masked by the mux, but undefined in synthesis)</td><td>a separate hart index <code>hc</code></td></tr>
+<tr><td>Automatic variables inside always_comb</td><td>Icarus (Volume 1-4's simulator) cannot compile them</td><td>module-level variables</td></tr>
+<tr><td>Trigger and TLB arrays as unpacked arrays read with variable indices in functions</td><td>Yosys 0.33 cannot elaborate them</td><td>packed arrays</td></tr>
+<tr><td>UART, flash: behavioural shortcuts (parallel UART port, combinational flash array)</td><td>no real pins: no board could use them</td><td>16550 with serial pins, SPI NOR controller with XIP</td></tr>
+</table></div>
+
+<h3>Lint (tests/run_lint.sh)</h3>
+<p>Verilator <code>-Wall</code> over every file of <code>rtl/soc/soc.f</code>, with the reviewed waivers in <code>lint/waivers.vlt</code> (each with its reason: third-party IP, int-sized address arithmetic in decoders, unused address bits of APB slaves). Result: <b>0 warnings, 0 errors</b>. No LATCH, MULTIDRIVEN, BLKSEQ, COMBDLY, CASEOVERLAP or CASEINCOMPLETE anywhere.</p>
+
+<h3>Bus protocol checkers (tb/bus_checkers.sv)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Checker</th><th>Bound to</th><th>Rules</th></tr>
+<tr><td class="m">chk_chan</td><td>every VALID/READY channel</td><td>VALID low in reset and never X; no withdrawal before READY; payload stable while waiting (AMBA AXI A3.2.1)</td></tr>
+<tr><td class="m">chk_axi4</td><td>L2 to DRAM</td><td>no 4 KiB crossing, size within the bus, INCR, WLAST/RLAST on the right beat, no R without AR, no B before AW and the whole W burst</td></tr>
+<tr><td class="m">chk_axil</td><td>the 3 fabric ports (L2, DMA, debug SBA)</td><td>no R without AR, no B before AW and W</td></tr>
+<tr><td class="m">chk_apb</td><td>the APB bus (11 slaves)</td><td>one-hot PSEL, PENABLE only after a setup phase, address/control/data stable through the access, PSTRB 0 on reads</td></tr>
+</table></div>
+<p>They run in every SoC simulation and print a BUSCHECK summary at the end. Mutation test: forcing AWLEN to 2 made the first write-back fail with "WLAST on beat 4 of a 3-beat burst (A4)". They also caught a testbench bug: the APB checker was 8 slaves wide while the bus had grown to 10, so a select of slot 8 looked like PENABLE without PSEL.</p>
+
+<h3>Lock-step against Spike (tests/run_soc_cosim.sh)</h3>
+<p>The whole SoC with one hart (boot ROM, store buffer, L1, L2, AXI DRAM) runs every riscv-tests program; from 0x8000_0000 every retired instruction's pc, encoding and destination value must equal Spike's commit log (<code>tools/cosim.py</code>, ISA rv32imafdc_zicsr_zicntr_zifencei_zba_zbb_zbc_zbs_zicond_zve32f_zvl128b). Result: <b>216 / 216</b> programs, 1.79 M instructions identical; ma_fetch is the one known legal difference (Spike lets software clear misa.C).</p>
+
+<h3>Synthesis (tools/synth/synth_soc.sh)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Tool</th><th>Result (1 hart, L1 64 B, L2 256 B)</th></tr>
+<tr><td>SystemVerilog to Verilog-2005</td><td>sv2v 0.0.12</td><td>13,200 lines; packages, structs, interfaces flattened</td></tr>
+<tr><td>Elaboration, processes</td><td>Yosys 0.33 <code>proc</code></td><td>every always_ff/always_comb mapped</td></tr>
+<tr><td>Latch check</td><td><code>select -assert-none t:$dlatch t:$adlatch t:$dlatchsr</code></td><td><b>0 latches</b></td></tr>
+<tr><td>Structural check</td><td><code>check</code></td><td><b>0 problems</b> (no undriven nets, no multiple drivers, no combinational loops)</td></tr>
+<tr><td>Generic gates</td><td><code>techmap</code>, <code>stat</code></td><td><b>469,148 gates, 15,545 flip-flops</b> (no SRAM macros: caches, register files and FIFOs are flip-flops)</td></tr>
+<tr><td>Warnings</td><td></td><td>23, all "memory replaced with registers" (expected without memory compilers)</td></tr>
+</table></div>
+<p>The PULP Debug Module and JTAG DTM are port-only black boxes (<code>tools/synth/dbg_blackbox.sv</code>): Yosys 0.33 cannot read riscv-dbg's reset style, and that IP is synthesised in silicon by its owners. The gate count is dominated by the core's double-precision FPU and vector unit (Volume 4). This is a structural check, not timing closure: a real flow maps the arrays to SRAM macros, adds constraints (SDC) and closes timing in a commercial or OpenROAD flow (the road-to-silicon chapter).</p>
+
+<h3>Every check, one command each</h3>
+<div class="tw"><table class="tight">
+<tr><th>Command</th><th>Result</th></tr>
+<tr><td class="m">bash tests/run_lint.sh</td><td class="m">lint             1 passed 0 failed   (Verilator -Wall over rtl/soc/soc.f: 0 warnings, 0 errors after lint/waivers.vlt)</td></tr>
+<tr><td class="m">bash tests/run_soc_all.sh ../ext/riscv-tests</td><td class="m">soc-rt-2h   217 passed 0 failed   (riscv-tests on the SoC: 2 harts, L1 1024 B, L2 4096 B, store buffer 4; 15627496 reads checked)</td></tr>
+<tr><td class="m">bash tests/run_soc_all.sh ../ext/riscv-tests</td><td class="m">soc-rt-4h-tiny   217 passed 0 failed   (riscv-tests on the SoC: 4 harts, L1 64 B, L2 256 B, store buffer 4; 41159024 reads checked)</td></tr>
+<tr><td class="m">bash tests/run_soc_all.sh ../ext/riscv-tests</td><td class="m">soc-random-4h-tiny   300 passed 0 failed   (300 random programs, 4 harts x 400 ops, L1 64 B, L2 256 B, store buffer 4; reads and atomics checked: 1345967 133808)</td></tr>
+<tr><td class="m">bash tests/run_soc_all.sh ../ext/riscv-tests</td><td class="m">soc-random-2h   150 passed 0 failed   (150 random programs, 2 harts x 600 ops, L1 1024 B, L2 1024 B, store buffer 8; reads and atomics checked: 435995 51653)</td></tr>
+<tr><td class="m">bash tests/run_soc_all.sh ../ext/riscv-tests</td><td class="m">soc-programs   30 passed 0 failed   (boot from SPI flash + hello, DMA, UART (interrupts, 16550 loopback), SPI NOR (erase, program, XIP), watchdog reset, GPIO, JTAG debug, sync, message passing, IPI, litmus, false sharing, primes on 2 and 4 harts)</td></tr>
+<tr><td class="m">bash tests/run_soc_cosim.sh</td><td class="m">soc-cosim        216 passed 0 failed   (SoC, 1 hart, every instruction against Spike: 1794824 instructions; 1 known legal difference)</td></tr>
+<tr><td class="m">bash tests/run_soc_openocd.sh</td><td class="m">soc-openocd      1 passed 0 failed   (GDB -&gt; OpenOCD 0.12 -&gt; JTAG remote_bitbang -&gt; riscv-dbg -&gt; hart: registers, software and hardware breakpoints, watchpoint, variables, stepi, memory)</td></tr>
+<tr><td class="m">bash tests/run_fpga_sim.sh sw/soc/hello.c</td><td class="m">fpga-sim         1 passed 0 failed   (Arty A7 board top: MMCM, BRAM memory, QSPI flash boot at 4 MiB through STARTUPE2, UART 115200 baud: hello.c)</td></tr>
+<tr><td class="m">bash tests/run_soc_opensbi.sh 2</td><td class="m">soc-opensbi-2h    1 passed 0 failed   (OpenSBI 1.5.1 generic platform + S-mode payload: BASE DBCN TIME IPI HSM SRST, 2 hart(s), boot from dram, 47479267 cycles)</td></tr>
+<tr><td class="m">bash tools/synth/synth_soc.sh 1 4 16</td><td class="m">synth            1 passed 0 failed   (sv2v + Yosys 0.33, soc_top with 1 hart(s): no latches, 469148 gates, 15545 flip-flops, 23 yosys warnings)</td></tr>
+<tr><td class="m">bash tests/run_mc_tests.sh ../ext/riscv-tests</td><td class="m">TOTAL passed 217, failed 0, skipped 3 (built from 32-bit-truncated copies: 3)</td></tr>
+<tr><td class="m">bash tests/run_mp_tests.sh (3 configurations)</td><td class="m">mp-tests-2h-64s-lat0   217 passed 0 failed   (riscv-tests on 2 harts, L1 1024 bytes each, bus latency 0; 9626007 reads checked against the golden memory)</td></tr>
+<tr><td class="m">bash tests/run_mp_tests.sh (3 configurations)</td><td class="m">mp-tests-4h-4s-lat0   217 passed 0 failed   (riscv-tests on 4 harts, L1 64 bytes each, bus latency 0; 18856474 reads checked against the golden memory)</td></tr>
+<tr><td class="m">bash tests/run_mp_tests.sh (3 configurations)</td><td class="m">mp-tests-4h-64s-lat6   217 passed 0 failed   (riscv-tests on 4 harts, L1 1024 bytes each, bus latency 6; 26814420 reads checked against the golden memory)</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why was a unique casez with overlapping arms a silicon bug even though simulation passed?
+<details class="ans"><summary>Answer</summary><div><p>Simulation takes the first matching arm, but unique lets synthesis build a parallel mux where both arms drive: an address in the overlap (mcountinhibit) could behave differently in silicon.</p></div></details></li>
+<li>Why must the L2 check RRESP/BRESP from DRAM?
+<details class="ans"><summary>Answer</summary><div><p>A DRAM error (ECC, decode) would otherwise fill the cache with garbage silently; now the line is not installed and the requester gets an access fault.</p></div></details></li>
+<li>What does a protocol checker need, besides passing on good traffic, to be trusted?
+<details class="ans"><summary>Answer</summary><div><p>Proof that it fires: inject a violation (a mutant) and see it fail. A checker that never fails may simply be checking nothing.</p></div></details></li>
+</ol>
+</chapter>

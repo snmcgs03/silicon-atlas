@@ -1,0 +1,321 @@
+<part n="I" title="Serial links">
+Why fast interfaces are serial, what a lossy channel does to the signal, how equalisation undoes it, and the line codes, scramblers and test patterns at the bottom of every protocol.
+</part>
+
+<chapter id="serdesintro" title="Serial links: why everything went serial">
+<p class="lede">Wide parallel buses ran out of road in the 2000s: at hundreds of MHz the skew between dozens of wires and the clock eats the whole bit time. A SerDes instead sends one differential lane with the clock embedded in the data, at tens of Gb/s, and recovers the clock at the receiver. PCIe, USB, Ethernet, SATA, DisplayPort, MIPI and UCIe all work this way.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Draw a SerDes transmitter and receiver and name every block.</li>
+<li>Compare NRZ and PAM4, and compute baud rate and Nyquist frequency.</li>
+<li>Read a link budget: loss, noise, jitter, BER target.</li>
+</ul></div>
+
+<h3>Anatomy of a SerDes lane</h3>
+<div class="tw"><table class="tight">
+<tr><th>Side</th><th>Block</th><th>Function</th></tr>
+<tr><td rowspan="4">Transmit</td><td>PCS</td><td>line coding (8b/10b, 64b/66b, 128b/130b), scrambling, lane alignment markers</td></tr>
+<tr><td>Serialiser</td><td>parallel words to a bit stream, clocked by the TX PLL</td></tr>
+<tr><td>FFE</td><td>3-5-tap finite-impulse-response pre-emphasis</td></tr>
+<tr><td>Driver</td><td>current-mode (CML) or voltage-mode (SST), 50 Ω terminated, differential</td></tr>
+<tr><td rowspan="4">Receive</td><td>CTLE</td><td>analog peaking filter boosting high frequencies</td></tr>
+<tr><td>Sampler / ADC</td><td>comparators (NRZ) or a 6-8-bit time-interleaved ADC with DSP (112G PAM4 and up)</td></tr>
+<tr><td>DFE</td><td>subtracts post-cursor ISI using previous decisions</td></tr>
+<tr><td>CDR</td><td>a PLL locked to data transitions (Volume 9, chapter 5) places the sampling clock</td></tr>
+</table></div>
+
+<h3>NRZ and PAM4</h3>
+<div class="tw"><table class="tight">
+<tr><th></th><th>NRZ (PAM2)</th><th>PAM4</th></tr>
+<tr><td>Bits per symbol</td><td>1</td><td>2 (Gray-coded)</td></tr>
+<tr><td>Baud rate for 56 Gb/s</td><td>56 GBd</td><td>28 GBd</td></tr>
+<tr><td>Nyquist frequency</td><td>28 GHz</td><td>14 GHz</td></tr>
+<tr><td>Level spacing</td><td>full swing</td><td>one third: −9.5 dB of SNR</td></tr>
+<tr><td>Used by</td><td>PCIe 1-5, USB, 10/25G Ethernet</td><td>PCIe 6 and 7, 50/100/200G-per-lane Ethernet</td></tr>
+</table></div>
+<fig name="chanloss">Channel loss, and where each format's Nyquist frequency falls.</fig>
+
+<h3>The link budget</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Typical target</th></tr>
+<tr><td>Channel loss at Nyquist</td><td>PCIe 5: ~36 dB; 112G PAM4 long reach: ~28-30 dB</td></tr>
+<tr><td>BER</td><td>1e-12 (NRZ, no FEC); 1e-4 to 1e-6 pre-FEC with RS(544,514) FEC at PAM4 rates</td></tr>
+<tr><td>Jitter</td><td>random (Gaussian, from PLLs) and deterministic (ISI, crosstalk, duty cycle) components; a few hundred fs rms of random jitter at 112G</td></tr>
+<tr><td>Return loss, crosstalk</td><td>package and connector discontinuities reflect energy; aggressor lanes couple into victims</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A link carries 112 Gb/s with PAM4. What are the baud rate and the Nyquist frequency?
+<details class="ans"><summary>Answer</summary><div><p>2 bits per symbol: 56 GBd; Nyquist = half the baud rate = 28 GHz.</p></div></details></li>
+<li>Why does PAM4 need FEC when NRZ links often run without it?
+<details class="ans"><summary>Answer</summary><div><p>Its eye has one third of the NRZ amplitude per level (−9.5 dB of SNR), so raw BER is far higher (1e-4 to 1e-6); forward error correction brings it back below the system target.</p></div></details></li>
+<li>What does a DFE remove that a CTLE cannot, and why can it do so without amplifying noise?
+<details class="ans"><summary>Answer</summary><div><p>Post-cursor ISI: it subtracts the known contribution of previous decisions. It uses decided bits, not the noisy signal, so unlike the CTLE's peaking it does not boost high-frequency noise.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="equalise" title="Channels, eyes and equalisation">
+<p class="lede">A lossy channel smears each symbol into its neighbours (inter-symbol interference) until the eye closes. Equalisers undo the smearing: an FFE at the transmitter shapes the pulse, a CTLE and DFE at the receiver boost and cancel. The measurement below starts from a closed eye at 56 Gb/s and opens it.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read a pulse response as cursors and compute eye height by peak-distortion analysis.</li>
+<li>Design a zero-forcing FFE and say what a DFE adds and risks.</li>
+<li>Compare NRZ and PAM4 on the same channel.</li>
+</ul></div>
+<fig name="eyes">Eye diagrams before and after equalisation (tools/serdes/serdes.py).</fig>
+<div class="tw"><table class="tight">
+<tr><th>Measured (56 Gb/s, σ = 0.012)</th><th>NRZ</th><th>PAM4</th></tr>
+<tr><td>Main cursor / first post-cursor</td><td><data k="ser:nrz.cursors.1"/> / <data k="ser:nrz.cursors.2"/></td><td><data k="ser:pam4.cursors.1"/> / <data k="ser:pam4.cursors.2"/></td></tr>
+<tr><td>FFE taps (pre, main, post)</td><td><data k="ser:nrz.ffe"/></td><td><data k="ser:pam4.ffe"/></td></tr>
+<tr><td>Eye height: none → FFE → FFE + DFE</td><td><data k="ser:nrz.eye_raw"/> → <data k="ser:nrz.eye_ffe"/> → <data k="ser:nrz.eye_dfe"/></td><td><data k="ser:pam4.eye_raw"/> → <data k="ser:pam4.eye_ffe"/> → <data k="ser:pam4.eye_dfe"/></td></tr>
+<tr><td>BER: none → FFE → FFE + DFE</td><td><data k="ser:nrz.ber_none"/> → <data k="ser:nrz.ber_ffe"/> → <data k="ser:nrz.ber_dfe"/></td><td><data k="ser:pam4.ber_none"/> → <data k="ser:pam4.ber_ffe"/> → <data k="ser:pam4.ber_dfe"/></td></tr>
+</table></div>
+<fig name="eyebars">Eye heights and error rates side by side.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Equaliser</th><th>Mechanism</th><th>Limit</th></tr>
+<tr><td>TX FFE (de-emphasis)</td><td>subtract scaled neighbours before transmission</td><td>peak power is fixed, so boosting edges lowers the low-frequency level</td></tr>
+<tr><td>CTLE</td><td>a zero and poles in the receiver's front end</td><td>boosts noise and crosstalk along with signal</td></tr>
+<tr><td>DFE</td><td>subtract post-cursors using already-decided symbols; noise is not amplified</td><td>a wrong decision feeds back (error propagation); the first tap must settle within one UI, which drives loop-unrolled (speculative) DFEs</td></tr>
+<tr><td>DSP receiver</td><td>ADC plus FFE/DFE/MLSE in digital logic</td><td>power: 112G and 224G links are mostly DSP</td></tr>
+<tr><td>FEC</td><td>RS(544,514) "KP4" corrects symbol errors</td><td>latency (~100 ns), which matters for CXL and memory links</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does PAM4 cost about 9.5 dB of SNR against NRZ at the same swing?
+<details class="ans"><summary>Answer</summary><div><p>Its eye height is one third of NRZ's: 20·log10(3) ≈ 9.5 dB.</p></div></details></li>
+<li>What can a DFE do that an FFE cannot, and what is its risk?
+<details class="ans"><summary>Answer</summary><div><p>It cancels post-cursor ISI without amplifying noise, because it subtracts using decided symbols; a wrong decision feeds back and can cause error bursts.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="pcs" title="Line coding, scrambling and link BIST">
+<p class="lede">A receiver can recover the clock only if the data has transitions, and an AC-coupled link only works if the data has no DC content. Line codes guarantee both; scramblers make the spectrum flat; PRBS generators and checkers test the link without any protocol at all.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain 8b/10b running disparity, run length and commas, and read the tested RTL.</li>
+<li>Compare 8b/10b, 64b/66b and 128b/130b by overhead and guarantees.</li>
+<li>Use PRBS patterns for bring-up and measure BER.</li>
+</ul></div>
+
+<h3>8b/10b, tested (rtl/serdes/serdes_pcs.sv)</h3>
+<include src="rtl/serdes/serdes_pcs.sv" lines="37-55"/>
+<div class="tw"><table class="tight">
+<tr><th>Property</th><th>Guarantee</th><th>Measured (tests/run_serdes.sh)</th></tr>
+<tr><td>DC balance</td><td>every code has 0 or ±2 disparity; running disparity alternates</td><td>digital-sum span 6 over a 50,000-symbol random stream</td></tr>
+<tr><td>Run length</td><td>at most 5 equal bits</td><td>max run 5</td></tr>
+<tr><td>Comma</td><td>0011111 / 1100000 appears only in K28.1, K28.5, K28.7: word alignment</td><td>published vectors K28.5 RD− 0011111010, RD+ 1100000101 match</td></tr>
+<tr><td>Round trip</td><td>256 data + 12 control symbols from both disparities</td><td>536 symbol-disparity pairs decode exactly</td></tr>
+<tr><td>Error detection</td><td>invalid codes and disparity violations</td><td>64 % of single-bit errors flagged in the same symbol (the rest show up as disparity errors later)</td></tr>
+</table></div>
+
+<h3>Line codes compared</h3>
+<div class="tw"><table class="tight">
+<tr><th>Code</th><th>Overhead</th><th>Mechanism</th><th>Used by</th></tr>
+<tr><td>8b/10b</td><td>25 %</td><td>tables, running disparity</td><td>PCIe 1-2, USB 2/3.0, SATA, 1G Ethernet, DisplayPort 1</td></tr>
+<tr><td>64b/66b</td><td>3.1 %</td><td>2-bit sync header + self-synchronising scrambler x<sup>58</sup> + x<sup>39</sup> + 1</td><td>10/25/40/100G Ethernet</td></tr>
+<tr><td>128b/130b</td><td>1.5 %</td><td>2-bit sync header + LFSR scrambler</td><td>PCIe 3-5, USB 3.1+</td></tr>
+<tr><td>FLIT mode with FEC</td><td>~6 %</td><td>fixed 256-byte FLITs, CRC and lightweight FEC</td><td>PCIe 6-7, CXL 3</td></tr>
+</table></div>
+
+<h3>PRBS and link BIST</h3>
+<div class="tw"><table class="tight">
+<tr><th>Pattern</th><th>Polynomial</th><th>Use</th></tr>
+<tr><td>PRBS7</td><td class="m">x<sup>7</sup> + x<sup>6</sup> + 1</td><td>short runs; quick bring-up</td></tr>
+<tr><td>PRBS15, PRBS23</td><td></td><td>moderate stress</td></tr>
+<tr><td>PRBS31</td><td class="m">x<sup>31</sup> + x<sup>28</sup> + 1</td><td>long runs of 30 equal bits: worst-case stress of CDR and baseline wander</td></tr>
+</table></div>
+<p>The checker loads its register from the received bits and predicts each new bit; a single line error therefore appears three times (once as it arrives and once at each feedback tap). Measured: 17 injected errors in 100,000 bits are counted as exactly 51.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does 8b/10b guarantee a run length of at most 5?
+<details class="ans"><summary>Answer</summary><div><p>Its code tables and running-disparity rule never produce more than five equal bits in a row, including across symbol boundaries, so the CDR always sees transitions.</p></div></details></li>
+<li>What is the overhead of 128b/130b, and what replaces the DC balance of 8b/10b?
+<details class="ans"><summary>Answer</summary><div><p>2 bits in 130 (1.5 %); a scrambler randomises the data so long runs and DC content are statistically rare.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="II" title="The protocols">
+PCIe and CXL, DRAM interfaces, and the everyday buses: USB, Ethernet, MIPI, I2C/I3C, SPI, CAN.
+</part>
+
+<chapter id="pcie" title="PCIe, CXL and UCIe">
+<p class="lede">PCIe is the backbone that connects CPUs to GPUs, NVMe drives, NICs and accelerators. It is a packet network with three layers over the SerDes; CXL reuses its physical layer to add cache-coherent memory traffic; UCIe carries both between chiplets in one package.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name PCIe's three layers and what each guarantees.</li>
+<li>Follow link training (LTSSM) and flow control.</li>
+<li>Explain CXL.io, CXL.cache and CXL.mem, and where UCIe fits.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Generation</th><th>Rate per lane</th><th>Encoding</th><th>×16 bandwidth per direction</th></tr>
+<tr><td>PCIe 1.0 / 2.0</td><td>2.5 / 5 GT/s</td><td>8b/10b</td><td>4 / 8 GB/s</td></tr>
+<tr><td>PCIe 3.0</td><td>8 GT/s</td><td>128b/130b</td><td>~16 GB/s</td></tr>
+<tr><td>PCIe 4.0 / 5.0</td><td>16 / 32 GT/s</td><td>128b/130b</td><td>~32 / ~64 GB/s</td></tr>
+<tr><td>PCIe 6.0</td><td>64 GT/s PAM4</td><td>FLIT + FEC</td><td>~128 GB/s</td></tr>
+<tr><td>PCIe 7.0</td><td>128 GT/s PAM4</td><td>FLIT + FEC</td><td>~256 GB/s</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Layer</th><th>Unit</th><th>Responsibility</th></tr>
+<tr><td>Transaction</td><td>TLP: memory read/write, completion, config, message</td><td>addressing, ordering rules, credit-based flow control (posted, non-posted, completion)</td></tr>
+<tr><td>Data link</td><td>DLLP; sequence number + LCRC on each TLP</td><td>reliable delivery: ACK/NAK and replay buffer</td></tr>
+<tr><td>Physical</td><td>ordered sets, symbols</td><td>link training and equalisation (LTSSM: Detect, Polling, Configuration, L0, Recovery, power states L0s/L1/L2)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Protocol</th><th>What it adds</th></tr>
+<tr><td>CXL.io</td><td>PCIe semantics: discovery, configuration, DMA</td></tr>
+<tr><td>CXL.cache</td><td>a device caches host memory coherently (accelerators)</td></tr>
+<tr><td>CXL.mem</td><td>the host uses device-attached memory as ordinary memory (memory expansion and pooling)</td></tr>
+<tr><td>UCIe</td><td>die-to-die PHY (standard and advanced packages) carrying PCIe, CXL or raw streams between chiplets (Volume 6, chapter "Beyond one bus")</td></tr>
+</table></div>
+<h3>Effective bandwidth, worked</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step (PCIe 4.0 ×4, 256-byte write payloads)</th><th>Value</th></tr>
+<tr><td>Raw: 16 GT/s × 4 lanes × 128/130 ÷ 8</td><td>7.88 GB/s per direction</td></tr>
+<tr><td>Per TLP overhead: framing 4 B, header 16 B (64-bit address), sequence number 2 B, LCRC 4 B, end 2 B</td><td>28 B per 256 B payload</td></tr>
+<tr><td>TLP efficiency 256 / 284</td><td>90 %</td></tr>
+<tr><td>Usable</td><td>about 7.1 GB/s, before DLLP traffic (ACKs, credit updates) and read-completion splitting</td></tr>
+<tr><td>Small payloads (64 B)</td><td>64 / 92 = 70 %: why drivers and devices prefer large Max Payload Size</td></tr>
+</table></div>
+<h3>Credits: why PCIe never drops a packet for lack of buffer</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mechanism</th><th>Detail</th></tr>
+<tr><td>Credit types</td><td>header and data credits, separately for posted (writes), non-posted (reads) and completions</td></tr>
+<tr><td>Rule</td><td>a sender transmits a TLP only if the receiver has advertised enough credits of that type; the receiver returns credits as it frees buffer space (UpdateFC DLLPs)</td></tr>
+<tr><td>Consequence</td><td>no overflow, so no retransmission for congestion; retransmission (replay) is only for bit errors caught by LCRC</td></tr>
+<tr><td>Replay buffer sizing</td><td>holds every TLP sent but not yet ACKed: bandwidth × round-trip. At ~63 GB/s (Gen5 ×16) and 1 µs round trip: about 63 KB</td></tr>
+</table></div>
+<h3>Ordering, in one rule</h3>
+<p>A read must not pass an earlier posted write in the same direction, and a completion must not pass a posted write. That is what makes the producer-consumer pattern work: a device writes data, then writes a flag (both posted); the CPU reads the flag and is guaranteed to then read the data, because the data write cannot be overtaken. Relaxed-ordering and ID-based-ordering attributes let a device opt out where it does not need this.</p>
+<h3>Link training (LTSSM), the path to L0</h3>
+<div class="tw"><table class="tight">
+<tr><th>State</th><th>What happens</th></tr>
+<tr><td>Detect</td><td>transmitter senses a receiver's termination on each lane</td></tr>
+<tr><td>Polling</td><td>training sequences (TS1/TS2) for bit and symbol lock; polarity inversion fixed</td></tr>
+<tr><td>Configuration</td><td>lane numbering, link width negotiated (a ×16 slot with a ×4 card trains to ×4)</td></tr>
+<tr><td>L0</td><td>normal operation at Gen1 rate</td></tr>
+<tr><td>Recovery, equalisation phases</td><td>speed change to the highest common rate; transmitter presets and receiver feedback tune FFE/CTLE/DFE per lane</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Estimate usable bandwidth of PCIe 4.0 ×4 for 256-byte writes.
+<details class="ans"><summary>Answer</summary><div><p>7.88 GB/s raw × 256/284 ≈ 7.1 GB/s per direction.</p></div></details></li>
+<li>PCIe uses credits and also has a replay buffer. What does each protect against?
+<details class="ans"><summary>Answer</summary><div><p>Credits prevent buffer overflow, so packets are never dropped for congestion. The replay buffer recovers from bit errors detected by LCRC: a NAK (or missing ACK) resends from it.</p></div></details></li>
+<li>Why can a CPU trust data written by a device once it sees the device's flag?
+<details class="ans"><summary>Answer</summary><div><p>Both writes are posted and posted writes stay in order; the CPU's read of the flag completes only after the earlier data write, and a completion cannot pass a posted write.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="ddrphy" title="DRAM interfaces: controllers and PHYs">
+<p class="lede">The DRAM interface is the widest, most timing-critical I/O on most SoCs. A controller schedules commands (Volume 0, chapter 12); a PHY moves data at multiple GT/s on dozens of single-ended pins and trains every one of them at boot.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Compare DDR4, DDR5, LPDDR5 and HBM interfaces.</li>
+<li>Explain the controller/PHY split and the DFI interface between them.</li>
+<li>List the training steps a PHY runs before the first access.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Interface</th><th>Data rate per pin</th><th>Channel width</th><th>Notes</th></tr>
+<tr><td>DDR4</td><td>1.6-3.2 GT/s</td><td>64 (+8 ECC)</td><td>one channel per DIMM; FPGA boards via MIG</td></tr>
+<tr><td>DDR5</td><td>4.8-8.4 GT/s</td><td>2 × 32</td><td>two subchannels per DIMM; on-die ECC; PMIC on the module</td></tr>
+<tr><td>LPDDR5/5X</td><td>6.4-8.5 GT/s</td><td>16 per channel</td><td>phones and laptops; deep power-down states</td></tr>
+<tr><td>GDDR6/7</td><td>16-32+ Gb/s</td><td>32 per chip</td><td>graphics; GDDR7 uses PAM3</td></tr>
+<tr><td>HBM3/3E</td><td>6.4-9.6 Gb/s</td><td>1,024 per stack</td><td>through-silicon vias, 2.5D interposer</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>PHY training step</th><th>Aligns</th></tr>
+<tr><td>ZQ calibration</td><td>driver and termination impedance against an external resistor</td></tr>
+<tr><td>Write leveling</td><td>DQS to CK at each DRAM (fly-by routing delays differ per chip)</td></tr>
+<tr><td>Read gate training</td><td>when to start looking for read DQS</td></tr>
+<tr><td>Read / write eye centering</td><td>DQ sampling point inside the DQS window, per bit; Vref (DDR4+)</td></tr>
+<tr><td>Periodic retraining</td><td>tracks voltage and temperature drift</td></tr>
+</table></div>
+<p>The DFI (DDR PHY Interface) standard splits controller and PHY so they can come from different vendors: commands, write data and read data cross it at a fraction of the DRAM rate.</p>
+<h3>Bandwidth, peak and real</h3>
+<div class="tw"><table class="tight">
+<tr><th>Interface</th><th>Peak</th></tr>
+<tr><td>DDR4-3200, 64-bit channel</td><td>3,200 MT/s × 8 B = 25.6 GB/s</td></tr>
+<tr><td>HBM3 stack, 1,024 bits at 6.4 Gb/s</td><td>819 GB/s</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Loss from peak</th><th>Mechanism</th><th>Typical size</th></tr>
+<tr><td>Refresh</td><td>every tREFI (7.8 µs) the rank is busy for tRFC (~350 ns for 8 Gb DDR4)</td><td>about 4.5 %</td></tr>
+<tr><td>Row misses</td><td>precharge + activate (tRP + tRCD, ~28 ns) before the column access</td><td>large for random access</td></tr>
+<tr><td>Read/write turnaround</td><td>bus direction change costs idle cycles (tWTR, tRTW)</td><td>grows with mixed traffic</td></tr>
+<tr><td>Bank conflicts</td><td>two requests to different rows of the same bank serialise</td><td>reduced by address mapping that spreads banks</td></tr>
+</table></div>
+<p>Controllers schedule first-ready, first-come-first-served (FR-FCFS): serve row hits before older misses, group reads and writes to limit turnarounds, and age-cap requests so none starve. Sequential streams reach 80-90 % of peak; random 64-byte accesses often below 50 %. Volume 6's QoS model shows the other half of the problem: which master gets the bandwidth.</p>
+<h3>Controller, DFI, PHY</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Clock</th><th>Job</th></tr>
+<tr><td>Controller</td><td>1/2 or 1/4 of the DRAM clock (DFI frequency ratio)</td><td>queues, scheduling, refresh, timing parameters, ECC</td></tr>
+<tr><td>DFI</td><td>same</td><td>several DRAM-clock phases of commands and data per controller clock</td></tr>
+<tr><td>PHY</td><td>DRAM rate</td><td>serialisation, delay lines per bit, training state machines, I/O drivers with calibrated impedance</td></tr>
+</table></div>
+<p>Training exists because every DQ bit sees a different trace length and the eye at 3-8 GT/s is a fraction of a nanosecond wide: the PHY measures and stores a delay per bit, and repeats it as temperature drifts.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What is the peak bandwidth of a DDR4-2400 64-bit channel, and why will a workload see less?
+<details class="ans"><summary>Answer</summary><div><p>2,400 MT/s × 8 B = 19.2 GB/s. Refresh (~4.5 %), row misses, read/write turnarounds and bank conflicts all take bus time.</p></div></details></li>
+<li>Why does an FR-FCFS controller need an age limit?
+<details class="ans"><summary>Answer</summary><div><p>Serving row hits first is efficient, but a request to another row could wait indefinitely behind a stream of hits; an age cap guarantees progress.</p></div></details></li>
+<li>Why must write leveling be trained per DRAM chip?
+<details class="ans"><summary>Answer</summary><div><p>With fly-by routing the clock reaches each chip at a different time; DQS must be aligned to the clock as each chip sees it.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="periphbus" title="Everyday interfaces: USB, Ethernet, MIPI, I2C/I3C, SPI, CAN">
+<p class="lede">Most chips also carry a set of standard peripheral interfaces. This chapter is the reference table: what each one is for, how fast it goes, and how its layers split between digital controller and analog PHY.</p>
+<div class="tw"><table class="tight">
+<tr><th>Interface</th><th>Rates</th><th>Wires</th><th>Layers on chip</th><th>Typical use</th></tr>
+<tr><td>UART</td><td>up to a few Mb/s</td><td>TX, RX</td><td>controller only (Volume 6)</td><td>consoles, debug, modems</td></tr>
+<tr><td>SPI / QSPI / OSPI</td><td>10-200 MHz × 1/4/8 lines</td><td>4-11</td><td>controller (Volume 6)</td><td>flash, sensors, displays</td></tr>
+<tr><td>I2C</td><td>100 k / 400 k / 1 M / 3.4 Mb/s</td><td>SDA, SCL (open drain)</td><td>controller</td><td>configuration, sensors, PMICs</td></tr>
+<tr><td>I3C</td><td>12.5 Mb/s SDR, more with HDR</td><td>2</td><td>controller</td><td>sensor hubs (backward-compatible with I2C devices)</td></tr>
+<tr><td>CAN / CAN FD / CAN XL</td><td>1 / 8 / 20 Mb/s</td><td>differential pair via transceiver</td><td>controller + external PHY</td><td>automotive and industrial networks with arbitration by ID</td></tr>
+<tr><td>USB 2.0</td><td>480 Mb/s</td><td>D+, D−</td><td>controller + UTMI PHY</td><td>everything</td></tr>
+<tr><td>USB 3.x / USB4</td><td>5-40 Gb/s (USB4 v2: 80)</td><td>SerDes pairs</td><td>controller + SerDes PHY</td><td>storage, docks, displays (tunnels PCIe and DisplayPort)</td></tr>
+<tr><td>Ethernet</td><td>10 M to 800 G</td><td>RGMII/SGMII/USXGMII to a PHY, or SerDes</td><td>MAC + PCS (+ PHY)</td><td>networking; MII family links MAC and PHY</td></tr>
+<tr><td>MIPI CSI-2 / DSI</td><td>Gb/s per lane over D-PHY or C-PHY</td><td>1-4 lanes + clock</td><td>controller + D-PHY</td><td>cameras and displays</td></tr>
+<tr><td>JTAG / cJTAG / SWD</td><td>10-50 MHz</td><td>2-5</td><td>TAP (Volume 6)</td><td>debug and boundary scan</td></tr>
+</table></div>
+<h3>Choosing an interface</h3>
+<div class="tw"><table class="tight">
+<tr><th>Need</th><th>Pick</th><th>Why</th></tr>
+<tr><td>A few slow sensors or PMIC configuration, few pins</td><td>I2C (I3C if new design)</td><td>two shared wires, addressed devices</td></tr>
+<tr><td>Fast point-to-point peripheral (flash, display, ADC)</td><td>SPI / QSPI</td><td>no addressing overhead, clocked by the controller</td></tr>
+<tr><td>Noisy multi-node network with priorities</td><td>CAN FD</td><td>differential, lossless arbitration by message ID</td></tr>
+<tr><td>Camera or display</td><td>MIPI CSI-2 / DSI</td><td>low-power, high-rate lanes built for image data</td></tr>
+<tr><td>Host connection, plug and play</td><td>USB</td><td>enumeration, power delivery, class drivers in every OS</td></tr>
+</table></div>
+<h3>Worked example: I2C pull-up resistor</h3>
+<div class="tw"><table class="tight">
+<tr><th>Constraint (Fast-mode, 400 kHz, 3.3 V)</th><th>Formula</th><th>Value</th></tr>
+<tr><td>Rise time (30 % → 70 %) ≤ 300 ns, bus capacitance 200 pF</td><td>R<sub>max</sub> = t<sub>r</sub> / (0.8473 · C<sub>b</sub>)</td><td>1.77 kΩ</td></tr>
+<tr><td>Low level ≤ 0.4 V with 3 mA sink</td><td>R<sub>min</sub> = (V<sub>DD</sub> − 0.4) / 3 mA</td><td>967 Ω</td></tr>
+<tr><td>Choice</td><td colspan="2">1.2-1.5 kΩ; more devices (more capacitance) push toward the minimum. The Volume 6 testbench uses open-drain pads with pull-ups the same way</td></tr>
+</table></div>
+<h3>Two mechanisms worth knowing</h3>
+<div class="tw"><table class="tight">
+<tr><th>Interface</th><th>Mechanism</th></tr>
+<tr><td>CAN arbitration</td><td>dominant (0) overrides recessive (1) on the wire. Every node sends its ID and reads the bus; a node that sends recessive but reads dominant has lost and stops. The lowest ID wins without corrupting the winner's frame</td></tr>
+<tr><td>USB enumeration</td><td>the host resets the port, reads the device descriptor at address 0, assigns an address, reads the configuration and loads a class driver (HID, mass storage, CDC) or a vendor driver</td></tr>
+<tr><td>I2C clock stretching</td><td>a slow device holds SCL low; the controller waits (the Volume 6 controller and its EEPROM model do this)</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Bus capacitance grows to 400 pF on a 400 kHz I2C bus. Can the 1.5 kΩ pull-up stay?
+<details class="ans"><summary>Answer</summary><div><p>R<sub>max</sub> = 300 ns / (0.8473 × 400 pF) = 885 Ω, below R<sub>min</sub> = 967 Ω: no resistor satisfies both. Reduce capacitance, use a bus buffer, or drop to standard mode (1 µs rise time).</p></div></details></li>
+<li>Two CAN nodes send IDs 0x120 and 0x0F0 at once. Which wins, and does the winner retransmit?
+<details class="ans"><summary>Answer</summary><div><p>0x0F0, the lower ID: at the first bit where they differ it sends dominant 0 while the other sends recessive 1. The winner's frame is undamaged and continues; only the loser retries later.</p></div></details></li>
+<li>Which layers of USB 2.0 are digital on the SoC and which analog?
+<details class="ans"><summary>Answer</summary><div><p>The controller (protocol, endpoints, DMA) is digital; the PHY (480 Mb/s transceiver, clock recovery) is analog, connected through UTMI or ULPI.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v10-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Topic</th><th>Source</th></tr>
+<tr><td>SerDes and equalisation</td><td>S. Palermo, Texas A&amp;M ECEN 720 high-speed links lecture notes; D. Derickson, M. Müller (eds.), <i>Digital Communications Test and Measurement</i>, 2007</td></tr>
+<tr><td>8b/10b</td><td>A. Widmer, P. Franaszek, "A DC-balanced, partitioned-block, 8B/10B transmission code", IBM J. Res. Dev., 1983; IEEE 802.3 clause 36</td></tr>
+<tr><td>64b/66b, FEC</td><td>IEEE 802.3 clauses 49, 91, 119</td></tr>
+<tr><td>PCIe, CXL, UCIe</td><td>PCI-SIG PCI Express Base Specification 6.0; CXL Specification 3.1; UCIe Specification 1.1</td></tr>
+<tr><td>DRAM</td><td>JEDEC JESD79-4 (DDR4), JESD79-5 (DDR5), JESD209-5 (LPDDR5), JESD238 (HBM3); DFI 5.0 specification</td></tr>
+<tr><td>Peripheral buses</td><td>NXP UM10204 (I2C); MIPI I3C Basic; ISO 11898 (CAN); USB-IF USB 2.0 and USB4 specifications</td></tr>
+</table></div>
+</chapter>

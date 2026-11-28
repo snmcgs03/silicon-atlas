@@ -1,0 +1,116 @@
+<part n="IV" title="Beyond one operating system">Running many operating systems on one machine, stopping a hart from the outside to debug it, and the long tail of privileged extensions that production systems need.</part>
+
+<chapter id="hyp" title="H: the hypervisor extension">
+<p class="lede">A hypervisor runs several operating systems at once, each believing it owns the machine. Before hardware support this needed binary translation or paravirtualised kernels. The H extension makes an unmodified RISC-V kernel run in a virtual machine at close to native speed, by adding a second copy of supervisor state and a second stage of address translation. RVA23 makes it mandatory.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the virtualisation modes HS, VS and VU and the V bit.</li>
+<li>Explain which CSRs a guest sees and which ones the hypervisor manages.</li>
+<li>Describe two-stage translation and count its worst-case cost.</li>
+<li>List the new exception causes and when each occurs.</li>
+<li>Say what HLV/HSV and HFENCE are for.</li>
+</ul></div>
+
+<h3>Modes</h3>
+<p>H adds a <strong>virtualisation mode</strong> bit V. With V = 0, S mode becomes <strong>HS</strong> mode: an ordinary supervisor that can also act as a hypervisor (a type-2 hypervisor such as KVM inside Linux runs here). With V = 1, the hart runs a guest in <strong>VS</strong> mode (the guest kernel) or <strong>VU</strong> mode (guest applications). M mode is unchanged. Traps from VS/VU go to HS mode (or M) by default; <code>hedeleg</code> and <code>hideleg</code> delegate chosen ones further, straight to the guest kernel, so a guest's own system calls and page faults never leave the virtual machine.</p>
+
+<h3>Shadow CSRs</h3>
+<p>When V = 1, the guest's accesses to supervisor CSRs are redirected to a separate set of "virtual supervisor" registers: <code>sstatus</code> becomes <code>vsstatus</code>, <code>satp</code> becomes <code>vsatp</code>, <code>stvec</code> becomes <code>vstvec</code>, and so on for sepc, scause, stval, sscratch, sie, sip and stimecmp. The guest kernel uses the ordinary names and never knows. The hypervisor reaches the guest's copies directly by their vs* numbers and controls the virtual machine with new HS CSRs: <code>hstatus</code> (including SPV, the V value before a trap, and VTVM/VTW/VTSR to trap guest operations), <code>hedeleg</code>, <code>hideleg</code>, <code>hvip</code> (inject virtual interrupts), <code>hgatp</code>, <code>htval</code> and <code>htinst</code> (information about guest faults), <code>hcounteren</code> and <code>henvcfg</code>.</p>
+
+<h3>Two-stage translation</h3>
+<fig name="twostage">The guest's page tables translate guest virtual to guest physical; the hypervisor's G-stage tables translate guest physical to host physical. The guest cannot see or change the second stage.</fig>
+<p>The G-stage uses the formats Sv32x4, Sv39x4, Sv48x4 and Sv57x4: the normal schemes with two more bits of guest physical address and a root table four times larger (16 KiB). Every access in VS/VU mode goes through both stages, and so does every VS-stage page-table read, since the guest's PTE addresses are guest physical. With Sv39 over Sv39x4, a TLB miss can take 3 × (3 + 1) + 3 = 15 memory accesses, which is why TLBs that cache the combined translation, and large pages in the G-stage, matter for virtualisation performance.</p>
+<div class="tw"><table class="tight">
+<tr><th>Cause</th><th>Code</th><th>When</th></tr>
+<tr><td>Instruction / load / store guest-page fault</td><td class="m">20 / 21 / 23</td><td>The G-stage translation failed; htval holds the guest physical address (shifted right by 2)</td></tr>
+<tr><td>Virtual instruction</td><td class="m">22</td><td>A guest executed something that is legal in S mode but must be emulated for a VM (for example a trapped hypervisor CSR access)</td></tr>
+<tr><td>Environment call from VS</td><td class="m">10</td><td>The guest kernel's SBI call, which the hypervisor implements</td></tr>
+</table></div>
+<p>Two more instruction groups complete the extension: <strong>HLV/HLVX/HSV</strong> (hypervisor load/store virtual) let HS mode access guest memory with the guest's translation, for example to read the instruction that caused a virtual-instruction trap; <strong>HFENCE.VVMA</strong> and <strong>HFENCE.GVMA</strong> invalidate VS-stage and G-stage translations. Guest interrupts arrive through <code>hvip</code> (injected by the hypervisor), through Sstc's <code>vstimecmp</code>, or with AIA directly into a guest interrupt file of the IMSIC.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A guest application makes a system call. With hedeleg bit 8 set, which mode handles it?
+<details class="ans"><summary>Answer</summary><div><p>The guest kernel in VS mode, directly: ecall from VU is cause 8, and delegated via hedeleg it goes to VS without involving the hypervisor.</p></div></details></li>
+<li>Why is the G-stage root table 16 KiB instead of 4 KiB?
+<details class="ans"><summary>Answer</summary><div><p>Guest physical addresses are two bits wider than the corresponding virtual addresses (×4 formats), and those two bits extend the root-level index, quadrupling the root table.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="debug" title="Debug and trace">
+<p class="lede">A debugger needs to stop a hart, inspect and change its registers and memory, set breakpoints, and resume, without any cooperation from the software running on it. The RISC-V debug specification defines that as an external debug module reached through JTAG (or another transport), plus a trigger module for hardware breakpoints. This chapter explains the pieces and how OpenOCD and GDB use them.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Draw the path from GDB through OpenOCD, JTAG, the DTM and the debug module to a hart.</li>
+<li>Explain debug mode, dcsr, dpc and how halting differs from a trap.</li>
+<li>Say how abstract commands and the program buffer access registers and memory.</li>
+<li>Program a hardware breakpoint with the Sdtrig trigger registers.</li>
+<li>Describe what processor trace is and why it is a separate specification.</li>
+</ul></div>
+
+<h3>The path from GDB to a hart</h3>
+<div class="tw"><table>
+<tr><th>Layer</th><th>Role</th></tr>
+<tr><td>GDB</td><td>The user's debugger, speaking the GDB remote protocol</td></tr>
+<tr><td>OpenOCD</td><td>Translates GDB requests into debug-module operations</td></tr>
+<tr><td>JTAG adapter and TAP</td><td>The physical transport (other transports exist)</td></tr>
+<tr><td>DTM, debug transport module</td><td>Turns JTAG scans into reads and writes on the DMI bus</td></tr>
+<tr><td>DM, debug module</td><td>Registers like <code>dmcontrol</code> (halt, resume, reset requests), <code>dmstatus</code>, <code>abstractcs</code>, <code>command</code>, <code>data0..</code>, <code>progbuf0..</code>, <code>sbcs</code> (system bus access)</td></tr>
+<tr><td>Hart in debug mode</td><td>Executes what the DM asks</td></tr>
+</table></div>
+
+<h3>Debug mode</h3>
+<p>A halt request (or an <code>ebreak</code> with <code>dcsr.ebreakm/s/u</code> set, or a trigger, or single-step) puts the hart into <strong>debug mode</strong>, an extra privilege level above M. It is not a trap: no CSR of the normal trap machinery changes. Instead <code>dpc</code> gets the address to resume at, <code>dcsr</code> records the cause and the previous privilege, and the hart either executes code from the debug module's program buffer or services abstract commands. <code>dret</code> resumes. Because nothing visible to software changes, a debugger can stop a kernel in the middle of a trap handler and resume it without disturbing it.</p>
+
+<h3>Abstract commands and the program buffer</h3>
+<p>The simplest operation, <strong>access register</strong>, reads or writes a GPR, FPR or CSR through <code>data0</code>. <strong>Access memory</strong> reads or writes memory. Anything else is done by writing a few instructions into the <strong>program buffer</strong> and having the hart execute them (with a postexec bit on the access-register command): a debugger reads memory by loading an address into s0, putting <code>lw s1, 0(s0); ebreak</code> in the buffer, executing it and reading s1. The <strong>system bus access</strong> registers let the debugger read memory without halting a hart at all.</p>
+
+<h3>Triggers: Sdtrig</h3>
+<p>Hardware breakpoints and watchpoints are <strong>triggers</strong>, selected with <code>tselect</code> and configured with <code>tdata1</code> (the type and match conditions) and <code>tdata2</code> (the address or data to compare). The common type is <code>mcontrol6</code>: match on execute, load or store, on an address, a range, or data, in selected privilege modes, and either raise a breakpoint exception (for a self-hosted debugger such as GDB on Linux using ptrace) or enter debug mode (for an external debugger). <code>icount</code>, <code>itrigger</code> and <code>etrigger</code> fire on instruction counts, interrupts and exceptions. The reference core implements no triggers, which is why the official <code>breakpoint</code> test is skipped for it.</p>
+
+<h3>Processor trace</h3>
+<p>Debugging by halting is useless for timing-dependent bugs and production systems. <strong>Trace</strong> records the program's path while it runs at full speed. Since a decoder that has the binary can reconstruct straight-line execution, only the outcomes of branches and the targets of indirect jumps and traps need to be emitted. The <strong>E-trace</strong> (efficient trace) specification defines this branch-trace encoding and the hart-to-encoder interface; <strong>N-trace</strong> carries it in the Nexus message format; the trace control interface and the trace sink are further specifications. The Smctr extension (control transfer records) keeps a small ring buffer of recent jumps in CSRs, a lightweight alternative for profilers.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is entering debug mode not just another trap into M mode?
+<details class="ans"><summary>Answer</summary><div><p>A trap overwrites mepc, mcause and mstatus, which would destroy the state of M-mode code being debugged. Debug mode saves only into its own dpc/dcsr and leaves all other state intact.</p></div></details></li>
+<li>How does GDB set more hardware watchpoints than the hart has triggers?
+<details class="ans"><summary>Answer</summary><div><p>It cannot; it falls back to software watchpoints (single-stepping and comparing), which are thousands of times slower. The number of triggers is discovered by writing tselect until the write does not stick.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="privmore" title="The other privileged extensions">
+<p class="lede">The privileged manual contains two dozen smaller extensions. Each solves one problem that a production operating system, hypervisor or security monitor ran into. This chapter is a map: what each one does and why it exists.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Say in one sentence what each of the Sm*, Ss*, Sv* and Sh* extensions provides.</li>
+<li>Pick the ones a given kind of system needs.</li>
+</ul></div>
+<div class="tw"><table>
+<tr><th>Extension</th><th>Problem it solves</th></tr>
+<tr><td><strong>Smstateen / Ssstateen</strong></td><td>New extensions add new state (CSRs, registers). Without control, a lower mode could use state that the OS does not context-switch, leaking information between processes. <code>mstateen</code>/<code>sstateen</code>/<code>hstateen</code> bits enable each group of state per mode.</td></tr>
+<tr><td><strong>Smcsrind / Sscsrind</strong></td><td>The 12-bit CSR space is running out. <code>miselect</code> + <code>mireg</code>..<code>mireg6</code> give indirect access to large register arrays (used by AIA and counter delegation).</td></tr>
+<tr><td><strong>Smepmp</strong></td><td>M mode can access all S/U memory; MML/MMWP/RLB lock it out (<a href="@pmp">chapter 5</a>).</td></tr>
+<tr><td><strong>Smcntrpmf</strong></td><td>Filter mcycle and minstret by privilege mode, so a profile of user code does not include kernel time.</td></tr>
+<tr><td><strong>Sscofpmf</strong></td><td>Counter overflow interrupts (code 13) and mode filtering for the hpm counters: what <code>perf record</code> needs for sampling.</td></tr>
+<tr><td><strong>Smcdeleg / Ssccfg</strong></td><td>Delegate counter configuration to S mode, so the kernel programs counters without SBI calls.</td></tr>
+<tr><td><strong>Smrnmi</strong></td><td>Resumable non-maskable interrupts with their own save registers (<code>mnepc</code>, <code>mncause</code>, <code>mnstatus</code>), for hardware errors that may arrive inside an M-mode handler.</td></tr>
+<tr><td><strong>Smdbltrp / Ssdbltrp</strong></td><td>Detect a trap inside a trap handler before it has saved state, and report a double trap instead of corrupting state silently.</td></tr>
+<tr><td><strong>Smctr / Ssctr</strong></td><td>Control transfer records: a CSR-accessible ring buffer of recent taken branches, for profiling.</td></tr>
+<tr><td><strong>Sstc</strong></td><td>S-mode timer compare without firmware (<a href="@interrupts">chapter 6</a>).</td></tr>
+<tr><td><strong>Svnapot, Svpbmt, Svinval, Svadu, Svvptc, Svrsw60t59b</strong></td><td>Virtual-memory improvements (<a href="@vm">chapter 4</a>).</td></tr>
+<tr><td><strong>Ssqosid</strong></td><td>Quality-of-service ids in <code>srmcfg</code> tag a hart's memory requests so caches and memory controllers can partition bandwidth and capacity between workloads.</td></tr>
+<tr><td><strong>Smmpm, Smnpm, Ssnpm, Sspm, Supm</strong></td><td>Pointer masking: ignore the top bits of addresses (PMLEN = 7 or 16), so software can store tags in pointers (hardware-assisted address sanitiser, memory tagging).</td></tr>
+<tr><td><strong>Zicfilp, Zicfiss (privileged side)</strong></td><td>Enables in menvcfg/senvcfg/mseccfg, the SPELP/MPELP save bits, the shadow-stack PTE encoding (<a href="@cfi">Volume 2</a>).</td></tr>
+<tr><td><strong>Smaia / Ssaia</strong></td><td>The AIA CSRs (<a href="@interrupts">chapter 6</a>).</td></tr>
+<tr><td><strong>Sha</strong> and the Sh* names</td><td>Shorthands used by the RVA23 profile for "the hypervisor extension with its required options".</td></tr>
+<tr><td>Profile-defined names: <strong>Ssccptr, Sstvecd, Sstvala, Sscounterenw, Ssu64xl, Za64rs, Zic64b, Ziccif, Ziccrse, Ziccamoa, Zicclsm</strong></td><td>Properties rather than features (cacheable page-table reads, direct-mode stvec, stval always written, 64-byte cache blocks, misaligned loads supported in main memory …) that RVA23 names so that software can rely on them.</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a new extension that adds CSRs need Smstateen?
+<details class="ans"><summary>Answer</summary><div><p>If the OS does not save and restore the new state on context switches, one process could read state left by another. stateen bits let M/S mode disable access until the software that switches it is ready.</p></div></details></li>
+<li>Which extension lets perf sample user code by counter overflow, and what does it add?
+<details class="ans"><summary>Answer</summary><div><p>Sscofpmf: counter overflow interrupts (cause 13) and per-mode filtering of the hpm counters.</p></div></details></li>
+<li>What problem does Smdbltrp solve?
+<details class="ans"><summary>Answer</summary><div><p>A trap taken inside a trap handler before it has saved state silently corrupts it; Smdbltrp detects that double trap and reports it instead.</p></div></details></li>
+</ol>
+</chapter>

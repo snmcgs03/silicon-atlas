@@ -1,0 +1,170 @@
+<chapter id="socgen" title="An SoC generator: one configuration, every view">
+<p class="lead">A product company sells many SoCs, not one. Each SoC has a top level, an address decode, an interrupt map, C headers, a boot ROM, a linker script, a device tree, an IP-XACT description and a datasheet, and each view is written by a different person. A generator writes all of them from one configuration file, so they cannot disagree, and a new SoC is a new YAML file. Commercial RISC-V SoC generators, Chipyard and Arm's compute subsystems all work this way.</p>
+
+<h3>What is generated</h3>
+<div class="tw"><table class="tight">
+<tr><th>View</th><th>File (build/socgen/NAME/)</th><th>Consumer</th><th>Checked by</th></tr>
+<tr><td>RTL top</td><td>rtl/soc_top.sv</td><td>simulation, synthesis, FPGA</td><td>Verilator lint; SoC programs; reference = checked-in rtl/soc/soc_top.sv</td></tr>
+<tr><td>Address decode</td><td>SEN/SBASE/SMASK parameters of soc_apb</td><td>device fabric</td><td>SAT proof against the hand-written decode, 2<sup>32</sup> addresses; mutant</td></tr>
+<tr><td>Interrupt map</td><td>plic_src[] assignments</td><td>PLIC</td><td>programs that take each device's interrupt</td></tr>
+<tr><td>File list</td><td>soc.f</td><td>simulators, synthesis</td><td>model builds</td></tr>
+<tr><td>C map</td><td>sw/soc_map.h (bases, IRQ numbers, HAS_*, harts, RAM, clock)</td><td>firmware, drivers, boot ROM</td><td>reference: <data k="sg:same_programs"/> programs compile to identical bytes</td></tr>
+<tr><td>Boot ROM</td><td>sw/soc/bootrom.S built with soc_map.h</td><td>reset path</td><td>boots on each SoC (flash + DMA, flash + CPU copy, RAM)</td></tr>
+<tr><td>Linker script</td><td>sw/link.ld (RAM, per-hart stacks, overlap ASSERT)</td><td>toolchain</td><td>every program links and runs</td></tr>
+<tr><td>Device tree</td><td>sw/NAME.dts</td><td>OpenSBI, Linux</td><td>dtc; reference = the hand-written tree, node for node</td></tr>
+<tr><td>IP-XACT</td><td>ipxact/NAME.xml (IEEE 1685-2014 memory map)</td><td>EDA tools, register/verification flows</td><td>xmllint (well-formed)</td></tr>
+<tr><td>Datasheet</td><td>doc/datasheet.md (configuration, memory map, IRQs, pins)</td><td>customers, software teams</td><td>generated from the same data</td></tr>
+<tr><td>Build values</td><td>build.env, config.json</td><td>scripts</td><td>used by every run</td></tr>
+</table></div>
+
+<h3>Configuration</h3>
+<include src="configs/socgen/atlas_meter.yaml"/>
+<div class="tw"><table class="tight">
+<tr><th>Key</th><th>Range</th><th>Reason for the limit</th></tr>
+<tr><td>harts</td><td>1..8</td><td>the boot ROM wakes harts 1..7; 2 PLIC contexts per hart</td></tr>
+<tr><td>l1_sets, l2_sets</td><td>powers of two; L1 4..1024, L2 16..4096; L2 ≥ L1</td><td>index = address bits; the L2 is inclusive</td></tr>
+<tr><td>sb_depth, l2_latency</td><td>1..16 (power of two), 1..8</td><td>store-buffer pointer width; L2 pipeline</td></tr>
+<tr><td>ram.size</td><td>64 KiB..1 GiB, power of two, ≥ program + 4 KiB per hart</td><td>DMA/SBA range checks are a compare with RAM_SIZE</td></tr>
+<tr><td>devices.X.base</td><td>aligned to the region size, below RAM, no overlap</td><td>decode is one mask compare per slot</td></tr>
+<tr><td>devices.X.irq</td><td>1..31, unique</td><td>PLIC source 0 means "no interrupt"</td></tr>
+<tr><td>devices.uart</td><td>required</td><td>console of the runtime and the boot ROM</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Fixed by the platform</th><th>Address</th><th>Why it is not configurable</th></tr>
+<tr><td>Debug Module memory</td><td>0x0000_0000</td><td>riscv-dbg's park loop at 0x800 is the debug-mode entry</td></tr>
+<tr><td>Boot ROM</td><td>0x0000_1000</td><td>reset vector of every hart (RESET_PC)</td></tr>
+<tr><td>Test device, CLINT, PLIC</td><td>0x0010_0000, 0x0200_0000, 0x0C00_0000</td><td>QEMU virt / SiFive layout: the boot ROM uses them before any table exists; OpenSBI's generic platform expects them</td></tr>
+<tr><td>RAM base</td><td>0x8000_0000</td><td>boot ROM jump target, simulation DRAM model</td></tr>
+</table></div>
+
+<h3>Validation: rejected before anything is generated</h3>
+<div class="tw"><table class="tight">
+<tr><th>Configuration</th><th>First message</th></tr>
+<tr><td><data k="sg:rejected.0.file"/></td><td><data k="sg:rejected.0.why"/></td></tr>
+<tr><td><data k="sg:rejected.1.file"/></td><td><data k="sg:rejected.1.why"/></td></tr>
+<tr><td><data k="sg:rejected.2.file"/></td><td><data k="sg:rejected.2.why"/></td></tr>
+<tr><td><data k="sg:rejected.3.file"/></td><td><data k="sg:rejected.3.why"/></td></tr>
+<tr><td><data k="sg:rejected.4.file"/></td><td><data k="sg:rejected.4.why"/></td></tr>
+</table></div>
+<p>Every error is reported, not just the first: a configuration with four mistakes gets four messages in one run.</p>
+
+<h3>Decode by mask, proved equal</h3>
+<include src="rtl/soc/soc_apb_decode.sv" from="always_comb begin" to="if (SEN[k]"/>
+<div class="tw"><table class="tight">
+<tr><th>Property</th><th>Method</th><th>Result</th></tr>
+<tr><td>GEN = 1 with the reference map selects the same slot as the hand-written decode for every address</td><td>sv2v + Yosys <code>sat -prove</code> on formal/fv_decode.sv</td><td>no counterexample in 2<sup>32</sup> addresses</td></tr>
+<tr><td>The proof is not vacuous</td><td>one mask made one bit too wide (MUTATE=1)</td><td>counterexample found</td></tr>
+</table></div>
+<pre><code>bash tools/socgen/prove_decode.sh
+MUTATE=1 bash tools/socgen/prove_decode.sh      # must fail</code></pre>
+
+<h3>Template, not string soup</h3>
+<div class="tw"><table class="tight">
+<tr><th>Section of tools/socgen/soc_top_template.svt</th><th>Treatment</th></tr>
+<tr><td>Port list</td><td>copied verbatim: every generated SoC is pin-compatible; absent devices tie their outputs to idle levels (CS# high, pads released, GPIO low)</td></tr>
+<tr><td>Core complex: harts, store buffers, L1s, L2, coherence, DMA/SBA port</td><td>copied verbatim; sizes come from parameters</td></tr>
+<tr><td>Device fabric and devices</td><td>generated: decode parameters, instances of present devices, tie-offs of absent ones, interrupt map</td></tr>
+<tr><td>Debug</td><td>copied verbatim</td></tr>
+</table></div>
+<p>rtl/soc/soc_top.sv is the generator's output for configs/socgen/atlas.yaml and is checked in (<code>socgen.py --install</code>); the regression fails if it differs from a fresh generation. The 32-program SoC campaign of this volume therefore runs on generated RTL.</p>
+
+<h3>Three SoCs from three files</h3>
+<div class="tw"><table class="tight">
+<tr><th></th><th>atlas (reference)</th><th>atlas_lite (microcontroller)</th><th>atlas_meter (smart meter)</th></tr>
+<tr><td>Harts</td><td><data k="sg:atlas.harts"/></td><td><data k="sg:atlas_lite.harts"/></td><td><data k="sg:atlas_meter.harts"/></td></tr>
+<tr><td>L1 per hart / L2, bytes</td><td><data k="sg:atlas.l1"/> / <data k="sg:atlas.l2"/></td><td><data k="sg:atlas_lite.l1"/> / <data k="sg:atlas_lite.l2"/></td><td><data k="sg:atlas_meter.l1"/> / <data k="sg:atlas_meter.l2"/></td></tr>
+<tr><td>RAM, KiB</td><td><data k="sg:atlas.ram_kib"/></td><td><data k="sg:atlas_lite.ram_kib"/></td><td><data k="sg:atlas_meter.ram_kib"/></td></tr>
+<tr><td>Devices</td><td><data k="sg:atlas.devices"/></td><td><data k="sg:atlas_lite.devices"/></td><td><data k="sg:atlas_meter.devices"/></td></tr>
+<tr><td>UART at / IRQ</td><td><data k="sg:atlas.uart"/> / <data k="sg:atlas.irq_uart"/></td><td><data k="sg:atlas_lite.uart"/> / <data k="sg:atlas_lite.irq_uart"/></td><td><data k="sg:atlas_meter.uart"/> / <data k="sg:atlas_meter.irq_uart"/></td></tr>
+<tr><td>Boot</td><td><data k="sg:atlas.boot"/></td><td><data k="sg:atlas_lite.boot"/></td><td><data k="sg:atlas_meter.boot"/></td></tr>
+<tr><td>Boot ROM, bytes</td><td><data k="sg:atlas.rom_bytes"/></td><td><data k="sg:atlas_lite.rom_bytes"/></td><td><data k="sg:atlas_meter.rom_bytes"/></td></tr>
+<tr><td>Reset to "hello" done, clocks</td><td><data k="sg:atlas.hello_cycles"/></td><td><data k="sg:atlas_lite.hello_cycles"/></td><td><data k="sg:atlas_meter.hello_cycles"/></td></tr>
+<tr><td>Programs passed / failed</td><td><data k="sg:atlas.programs"/> / <data k="sg:atlas.failed"/></td><td><data k="sg:atlas_lite.programs"/> / <data k="sg:atlas_lite.failed"/></td><td><data k="sg:atlas_meter.programs"/> / <data k="sg:atlas_meter.failed"/></td></tr>
+</table></div>
+<p>Programs per SoC: the common set (hello, UART interrupts and loopback, performance counters, interrupt latency, JTAG debug, sync, primes), multi-hart programs when harts &gt; 1, and the test of each device present. The software is unchanged between SoCs: only soc_map.h differs.</p>
+<div class="tw"><table class="tight">
+<tr><th>Why atlas_lite boots slower</th><th></th></tr>
+<tr><td>No DMA engine</td><td>the boot ROM copies flash with the CPU: one uncached XIP read per word, each a full SPI transfer</td></tr>
+<tr><td>Small caches</td><td>256 B L1, 1 KiB L2: the start-up code itself misses</td></tr>
+<tr><td>atlas_meter</td><td>no flash: the image is already in RAM (loaded by a debugger or a secure loader), so boot is the RAM checksum skip and the IPI only</td></tr>
+</table></div>
+
+<h3>Early area and timing per configuration (SKY130 HD)</h3>
+<p>Before a full-chip synthesis exists, a lead budgets from blocks: every distinct block and parameter set is synthesised once and timed, then multiplied by its instance count (tools/socgen/ppa.py, results cached per block).</p>
+<div class="tw"><table class="tight">
+<tr><th></th><th>atlas</th><th>atlas_lite</th><th>atlas_meter</th></tr>
+<tr><td>Cell area without core and L2, mm² (like for like)</td><td><data k="sg:atlas.uncore"/></td><td><data k="sg:atlas_lite.uncore"/></td><td><data k="sg:atlas_meter.uncore"/></td></tr>
+<tr><td>of which L1 caches (flip-flop arrays), %</td><td><data k="sg:atlas.l1_share"/></td><td><data k="sg:atlas_lite.l1_share"/></td><td><data k="sg:atlas_meter.l1_share"/></td></tr>
+<tr><td>L2, mm²</td><td><data k="sg:atlas.l2_mm2"/></td><td><data k="sg:atlas_lite.l2_mm2"/></td><td><data k="sg:atlas_meter.l2_mm2"/></td></tr>
+<tr><td>Flip-flops in synthesised blocks</td><td><data k="sg:atlas.flops"/></td><td><data k="sg:atlas_lite.flops"/></td><td><data k="sg:atlas_meter.flops"/></td></tr>
+<tr><td>fmax estimate, MHz (slowest synthesised block)</td><td><data k="sg:atlas.fmax"/> (<data k="sg:atlas.crit"/>)</td><td><data k="sg:atlas_lite.fmax"/> (<data k="sg:atlas_lite.crit"/>)</td><td><data k="sg:atlas_meter.fmax"/> (<data k="sg:atlas_meter.crit"/>)</td></tr>
+<tr><td>Not synthesised</td><td><data k="sg:atlas.missing"/></td><td><data k="sg:atlas_lite.missing"/></td><td><data k="sg:atlas_meter.missing"/></td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Finding</th><th>Consequence</th></tr>
+<tr><td>Caches as flip-flop arrays are 70-90 % of the uncore; a 2 KiB L2 (64 sets) alone is 2.2 mm²; the 2-hart L2 with 128 or 256 sets did not synthesise at all (ABC needed about 4.7 GB)</td><td>a real SoC puts cache data and tags in SRAM macros (OpenRAM on SKY130, roadmap 6.3): the generator's next parameter is "macro or flops" per array</td></tr>
+<tr><td>The core (FPU, vector unit, MMU) did not finish Yosys generic synthesis in 50 minutes</td><td>core area comes from its own flow (Volume 12) or an IP vendor's datasheet; every configuration has the same core x harts</td></tr>
+<tr><td>The PLIC was the slowest block in every configuration: 30.8 ns, i.e. at most 32 MHz</td><td>fixed below; now 8.0 ns (1 hart) / 8.4 ns (2 harts)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Not in these numbers</th><th>Typical effect</th></tr>
+<tr><td>Boot ROM, Debug Module</td><td>ROM macro; third-party IP: listed, not synthesised</td></tr>
+<tr><td>Top-level wiring, placement, clock tree</td><td>+10-30 % area after place and route</td></tr>
+<tr><td>Paths between blocks, wire delay</td><td>fmax after layout is lower than the block estimate</td></tr>
+</table></div>
+
+<h3>The PLIC fix: a tree instead of a chain, proved equal</h3>
+<div class="tw"><table class="tight">
+<tr><th></th><th>Before</th><th>After (rtl/soc/soc_plic_arb.sv)</th></tr>
+<tr><td>Structure per context</td><td>sources 1..31 scanned in order, each compared with the best so far: 31 compare-select stages in series</td><td>binary tree of compare-select nodes: 5 levels</td></tr>
+<tr><td>Tie rule</td><td>strictly higher replaces: lowest source number wins</td><td>left (lower number) input wins at every node: same result</td></tr>
+<tr><td>PLIC, 1 hart (SKY130)</td><td>30.81 ns, 28,438 µm²</td><td>8.00 ns, 27,190 µm²</td></tr>
+<tr><td>Equivalence</td><td colspan="2">SAT proof over all 2<sup>158</sup> inputs (pending, enable, 31 priorities, threshold): formal/fv_plic_arb.sv; a mutant with ties going to the higher number is caught</td></tr>
+</table></div>
+<include src="rtl/soc/soc_plic_arb.sv" from="always_comb begin" to="best = "/>
+
+<h3>Found by the generator's own checks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Finding</th><th>Caught by</th><th>Fix</th></tr>
+<tr><td>Making the boot ROM configurable dropped the store that enables the DMA interrupt in the PLIC</td><td>default boot ROM compared byte for byte with the previous one</td><td>store restored; comparison kept in the regression</td></tr>
+<tr><td>JTAG debug test used a mailbox at 0x800F_0000: outside a 512 KiB RAM</td><td>dbg program on atlas_lite (load access fault, SBA error)</td><td>mailbox = top of RAM - 64 KiB, passed to the testbench as +mbox</td></tr>
+<tr><td>"hello" printed "booted from flash" on a SoC without flash</td><td>reading the output of atlas_meter</td><td>prints the boot ROM's actual path</td></tr>
+<tr><td>Generated device tree lacked the poweroff/reboot syscon and the I2C EEPROM node</td><td>node-for-node comparison with the hand-written tree</td><td>nodes added: OpenSBI's shutdown depends on them</td></tr>
+<tr><td>PLIC arbitration was a 31-stage chain, limiting every SoC to 32 MHz</td><td>block-level timing in the PPA step</td><td>tree arbiter, proved equal (above)</td></tr>
+<tr><td>Every run rewrote the generated files and forced an 8-minute model rebuild</td><td>build times</td><td>files are written only when their content changes</td></tr>
+</table></div>
+<p>Rule from these: a generator's first test is that its reference output reproduces the hand-written design exactly; every later configuration then tests only what changed.</p>
+
+<h3>Commands</h3>
+<pre><code>python3 tools/socgen/socgen.py configs/socgen/atlas_meter.yaml        # -> build/socgen/atlas_meter/
+python3 tools/socgen/socgen.py --check configs/socgen/bad_overlap.yaml  # validation only
+python3 tools/socgen/socgen.py --install configs/socgen/atlas.yaml     # refresh rtl/soc/soc_top.sv
+bash tests/run_socgen.sh configs/socgen/atlas_lite.yaml sw/soc/gpio.c  # one program on one generated SoC
+bash tests/run_socgen_all.sh                                           # the regression (build/socgen_tests.txt)
+python3 tools/socgen/ppa.py configs/socgen/atlas*.yaml                  # area/timing table
+bash tools/socgen/prove_plic.sh                                        # PLIC tree = chain (SAT)</code></pre>
+
+<h3>Limits of this generator</h3>
+<div class="tw"><table class="tight">
+<tr><th>Limit</th><th>Next step</th></tr>
+<tr><td>One instance per device type (one UART, one SPI...)</td><td>instance names and per-instance ports in the template; testbench harness generated too</td></tr>
+<tr><td>Pin-compatible shell: absent devices keep their pins</td><td>generate the port list; generate the pad ring and pin mux</td></tr>
+<tr><td>Fixed core and interconnect topology (one L2, APB device fabric)</td><td>NoC/crossbar generation, multiple clusters (Volume 6 roadmap, wave 3)</td></tr>
+<tr><td>IP-XACT: memory map only, checked for well-formedness, not against the schema</td><td>registers and fields from regs/*.json; schema validation</td></tr>
+<tr><td>SDC and UPF are not generated</td><td>emit the device section of constraints/soc_top.sdc and the domains of upf/soc_top.upf</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why must every region be a power of two aligned to its size?
+<details class="ans"><summary>Answer</summary><div><p>Then membership is (address AND NOT mask) == base: one 32-bit comparison per slot, no adders or magnitude comparators, and every slot can be checked in parallel. An unaligned region needs two magnitude compares.</p></div></details></li>
+<li>The generated top passes every program on the reference configuration. Why prove the decode separately?
+<details class="ans"><summary>Answer</summary><div><p>Programs touch a few addresses per device. A mask one bit too wide aliases a device into unused space, and no program reads there. The SAT proof covers all 2<sup>32</sup> addresses, including the error responses for unmapped space.</p></div></details></li>
+<li>Why copy the core complex verbatim from a template instead of generating it?
+<details class="ans"><summary>Answer</summary><div><p>That RTL is already verified. Text copied verbatim cannot introduce a difference; generating it would put the whole verified design at the mercy of the generator's string handling. Generate only what varies.</p></div></details></li>
+<li>The tree arbiter and the chain must pick the same source. Why does the left input win ties at every node?
+<details class="ans"><summary>Answer</summary><div><p>The chain replaces its choice only on a strictly higher priority, so among equal priorities the lowest source number wins. In the tree, every left input has lower numbers than every right input, so "left wins ties" at each node propagates the lowest number among the maximum priorities to the root.</p></div></details></li>
+<li>A customer wants the UART at 0x1000_0800. What does the generator say, and what are the options?
+<details class="ans"><summary>Answer</summary><div><p>It rejects it: a 4 KiB region must be 4 KiB aligned. Options: 0x1000_0000 or 0x1000_1000; or a 2 KiB region size for the UART in the catalogue (then 0x1000_0800 is aligned).</p></div></details></li>
+</ol>
+</chapter>

@@ -1,0 +1,58 @@
+{
+ "nocg": {
+  "cg": 0,
+  "cells": 1936,
+  "area": 13467.9,
+  "icg": 0,
+  "flops": 206,
+  "phases": [
+   {
+    "phase": "active",
+    "switching_uw": 302.58,
+    "internal_uw": 1066.57,
+    "clock_uw": 1053.1,
+    "leakage_uw": 0.006,
+    "total_uw": 1369.15
+   },
+   {
+    "phase": "idle",
+    "switching_uw": 287.64,
+    "internal_uw": 1051.76,
+    "clock_uw": 1053.1,
+    "leakage_uw": 0.006,
+    "total_uw": 1339.4
+   }
+  ],
+  "sim_ok": true
+ },
+ "cg": {
+  "cg": 1,
+  "cells": 1924,
+  "area": 13400.4,
+  "icg": 2,
+  "flops": 206,
+  "phases": [
+   {
+    "phase": "active",
+    "switching_uw": 294.23,
+    "internal_uw": 1061.79,
+    "clock_uw": 1061.89,
+    "leakage_uw": 0.006,
+    "total_uw": 1356.03
+   },
+   {
+    "phase": "idle",
+    "switching_uw": 174.3,
+    "internal_uw": 696.17,
+    "clock_uw": 724.46,
+    "leakage_uw": 0.006,
+    "total_uw": 870.47
+   }
+  ],
+  "sim_ok": true
+ },
+ "freq_mhz": 100,
+ "corner": "tt_025C_1v80",
+ "saving_active_pct": 1.0,
+ "saving_idle_pct": 35.0
+}

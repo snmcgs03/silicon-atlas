@@ -1,0 +1,184 @@
+<chapter id="bext" title="B: bit manipulation">
+<p class="lede">Some operations are one gate deep in hardware but a loop in RV32I: count the leading zeros of a word, swap its bytes, test one bit. The bit-manipulation extensions add 43 such instructions in four groups. They are the cheapest speed-up in this volume: no new state, no new pipeline stage, only more cases in the ALU.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the four groups (Zba, Zbb, Zbc, Zbs) and say which ones make up B.</li>
+<li>Use each instruction, with the exact result for edge cases such as clz of zero.</li>
+<li>Recognise the C idioms that compilers turn into these instructions.</li>
+<li>Write a word-at-a-time strlen with orc.b and ctz.</li>
+<li>Implement the whole set in an ALU.</li>
+</ul></div>
+
+<h3>Four groups, one letter</h3>
+<div class="tw"><table>
+<tr><th>Extension</th><th>Purpose</th><th>Instructions (RV32)</th></tr>
+<tr><td><strong>Zba</strong></td><td>Address generation</td><td>sh1add, sh2add, sh3add (RV64 adds the .uw forms)</td></tr>
+<tr><td><strong>Zbb</strong></td><td>Basic bit manipulation</td><td>andn, orn, xnor, clz, ctz, cpop, min, minu, max, maxu, sext.b, sext.h, zext.h, rol, ror, rori, orc.b, rev8</td></tr>
+<tr><td><strong>Zbc</strong></td><td>Carry-less multiplication</td><td>clmul, clmulh, clmulr</td></tr>
+<tr><td><strong>Zbs</strong></td><td>Single-bit operations</td><td>bset, bclr, binv, bext and their immediate forms</td></tr>
+</table></div>
+<p><strong>B</strong> is defined as Zba + Zbb + Zbs. Zbc is separate because a carry-less multiplier is a real piece of hardware, useful mainly for CRCs and cryptography. A subset tuned for cryptography (Zbkb, Zbkc, Zbkx) appears in <a href="@crypto">chapter 15</a>.</p>
+<p>All of them are R-type or I-type in OP and OP-IMM, distinguished by funct7 (and for the unary ones by the rs2 field), so they decode exactly like the base ALU instructions. For example <code>sh2add a0, a1, a2</code> is <code><enc i="sh2add a0, a1, a2" march="rv32i_zba"/></code> and <code>cpop a0, a1</code> is <code><enc i="cpop a0, a1" march="rv32i_zbb"/></code>.</p>
+
+<h3>Zba: indexing in one instruction</h3>
+<p><code>shNadd rd, rs1, rs2</code> computes rd = (rs1 &lt;&lt; N) + rs2. Indexing an array of 2-, 4- or 8-byte elements, <code>&amp;a[i]</code>, is base + i × size: two instructions in RV32I (shift, add), one with Zba. Since array indexing sits in almost every loop, compilers use these constantly. On RV64, <code>add.uw</code>, <code>shNadd.uw</code> and <code>slli.uw</code> zero-extend a 32-bit unsigned index first, which C's <code>unsigned int</code> indices need.</p>
+
+<h3>Zbb: the everyday operations</h3>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>Result</th><th>C idiom it replaces</th></tr>
+<tr><td class="m">andn / orn / xnor</td><td>a &amp; ~b, a | ~b, ~(a ^ b)</td><td>mask clearing: <code>x &amp; ~m</code></td></tr>
+<tr><td class="m">clz / ctz</td><td>Number of leading / trailing zero bits; 32 if the input is 0</td><td><code>__builtin_clz</code>, log2, normalising, finding the lowest set bit</td></tr>
+<tr><td class="m">cpop</td><td>Number of 1 bits</td><td><code>__builtin_popcount</code>, bitmap counts</td></tr>
+<tr><td class="m">min / max / minu / maxu</td><td>Signed / unsigned minimum or maximum</td><td><code>a &lt; b ? a : b</code> without a branch</td></tr>
+<tr><td class="m">sext.b / sext.h / zext.h</td><td>Sign- or zero-extend the low byte or halfword</td><td>casts to <code>int8_t</code>, <code>int16_t</code>, <code>uint16_t</code></td></tr>
+<tr><td class="m">rol / ror / rori</td><td>Rotate left / right</td><td>hash functions, ciphers</td></tr>
+<tr><td class="m">rev8</td><td>Reverse the byte order</td><td><code>__builtin_bswap32</code>, network byte order</td></tr>
+<tr><td class="m">orc.b</td><td>Each byte becomes 0xFF if it was non-zero, 0x00 if it was zero</td><td>finding a zero byte: <code>strlen</code>, <code>strcpy</code></td></tr>
+</table></div>
+<asm qemu march="rv32imc_zba_zbb_zbs_zbc_zicond" expect="a2=3,a3=3,a4=13,a5=0x78563412,a6=0x78123456,s4=0x12345684,s5=0xfffffff9,s6=5">  li    a1, 0x12345678
+  clz   a2, a1          # 0x12345678 = 0001 0010 ...: three leading zeros
+  ctz   a3, a1          # ...0111 1000: three trailing zeros
+  cpop  a4, a1          # 13 one bits
+  rev8  a5, a1          # bytes reversed: 0x78563412
+  rori  a6, a1, 8       # rotate right by 8: 0x78123456
+  li    t1, 3
+  sh2add s4, t1, a1     # (3 << 2) + 0x12345678 = 0x12345684
+  li    t2, -7
+  li    t0, 5
+  min   s5, t2, t0      # signed:   -7
+  minu  s6, t2, t0      # unsigned: 0xFFFFFFF9 is huge, so 5</asm>
+
+<h3>Example: strlen four bytes at a time</h3>
+<p>The C library's <code>strlen</code> looks for the zero byte that ends a string. One byte per iteration is slow. <code>orc.b</code> turns a word into a mask of its non-zero bytes, so a word containing no zero byte gives all ones, and the first zero byte is found with <code>ctz</code> on the inverted mask:</p>
+<asm qemu march="rv32imc_zbb" expect="a0=12">  la   a0, str          # string start (word aligned)
+  mv   a1, a0
+1:
+  lw   t0, 0(a1)        # four characters at once
+  orc.b t1, t0          # 0xFF for every non-zero byte
+  li   t2, -1
+  bne  t1, t2, 2f       # some byte was zero
+  addi a1, a1, 4
+  j    1b
+2:
+  not  t1, t1           # 0xFF now marks the zero bytes
+  ctz  t1, t1           # bit position of the first one (little-endian: lowest address)
+  srli t1, t1, 3        # bits -> bytes
+  add  a1, a1, t1       # address of the terminator
+  sub  a0, a1, a0       # length = 12
+.data
+.balign 4
+str: .asciz "hello, world"</asm>
+<p>Reading a whole aligned word past the end of the string is safe: an aligned word never crosses a page boundary, so it cannot fault if its first byte is readable. This is why the loop must start from an aligned address (a real implementation handles the first unaligned bytes separately).</p>
+
+<h3>Zbs: one bit at a time</h3>
+<p><code>bset</code>, <code>bclr</code> and <code>binv</code> set, clear or invert bit rs2 (or an immediate) of rs1; <code>bext</code> extracts it to bit 0. Only the low 5 bits of the index are used on RV32. In RV32I setting bit n of x needs <code>li t0,1; sll t0,t0,n; or x,x,t0</code>; with Zbs it is one instruction. Device drivers and bitmap allocators are full of these.</p>
+
+<h3>Zbc: carry-less multiplication</h3>
+<p>A carry-less product adds the shifted partial products with XOR instead of ADD, so no carries propagate. It is multiplication of polynomials over GF(2): 0b101 × 0b11 = 0b101 ⊕ 0b1010 = 0b1111, so <code>clmul</code> of 5 and 3 is 15 (an ordinary multiply would give 15 too, by luck; try 3 × 3: carry-less 0b11 ⊕ 0b110 = 0b101 = 5).</p>
+<asm qemu march="rv32imc_zbc" expect="a2=15,a3=5,a4=9">  li     t0, 5
+  li     t1, 3
+  clmul  a2, t0, t1     # 0b101 x 0b11  = 0b1111 = 15
+  clmul  a3, t1, t1     # 0b11  x 0b11  = 0b101  = 5   (an ordinary multiply gives 9)
+  mul    a4, t1, t1     # 9</asm>
+<p><code>clmul</code> returns the low 32 bits of the 63-bit product, <code>clmulh</code> the high bits, and <code>clmulr</code> bits 62:31, the "reversed" product convenient for bit-reflected CRCs. CRC-32, the CRC used by Ethernet, zip and PNG, is a remainder of polynomial division by a fixed polynomial; with Barrett reduction it becomes two carry-less multiplies per word instead of a table lookup per byte. AES-GCM authentication (GHASH) is a multiplication in GF(2<sup>128</sup>) built from the same operation.</p>
+
+<h3>Implementing B</h3>
+<p>Every instruction is combinational and fits in one clock at the speed of an adder, except perhaps <code>clmul</code>, whose XOR tree resembles a multiplier without carries. The reference core adds them to its ALU as ordinary cases; the interesting ones are the counts and the carry-less product:</p>
+<include src="rtl/mc/mc_alu.sv" lines="36-49"/>
+<p>Written as loops, these synthesise into a priority encoder (clz, ctz), an adder tree (cpop) and an XOR tree (clmul). A production design would hand-structure the priority encoder for timing, but the function is the same. The decoder needs the most care: the unary Zbb instructions all share <code>funct7 = 0110000</code> in OP-IMM and differ only in the rs2 field, and the immediate shift forms must check that funct7 marks a real instruction rather than an unknown one.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What do <code>clz</code> and <code>ctz</code> return for an input of 0? And <code>cpop</code>?
+<details class="ans"><summary>Answer</summary><div><p>32 for both counts on RV32 (64 on RV64); <code>cpop</code> returns 0. There is no undefined case, unlike C's <code>__builtin_clz(0)</code>.</p></div></details></li>
+<li>Write <code>a0 = (a1 &gt;&gt; a2) &amp; 1</code> in one instruction.
+<details class="ans"><summary>Answer</summary><div><p><code>bext a0, a1, a2</code> (Zbs).</p></div></details></li>
+<li>Convert a 32-bit value from big-endian network order to the core's little-endian order.
+<details class="ans"><summary>Answer</summary><div><p><code>rev8 a0, a0</code>.</p></div></details></li>
+<li>Why is <code>orc.b</code> better than four byte compares in strlen?
+<details class="ans"><summary>Answer</summary><div><p>It tests four bytes (eight on RV64) in one instruction and one branch per word, and <code>ctz</code> locates the zero without a loop.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="smallext" title="Small extensions: Zicond, Zifencei, counters, cache operations, hints">
+<p class="lede">A handful of extensions are too small for a chapter each but too important to skip. Each fills one precise gap: a branch-free select, a fence for self-modifying code, counters for measuring performance, operations on cache blocks, and instructions that are defined to do nothing so that future extensions can give them meaning.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write a branch-free conditional select with Zicond.</li>
+<li>Explain when code that writes instructions needs FENCE.I, and what it costs.</li>
+<li>Read cycle, time and instruction counters and use them to measure code.</li>
+<li>Use the cache-block operations for DMA buffers and fast zeroing.</li>
+<li>Explain hints and may-be-operations, and why they are safe on any core.</li>
+</ul></div>
+
+<h3>Zicond: conditional zero</h3>
+<p>Two R-type instructions: <code>czero.eqz rd, rs1, rs2</code> gives 0 if rs2 is zero and rs1 otherwise; <code>czero.nez</code> gives 0 if rs2 is non-zero. On their own they look odd; together with OR they make a select, <code>rd = c ? a : b</code>, with no branch:</p>
+<asm qemu march="rv32imc_zicond" expect="a0=111,a1=222">  li   a2, 111             # a
+  li   a3, 222             # b
+  li   t2, 1               # condition true
+  czero.eqz t0, a2, t2     # c ? a : 0
+  czero.nez t1, a3, t2     # c ? 0 : b
+  or   a0, t0, t1          # c ? a : b  -> 111
+  li   t2, 0               # condition false
+  czero.eqz t0, a2, t2
+  czero.nez t1, a3, t2
+  or   a1, t0, t1          # -> 222</asm>
+<p>A mispredicted branch costs 10 to 20 cycles on a deep pipeline. When a condition is data-dependent and unpredictable (a comparison in a sort, a sign test in a codec), three ALU instructions are much cheaper on average. The specification chose two "zeroing" instructions instead of a single three-operand select because a three-source instruction would need a third register-file read port, which every other instruction would pay for.</p>
+
+<h3>Zifencei: self-modifying code</h3>
+<p>Instruction fetch and data access may go through different paths: separate caches, a fetch buffer full of already-fetched instructions. A store that changes an instruction in memory is therefore not guaranteed to be seen by fetch. <code>fence.i</code> guarantees that every store this hart made before the fence is visible to its own instruction fetches after it. A JIT compiler, a debugger setting a software breakpoint and a loader all need it.</p>
+<asm cap="patch an instruction, then make fetch see it">  la   t0, target
+  li   t1, 0x00200513     # the encoding of "li a0, 2"
+  sw   t1, 0(t0)          # data store into the code
+  fence.i                 # this hart's fetch now sees the new instruction
+target:
+  li   a0, 1              # executes as "li a0, 2"</asm>
+<p><code>fence.i</code> only affects the executing hart. Making other harts see new code needs a <code>fence.i</code> on each of them, which an operating system arranges with an inter-processor interrupt (Linux's <code>flush_icache_all</code> uses the SBI remote-fence call, <a href="@boot">Volume 3</a>). Because the cost (flushing an instruction cache, draining a pipeline) is unavoidable and the operation is rare, it was split from the base ISA into Zifencei: some systems, such as those with coherent instruction caches, want a different mechanism.</p>
+<p>On the reference core <code>fence.i</code> is a no-op: there is no instruction cache, and every fetch reads memory after the previous instruction has finished. The official <code>fence_i</code> test passes.</p>
+
+<h3>Zicntr and Zihpm: counters</h3>
+<div class="tw"><table class="tight">
+<tr><th>CSR</th><th>Read with</th><th>Counts</th></tr>
+<tr><td class="m">cycle (0xC00)</td><td class="m">rdcycle</td><td>Clock cycles of this hart</td></tr>
+<tr><td class="m">time (0xC01)</td><td class="m">rdtime</td><td>Wall-clock time at a constant rate (the platform's <code>mtime</code>)</td></tr>
+<tr><td class="m">instret (0xC02)</td><td class="m">rdinstret</td><td>Instructions retired</td></tr>
+<tr><td class="m">hpmcounter3..31</td><td class="m">csrr</td><td>Implementation-defined events (cache misses, branch mispredictions), chosen through <code>mhpmevent</code> in M mode</td></tr>
+</table></div>
+<p>All are 64 bits; on RV32 the high halves are separate CSRs (<code>cycleh</code> and so on), and a consistent 64-bit read needs a loop because the low half can wrap between the two reads:</p>
+<asm cap="reading a 64-bit counter on RV32">1: rdcycleh a1           # high
+  rdcycle  a0           # low
+  rdcycleh t0           # high again
+  bne  a1, t0, 1b       # the low half wrapped in between: try again</asm>
+<p>Whether user code may read these is controlled by <code>mcounteren</code> and <code>scounteren</code>; Linux disables user access to <code>cycle</code> by default (fine-grained timing helps side-channel attacks) and offers <code>perf_event_open</code> instead. Volume 4 uses <code>mcycle</code> and <code>minstret</code> to measure CPI. The reference core implements the three standard counters and makes the 29 hpm counters read as zero, which the specification allows; <code>rv32mi/zicntr</code> and <code>instret_overflow</code> pass.</p>
+
+<h3>Zicbom, Zicboz, Zicbop: cache-block operations</h3>
+<p>Caches are invisible to correct single-hart programs, but not to devices that access memory directly (DMA) on a system whose caches are not coherent with those devices, and not to performance. The CMO extensions operate on a whole <strong>cache block</strong> (its size is discovered from the platform, 64 bytes on most systems) containing the address in rs1:</p>
+<div class="tw"><table>
+<tr><th>Instruction</th><th>Extension</th><th>Effect and use</th></tr>
+<tr><td class="m">cbo.clean</td><td>Zicbom</td><td>Write a dirty block back to memory, keep it cached. Before a device reads a buffer the CPU wrote.</td></tr>
+<tr><td class="m">cbo.inval</td><td>Zicbom</td><td>Discard the cached copy. Before the CPU reads a buffer a device wrote. Dangerous: unwritten data is lost, so supervisors can convert it to a flush.</td></tr>
+<tr><td class="m">cbo.flush</td><td>Zicbom</td><td>Clean, then invalidate.</td></tr>
+<tr><td class="m">cbo.zero</td><td>Zicboz</td><td>Write zeros to the whole block without first reading it from memory. A fast <code>memset(0)</code> and page clearing.</td></tr>
+<tr><td class="m">prefetch.i / .r / .w</td><td>Zicbop</td><td>Hints that a block will soon be fetched, read or written. Encoded in the <code>ori</code> space with rd = x0, so they execute as no-ops on any core.</td></tr>
+</table></div>
+<p>Whether S and U mode may execute <code>cbo.*</code> instructions is controlled by fields in <code>menvcfg</code> and <code>senvcfg</code>, which <a href="@csrmap">Volume 3</a> describes.</p>
+
+<h3>Hints and may-be-operations</h3>
+<p>The base ISA leaves many encodings that write x0 or have no effect, such as <code>addi x0, x0, 5</code>, as <strong>hints</strong>: they must execute as no-ops on every core, and a later extension may attach a performance meaning without changing correctness. Several extensions are just hints:</p>
+<div class="tw"><table>
+<tr><th>Extension</th><th>Instructions</th><th>Meaning</th></tr>
+<tr><td><strong>Zihintpause</strong></td><td class="m">pause</td><td>A spin-wait loop is running: reduce power, give resources to the other hardware thread. Encoded as a FENCE with no predecessor set.</td></tr>
+<tr><td><strong>Zihintntl</strong></td><td class="m">ntl.p1, ntl.pall, ntl.s1, ntl.all</td><td>The next memory access has no temporal locality at the given cache level: do not pollute the cache with it. Encoded as <code>add x0, x0, x2..x5</code>.</td></tr>
+<tr><td><strong>Zimop</strong></td><td class="m">mop.r.0..31, mop.rr.0..7</td><td>May-be-operations: defined today to write 0 to rd, reserved for future extensions to redefine. Code using a future extension built on them still runs (with the feature off) on older cores.</td></tr>
+<tr><td><strong>Zcmop</strong></td><td class="m">c.mop.1..15</td><td>The compressed equivalents, which do not even write rd.</td></tr>
+</table></div>
+<p>The first user of Zimop is the shadow-stack extension Zicfiss (<a href="@cfi">chapter 16</a>): its <code>sspush</code> and <code>sspopchk</code> are encoded as may-be-operations, so a distribution can compile every binary with shadow-stack instructions and still run them on hardware without the feature.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Compute <code>a0 = (a1 != 0) ? a2 : 0</code> in one instruction.
+<details class="ans"><summary>Answer</summary><div><p><code>czero.eqz a0, a2, a1</code>: zero if a1 is zero, otherwise a2.</p></div></details></li>
+<li>A JIT on hart 0 writes code that hart 1 will execute. Is a <code>fence.i</code> on hart 0 enough?
+<details class="ans"><summary>Answer</summary><div><p>No. FENCE.I only orders the executing hart's own stores against its own fetches. Hart 1 must execute <code>fence.i</code> after the stores are visible, typically after an IPI or a remote-fence SBI call.</p></div></details></li>
+<li>Why is <code>prefetch.r</code> encoded in the <code>ori</code> opcode with rd = x0?
+<details class="ans"><summary>Answer</summary><div><p>That encoding is a hint in the base ISA: any core without Zicbop executes it as a no-op, so code using prefetches runs everywhere.</p></div></details></li>
+</ol>
+</chapter>

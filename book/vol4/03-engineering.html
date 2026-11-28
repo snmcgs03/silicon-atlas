@@ -1,0 +1,108 @@
+<part n="IV" title="Engineering a core">A core is finished when it is proven correct and when its area and timing are known. Two chapters on how that is done, with the results for every core in this book.</part>
+
+<chapter id="verify2" title="Verification at scale">
+<p class="lede">Volume 1 ran the official tests. That is the beginning of verification, not the end: riscv-tests check each instruction with a handful of operands and say nothing about the billions of combinations of instruction sequences, interrupts and page faults a real program produces. Industry practice adds compatibility suites, random program generators, co-simulation against a reference model, and formal proofs. This chapter applies the most effective of them, co-simulation, to the reference core.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the layers of processor verification and what each finds.</li>
+<li>Set up lock-step co-simulation against Spike and interpret a divergence.</li>
+<li>Explain why some differences between a core and a reference model are legal.</li>
+<li>Describe random instruction generation, RVFI and riscv-formal.</li>
+</ul></div>
+
+<h3>The layers</h3>
+<div class="tw"><table>
+<tr><th>Layer</th><th>Tool</th><th>Finds</th></tr>
+<tr><td>Directed ISA tests</td><td>riscv-tests</td><td>Gross errors in each instruction and in basic trap behaviour</td></tr>
+<tr><td>Compatibility tests</td><td>riscv-arch-test (ACT), run against a Sail reference model</td><td>Deviations from the specification, including corner values; the basis of RISC-V International's compatibility testing</td></tr>
+<tr><td>Real software</td><td>CoreMark, operating systems (this book's mini kernel, Linux)</td><td>Interactions: privilege changes, interrupts, virtual memory under load</td></tr>
+<tr><td>Random programs + co-simulation</td><td>riscv-dv, FORCE-RISCV; Spike, Sail, QEMU as reference</td><td>Rare sequences and corner cases nobody thought to write a test for</td></tr>
+<tr><td>Formal verification</td><td>riscv-formal with RVFI; property checking of blocks</td><td>Counterexamples to "every instruction does what the spec says", for all inputs within a bounded number of cycles</td></tr>
+</table></div>
+
+<h3>Co-simulation with Spike</h3>
+<p>Spike is the reference ISA simulator maintained by RISC-V International. Run with <code>--log-commits</code>, it prints every retired instruction with its pc, encoding and register write. The reference core's testbench prints the same three things (<code>+trace</code>). <code>tools/cosim.py</code> runs the same ELF on both and compares them instruction by instruction:</p>
+<code lang="sh" cap="build Spike, then compare the core with it on every riscv-tests program">git clone https://github.com/riscv-software-src/riscv-isa-sim && cd riscv-isa-sim
+git submodule update --init && mkdir build && cd build && ../configure --prefix=$HOME/spike && make -j && make install
+cd /path/to/riscv-atlas && bash tests/run_cosim.sh</code>
+<div class="tw"><table class="tight">
+<tr><th>Programs compared</th><th>Result</th><th>Instructions compared</th></tr>
+<tr><td>Every riscv-tests program built for the reference core (p environment): rv32ui, um, ua, uc, uf, ud, Zb*, Zicond, mi, si</td><td>135 identical, 0 divergent, 1 known legal difference</td><td>47,550</td></tr>
+<tr><td>Random F/D programs (<code>tools/fp_random.py</code>)</td><td>50 identical</td><td>111,796</td></tr>
+<tr><td>Random vector programs, machine mode and under Sv32 paging (<code>tools/v_random.py</code>)</td><td>260 identical</td><td>26,039,066</td></tr>
+</table></div>
+<p>The value of co-simulation is in the report when something is wrong: not "test 37 failed" thousands of instructions later, but the first instruction whose result differs, with both values. While the comparison was being set up, three programs diverged; every one was a legitimate difference, and finding them is itself instructive:</p>
+<ul>
+<li><code>mcsr</code>: reading <code>marchid</code> gives 5 on Spike (its registered architecture id) and 0 on this core. Identification registers are implementation-defined; the script compares everything about those instructions except the value.</li>
+<li><code>zicntr</code>: Spike trapped on reading <code>cycle</code>, because the ISA string given to it lacked <code>_zicntr</code>; the core implements the counters. A configuration error on the reference side, fixed by passing the right ISA string. Co-simulation checks your configuration as much as your design.</li>
+<li><code>ma_fetch</code>: Spike allows software to clear <code>misa.C</code>, after which it requires 4-byte instruction alignment; this core's <code>misa</code> is read-only. Both are allowed (misa is WARL), but from that point the test takes different paths. Listed as a known legal difference.</li>
+</ul>
+<div class="box trap"><b>Common mistake</b><p>Comparing everything, including timer reads, interrupt arrival points and performance counters, and then drowning in "mismatches" that are not bugs. A production co-simulation flow synchronises asynchronous events (the testbench tells the model when an interrupt was taken) and masks implementation-defined values, so that every report it produces is worth an engineer's time.</p></div>
+
+<h3>Random programs</h3>
+<p><strong>riscv-dv</strong> (from Google, now maintained by CHIPS Alliance) generates random but legal programs: instruction streams with controlled mixes, random branches and loops, page tables with random permissions, random interrupts and illegal instructions. Each program runs on the core and on the reference, and the traces are compared as above. Thousands of seeds overnight find the bugs no human wrote a test for: the forwarding path that is wrong only when a load-use stall coincides with a misprediction, the CSR write that is lost when an interrupt arrives in the same clock. Part V runs riscv-dv and the compliance suite on the reference core: <a href="#riscvdv">riscv-dv</a>, <a href="#archtest">riscv-arch-test against Sail</a>.</p>
+
+<h3>Formal verification</h3>
+<p>The <strong>RISC-V Formal Interface (RVFI)</strong> is a standard set of signals a core exposes for every retired instruction: the instruction, pc before and after, registers read and written, memory accessed. <strong>riscv-formal</strong> contains properties that check, for every instruction, that the RVFI record matches the ISA's semantics, plus consistency checks (registers read return what was last written, the pc sequence is consistent). A model checker (SymbiYosys) then searches all input sequences up to a bound of a few dozen cycles for a counterexample. The reference core's retirement trace (<code>retire</code>, <code>retire_pc</code>, <code>retire_insn</code>) is the start of an RVFI port; adding the register and memory fields is a good first project.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a co-simulation flow stop at the first divergence instead of collecting all of them?
+<details class="ans"><summary>Answer</summary><div><p>After the first difference the two machines are in different states, so later "differences" are consequences, not separate bugs. The first one is where the bug is.</p></div></details></li>
+<li>A random test triggers a timer interrupt in the RTL at instruction 1,000; Spike, simulating no timer, never takes it. How is this handled?
+<details class="ans"><summary>Answer</summary><div><p>The testbench reports the interrupt to the reference model at the point the RTL took it (or the model's timer is driven from the RTL's), so both take it at the same instruction. Asynchronous events are inputs to the comparison, not outputs.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="ppa" title="Area and timing: synthesis">
+<p class="lede">An RTL design is not finished until it has been synthesised: turned into gates or FPGA lookup tables, with an area and a critical path. This chapter synthesises every core in the book with the open-source Yosys tool for a Xilinx 7-series FPGA, and reads the numbers.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Run a synthesis flow on the cores and read its resource report.</li>
+<li>Explain where the area of each core goes.</li>
+<li>Reason about which path limits the clock frequency of each organisation.</li>
+<li>Know what changes between FPGA and ASIC flows.</li>
+</ul></div>
+
+<h3>The numbers</h3>
+<code lang="sh" cap="tools/synth.sh: Yosys synth_xilinx on every core and on the pieces of the multi-cycle core">bash tools/synth.sh</code>
+<div class="tw"><table class="tight">
+<tr><th>Design</th><th>LUT</th><th>FF</th><th>CARRY4</th><th>DSP</th><th>LUTRAM</th></tr>
+<tr><td>Single-cycle RV32I (Volume 1)</td><td>1,300</td><td>194</td><td>52</td><td>0</td><td>12</td></tr>
+<tr><td>Five-stage pipeline (Volume 1)</td><td>1,537</td><td>368</td><td>52</td><td>0</td><td>12</td></tr>
+<tr><td>p5 pipeline, traps, no predictor</td><td>1,913</td><td>553</td><td>66</td><td>0</td><td>12</td></tr>
+<tr><td>p5, bimodal + BTB</td><td>2,251</td><td>692</td><td>74</td><td>0</td><td>47</td></tr>
+<tr><td>p5, gshare + BTB + RAS</td><td>2,269</td><td>721</td><td>74</td><td>0</td><td>53</td></tr>
+<tr><td>Multi-cycle reference core</td><td>8,507</td><td>1,522</td><td>568</td><td>12</td><td>12</td></tr>
+<tr><td>Multi-cycle with 8-entry TLB</td><td>8,976</td><td>1,922</td><td>570</td><td>12</td><td>12</td></tr>
+<tr><td>mc_cache, 1 KiB direct-mapped</td><td>256</td><td>68</td><td>0</td><td>0</td><td>70</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;of which: mc_alu (M mul, B, Zbc)</td><td>2,700</td><td>0</td><td>86</td><td>12</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;of which: mc_div</td><td>243</td><td>140</td><td>43</td><td>0</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;of which: mc_csr (M/S/U)</td><td>1,318</td><td>1,126</td><td>41</td><td>0</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;of which: mc_pmp (16 entries)</td><td>1,110</td><td>0</td><td>223</td><td>0</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;of which: rvc_expand</td><td>120</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+</table></div>
+<p>The "of which" rows are the multi-cycle core's submodules synthesised alone; the core instantiates <code>mc_pmp</code> twice (once for the access, once for page-table reads). Figures are from Yosys 0.33 <code>synth_xilinx</code> without a real device or timing constraints, so treat them as relative, not as a sign-off result.</p>
+<p>LUTs are 6-input lookup tables (the logic), FFs are flip-flops, CARRY4 are the FPGA's fast carry-chain blocks used by adders and comparators, DSP are hard multiplier blocks, and LUTRAM is memory built from lookup tables (here the register files and predictor tables).</p>
+
+<h3>Reading them</h3>
+<ul>
+<li><strong>Single-cycle versus pipeline</strong>: the pipeline adds pipeline registers (the FF count roughly doubles), forwarding multiplexers and hazard logic, for a fifth more logic. In exchange its clock period is about one stage instead of the whole instruction.</li>
+<li><strong>Branch prediction</strong>: the bimodal predictor and BTB add a few hundred LUTs and some LUTRAM; gshare and the RAS add little on top. For the 18% fewer clocks measured in <a href="@bpred">chapter 3</a>, that is the cheapest performance in this volume.</li>
+<li><strong>The multi-cycle core is the largest</strong>, despite being the simplest organisation, because it implements the most ISA. The breakdown shows where: the ALU (with M multiply as DSP blocks, the full B set and the carry-less multiplier), the 16-entry PMP checker (each entry two 32-bit comparisons, and the core instantiates two checkers) and the CSR file. A microcontroller that needs neither PMP nor S mode would drop most of that.</li>
+<li><strong>The cache</strong> maps its data and tags onto LUTRAM, with little logic around it: storage is cheap, control is small.</li>
+</ul>
+
+<h3>Timing</h3>
+<p>Each organisation has a characteristic critical path. Single-cycle: instruction memory → decode → register read → ALU → data memory → write-back multiplexer → register file setup. Pipeline: usually EX, through the forwarding multiplexers, the ALU or branch comparator, and back to the redirect logic of IF. Multi-cycle: the longest state, here EXEC (decode, ALU with the 33×33 multiplier, write-back) or the page-table check in WALK. The usual fixes are to pipeline the multiplier (three stages, as every application core does), to register the redirect (costing a cycle of misprediction penalty), and to move rare operations to extra states.</p>
+
+<h3>FPGA versus ASIC</h3>
+<p>The same RTL can be synthesised for a standard-cell ASIC library instead (Yosys with ABC and a liberty file, or a commercial flow), giving area in square micrometres or gate equivalents and timing from the library's cell delays. Memories then become SRAM macros from a memory compiler instead of LUTRAM, which changes the area balance considerably: a 1 KiB cache is a few thousand gate equivalents of SRAM plus its control. Physical design (floorplanning, placement, clock-tree synthesis, routing) then turns the netlist into a layout; the open-source OpenROAD flow can take any of these cores to GDSII with an open PDK such as SkyWater 130 nm or IHP 130 nm.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>The multi-cycle core uses 12 DSP blocks. Where do they come from, and how would you reduce them to 4?
+<details class="ans"><summary>Answer</summary><div><p>Three separate 33×33 multipliers (one per signedness combination), each needing four DSP48 blocks. One shared multiplier with the operands' sign extension chosen by the instruction computes all three, so 4 DSPs suffice.</p></div></details></li>
+<li>Why do the register files appear as LUTRAM rather than flip-flops?
+<details class="ans"><summary>Answer</summary><div><p>They are written without reset in a clocked process and read combinationally, which matches the FPGA's distributed RAM primitive (RAM32M). Adding a reset to them would force flip-flops and multiply their cost.</p></div></details></li>
+</ol>
+</chapter>
+

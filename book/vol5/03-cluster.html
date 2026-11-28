@@ -1,0 +1,218 @@
+<part n="IV" title="The coherent cluster">The reference core of Volumes 1-4, multiplied: N harts, each with a private MESI cache, on one snooping bus. Small enough to read in an afternoon, verified with five checkers on every clock, and fast enough to measure what multi-core really buys.</part>
+
+<chapter id="cluster" title="The cluster: design">
+<p class="lede">This chapter walks through <code>rtl/mp/</code>: the cluster top, the coherent L1 and the bus, and the three signals the core gained. Every design decision is listed with the reason for it and, where one exists, the production alternative.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Draw the cluster and name every signal between core, cache and bus.</li>
+<li>Follow any access through the MESI cache: hit, miss, upgrade, write-back, snoop.</li>
+<li>Explain each decision that keeps the protocol correct: atomic transactions, completing an access in its own transaction, the AMO lock, reservation tracking and pinning.</li>
+<li>Extend it: a different N, cache size or bus latency, by changing one parameter.</li>
+</ul></div>
+
+<h3>Datasheet</h3>
+<div class="tw"><table>
+<tr><th>Parameter</th><th>Value</th></tr>
+<tr><td>Harts</td><td class="m">N = 1..4 tested (parameter; -DNHARTS in the testbench)</td></tr>
+<tr><td>Hart</td><td class="m">mc_core: RV32IMAFDC_Zicsr_Zifencei_Zba_Zbb_Zbc_Zbs_Zicond_Zve32f, M/S/U, Sv32, PMP; mhartid = h</td></tr>
+<tr><td>L1 per hart</td><td class="m">unified I+D, direct-mapped, 16-byte lines, write-back, write-allocate; SETS = 64 (1 KiB) default</td></tr>
+<tr><td>Protocol</td><td class="m">MESI, snooping, invalidate-based; dirty data supplied cache-to-cache and written to memory in the same transaction</td></tr>
+<tr><td>Bus</td><td class="m">atomic, one transaction at a time, round-robin; latency lat clocks per transaction (0..255, run-time)</td></tr>
+<tr><td>Bus commands</td><td class="m">BusRd, BusRdX, BusUpgr, IO (uncached device access); victim write-back folded into the miss</td></tr>
+<tr><td>Atomics</td><td class="m">AMOs: line held with b_lock from read to write; LR/SC: reservation killed by BusRdX/BusUpgr or eviction</td></tr>
+<tr><td>Memory model</td><td class="m">sequentially consistent (stronger than RVWMO); FENCE is a no-op</td></tr>
+<tr><td>Platform</td><td class="m">CLINT per hart (msip, mtimecmp), UART, QEMU-virt test device: the same binaries run on qemu-system-riscv32 -M virt -smp N</td></tr>
+<tr><td>Files</td><td class="m">rtl/mp/mp_cluster.sv (102 lines), mp_l1.sv (196), mp_bus.sv (134); tb/tb_mp.sv (236)</td></tr>
+</table></div>
+
+<figure><div class="figwrap"><svg class="fig" viewBox="0 0 780 360" role="img" aria-label="Cluster block diagram">
+  <rect class="fb st" x="30" y="20" width="160" height="60" rx="10"/><text x="110" y="46" text-anchor="middle" class="b">hart 0</text><text x="110" y="64" text-anchor="middle" class="t">mc_core, HARTID=0</text>
+  <rect class="fb st" x="220" y="20" width="160" height="60" rx="10"/><text x="300" y="46" text-anchor="middle" class="b">hart 1</text><text x="300" y="64" text-anchor="middle" class="t">mc_core, HARTID=1</text>
+  <rect class="fb st" x="410" y="20" width="160" height="60" rx="10"/><text x="490" y="46" text-anchor="middle" class="b">hart 2</text><text x="490" y="64" text-anchor="middle" class="t">mc_core, HARTID=2</text>
+  <rect class="fb st" x="600" y="20" width="160" height="60" rx="10"/><text x="680" y="46" text-anchor="middle" class="b">hart 3</text><text x="680" y="64" text-anchor="middle" class="t">mc_core, HARTID=3</text>
+  <g class="fw"><path d="M110 80 V120"/><path d="M300 80 V120"/><path d="M490 80 V120"/><path d="M680 80 V120"/></g>
+  <text x="118" y="104" class="t">mem_* lock resv</text>
+  <rect class="fb isa" x="30" y="120" width="160" height="60" rx="10"/><text x="110" y="146" text-anchor="middle" class="b">L1 (MESI)</text><text x="110" y="164" text-anchor="middle" class="t">mp_l1, 64 x 16 B</text>
+  <rect class="fb isa" x="220" y="120" width="160" height="60" rx="10"/><text x="300" y="146" text-anchor="middle" class="b">L1 (MESI)</text><text x="300" y="164" text-anchor="middle" class="t">mp_l1</text>
+  <rect class="fb isa" x="410" y="120" width="160" height="60" rx="10"/><text x="490" y="146" text-anchor="middle" class="b">L1 (MESI)</text><text x="490" y="164" text-anchor="middle" class="t">mp_l1</text>
+  <rect class="fb isa" x="600" y="120" width="160" height="60" rx="10"/><text x="680" y="146" text-anchor="middle" class="b">L1 (MESI)</text><text x="680" y="164" text-anchor="middle" class="t">mp_l1</text>
+  <g class="fw bus"><path d="M110 180 V230"/><path d="M300 180 V230"/><path d="M490 180 V230"/><path d="M680 180 V230"/></g>
+  <path class="fw gold" d="M30 236 H760"/><path class="fw gold" d="M30 244 H760"/>
+  <text x="395" y="224" text-anchor="middle" class="c">req / cmd / addr / wb  →  arbiter (round robin, lock, latency)  →  grant</text>
+  <text x="395" y="262" text-anchor="middle" class="r">snoop broadcast: s_valid, s_cmd, s_addr  ←  s_hit, s_dirty, s_data</text>
+  <g class="fw bus"><path d="M230 244 V290"/><path d="M560 244 V290"/></g>
+  <rect class="fb" x="120" y="290" width="220" height="54" rx="10"/><text x="230" y="314" text-anchor="middle" class="b">memory</text><text x="230" y="332" text-anchor="middle" class="t">line read + 2 line writes</text>
+  <rect class="fb" x="450" y="290" width="220" height="54" rx="10"/><text x="560" y="314" text-anchor="middle" class="b">devices</text><text x="560" y="332" text-anchor="middle" class="t">CLINT, UART, test exit</text>
+</svg></div><figcaption><b>The 4-hart cluster.</b> Each hart's single memory port goes to its own coherent L1; the L1s meet on one bus that orders every transaction and broadcasts it to the other L1s as a snoop.</figcaption></figure>
+
+<h3>The three signals the core gained</h3>
+<div class="tw"><table>
+<tr><th>Signal</th><th>Direction</th><th>Meaning</th><th>Why it is needed</th></tr>
+<tr><td class="m">mem_lock</td><td>core → L1</td><td>An AMO is between its read and its write (state ACCESS of an AMO, or AMOW)</td><td>The read and the write are two accesses; nothing may take the line in between</td></tr>
+<tr><td class="m">resv_valid_o, resv_addr_o</td><td>core → L1</td><td>The LR/SC reservation</td><td>Only the cache sees other harts' writes, so it must watch the reserved line</td></tr>
+<tr><td class="m">resv_kill</td><td>L1 → core</td><td>Drop the reservation</td><td>Another hart wrote (BusRdX/BusUpgr) the line, or it was evicted; checked first, even while an SC waits for the bus</td></tr>
+<tr><td class="m">mem_atomic</td><td>core → checkers</td><td>This access is the data access of an LR, SC or AMO</td><td>Verification only: lets the atomicity checker tell an LR from the instruction fetch after it</td></tr>
+</table></div>
+
+<h3>The L1, one access at a time</h3>
+<include src="rtl/mp/mp_l1.sv" lines="1-32"/>
+<div class="tw"><table>
+<tr><th>Case</th><th>Condition</th><th>This clock</th></tr>
+<tr><td>Device access</td><td>address &lt; 0x8000_0000</td><td>Request IO; complete when granted</td></tr>
+<tr><td>Read hit</td><td>valid, tags match</td><td>Data out, done (unless another hart's BusRdX/Upgr takes the line this clock)</td></tr>
+<tr><td>Write or AMO hit, line in E or M</td><td>own</td><td>Write bytes, state M, done (unless any snoop hits the line this clock)</td></tr>
+<tr><td>Write or AMO hit, line in S</td><td>hit, not own</td><td>Request BusUpgr; when granted, merge the store, M, done</td></tr>
+<tr><td>Miss</td><td>invalid or other tag</td><td>Request BusRd (read) or BusRdX (write/AMO), with the dirty victim; when granted, fill, merge the store, done</td></tr>
+<tr><td>Read miss that would evict the reserved line</td><td><code>pin</code></td><td>BusRd without allocating: the word goes straight to the core</td></tr>
+</table></div>
+<include src="rtl/mp/mp_l1.sv" from="// ---------------- snooping" to="assign b_lock"/>
+
+<h3>The bus</h3>
+<include src="rtl/mp/mp_bus.sv" from="// ---------------- round-robin arbiter" to="always_comb begin m_gnt"/>
+
+<h3>Design decisions</h3>
+<div class="tw"><table>
+<tr><th>Decision</th><th>Reason</th><th>Production alternative</th></tr>
+<tr><td>Atomic bus, transaction takes effect in one clock</td><td>No transient states: the protocol is the four-state table and nothing else</td><td>Split transactions with transient states and per-line ordering at a home node (TileLink, CHI)</td></tr>
+<tr><td>An access completes in the transaction that brings its permission</td><td>Otherwise another hart's transaction in the next clock can take the line first, every time: a livelock (found, chapter <a href="@mpverify">Verifying</a>)</td><td>Hold the line for the requesting operation (a "lock-down" period) or complete the operation at the fill</td></tr>
+<tr><td>Local accesses wait when a snoop takes their line this clock</td><td>The transaction on the bus is ordered first; an LR completing on its old copy would set a reservation on a value being overwritten (found)</td><td>Same rule, with a replay queue</td></tr>
+<tr><td>AMO holds the whole bus</td><td>Simplest way to keep the line between read and write</td><td>Cache locking (delay the snoop for that line only) or far atomics at the L2</td></tr>
+<tr><td>Unified L1</td><td>The core has one port; instruction fetches are coherent too, so FENCE.I needs nothing</td><td>Split I/D L1s; the I-cache is usually not coherent and FENCE.I invalidates it</td></tr>
+<tr><td>Read pinning while a reservation is held</td><td>The ISA's LR/SC forward-progress guarantee (found as a livelock with 4-set caches)</td><td>Same idea: the reserved line is protected for a bounded time</td></tr>
+<tr><td>Fixed latency, bus held</td><td>Makes misses and cache-to-cache transfers cost time without new states</td><td>Pipelined requests, multiple outstanding misses (MSHRs), a NoC</td></tr>
+</table></div>
+
+<h3>Run it</h3>
+<code lang="sh" cap="build the 4-hart model and run a program on it and on QEMU">cd ~/riscv/riscv-atlas
+verilator --binary --timing -O3 -Wno-fatal -Wno-lint -Wno-style -Wno-MULTIDRIVEN -Wno-UNOPTFLAT \
+  -Irtl/mc -Irtl/fpu -Irtl/vec -Irtl/mp --top-module tb_mp -Mdir build/vmp_4_64 -o vsim \
+  -DNHARTS=4 -DL1_SETS=64 tb/tb_mp.sv rtl/mp/*.sv rtl/mc/*.sv rtl/fpu/*.sv rtl/vec/*.sv
+bash tests/run_mp_programs.sh 4            # builds sw/mp/*.c for 4 harts, runs each on the RTL and on QEMU
+build/vmp_4_64/vsim +hex=build/mp_sw/sync_4.hex +stats +lat=10
+qemu-system-riscv32 -M virt -smp 4 -m 128M -bios none -nographic -kernel build/mp_sw/sync_4.elf</code>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Hart 0 holds X in M. Hart 1 issues BusRd for X. Give both caches' states, the data source and memory's content after the transaction.
+<details class="ans"><summary>Answer</summary><div><p>Hart 0 snoops, asserts s_dirty and supplies the line; the bus writes it to memory (port 1) and fills hart 1. Hart 0 goes to S, hart 1 to S (shared asserted). Memory now holds the current line.</p></div></details></li>
+<li>Why is <code>b_lock</code> only asserted when the line is already own (E or M)?
+<details class="ans"><summary>Answer</summary><div><p>Before that the cache needs the bus itself to obtain the line; locking others out while it waits would be pointless, and it could deadlock if two harts held locks. Once the line is own, the lock keeps it there until the AMO's write.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="mpverify" title="Verifying a multi-core">
+<p class="lede">A single-core test checks results. A multi-core test must also check orders and permissions that leave no trace in the final result: two harts can compute a correct total while the protocol briefly gave both of them write permission. So the testbench checks the invariants themselves, on every clock, and the programs only have to create pressure.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Build a golden-memory scoreboard and invariant checkers for a coherent system.</li>
+<li>Generate random multi-hart programs that need no expected values.</li>
+<li>Use mutation testing to show that a checker can find the bug it is meant to find.</li>
+<li>Learn from the three real protocol bugs this flow found.</li>
+</ul></div>
+
+<h3>The five checkers (tb/tb_mp.sv)</h3>
+<div class="tw"><table>
+<tr><th>#</th><th>Checker</th><th>Fails when</th></tr>
+<tr><td class="n">1</td><td>Golden memory</td><td>A hart reads a value different from the last value written to that byte in the order accesses completed (coherence and sequential consistency together)</td></tr>
+<tr><td class="n">2</td><td>One writer per clock</td><td>Two harts complete accesses to the same line in the same clock and one of them writes</td></tr>
+<tr><td class="n">3</td><td>Single writer / multiple readers</td><td>A line is valid in two caches and is not S in both</td></tr>
+<tr><td class="n">4</td><td>Data value</td><td>A line in S or E differs from memory</td></tr>
+<tr><td class="n">5</td><td>Atomicity</td><td>Another hart writes the line between an LR and its successful SC, or between an AMO's read and write</td></tr>
+</table></div>
+
+<h3>Stimulus</h3>
+<div class="tw"><table>
+<tr><th>Source</th><th>What it does</th><th>Runner</th></tr>
+<tr><td>riscv-tests (217) with hart 0 running the test</td><td>Other harts park (env p) or run riscv-tests' own <code>coherence_torture</code>: no-op AMOs (<code>amoadd.w zero, zero</code>) and loads on random lines (env v)</td><td class="m">tests/run_mp_tests.sh RT harts sets lat</td></tr>
+<tr><td>Random multi-hart programs</td><td>Every hart: random lw/lh/lb/sw/sh/sb, 7 AMO types with random .aq/.rl, LR/SC pairs with 0-3 instructions between, fences; all on one 256-byte region (16 lines)</td><td class="m">tools/mp_random.py, tests/run_mp_random.sh</td></tr>
+<tr><td>SMP programs</td><td>Counters, message passing, IPIs, litmus tests, false sharing, parallel speed-up; each self-checking and run on QEMU too</td><td class="m">sw/mp/*.c, tests/run_mp_programs.sh</td></tr>
+</table></div>
+
+<h3>Results</h3>
+<div class="tw"><table class="tight">
+<tr><th>Campaign</th><th>Config (harts, L1, bus latency)</th><th>Result</th><th>Checked</th></tr>
+<tr><td>riscv-tests</td><td>2, 1 KiB, 0</td><td class="n">217 / 217</td><td>9.6 M reads</td></tr>
+<tr><td>riscv-tests</td><td>4, 64 B, 0</td><td class="n">217 / 217</td><td>18.9 M reads</td></tr>
+<tr><td>riscv-tests</td><td>4, 1 KiB, 6</td><td class="n">217 / 217</td><td>26.8 M reads</td></tr>
+<tr><td>Random programs, 4 x 400 ops</td><td>4, 64 B, 0</td><td class="n">400 / 400</td><td>1.54 M reads, 177 K atomics</td></tr>
+<tr><td>Random programs, 4 x 400 ops</td><td>4, 64 B, 7</td><td class="n">200 / 200</td><td>0.83 M reads, 90 K atomics</td></tr>
+<tr><td>Random programs, 2 x 600 ops</td><td>2, 1 KiB, 3</td><td class="n">200 / 200</td><td>0.57 M reads, 69 K atomics</td></tr>
+<tr><td>SMP programs, RTL and QEMU</td><td>1, 2, 4 harts, 1 KiB, 10</td><td class="n">17 / 17</td><td>results identical on both</td></tr>
+</table></div>
+
+<h3>Litmus results (sw/mp/litmus.c, 400 runs each)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Test</th><th>r0r1 = 00</th><th>01</th><th>10</th><th>11</th><th>Relaxed outcome seen</th></tr>
+<tr><td class="m">SB / SB+fences</td><td class="n">0</td><td class="n">246</td><td class="n">154</td><td class="n">0</td><td class="n">0 (00)</td></tr>
+<tr><td class="m">MP / MP+fences</td><td class="n">154</td><td class="n">0</td><td class="n">0</td><td class="n">246</td><td class="n">0 (10)</td></tr>
+<tr><td class="m">LB / LB+fences</td><td class="n">0</td><td class="n">246</td><td class="n">154</td><td class="n">0</td><td class="n">0 (11)</td></tr>
+</table></div>
+<p>Two of the four outcomes occur for each test, both sequentially consistent; the relaxed outcome never appears, as chapter <a href="@consistency">Consistency</a> predicts for this cluster.</p>
+
+<h3>Bugs this flow found</h3>
+<div class="tw"><table>
+<tr><th>#</th><th>Symptom</th><th>Found by</th><th>Cause</th><th>Fix</th></tr>
+<tr><td class="n">1</td><td>riscv-tests <code>lrsc</code> times out with 4 harts and 4-set caches</td><td>run_mp_tests.sh 4 4</td><td>The LR/SC loop's fetches and page-table reads evicted the reserved line every iteration; SC failed for ever</td><td>Read pinning while a reservation is held</td></tr>
+<tr><td class="n">2</td><td>Two harts storing to one line hang for ever</td><td>sw/mp/sync.c (deadlock: no accesses complete)</td><td>Permission arrived in one clock, the store completed in the next; in that clock the other hart's BusRdX took the line. Repeated alternately: livelock</td><td>Complete the access in its own bus transaction</td></tr>
+<tr><td class="n">3</td><td>LR/SC counter 300 of 600: updates lost, no checker failed</td><td>sw/mp/sync.c result</td><td>An LR hit its old copy in the clock another hart's BusUpgr invalidated it; the LR's hart had no reservation yet, so nothing was killed</td><td>Reads wait when a BusRdX/BusUpgr takes their line in that clock; checker 5 added</td></tr>
+</table></div>
+<div class="box rule"><b>Mutation testing</b><p>After bug 3, the fix was reverted on purpose and checker 2 disabled: checker 5 then failed at the exact SC that lost an update ("SC to 800013b4 completed, but another hart wrote the line after its LR"). With checker 2 enabled, the reverted design also fails within two seeds of the random programs. A checker is only trusted after it has caught the bug it was written for. (Writing checker 5 itself took two attempts: the first version processed a clock's writes before its reads and took the instruction fetch after an LR for the LR; the mutation test exposed both.)</p></div>
+<div class="box trap"><b>Pitfall</b><p>riscv-tests' <code>coherence_torture</code> writes 0 back to random words, <code>tohost</code> included. A testbench that treats any write to <code>tohost</code> as the end of the test reports failures that are not there; Spike's HTIF ignores a 0.</p></div>
+
+<h3>Run it</h3>
+<code lang="sh" cap="the whole multi-core verification campaign">bash tests/run_mp_tests.sh ../riscv-tests 4 4 0      # riscv-tests, 4 harts, 64-byte L1s
+bash tests/run_mp_tests.sh ../riscv-tests 4 64 6     # 1 KiB L1s, 6-clock bus
+bash tests/run_mp_random.sh 400 4 4 400 0            # 400 random programs, 4 harts x 400 operations
+bash tests/run_mp_programs.sh                        # SMP programs on 1, 2 and 4 harts, RTL and QEMU</code>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why can't a multi-core test simply check the final result?
+<details class="ans"><summary>Answer</summary><div><p>Two harts can produce a correct total while the protocol briefly gave both write permission or reordered accesses illegally; the final state hides it. The invariants must be checked every clock.</p></div></details></li>
+<li>How can random multi-hart programs be checked without expected values?
+<details class="ans"><summary>Answer</summary><div><p>The golden memory checks every read against the last write in completion order, and the invariant checkers check the protocol state; the program needs no answer key, only pressure.</p></div></details></li>
+<li>How do you know a checker can find the bug it is meant for?
+<details class="ans"><summary>Answer</summary><div><p>Mutation testing: inject the bug (for example, skip an invalidation) and confirm the checker fails.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="mpperf" title="Performance: what four harts buy">
+<p class="lede">Measured on the cluster with a 10-clock bus: a compute-bound program with good and bad work distribution, and the same counter loop with and without false sharing.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Measure speed-up and tell load imbalance from communication cost.</li>
+<li>Quantify false sharing in bus transactions and cycles.</li>
+<li>Say when a bus stops scaling and what replaces it.</li>
+</ul></div>
+
+<h3>Parallel speed-up and load balance (sw/mp/primes.c)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Harts</th><th>Static round-robin: cycles</th><th>Speed-up</th><th>Dynamic chunks of 16: cycles</th><th>Speed-up</th></tr>
+<tr><td class="n">1</td><td class="n">1,235,676</td><td class="n">1.00</td><td class="n">1,240,046</td><td class="n">1.00</td></tr>
+<tr><td class="n">2</td><td class="n">1,136,836</td><td class="n">1.09</td><td class="n">622,719</td><td class="n">1.99</td></tr>
+<tr><td class="n">4</td><td class="n">569,902</td><td class="n">2.17</td><td class="n">313,493</td><td class="n">3.96</td></tr>
+</table></div>
+<p>Round-robin gives hart 0 every even number (rejected after one division) and hart 1 every odd number, nearly all the work: 2 harts are barely faster than one. Handing out chunks from a shared counter (one <code>amoadd</code> per 16 numbers) lets whichever hart is free take more, and the speed-up is almost linear. The algorithm, the cores and the caches are the same; only the distribution of work differs.</p>
+
+<h3>False sharing (sw/mp/sharing.c)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Harts</th><th>Counters in one line: cycles</th><th>Counters in separate lines: cycles</th><th>Slow-down</th></tr>
+<tr><td class="n">1</td><td class="n">6,909</td><td class="n">6,912</td><td class="n">1.00</td></tr>
+<tr><td class="n">2</td><td class="n">10,978</td><td class="n">6,991</td><td class="n">1.57</td></tr>
+<tr><td class="n">4</td><td class="n">18,072</td><td class="n">7,213</td><td class="n">2.51</td></tr>
+</table></div>
+<p>Each hart only increments its own counter; no data is shared. With the counters in one 16-byte line the run made 1,630 cache-to-cache transfers on 4 harts, the line travelling between caches on almost every store. Padding each counter to its own line removes them: the code did not change, the layout did.</p>
+
+<h3>When the bus stops scaling</h3>
+<div class="tw"><table>
+<tr><th>Limit</th><th>On this cluster</th><th>Remedy in larger systems</th></tr>
+<tr><td>One transaction at a time</td><td>Bus busy fraction rises with harts and miss rate</td><td>Split transactions, banked/sliced L2, multiple outstanding misses</td></tr>
+<tr><td>Every miss snooped by every cache</td><td>N-1 tag lookups per transaction</td><td>Snoop filter or directory (Andes 45-series CM, CHI HN-F, P-Mesh)</td></tr>
+<tr><td>Memory latency exposed</td><td>Each miss waits the full latency</td><td>Shared L2/L3, prefetching, non-blocking caches</td></tr>
+<tr><td>Sequential consistency</td><td>No store buffer, so every store waits for permission</td><td>RVWMO lets stores retire into a buffer; FENCE only where software needs order</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>From the primes table, estimate the parallel fraction p of the dynamic version on 4 harts with Amdahl's law.
+<details class="ans"><summary>Answer</summary><div><p>S = 3.96 = 1 / ((1 - p) + p/4) gives p ≈ 0.997: the serial part (setup, barriers, the final amoadd) is about 0.3% of the run.</p></div></details></li>
+<li>Why is the false-sharing slow-down larger on 4 harts than on 2?
+<details class="ans"><summary>Answer</summary><div><p>More harts compete for the same line, so a larger share of stores find the line elsewhere and must wait for a BusRdX (10 clocks plus queueing behind the other harts' transactions on the one bus).</p></div></details></li>
+</ol>
+</chapter>

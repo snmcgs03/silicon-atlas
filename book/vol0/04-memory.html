@@ -1,0 +1,129 @@
+<part n="IV" title="Storage and crossings">
+Memories from flip-flops to flash, error-correcting codes, and the FIFOs, arbiters and synchronizers that move data safely between blocks and between clocks.
+</part>
+
+<chapter id="memories" title="Memories: from registers to DRAM and flash">
+<p class="lede">Flip-flops are fast but large: about 20-30 transistors per bit. A 6-transistor SRAM cell stores a bit in a quarter of the area, a 1-transistor DRAM cell in a fraction of that, a flash cell without power at all. Each step down the hierarchy trades speed for density, and each shapes how processors are built.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain how a 6T SRAM cell is read and written, and why its transistors are ratioed.</li>
+<li>Say what a memory compiler produces and why caches are SRAM macros, not flops.</li>
+<li>Explain DRAM refresh, rows and banks, and the main DDR timing parameters.</li>
+<li>Compare NOR and NAND flash, and protect any memory with a SECDED code.</li>
+</ul></div>
+<fig name="sram6t">The 6T SRAM cell and the memory hierarchy.</fig>
+
+<h3>The hierarchy, by technology</h3>
+<div class="tw"><table class="tight">
+<tr><th>Storage</th><th>Cell</th><th>Density</th><th>Access</th><th>Volatile</th><th>Used for</th></tr>
+<tr><td>Flip-flops, latch arrays</td><td>~20-30 transistors</td><td>lowest</td><td>&lt; 1 clock, any number of ports</td><td>yes</td><td>pipeline registers, small register files, FIFOs</td></tr>
+<tr><td>SRAM</td><td>6T (8T for a separate read port)</td><td>~4-6× flops</td><td>1-few clocks</td><td>yes</td><td>caches, scratchpads, large register files</td></tr>
+<tr><td>Embedded DRAM</td><td>1T1C</td><td>~3× SRAM</td><td>a few clocks + refresh</td><td>yes (refresh)</td><td>some large on-die caches (IBM POWER)</td></tr>
+<tr><td>DRAM (DDR, LPDDR, HBM)</td><td>1T1C in a DRAM process</td><td>highest volatile</td><td>~50-100 ns</td><td>yes (refresh)</td><td>main memory</td></tr>
+<tr><td>NOR flash</td><td>floating gate / charge trap</td><td>high</td><td>random read ~50-100 ns, slow write</td><td>no</td><td>boot code, execute-in-place (Volume 6)</td></tr>
+<tr><td>NAND flash</td><td>strings of cells, 3D-stacked</td><td>highest</td><td>page read ~25-100 µs</td><td>no</td><td>SSDs, phones</td></tr>
+<tr><td>MRAM, RRAM, PCM</td><td>resistance-based</td><td>between SRAM and flash</td><td>ns-µs</td><td>no</td><td>embedded non-volatile memory at advanced nodes</td></tr>
+</table></div>
+
+<h3>SRAM: read and write</h3>
+<div class="tw"><table class="tight">
+<tr><th>Operation</th><th>Sequence</th><th>Constraint</th></tr>
+<tr><td>Read</td><td>precharge BL and BLB high; raise WL; the side storing 0 slowly pulls its bit line down; a sense amplifier detects a ~100 mV difference</td><td>the access transistor must be weaker than the cell's pull-down, or reading flips the cell (cell ratio β ≈ 1.5-2.5)</td></tr>
+<tr><td>Write</td><td>drive BL/BLB to the new value (one low); raise WL; the low bit line overpowers the cell's pull-up</td><td>the access transistor must be stronger than the pull-up (pull-up ratio)</td></tr>
+<tr><td>Hold</td><td>WL low; the cross-coupled inverters keep the value</td><td>static noise margin (SNM) shrinks at low voltage: SRAM sets a chip's minimum VDD (Vmin)</td></tr>
+</table></div>
+<p>An SRAM macro is an array of cells plus row decoders, column muxes, sense amplifiers, write drivers and timing control. A <b>memory compiler</b> generates one for a requested size and port configuration (1RW, 1R1W, 2RW), with its layout, Liberty timing and simulation model. Synthesis treats it as a black box. That is why the caches of Volume 6 are a problem on an FPGA (where they became flip-flops and LUTs) and are free on an ASIC: they become compiled macros.</p>
+
+<h3>DRAM</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Mechanism</th></tr>
+<tr><td>Cell</td><td>one transistor and a ~10-20 fF capacitor; reading is destructive (charge shares with the bit line) and the sense amplifier writes the value back</td></tr>
+<tr><td>Refresh</td><td>capacitors leak; every row is refreshed every 64 ms (32 ms when hot)</td></tr>
+<tr><td>Organisation</td><td>channel → rank → bank group → bank → rows × columns; one open row (page) per bank</td></tr>
+<tr><td>Commands</td><td>ACTIVATE a row, READ/WRITE columns, PRECHARGE to close it</td></tr>
+<tr><td>Key timings</td><td>tRCD (activate to read), CL (read to data), tRP (precharge), tRAS; DDR4-3200 CL22 ≈ 13.75 ns of CAS latency</td></tr>
+<tr><td>Controller</td><td>reorders requests to hit open rows (FR-FCFS), schedules refresh, trains the PHY; on an FPGA, Xilinx's MIG (Volume 6, chapter 14)</td></tr>
+</table></div>
+
+<h3>Flash</h3>
+<p>A flash cell is a transistor with an extra, isolated gate (or a charge-trapping layer). Electrons forced onto it raise the threshold voltage; reading checks whether the transistor turns on at a reference gate voltage. Several thresholds per cell store 2-4 bits (MLC, TLC, QLC). Erase works on whole blocks, and each block survives a limited number of program/erase cycles (from ~100,000 for SLC down to ~1,000 for QLC), so controllers do wear levelling and ECC.</p>
+<div class="tw"><table class="tight">
+<tr><th></th><th>NOR flash</th><th>NAND flash</th></tr>
+<tr><td>Array</td><td>cells in parallel on a bit line</td><td>cells in series strings, stacked 200+ layers high</td></tr>
+<tr><td>Read</td><td>random, byte-addressable: can execute code in place</td><td>by page (4-16 KB)</td></tr>
+<tr><td>Density, cost</td><td>low density, higher cost per bit</td><td>highest density, lowest cost</td></tr>
+<tr><td>Interface</td><td>SPI / QSPI / OSPI (the SoC's boot flash)</td><td>ONFI, Toggle; behind an SSD or eMMC/UFS controller</td></tr>
+</table></div>
+
+<h3>Error-correcting codes</h3>
+<p>Alpha particles and neutrons flip bits in SRAM and DRAM; flash wears out. A Hamming code adds parity bits at power-of-two positions; the syndrome (which parity checks fail) is the binary position of a single flipped bit. One more overall parity bit tells one error (correctable) from two (detectable): SECDED.</p>
+<include src="rtl/vol0/v0_blocks.sv" lines="66-100"/>
+<div class="tw"><table class="tight">
+<tr><th>Code</th><th>Data + check bits</th><th>Overhead</th><th>Used for</th></tr>
+<tr><td>Parity</td><td>n + 1</td><td>1 bit</td><td>detect single errors in small structures</td></tr>
+<tr><td>SECDED (13,8)</td><td>8 + 5</td><td>63 %</td><td>this example</td></tr>
+<tr><td>SECDED (39,32), (72,64)</td><td>32 + 7, 64 + 8</td><td>22 %, 12.5 %</td><td>caches, ECC DRAM DIMMs</td></tr>
+<tr><td>Chipkill, BCH, LDPC</td><td>many</td><td>varies</td><td>server DRAM, flash</td></tr>
+</table></div>
+<p>Tested exhaustively: all 256 data bytes with no error (decoded unchanged), with each of the 13 single-bit errors (corrected), and with each of the 78 double-bit errors (flagged, never miscorrected): 23,552 checks.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does lowering VDD hurt SRAM before it hurts logic?
+<details class="ans"><summary>Answer</summary><div><p>SRAM relies on ratioed transistors (access vs pull-down vs pull-up). With variation between the six minimum-size transistors, some cells in a large array lose their read or write margin first. Logic gates are not ratioed and keep working to a lower voltage. Chips often give SRAM its own, higher supply.</p></div></details></li>
+<li>A SECDED decoder sees a non-zero syndrome and even overall parity. What happened?
+<details class="ans"><summary>Answer</summary><div><p>An even number of bits flipped (two, most likely). The syndrome points to the wrong position, so the decoder must not correct; it reports an uncorrectable error.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fifocdc" title="FIFOs, arbiters and clock-domain crossing">
+<p class="lede">Blocks rarely produce and consume data at the same rate, and they often run on different clocks. FIFOs absorb rate differences, arbiters share resources fairly, and synchronizers move signals between clocks without metastability causing failures. These are the most reused, and most often wrongly built, blocks in digital design.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Build a synchronous FIFO and get full and empty right.</li>
+<li>Build a fair round-robin arbiter.</li>
+<li>Apply the right synchronizer to a level, a pulse, a multi-bit value and a reset.</li>
+<li>Build an asynchronous FIFO with Gray-coded pointers and explain why it is safe.</li>
+</ul></div>
+
+<h3>Synchronous FIFO</h3>
+<include src="rtl/vol0/v0_fifo.sv" from="module v0_sync_fifo" to="endmodule"/>
+<div class="box why"><b>Why the pointers are one bit wider than the index</b><p>With DEPTH entries, read == write means either empty or full. The extra wrap bit tells them apart: equal including the wrap bit is empty; equal index with opposite wrap bits is full. The alternative, a separate count register, costs an adder and is easy to get wrong when read and write happen together.</p></div>
+<p>Tested for 50,000 clocks of random reads and writes against a queue model: data order, full and empty every clock.</p>
+
+<h3>Round-robin arbiter</h3>
+<include src="rtl/vol0/v0_blocks.sv" from="// ---------------------------------------------------------------- round-robin arbiter" to="endmodule"/>
+<div class="tw"><table class="tight">
+<tr><th>Arbiter</th><th>Policy</th><th>Risk</th></tr>
+<tr><td>Fixed priority</td><td>lowest index always wins (a priority encoder)</td><td>starvation of low-priority requesters</td></tr>
+<tr><td>Round-robin</td><td>search starts after the last winner</td><td>none for equal requesters; each waits at most N − 1 grants</td></tr>
+<tr><td>Weighted round-robin</td><td>round-robin with credits per requester</td><td>bandwidth shares instead of equal turns</td></tr>
+<tr><td>Matrix / age-based</td><td>oldest request wins</td><td>N² state bits</td></tr>
+</table></div>
+<p>Tested for one-hot grants, grants only to requesters, and the fairness bound: no requester waits more than 3 grants with 4 requesters.</p>
+
+<h3>Clock-domain crossing (CDC)</h3>
+<div class="tw"><table class="tight">
+<tr><th>What crosses</th><th>Correct structure</th><th>Wrong structure (and why)</th></tr>
+<tr><td>Single-bit level (a mode, a flag that stays set)</td><td>two-flop synchronizer</td><td>one flop: MTBF of hours (chapter 9)</td></tr>
+<tr><td>Single-bit pulse, fast to slow</td><td>toggle a flop in the source domain, synchronise, edge-detect</td><td>synchronising the pulse: a pulse shorter than the destination period is missed</td></tr>
+<tr><td>Multi-bit value that changes rarely</td><td>handshake: data held stable, a synchronised request, a synchronised acknowledge</td><td>synchronising each bit: bits resolve on different cycles and the value is garbage for a clock</td></tr>
+<tr><td>Counter / pointer</td><td>Gray code, then a multi-bit synchronizer (only one bit changes per step)</td><td>binary: 0111 → 1000 changes 4 bits at once</td></tr>
+<tr><td>Data stream</td><td>asynchronous FIFO</td><td>—</td></tr>
+<tr><td>Reset</td><td>async assert, synchronised de-assert, one synchronizer per clock domain</td><td>raw async release: flops leave reset on different cycles</td></tr>
+</table></div>
+<include src="rtl/vol0/v0_fifo.sv" lines="8-18"/>
+
+<h3>Asynchronous FIFO</h3>
+<fig name="asyncfifo">The asynchronous FIFO's two domains and the two pointer crossings.</fig>
+<include src="rtl/vol0/v0_fifo.sv" from="module v0_async_fifo" to="endmodule"/>
+<div class="box why"><b>Why it is safe</b><p>Each pointer crosses in Gray code, so at most one bit is changing when the synchronizer samples it: the synchronised value is either the old pointer or the new one, never something else. The write side sees an old read pointer, which can only make the FIFO look fuller than it is (pessimistic: it may wait, never overwrite). The read side sees an old write pointer, which can only make it look emptier (it may wait, never read garbage). DEPTH must be a power of two for the Gray sequence to wrap with a one-bit change.</p></div>
+<p>Tested with two clocks of unrelated periods (7.0 ns and 11.3 ns, then 13.1 ns and 4.7 ns so each side is in turn the fast one), random reads and writes, about 40,000 items: order preserved, no overflow, no underflow.</p>
+<div class="box rule"><b>CDC in industry</b><p>Structural CDC tools (Synopsys VC SpyGlass CDC, Siemens Questa CDC, Real Intent Meridian CDC) find every crossing and check that it uses an approved synchronizer. Simulation cannot do this: metastability does not exist in a simulator. Mark synchronizer flops in the design (for example with a dedicated module name, as v0_sync2 here) so tools and reviewers find them, and constrain the crossing as asynchronous in SDC (chapter 10).</p></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>An 8-bit configuration register written by software in the bus clock domain is used by a peripheral in another clock. What crossing do you use?
+<details class="ans"><summary>Answer</summary><div><p>A handshake (or quasi-static: hold the value stable and synchronise a single "update" pulse via toggle). Synchronising the eight bits separately can deliver a mix of old and new bits for one cycle.</p></div></details></li>
+<li>Why must an asynchronous FIFO's depth be a power of two?
+<details class="ans"><summary>Answer</summary><div><p>The Gray code of a binary counter changes one bit per step including the wrap from the last value back to 0 only when the counter covers all 2<sup>n</sup> values. With another depth, the wrap changes several bits at once and the crossing is no longer safe.</p></div></details></li>
+</ol>
+</chapter>

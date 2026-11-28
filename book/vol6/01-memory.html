@@ -1,0 +1,195 @@
+<part n="II" title="The memory system">The cluster of Volume 5 was sequentially consistent and had no shared cache. Here every hart gets a store buffer, which makes the relaxed orderings of RVWMO real and measurable, and the harts share an inclusive L2 whose directory replaces broadcast snooping. Behind it, DRAM speaks AXI4 bursts.</part>
+
+<chapter id="storebuf" title="The store buffer: RVWMO becomes real">
+<p class="lede">A store does not need to wait for write permission before the hart moves on: nothing in the hart depends on the store's completion. A store buffer retires stores in one clock and drains them into the cache later. The price is the first relaxed ordering of RVWMO: a later load can complete before an earlier store is visible to other harts. This chapter builds the buffer, shows the relaxation on the SB litmus test, and shows FENCE removing it.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Design a store buffer: allocation, forwarding, draining, and what must wait for it to be empty.</li>
+<li>Explain why a FIFO store buffer with in-order loads gives TSO, and why TSO satisfies RVWMO.</li>
+<li>Tie FENCE, atomics and device accesses to the buffer's drain.</li>
+<li>Recognise the drain-policy trap that hides every reordering.</li>
+</ul></div>
+
+<h3>Datasheet (rtl/soc/soc_sb.sv)</h3>
+<div class="tw"><table>
+<tr><th>Parameter</th><th>Value</th></tr>
+<tr><td>Entries</td><td class="m">DEPTH = 4 (power of two), each: word address, data, byte strobes</td></tr>
+<tr><td>Allocated by</td><td class="m">stores to cacheable RAM (not SC, not AMO, not device)</td></tr>
+<tr><td>Forwarding</td><td class="m">byte-wise from every matching entry, youngest wins; full word covered: answer from the buffer</td></tr>
+<tr><td>Partial overlap</td><td class="m">load waits until the overlapping entries have drained</td></tr>
+<tr><td>Drained before</td><td class="m">LR, SC, AMO, device access, FENCE / FENCE.I / FENCE.TSO, any SYSTEM instruction (CSR, xRET, ECALL, WFI, SFENCE.VMA)</td></tr>
+<tr><td>Drain policy</td><td class="m">lazy: when full, when the core needs it empty, or when the oldest entry has waited DRAIN_AGE = 16 clocks</td></tr>
+<tr><td>Port</td><td class="m">shares the L1's one port with the core; a started access stays selected until it completes</td></tr>
+<tr><td>Ordering</td><td class="m">stores drain in program order, loads in order: TSO</td></tr>
+</table></div>
+<include src="rtl/soc/soc_sb.sv" lines="1-24"/>
+
+<fig name="storebuf">Stores, the store buffer and forwarding.</fig>
+<h3>Why TSO is allowed</h3>
+<p>RVWMO lets a hart's memory operations become visible in any order except where its preserved-program-order rules or a FENCE say otherwise (Volume 2, <a href="@rvwmo">RVWMO</a>). A FIFO store buffer with in-order loads relaxes only store→load order to different addresses; same-address order is kept by forwarding. That is a subset of what RVWMO allows, so the SoC is a legal RVWMO implementation that happens to be as strong as Ztso.</p>
+
+<h3>Measured on the SoC: 2 harts, 400 runs per test</h3>
+<div class="tw"><table class="tight">
+<tr><th>Test</th><th>00</th><th>01</th><th>10</th><th>11</th><th>Relaxed outcome</th><th>Meaning</th></tr>
+<tr><td class="m">SB</td><td class="n"><b>188</b></td><td class="n">126</td><td class="n">86</td><td class="n">0</td><td class="n"><b>188</b></td><td>Each hart's load overtook its own buffered store</td></tr>
+<tr><td class="m">SB + fence rw,rw</td><td class="n">0</td><td class="n">126</td><td class="n">175</td><td class="n">99</td><td class="n">0</td><td>The fence drains the buffer before the load</td></tr>
+<tr><td class="m">MP</td><td class="n">244</td><td class="n">87</td><td class="n">0</td><td class="n">69</td><td class="n">0</td><td>Stores drain in order and loads are in order: no store→store or load→load reordering</td></tr>
+<tr><td class="m">LB</td><td class="n">400</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td>Loads never wait for later stores</td></tr>
+</table></div>
+<p>The same program on the Volume 5 cluster (no store buffer) never shows SB = 00. The harts are synchronised on the shared <code>time</code> CSR with a relative offset swept over ±20 clocks, so the four outcomes all occur.</p>
+
+<div class="box trap"><b>Pitfall: a store buffer that never reorders</b><p>The first version drained at the first clock the L1 port was free: the multi-cycle core spends a clock in EXEC between the store and the next load, so the store always drained first and the litmus test showed SB = 00 zero times. The logic was correct; the policy made the buffer invisible. Real store buffers drain in the background while later loads proceed; the lazy policy with an age limit reproduces that, and the age limit keeps the forward-progress guarantee.</p></div>
+<div class="box why"><b>Why every SYSTEM instruction drains</b><p>The core treats FENCE and every SYSTEM instruction as a drain point. That is stronger than required (a CSR read does not order memory), and it costs a few clocks; it is simple and safe for SFENCE.VMA (page-table stores must be visible to the walker), FENCE.I (instruction fetches must see code just written) and xRET/ECALL (privilege changes). Production cores drain only where the ISA requires.</p></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A hart stores to X, then loads X. The store is still buffered. What does the load return, and does it go to the L1?
+<details class="ans"><summary>Answer</summary><div><p>If the buffered stores cover all four bytes of the word, the load is answered from the buffer (the youngest store's bytes) without touching the L1. If they cover only some bytes, the load waits until those entries drain and then reads the L1.</p></div></details></li>
+<li>Why must an LR wait for an empty buffer?
+<details class="ans"><summary>Answer</summary><div><p>The LR/SC pair and AMOs must be atomic with respect to the global memory order. A buffered older store to the reserved line would become visible after the LR, inside the critical window; draining first keeps program order for atomics (and gives .aq/.rl their meaning).</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="l2dir" title="The shared L2: a non-blocking home with a directory">
+<p class="lede">The Volume 5 bus broadcast every miss to every cache. Here a shared L2 is the home of every line: it keeps the data, a presence bit per hart, and sends probes only to the caches that may hold the line. Inclusion (every L1 line is also in the L2) is what lets the L2's directory see everything.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Follow an L1 miss through the home: lookup, back-invalidation, write-back, refill, grant.</li>
+<li>Explain why a directory may be a superset of the real sharers but never a subset.</li>
+<li>Explain back-invalidation and when inclusion makes it necessary.</li>
+<li>Run several misses at once with MSHRs, keep each line's transactions in order, and keep the L1 protocol at four stable states.</li>
+</ul></div>
+
+<h3>Datasheet (rtl/soc/soc_l2.sv)</h3>
+<div class="tw"><table>
+<tr><th>Parameter</th><th>Value</th></tr>
+<tr><td>Organisation</td><td class="m">direct-mapped, SETS = 256 (4 KiB) default, 16-byte lines, write-back</td></tr>
+<tr><td>Inclusion</td><td class="m">inclusive of all L1s; eviction back-invalidates the L1 copies</td></tr>
+<tr><td>Directory</td><td class="m">N presence bits per L2 line (full bit vector)</td></tr>
+<tr><td>Requesters</td><td class="m">N L1s + the coherent agent port (DMA engine, debugger), M = N + 1</td></tr>
+<tr><td>MSHRs</td><td class="m">one per requester (each L1 is blocking): up to M transactions in flight</td></tr>
+<tr><td>Ordering</td><td class="m">a transaction owns its L2 set from lookup to grant; a lookup to an owned set waits (per-line, and per-set, serialisation)</td></tr>
+<tr><td>Ports per clock</td><td class="m">1 lookup, 1 probe/grant action (BINV, GRANT or completion), 1 AR, 1 R beat, write-back drain</td></tr>
+<tr><td>Hit latency</td><td class="m">LAT = 3 clocks after lookup, then the grant; served while other transactions wait for DRAM</td></tr>
+<tr><td>Miss</td><td class="m">back-invalidate the victim (if valid; dirty data into the write-back buffer) -> AXI4 refill with ARID = requester (or straight from the write-back buffer) -> grant</td></tr>
+<tr><td>Write-back buffer</td><td class="m">WBB = 4 lines, drained in order with one AXI write ID; refills of a buffered line are forwarded from it</td></tr>
+<tr><td>AMO lock</td><td class="m">while an L1 holds b_lock: no probe and no grant; lookups, refills and installs continue</td></tr>
+<tr><td>LR/SC pin</td><td class="m">hart BusRd whose L2 victim is a reserved line (resv_valid, dir bit set): served from DRAM, noalloc = 1, nothing installed in L2 or L1</td></tr>
+</table></div>
+
+<h3>A transaction, state by state (one MSHR per requester)</h3>
+<div class="tw"><table>
+<tr><th>State</th><th>What happens</th><th>Leaves when</th></tr>
+<tr><td class="m">R_IDLE</td><td>Waits for the requester's request and a lookup slot; skipped while its set is owned by another transaction</td><td>chosen by the lookup arbiter (round robin, one per clock)</td></tr>
+<tr><td class="m">lookup</td><td>Device access: R_IO (if the device path is free). Outside RAM: R_DONE with an error. Hit: R_LAT. Hart read whose victim is a reserved line: R_AR, no-allocate. Valid victim: R_BINV. Empty set: R_AR</td><td>same clock</td></tr>
+<tr><td class="m">R_LAT</td><td>L2 array latency</td><td>LAT clocks</td></tr>
+<tr><td class="m">R_BINV</td><td>On the probe/grant port: BusRdX to every L1 the victim's directory names; dirty data (from L2 or an L1 owner) into the write-back buffer; the set invalid</td><td>the port is free, no AMO lock, the buffer has room</td></tr>
+<tr><td class="m">R_AR</td><td>The line is in the write-back buffer: copy it, install, R_READY. Otherwise an AR with ARID = this requester</td><td>AR accepted</td></tr>
+<tr><td class="m">R_R</td><td>Beats with RID = this requester (in any order relative to other IDs, possibly interleaved); install clean on RLAST</td><td>RLAST</td></tr>
+<tr><td class="m">R_READY</td><td>Waits for the probe/grant port</td><td>the port is free, no AMO lock</td></tr>
+<tr><td class="m">grant</td><td>Probe the sharers with the requester's command; a dirty owner supplies the line; fill and grant; directory update; an L1 victim travelling with the request is written into the L2. A request that went away is dropped</td><td>same clock</td></tr>
+<tr><td class="m">R_IO, R_DONE</td><td>One AXI4-Lite access (one at a time, in parallel with DRAM traffic); the completion takes the port to answer the L1</td><td>response</td></tr>
+</table></div>
+<div class="box why"><b>Why the L1s still need only four states</b><p>Transient states exist because a probe and its response are separated in time. Here every probe and its response happen in the clock of one BINV or GRANT action on the single probe/grant port, so from an L1's point of view coherence is still atomic. What takes time (DRAM, the array latency, the write-back) happens in the home's MSHRs, where the transient states live: R_BINV, R_AR, R_R, R_READY are exactly "victim not yet evicted", "refill not yet requested", "data partly arrived", "data here, not yet granted".</p></div>
+<include src="rtl/soc/soc_l2.sv" from="// ---------------- probe / grant port" to="wire [127:0] cur_line"/>
+
+<fig name="l2mshr">One MSHR's states, cache path.</fig>
+<h3>The directory is a superset</h3>
+<div class="tw"><table>
+<tr><th>Event</th><th>Directory update</th><th>Why</th></tr>
+<tr><td>BusRd granted</td><td>set the requester's bit</td><td>it now holds the line (E or S)</td></tr>
+<tr><td>BusRdX / BusUpgr granted</td><td>only the requester's bit</td><td>every other copy was invalidated by the probes</td></tr>
+<tr><td>L1 writes back a dirty victim</td><td>clear its bit</td><td>it no longer holds the line</td></tr>
+<tr><td>L1 silently drops a clean line</td><td>none: the bit stays</td><td>the next probe to it misses: wasted, harmless</td></tr>
+<tr><td>E → M in an L1 (silent write)</td><td>none needed</td><td>the bit is already set, so the next request probes it and gets the dirty data</td></tr>
+<tr><td>L2 eviction</td><td>cleared after back-invalidation</td><td>inclusion</td></tr>
+</table></div>
+<div class="box rule"><b>Invariant (checked every clock)</b><p>Every L1 that holds a line has its presence bit set (checker 7), and every line in an L1 is in the L2 (checker 6). A superset only costs probes; a missing bit would leave a stale copy that no write ever invalidates.</p></div>
+
+<div class="box trap"><b>Pitfall: inclusion kills reservations (found by v-rv32ua-lrsc, 4 harts, 16-set L2)</b><p>Volume 5 already stopped the L1 from evicting its own reserved line ("pin"). With an inclusive L2 the same livelock returns one level down: hart 0 executes LR, then an instruction fetch or a page-table read between LR and SC misses in the 16-set L2, its victim is the reserved line, back-invalidation removes it from hart 0's L1, the reservation dies, SC fails, and the loop repeats for ever. The test timed out at 20 M clocks with 216/217 passing. The fix mirrors the L1: the home receives every hart's reservation; a <i>read</i> whose L2 victim is reserved by a hart that still holds it is served without allocating (line from DRAM, which is up to date because by inclusion no cache holds it; <code>noalloc</code> tells the L1 not to install it either). Writes and DMA still evict, as in the L1. Production designs reach the same guarantee differently: the L1 delays probes to a reserved line for a bounded window after LR.</p></div>
+<div class="tw"><table class="tight"><tr><th>Signal</th><th>Dir</th><th>Meaning</th></tr>
+<tr><td class="m">resv_valid[N], resv_addr[N]</td><td>core → L2</td><td>each hart's LR reservation</td></tr>
+<tr><td class="m">rna[k]</td><td>L2 internal</td><td>transaction k is a no-allocate read: no BINV, no probes, no tag/dir update, fill from its refill buffer</td></tr>
+<tr><td class="m">noalloc (= b_noalloc)</td><td>L2 → L1</td><td>with the grant: return the word, install nothing; a dirty L1 victim sent with the request is written back and invalidated</td></tr>
+</table></div>
+
+<h3>Measured: blocking versus non-blocking home</h3>
+<div class="tw"><table>
+<tr><th>Run</th><th>Blocking home (before)</th><th>Non-blocking home</th><th>Refills in flight (max / average)</th></tr>
+<tr><td>random program, seed 1, 4 harts x 400 ops, L1 64 B, L2 256 B</td><td class="n">67,273 clocks</td><td class="n"><b>20,034</b> (3.4x)</td><td class="n">4 / 2.29</td></tr>
+<tr><td>seed 2</td><td class="n">67,796</td><td class="n"><b>22,342</b> (3.0x)</td><td class="n">4 / 2.22</td></tr>
+<tr><td>seed 3</td><td class="n">71,627</td><td class="n"><b>21,099</b> (3.4x)</td><td class="n">4 / 2.31</td></tr>
+<tr><td>hello, 2 harts, boot from SPI flash</td><td class="n">98,358</td><td class="n"><b>82,281</b></td><td class="n">1 / 1.00</td></tr>
+</table></div>
+<p>The random programs share a few lines among 4 harts through tiny caches: nearly every access misses, and a blocking home serialises 4 harts behind one 20-clock DRAM latency. With an MSHR per requester the four misses overlap; the DRAM model answers out of order and interleaves bursts (1,013 out-of-order beats in seed 1), and 64 refills came straight from the write-back buffer. The single-program hello run gains less: one hart misses at a time, the win is the write-back buffer and hits served during the boot copy.</p>
+<h3>Measured: CoreMark on the SoC (tests/run_soc_coremark.sh)</h3>
+<p>The same CoreMark port as Volume 4 (CLINT mtime counts clocks, so iterations per million clocks = CoreMark/MHz), on 1 hart, RV32IMA, booted from DRAM, every access through the store buffer, the L1, the L2 home and AXI4 to the DRAM model, with all checkers running. All four runs return the reference checksums (list e714, matrix 1fd7, state 8e3a); one iteration is too short for a publishable score. The core's hardware performance counters (below) split the stall cycles by cause.</p>
+<div class="tw"><table class="tight">
+<tr><th>L1 (per hart)</th><th>L2</th><th>DRAM latency</th><th>CoreMark/MHz</th><th>Fetch-wait cycles</th><th>Data-wait cycles</th><th>What changed</th></tr>
+<tr><td>1 KiB</td><td>4 KiB</td><td>20 clocks</td><td class="n"><b>0.696</b></td><td class="n">168,825</td><td class="n">115,057</td><td>—</td></tr>
+<tr><td>1 KiB</td><td>4 KiB</td><td>60 clocks</td><td class="n">0.623</td><td class="n">312,462</td><td class="n">178,027</td><td>every miss that reaches DRAM costs 40 more clocks</td></tr>
+<tr><td>256 B</td><td>4 KiB</td><td>20 clocks</td><td class="n">0.580</td><td class="n">384,691</td><td class="n">194,441</td><td>L1 too small: instruction misses dominate</td></tr>
+<tr><td>1 KiB</td><td>1 KiB</td><td>20 clocks</td><td class="n">0.477</td><td class="n">571,265</td><td class="n">391,491</td><td>an inclusive L2 no bigger than the L1: back-invalidations throw away lines the L1 still uses</td></tr>
+</table></div>
+<p>Every run executes the same ~405,500 instructions (74,930 loads, 25,813 stores, counted by the hardware); only the waiting changes. The multi-cycle core alone with single-cycle memory scores 0.83 (Volume 4, chapter 1). The last row is this chapter's inclusion lesson in one number: an inclusive L2 must be several times larger than the L1s it covers. An earlier build of the same benchmark, with a slightly different code layout, scored 0.689, 0.581, 0.567 and 0.550 in the same four configurations: small caches are sensitive to where code and data land, so compare configurations with one binary, never across builds.</p>
+
+<h3>Hardware performance counters (rtl/mc/mc_csr.sv, mc_core.sv)</h3>
+<div class="tw"><table class="tight">
+<tr><th>CSR</th><th>Function</th></tr>
+<tr><td class="m">mhpmcounter3-6 (0xB03-0xB06, high halves 0xB83-0xB86)</td><td>64-bit event counters, writable from M-mode</td></tr>
+<tr><td class="m">mhpmevent3-6 (0x323-0x326)</td><td>event number: 0 off; 1 fetch-wait cycle; 2 data-wait cycle; 3 load; 4 store; 5 branch or jump retired; 6 LR/SC/AMO; 7 trap taken; 8 fence wait cycle</td></tr>
+<tr><td class="m">mcountinhibit bits 3-6</td><td>stop a counter</td></tr>
+<tr><td>Test (sw/soc/hpm.c, in the SoC program campaign)</td><td>an assembly loop with exactly 100 loads, stores, AMOs and branches counts exactly 100 of each; the data-wait counter is non-zero after a miss</td></tr>
+<tr><td>Re-verified after the change</td><td>riscv-tests on the core 217/217; Spike lock-step on the SoC 216/216 (1.79 M instructions); SoC riscv-tests on 2 harts</td></tr>
+</table></div>
+<h3>This home versus production homes</h3>
+<div class="tw"><table>
+<tr><th>Here</th><th>Production</th></tr>
+<tr><td>One MSHR per requester (blocking L1s), several L1 misses never come from one hart</td><td>Non-blocking L1s: many MSHRs per cache, hit-under-miss in the L1 too</td></tr>
+<tr><td>Probes and response in one clock on one port: L1s keep four stable states</td><td>Probe and response messages take many clocks on a network: L1 and home both need transient states</td></tr>
+<tr><td>Per-set ownership (direct-mapped)</td><td>Per-line ownership in a set-associative array with a replacement policy; sparse directory or snoop filter</td></tr>
+<tr><td>Write-back buffer with forwarding, one write ID</td><td>The same idea, plus write combining and several write IDs ordered by address</td></tr>
+<tr><td>AMO lock stops probes and grants</td><td>The L1 holds its line for the AMO; the home does not stall</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>The L2 evicts line V. Hart 1 holds V in M. What must happen before the L2 refills the set?
+<details class="ans"><summary>Answer</summary><div><p>Back-invalidation: the home probes hart 1 (BusRdX), hart 1 supplies its dirty data and invalidates; the L2 writes V (with that data) back to DRAM over AXI4; only then does the refill overwrite the set. Otherwise hart 1 would keep a line the L2 no longer tracks.</p></div></details></li>
+<li>Why does a BusRd probe the directory's sharers at all, if it only wants to read?
+<details class="ans"><summary>Answer</summary><div><p>One of them may hold the line in M (or E, which may have become M silently): the L2 copy may be stale. The probe fetches the dirty data and moves the owner to S.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dramaxi" title="DRAM over AXI4: IDs, out-of-order responses, a write-back buffer">
+<p class="lede">The L2 is the only block that talks to DRAM: refills and write-backs of whole lines, as 4-beat AXI4 bursts. Reads carry an ID per requester, so several refills are in flight and DRAM may answer them in any order; dirty victims leave through a write-back buffer so a refill never waits for one.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Map a cache line transfer to an AXI4 burst, and use AXI IDs to have several in flight.</li>
+<li>State AXI4's ordering rules: per ID in order, across IDs any order, read data interleaving.</li>
+<li>Explain the write-back buffer and the read-after-write hazard it creates, and how forwarding closes it.</li>
+</ul></div>
+<fig name="dramorder">Read data arriving out of order and interleaved across IDs, as the DRAM model in tb/tb_soc.sv produces it.</fig>
+<div class="tw"><table>
+<tr><th>Transfer</th><th>AXI4</th><th>Clocks (latency L)</th></tr>
+<tr><td>Refill a line</td><td>AR (ARID = requester, ARLEN 3, ARSIZE 2, INCR) -> 4 R beats with that RID, RLAST on the 4th</td><td>1 + L + 4, overlapped with other refills</td></tr>
+<tr><td>Write back a line</td><td>from the write-back buffer: AW (AWID 0) + 4 W beats (WLAST) -> B</td><td>off the critical path</td></tr>
+<tr><td>Miss on a dirty victim</td><td>victim into the buffer, refill at once</td><td>same as a clean miss (was about 2L + 10)</td></tr>
+<tr><td>Refill of a line still in the buffer</td><td>no AXI traffic: forwarded</td><td>1</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>AXI4 rule (A5/A6)</th><th>Here</th><th>Checked by</th></tr>
+<tr><td>transactions with the same ID complete in order</td><td>one read per ID at a time (one per requester); all writes use ID 0</td><td>chk_axi4: per-ID read queues, per-ID B accounting</td></tr>
+<tr><td>different IDs: any order</td><td>the DRAM model picks among ready bursts at random (+in_order disables it)</td><td>chk_axi4 counts interleaved beats</td></tr>
+<tr><td>read data of different IDs may interleave beat by beat</td><td>the L2 routes every beat by RID into that requester's buffer</td><td>RLAST per ID</td></tr>
+<tr><td>no ordering between the read and write channels</td><td>a refill of a line with a write-back in flight must not read DRAM: it is forwarded from the buffer; an entry leaves the buffer only when its B arrives</td><td>checker 8 (clean L2 lines equal DRAM or the youngest buffered copy) and the golden memory</td></tr>
+</table></div>
+<div class="box trap"><b>Pitfall: the write-back buffer's read-after-write hazard</b><p>A dirty victim V sits in the buffer; a hart misses on V again. If the refill went to DRAM it could pass the write (AXI orders nothing between AR and AW) and read the old value. The L2 looks in the buffer before issuing the AR and takes the youngest copy; a line evicted twice before the first copy reaches DRAM has two entries, and the single write ID keeps DRAM's final value the younger one.</p></div>
+<div class="box rule"><b>DRAM controller, in a real SoC</b><p>The AXI4 slave here is a model. A real one (or Xilinx MIG on the FPGA build) schedules row activations and column accesses (open-page policy, bank parallelism), refreshes, reorders between IDs for bandwidth, and talks DDR/LPDDR through a PHY: latencies of tens of nanoseconds and bursts of 64 bytes. Because the L2 already speaks AXI4 with IDs, a MIG AXI4 port connects to it directly.</p></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a refill of a line that is still in the write-back buffer not go to DRAM?
+<details class="ans"><summary>Answer</summary><div><p>AXI4 orders nothing between the read and write channels: the AR could reach DRAM before the buffered write and read the old value. The L2 forwards the youngest buffered copy instead.</p></div></details></li>
+<li>How does the L2 have several refills in flight at once, and what keeps each requester's beats apart?
+<details class="ans"><summary>Answer</summary><div><p>Each requester uses its own ARID; same-ID transactions complete in order, different IDs in any order and even interleaved beat by beat. The L2 routes every R beat by RID into that requester's buffer.</p></div></details></li>
+<li>What does a miss on a dirty victim cost with the write-back buffer, compared with without it?
+<details class="ans"><summary>Answer</summary><div><p>The same as a clean miss: the victim moves to the buffer and the refill starts at once. Without the buffer the write-back had to finish first (about 2L + 10 clocks).</p></div></details></li>
+</ol>
+</chapter>

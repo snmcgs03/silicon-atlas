@@ -1,0 +1,133 @@
+<chapter id="formats" title="Instruction formats and encoding">
+<p class="lede">Every RV32I instruction is 32 bits laid out in one of six formats. Learn the six layouts and the reasons behind them, and you can encode or decode any instruction with a pencil.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Draw the six formats and say which instructions use each.</li>
+<li>Encode an instruction into hex by hand, and decode hex back into assembly.</li>
+<li>Explain why the immediate bits of branches and jumps are in a scrambled order.</li>
+</ul></div>
+
+<h3>What has to fit in 32 bits</h3>
+<p>An instruction must say what to do and what to do it to. In RISC-V that means some combination of:</p>
+<ul>
+<li>an <span class="chip op">opcode</span>, 7 bits, that names the broad class of instruction;</li>
+<li>up to two source registers <span class="chip rs1">rs1</span> and <span class="chip rs2">rs2</span>, and a destination register <span class="chip rd">rd</span>, 5 bits each because there are 32 registers;</li>
+<li>extra function bits <span class="chip f3">funct3</span> and <span class="chip f7">funct7</span> that pick one operation within the class;</li>
+<li>an <span class="chip imm">immediate</span>: a constant stored inside the instruction itself.</li>
+</ul>
+<p>Three register numbers, the opcode and ten function bits already use 32 bits. An instruction that needs a constant therefore gives up something else to make room. That trade is what distinguishes the formats.</p>
+
+<h3>The six formats</h3>
+<bits t="R-type · register, register → register (add, sub, and, sll, slt ...)" f="funct7:7|rs2:5|rs1:5|funct3:3|rd:5|opcode:7"/>
+<bits t="I-type · register, constant → register (addi, andi, loads, jalr)" f="imm[11:0]:12|rs1:5|funct3:3|rd:5|opcode:7"/>
+<bits t="S-type · stores: two source registers and a constant, no destination" f="imm[11:5]:7|rs2:5|rs1:5|funct3:3|imm[4:0]:5|opcode:7"/>
+<bits t="B-type · conditional branches: two source registers and an offset" f="imm[12|10:5]:7|rs2:5|rs1:5|funct3:3|imm[4:1|11]:5|opcode:7"/>
+<bits t="U-type · a 20-bit upper constant (lui, auipc)" f="imm[31:12]:20|rd:5|opcode:7"/>
+<bits t="J-type · jump and link with a long offset (jal)" f="imm[20|10:1|11|19:12]:20|rd:5|opcode:7"/>
+<p>Look down the columns instead of across the rows and three design decisions stand out.</p>
+<div class="box rule"><b>Rule</b>
+<p><strong>1. The opcode is always bits 6:0</strong>, and funct3, when present, is always bits 14:12.</p>
+<p><strong>2. A register field never moves.</strong> If an instruction has an rs1 it is in bits 19:15; rs2 is in 24:20; rd is in 11:7.</p>
+<p><strong>3. The sign bit of every immediate is bit 31.</strong></p></div>
+<div class="box why"><b>Why it is built this way</b>
+<p>Each rule removes work from the critical path of the hardware. Because the register fields never move, the processor can send bits 19:15 and 24:20 to the register file the instant the instruction arrives, before it knows what kind of instruction it is. If the instruction turns out not to use rs2, the value read is simply ignored. Because the sign bit is always bit 31, sign extension can start immediately as well, and sign extension drives 20 or more wires, so it is one of the slowest parts of producing the immediate.</p>
+<p>The S format exists purely because of rule 2. A store has two source registers and no destination. Keeping rs1 and rs2 in place means the 12 immediate bits must be split around them, landing partly where rd would have been.</p></div>
+
+<h3>Encoding by hand: R-type</h3>
+<p>Encode <code>add a0, a1, a2</code>. The recipe is the same for every instruction:</p>
+<ol>
+<li><strong>Find the format and constant fields.</strong> From Appendix A: <code>add</code> is R-type, opcode <code>0110011</code>, funct3 <code>000</code>, funct7 <code>0000000</code>.</li>
+<li><strong>Turn register names into numbers.</strong> a0 = x10 = <code>01010</code>, a1 = x11 = <code>01011</code>, a2 = x12 = <code>01100</code>.</li>
+<li><strong>Drop each value into its field.</strong> Mind the order in the assembly: destination first, so rd = a0, rs1 = a1, rs2 = a2.</li>
+<li><strong>Regroup the 32 bits in fours and write hex.</strong></li>
+</ol>
+<bits f="funct7:7:0000000|rs2:5:01100|rs1:5:01011|funct3:3:000|rd:5:01010|opcode:7:0110011"/>
+<p style="font-family:var(--mono)">0000 0000 1100 0101 1000 0101 0011 0011 = <enc i="add a0, a1, a2"/></p>
+<p><code>sub</code> has the same opcode and funct3 as <code>add</code>; only funct7 differs, <code>0100000</code>. That single bit, bit 30 of the instruction, is the difference between adding and subtracting. The same bit distinguishes <code>sra</code> from <code>srl</code>. You will meet it again in chapter 11 as a wire going straight into the ALU.</p>
+
+<h3>I-type: a 12-bit constant</h3>
+<p>Encode <code>addi sp, sp, -16</code>. Opcode <code>0010011</code>, funct3 <code>000</code>. sp = x2 = <code>00010</code> for both rd and rs1. The immediate is −16 as a 12-bit two's complement number: 16 is <code>0000 0001 0000</code>, invert and add one to get <code>1111 1111 0000</code>.</p>
+<bits f="imm[11:0]:12:111111110000|rs1:5:00010|funct3:3:000|rd:5:00010|opcode:7:0010011"/>
+<p style="font-family:var(--mono)">1111 1111 0000 0001 0000 0001 0001 0011 = <enc i="addi sp, sp, -16"/></p>
+<p>A 12-bit signed immediate covers −2048 to +2047. Constants outside that range need two instructions (chapter 5). Loads use the I format as well: in <code>lw a0, 8(sp)</code> the 8 is the immediate, sp is rs1 and a0 is rd, giving <enc i="lw a0, 8(sp)"/>.</p>
+
+<h3>S-type: the split immediate</h3>
+<p>Encode <code>sw ra, 12(sp)</code>: store register ra at address sp + 12. Opcode <code>0100011</code>, funct3 <code>010</code> for a word. Note which register is which: the base address register sp is rs1, the data register ra is rs2. The offset 12 is <code>0000000 01100</code>; the upper seven bits go to bits 31:25 and the lower five to bits 11:7.</p>
+<bits f="imm[11:5]:7:0000000|rs2:5:00001|rs1:5:00010|funct3:3:010|imm[4:0]:5:01100|opcode:7:0100011"/>
+<p style="font-family:var(--mono)">0000 0000 0001 0001 0010 0110 0010 0011 = <enc i="sw ra, 12(sp)"/></p>
+
+<h3>B-type: offsets in a scrambled order</h3>
+<p>A branch holds the distance from the branch itself to its target, in bytes, as a signed number. Since instructions sit at even addresses, the lowest bit of that distance is always 0. Storing it would waste a bit, so it is dropped, and the 12 stored bits represent a 13-bit offset: bits 12 down to 1. Branches can therefore reach −4096 to +4094 bytes.</p>
+<p>The stored bits are arranged in a peculiar order: bit 12 in instruction bit 31, bits 10:5 in 30:25, bits 4:1 in 11:8, and bit 11 in instruction bit 7. Encode <code>beq a0, a1, +16</code>. The offset 16 is <code>0 0000 0001 0000</code> as 13 bits, so imm[4:1] = <code>1000</code> and every other immediate bit is 0.</p>
+<bits f="imm[12|10:5]:7:0 000000|rs2:5:01011|rs1:5:01010|funct3:3:000|imm[4:1|11]:5:1000 0|opcode:7:1100011"/>
+<p style="font-family:var(--mono)">0000 0000 1011 0101 0000 1000 0110 0011 = <enc i="beq a0, a1, .+16"/></p>
+<p>Now a backward branch, <code>bnez a0, -8</code>, which is <code>bne a0, zero, -8</code>. In 13 bits, −8 is <code>1 1111 1111 1000</code>: imm[12] = 1, imm[11] = 1, imm[10:5] = <code>111111</code>, imm[4:1] = <code>1100</code>.</p>
+<bits f="imm[12|10:5]:7:1 111111|rs2:5:00000|rs1:5:01010|funct3:3:001|imm[4:1|11]:5:1100 1|opcode:7:1100011"/>
+<p style="font-family:var(--mono)">1111 1110 0000 0101 0001 1100 1110 0011 = <enc i="bne a0, zero, .-8"/></p>
+<div class="box why"><b>Why it is built this way</b>
+<p>The scrambling minimises hardware. Compare B with S, bit by bit. Immediate bits 10:5 come from instruction bits 30:25 in both. Bits 4:1 come from instruction bits 11:8 in both. The sign comes from bit 31 in both. Only two things differ: in B, immediate bit 11 comes from instruction bit 7, and immediate bit 0 is a constant 0. Had the designers simply shifted the S immediate left by one place, every one of the 12 bits would have needed its own two-way multiplexer. As designed, almost all immediate bits come from the same instruction bit no matter the format.</p></div>
+<p>The table shows where every bit of the final 32-bit immediate comes from. Read across a row to build an immediate; read down a column to see how few different sources each bit position has. This table is, quite literally, the specification of the immediate generator you will build in chapter 11.</p>
+<div class="tw"><table class="tight m">
+<tr><th>Format</th><th>imm[31:20]</th><th>imm[19:12]</th><th>imm[11]</th><th>imm[10:5]</th><th>imm[4:1]</th><th>imm[0]</th></tr>
+<tr><td>I</td><td class="imm">inst[31] (sign)</td><td class="imm">inst[31] (sign)</td><td class="imm">inst[31]</td><td class="f7">inst[30:25]</td><td class="rs2">inst[24:21]</td><td class="rs2">inst[20]</td></tr>
+<tr><td>S</td><td class="imm">inst[31] (sign)</td><td class="imm">inst[31] (sign)</td><td class="imm">inst[31]</td><td class="f7">inst[30:25]</td><td class="rd">inst[11:8]</td><td class="rd">inst[7]</td></tr>
+<tr><td>B</td><td class="imm">inst[31] (sign)</td><td class="imm">inst[31] (sign)</td><td class="rd">inst[7]</td><td class="f7">inst[30:25]</td><td class="rd">inst[11:8]</td><td>0</td></tr>
+<tr><td>U</td><td class="imm">inst[31:20]</td><td class="rs1">inst[19:12]</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>J</td><td class="imm">inst[31] (sign)</td><td class="rs1">inst[19:12]</td><td class="rs2">inst[20]</td><td class="f7">inst[30:25]</td><td class="rs2">inst[24:21]</td><td>0</td></tr>
+</table></div>
+
+<h3>U-type and J-type: 20-bit constants</h3>
+<p><strong>U-type</strong> carries a 20-bit constant destined for the upper 20 bits of a register; the lower 12 are filled with zeros. <code>lui a0, 0x12345</code> sets a0 to <code>0x12345000</code> and encodes as <enc i="lui a0, 0x12345"/>: the constant is readable straight from the hex, followed by rd and the opcode.</p>
+<p><strong>J-type</strong> is to U what B is to S: the same field boundaries, with the immediate bits rearranged to hold a signed offset in multiples of 2. It is used by exactly one instruction, <code>jal</code>, and reaches ±1 MiB. Encode <code>jal ra, +2048</code>. The offset 2048 has only bit 11 set, and in the J layout immediate bit 11 lives in instruction bit 20.</p>
+<bits f="imm[20|10:1|11|19:12]:20:0 0000000000 1 00000000|rd:5:00001|opcode:7:1101111"/>
+<p style="font-family:var(--mono)">0000 0000 0001 0000 0000 0000 1110 1111 = <enc i="jal ra, .+2048"/></p>
+
+<h3>The opcode map</h3>
+<p>RV32I uses eleven opcodes. The two lowest bits of every 32-bit instruction are <code>11</code>; the other three combinations are reserved for the 16-bit compressed instructions of the C extension (chapter 9).</p>
+<div class="tw"><table class="tight">
+<tr><th>opcode[6:0]</th><th>Name</th><th>Format</th><th>Instructions</th></tr>
+<tr><td class="m">0110011</td><td>OP</td><td>R</td><td class="m">add sub sll slt sltu xor srl sra or and</td></tr>
+<tr><td class="m">0010011</td><td>OP-IMM</td><td>I</td><td class="m">addi slti sltiu xori ori andi slli srli srai</td></tr>
+<tr><td class="m">0000011</td><td>LOAD</td><td>I</td><td class="m">lb lh lw lbu lhu</td></tr>
+<tr><td class="m">0100011</td><td>STORE</td><td>S</td><td class="m">sb sh sw</td></tr>
+<tr><td class="m">1100011</td><td>BRANCH</td><td>B</td><td class="m">beq bne blt bge bltu bgeu</td></tr>
+<tr><td class="m">1101111</td><td>JAL</td><td>J</td><td class="m">jal</td></tr>
+<tr><td class="m">1100111</td><td>JALR</td><td>I</td><td class="m">jalr</td></tr>
+<tr><td class="m">0110111</td><td>LUI</td><td>U</td><td class="m">lui</td></tr>
+<tr><td class="m">0010111</td><td>AUIPC</td><td>U</td><td class="m">auipc</td></tr>
+<tr><td class="m">0001111</td><td>MISC-MEM</td><td>I</td><td class="m">fence</td></tr>
+<tr><td class="m">1110011</td><td>SYSTEM</td><td>I</td><td class="m">ecall ebreak (and the CSR instructions of chapter 13)</td></tr>
+</table></div>
+<p>There is a pattern worth noticing: OP and OP-IMM differ only in bit 5, as do STORE and LOAD. Bit 5 of the opcode roughly means "the second operand is a register, not an immediate".</p>
+
+<h3>Decoding by hand</h3>
+<p>Decoding runs the recipe backwards. Take <code>0x40455513</code>.</p>
+<ol>
+<li>Write it in binary: <code>0100 0000 0100 0101 0101 0101 0001 0011</code>.</li>
+<li>The low 7 bits are <code>0010011</code>: OP-IMM, so the format is I.</li>
+<li>Cut the fields: imm = <code>010000000100</code>, rs1 = <code>01010</code> = x10 = a0, funct3 = <code>101</code>, rd = <code>01010</code> = a0.</li>
+<li>funct3 <code>101</code> in OP-IMM is a right shift. For shifts the low 5 bits of the immediate are the shift amount, <code>00100</code> = 4, and the upper bits select the kind: <code>0100000</code> means arithmetic.</li>
+</ol>
+<p>The instruction is <code>srai a0, a0, 4</code>. Check it, and anything else you like, in the tool below.</p>
+
+<div class="tool" id="tool-enc">
+<h4>Encoder and decoder</h4>
+<p class="h">Type an instruction to see its 32 bits field by field, or paste a hex word to decode it. Branch and jump targets are offsets in bytes from the instruction.</p>
+<div class="row"><label for="enc-asm">Assembly</label><input type="text" id="enc-asm" value="add a0, a1, a2" spellcheck="false" autocomplete="off"><button type="button" class="primary" id="enc-go">Encode</button></div>
+<div class="row"><label for="enc-hex">Hex word</label><input type="text" id="enc-hex" value="0x00c58533" spellcheck="false" autocomplete="off"><button type="button" id="dec-go">Decode</button></div>
+<div class="row"><span style="font-size:13px;color:var(--muted)">Try:</span>
+<button type="button" data-enc="addi sp, sp, -16">addi sp, sp, -16</button><button type="button" data-enc="sw ra, 12(sp)">sw ra, 12(sp)</button><button type="button" data-enc="bne a0, zero, -8">bne a0, zero, -8</button><button type="button" data-enc="jal ra, 2048">jal ra, 2048</button><button type="button" data-enc="lui a0, 0x12345">lui a0, 0x12345</button><button type="button" data-enc="sub t0, t1, t2">sub t0, t1, t2</button></div>
+<div id="enc-out"></div>
+</div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Encode <code>sub t0, t1, t2</code> by hand (t0 = x5, t1 = x6, t2 = x7).
+<details class="ans"><summary>Answer</summary><div><p>funct7 <code>0100000</code>, rs2 <code>00111</code>, rs1 <code>00110</code>, funct3 <code>000</code>, rd <code>00101</code>, opcode <code>0110011</code> = <enc i="sub t0, t1, t2"/>.</p></div></details></li>
+<li>Why can a branch not jump to an odd address?
+<details class="ans"><summary>Answer</summary><div><p>Bit 0 of the offset is not stored; it is always 0. The pc of the branch is even, so the target is even.</p></div></details></li>
+<li>Which bits of the instruction does the hardware send to the register file's two read ports, and when?
+<details class="ans"><summary>Answer</summary><div><p>Bits 19:15 and 24:20, always, as soon as the instruction is available. For formats without an rs2, such as I-type, the second value is read and ignored.</p></div></details></li>
+<li>An instruction word ends in the hex digit 3, 7 or F. Why can it never end in 0 or 4?
+<details class="ans"><summary>Answer</summary><div><p>The two low bits of every 32-bit instruction are <code>11</code>, so the last hex digit is one of 3, 7, B, F. In RV32I only 3, 7 and F occur.</p></div></details></li>
+</ol>
+</chapter>

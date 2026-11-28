@@ -1,0 +1,193 @@
+<chapter id="cmosinv" title="The CMOS inverter: the gate every other gate copies">
+<p class="lede">Two transistors, one pulling up and one pulling down, make the inverter. Its transfer curve explains why digital logic restores clean 0s and 1s; its delay is the unit every timing number is measured in; its power equation is the power equation of every chip.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read an inverter's transfer curve: VM, VIL, VIH, noise margins, gain.</li>
+<li>Estimate propagation delay from R and C, and explain what FO4 means.</li>
+<li>Separate dynamic, short-circuit and leakage power, and trade speed for energy with the supply voltage.</li>
+</ul></div>
+<fig name="cmosinv">The inverter and its measured DC transfer curve (ngspice, Wn = 0.5 µm, Wp = 1.25 µm, L = 0.18 µm, VDD = 1.8 V).</fig>
+
+<h3>The transfer curve, region by region</h3>
+<div class="tw"><table class="tight">
+<tr><th>Input</th><th>nMOS</th><th>pMOS</th><th>Output</th></tr>
+<tr><td>0 to Vtn (0.45 V)</td><td>off</td><td>on (linear)</td><td>VDD</td></tr>
+<tr><td>Vtn to VM</td><td>saturation</td><td>linear</td><td>falling slowly</td></tr>
+<tr><td>around VM</td><td>saturation</td><td>saturation</td><td>falls steeply: gain <data k="spice:inv.gain"/></td></tr>
+<tr><td>VM to VDD − |Vtp|</td><td>linear</td><td>saturation</td><td>near 0</td></tr>
+<tr><td>above VDD − |Vtp|</td><td>linear</td><td>off</td><td>0</td></tr>
+</table></div>
+<p>The high gain around VM is what makes digital logic work. An input that is a bit noisy (say 0.3 V instead of 0) still produces an output at VDD; the next gate sees a cleaner signal than this one did. Every stage restores the levels. An analog chain does the opposite: noise accumulates.</p>
+<div class="tw"><table class="tight">
+<tr><th>Measured</th><th>Value</th><th>Definition</th></tr>
+<tr><td>VM, switching threshold</td><td><data k="spice:inv.vm"/> V</td><td>Vin = Vout; set by the pMOS/nMOS strength ratio (here sized for VM ≈ VDD/2)</td></tr>
+<tr><td>VIL, VIH</td><td><data k="spice:inv.vil"/> V, <data k="spice:inv.vih"/> V</td><td>Inputs where the slope is −1: the edges of the high-gain region</td></tr>
+<tr><td>VOH, VOL</td><td><data k="spice:inv.voh"/> V, <data k="spice:inv.vol"/> V</td><td>Outputs at those inputs</td></tr>
+<tr><td>NML = VIL − VOL</td><td><data k="spice:inv.nml"/> V</td><td>Largest noise on a 0 the next gate still reads as 0</td></tr>
+<tr><td>NMH = VOH − VIH</td><td><data k="spice:inv.nmh"/> V</td><td>Same for a 1</td></tr>
+</table></div>
+
+<h3>Delay</h3>
+<p>When the input rises, the nMOS discharges the load C<sub>L</sub> (the next gates' inputs, the wire and the inverter's own drain capacitance) through its on-resistance. Propagation delay t<sub>p</sub> ≈ 0.69 · R<sub>eff</sub> · C<sub>L</sub>, measured between 50 % points.</p>
+<fig name="invwave">One FO4 inverter switching, measured. The output edge is slower than the input edge because it drives four times its own input capacitance.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Measured (ngspice)</th><th>tpHL</th><th>tpLH</th><th>tp</th><th>Energy per cycle</th></tr>
+<tr><td>Inverter, fan-out 1</td><td><data k="spice:inv_fo1.tphl"/> ps</td><td><data k="spice:inv_fo1.tplh"/> ps</td><td><data k="spice:inv_fo1.tp"/> ps</td><td><data k="spice:inv_fo1.energy_fj"/> fJ</td></tr>
+<tr><td>Inverter, fan-out 4 (FO4)</td><td><data k="spice:inv_fo4.tphl"/> ps</td><td><data k="spice:inv_fo4.tplh"/> ps</td><td><data k="spice:inv_fo4.tp"/> ps</td><td><data k="spice:inv_fo4.energy_fj"/> fJ</td></tr>
+<tr><td>5-stage ring oscillator</td><td colspan="2">period <data k="spice:ring5.period_ps"/> ps, <data k="spice:ring5.freq_ghz"/> GHz</td><td><data k="spice:ring5.stage_ps"/> ps per stage</td><td>—</td></tr>
+</table></div>
+<div class="box rule"><b>FO4: the process-independent unit of delay</b><p>The delay of an inverter driving four copies of itself is the standard yardstick. Processors are often described in FO4 per pipeline stage (about 10-20 for high-frequency designs, 30-60 for simple embedded cores). A ring oscillator of N inverters oscillates with period 2·N·t<sub>p</sub>; foundries put them on every wafer to measure process speed. Here 5 stages give a stage delay of <data k="spice:ring5.stage_ps"/> ps, matching the FO1 inverter.</p></div>
+
+<h3>Power: three components</h3>
+<div class="tw"><table class="tight">
+<tr><th>Component</th><th>Formula</th><th>Reduce it by</th></tr>
+<tr><td>Dynamic (switching)</td><td class="m">α · C · VDD² · f</td><td>Lower VDD (squared), clock gating (α), smaller C (shorter wires, smaller gates), lower f</td></tr>
+<tr><td>Short-circuit</td><td>both transistors briefly on during a slow input edge</td><td>Keep input slopes sharp (max-transition constraints); typically &lt; 10 % of dynamic</td></tr>
+<tr><td>Leakage (static)</td><td class="m">VDD · I<sub>leak</sub></td><td>High-Vt cells, power gating (switch the supply off), lower VDD, lower temperature</td></tr>
+</table></div>
+<fig name="vddscan">Measured trade between speed and energy as the supply voltage varies.</fig>
+<p>Energy per operation falls with V² while delay rises roughly as V/(V − Vt)<sup>α</sup>. Near threshold the delay explodes. The minimum energy point of real circuits is usually just above Vt, which is where ultra-low-power sensor chips run.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>The pMOS is made weaker (narrower). Which way does VM move, and why?
+<details class="ans"><summary>Answer</summary><div><p>Down. A weaker pull-up loses the tug of war at a lower input voltage, so the output falls earlier: VM moves towards GND.</p></div></details></li>
+<li>From the measured table, how much more delay does FO4 cost than FO1, and why is it not 4×?
+<details class="ans"><summary>Answer</summary><div><p>About <data k="spice:inv_fo4.tp"/> / <data k="spice:inv_fo1.tp"/> ≈ 1.9×. The load is not only the fan-out: the inverter's own drain capacitance is a fixed part of C<sub>L</sub>, and that part does not grow with fan-out.</p></div></details></li>
+<li>A chip runs at 1.0 V and 1 GHz. You need 20 % more speed and raise VDD to 1.1 V. Roughly how much does dynamic energy per operation increase?
+<details class="ans"><summary>Answer</summary><div><p>(1.1/1.0)² = 1.21: 21 % more energy per operation, and with 20 % more operations per second, about 45 % more dynamic power.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="cmosgates" title="CMOS gates: from NAND to a standard-cell library">
+<p class="lede">Any inverting function can be built in one CMOS stage: a pull-down network of nMOS that conducts when the output should be 0, and its dual pull-up network of pMOS. Series and parallel connections are the whole vocabulary. What a gate costs (its delay per unit of load) is captured by one number, its logical effort.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Draw the transistor network for NAND, NOR, AOI and OAI gates.</li>
+<li>Explain from measurements why libraries prefer NAND to NOR.</li>
+<li>Use logical effort to estimate a path's delay and pick the number of stages.</li>
+<li>Say what a standard-cell library contains and how tools use it.</li>
+</ul></div>
+
+<h3>The construction rule</h3>
+<div class="tw"><table class="tight">
+<tr><th>Function of inputs</th><th>Pull-down (nMOS)</th><th>Pull-up (pMOS)</th></tr>
+<tr><td>AND of terms (A·B)</td><td>series</td><td>parallel</td></tr>
+<tr><td>OR of terms (A + B)</td><td>parallel</td><td>series</td></tr>
+<tr><td>Output</td><td colspan="2">Y = NOT(pull-down function). The two networks are duals, so exactly one conducts for every input.</td></tr>
+</table></div>
+<fig name="nandnor">NAND2 and NOR2, with the measured cost of putting slow devices in series.</fig>
+
+<h3>The common gates</h3>
+<div class="tw"><table class="tight">
+<tr><th>Gate</th><th>Function</th><th>Transistors</th><th>Logical effort g (per input)</th><th>Note</th></tr>
+<tr><td>Inverter</td><td class="m">¬A</td><td>2</td><td>1</td><td>the reference</td></tr>
+<tr><td>NAND2</td><td class="m">¬(A·B)</td><td>4</td><td>4/3</td><td>the workhorse: series nMOS (fast carriers)</td></tr>
+<tr><td>NOR2</td><td class="m">¬(A+B)</td><td>4</td><td>5/3</td><td>series pMOS: avoided above 2-3 inputs</td></tr>
+<tr><td>NAND3, NOR3</td><td></td><td>6</td><td>5/3, 7/3</td><td>effort grows with stack height</td></tr>
+<tr><td>AOI21</td><td class="m">¬(A·B + C)</td><td>6</td><td>A,B: 2, C: 5/3</td><td>one stage replaces AND + NOR</td></tr>
+<tr><td>OAI21</td><td class="m">¬((A+B)·C)</td><td>6</td><td>A,B: 2, C: 5/3</td><td>dual of AOI21</td></tr>
+<tr><td>XOR2</td><td class="m">A ⊕ B</td><td>8-12</td><td>~4</td><td>needs both polarities of inputs; expensive</td></tr>
+<tr><td>Transmission gate</td><td>switch</td><td>2</td><td>—</td><td>nMOS + pMOS in parallel: passes strong 0 and 1; used in muxes and flip-flops</td></tr>
+<tr><td>Tristate buffer</td><td>A or high-Z</td><td>4-6</td><td>—</td><td>for shared buses; rare inside modern logic</td></tr>
+</table></div>
+<p>Non-inverting functions (AND, OR, buffer) need two stages (NAND + inverter). That is why logic synthesis works with inverting gates and why the first answer to "how do I build an AND" in CMOS is "a NAND followed by an inverter".</p>
+
+<h3>Logical effort: delay without SPICE</h3>
+<p>The delay of a gate, in units of τ (the delay of an ideal inverter driving an identical inverter, without parasitics), is</p>
+<pre class="code">d = g · h + p        g: logical effort (how much worse than an inverter at driving current, per unit of input capacitance)
+                     h: electrical effort = C_out / C_in   (fan-out)
+                     p: parasitic delay (own drain capacitance); inverter ≈ 1, NAND2 ≈ 2, NOR2 ≈ 2</pre>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Meaning</th></tr>
+<tr><td>Path effort F = G · B · H</td><td>G = product of g; B = branching; H = C<sub>out,path</sub> / C<sub>in,path</sub></td></tr>
+<tr><td>Best stage effort f̂ = F<sup>1/N</sup> ≈ 4</td><td>Delay is minimum when every stage carries the same effort, and the best number of stages makes that effort about 4 (hence FO4)</td></tr>
+<tr><td>Minimum delay D = N · F<sup>1/N</sup> + P</td><td>To drive a large load (a clock net, an output pad) use a chain of inverters each about 4× bigger than the last</td></tr>
+</table></div>
+<div class="box rule"><b>Worked example</b><p>Drive a 64 fF load from an input of 1 fF: H = 64. With inverters only, G = 1, F = 64. N = 3 gives f = 4, D = 3·4 + 3 = 15 τ. N = 1 gives D = 64 + 1 = 65 τ. Three properly sized stages are four times faster than one huge one.</p></div>
+
+<h3>The standard-cell library</h3>
+<p>Nobody draws transistors for a digital block. A foundry or IP vendor ships a library of pre-designed cells, all the same height so they line up in rows, each in several drive strengths (X1, X2, X4 ...) and threshold flavours.</p>
+<div class="tw"><table class="tight">
+<tr><th>View</th><th>File</th><th>Used by</th></tr>
+<tr><td>Timing and power</td><td class="m">.lib (Liberty)</td><td>Synthesis and STA: delay and output slope as tables of (input slope, load), per corner</td></tr>
+<tr><td>Abstract layout</td><td class="m">.lef</td><td>Place and route: cell size, pin shapes, blockages</td></tr>
+<tr><td>Full layout</td><td class="m">.gds</td><td>Final chip assembly, DRC</td></tr>
+<tr><td>Transistor netlist</td><td class="m">.cdl / .spice</td><td>LVS (layout versus schematic)</td></tr>
+<tr><td>Simulation model</td><td class="m">.v</td><td>Gate-level simulation</td></tr>
+</table></div>
+<p>A typical library has 500-1,500 cells: inverters, buffers, NAND/NOR/AND/OR of 2-4 inputs, AOI/OAI, XOR, muxes, adders, flip-flops with and without reset, scan and enable, latches, clock-gating cells, delay cells, tie cells, fillers, well taps and level shifters.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Draw (in words) the pull-down network of Y = ¬(A·B + C·D).
+<details class="ans"><summary>Answer</summary><div><p>Two series pairs (A-B and C-D) in parallel between Y and GND. The pull-up is the dual: A ∥ B in series with C ∥ D, between VDD and Y. This is AOI22, 8 transistors.</p></div></details></li>
+<li>Why does the measured NOR2 have a slow rise but a normal fall, and NAND2 the opposite?
+<details class="ans"><summary>Answer</summary><div><p>NOR2 rises through two pMOS in series (2× resistance of already-slow devices); it falls through one nMOS. NAND2 falls through two nMOS in series and rises through one pMOS. Both were sized like the inverter, so the series side doubles its delay: <data k="spice:nor2_fo4.tplh"/> ps and <data k="spice:nand2_fo4.tphl"/> ps against about <data k="spice:inv_fo4.tp"/> ps.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fab" title="How a chip is made">
+<p class="lede">A chip is built layer by layer on a silicon wafer, with each layer patterned by light through a mask. Understanding the process explains the design rules, why wires and vias are where they are, what a PDK contains, and why yield and test matter as much as logic.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Describe the deposit-pattern-etch loop and the FEOL/BEOL split.</li>
+<li>Say what a process design kit (PDK) contains and who uses each part.</li>
+<li>Estimate die yield and explain why big dice cost disproportionately more.</li>
+<li>Name the packaging options from wire-bond to chiplets.</li>
+</ul></div>
+<fig name="fabflow">The manufacturing loop, the metal stack, and what happens after the wafer leaves the fab.</fig>
+
+<h3>Process steps</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>What it does</th><th>Detail</th></tr>
+<tr><td>Crystal, wafer</td><td>Grow a single crystal (Czochralski), slice, polish</td><td>300 mm diameter today; ~775 µm thick</td></tr>
+<tr><td>Film growth / deposition</td><td>Oxidation, CVD, ALD (atomic-layer, for thin gate dielectrics), PVD (sputtered metals)</td><td>Thickness controlled to single atomic layers at advanced nodes</td></tr>
+<tr><td>Lithography</td><td>Coat photoresist, expose through a mask (reticle), develop</td><td>193 nm immersion DUV with multiple patterning; EUV (13.5 nm) at 7 nm and below; the most expensive tool in the fab</td></tr>
+<tr><td>Etch</td><td>Remove material where resist is open (plasma, anisotropic)</td><td>Vertical walls are essential for dense patterns</td></tr>
+<tr><td>Implant, anneal</td><td>Fire dopant ions, then heat to repair the lattice and activate them</td><td>Forms wells, source/drain, threshold adjust</td></tr>
+<tr><td>CMP</td><td>Chemical-mechanical polishing flattens each layer</td><td>Why designs need metal density fill: uneven density polishes unevenly</td></tr>
+<tr><td>Metallisation</td><td>Dual damascene: etch trench and via, fill with copper, polish</td><td>10-15+ metal layers; lower ones thin and dense, upper ones thick for power and clock</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Region</th><th>Contains</th><th>Design consequence</th></tr>
+<tr><td>FEOL (front-end-of-line)</td><td>Wells, transistors, gates</td><td>Cell layout; fixed by the library</td></tr>
+<tr><td>MOL (middle-of-line)</td><td>Contacts from transistors to the first metal</td><td>Pin access limits in dense cells</td></tr>
+<tr><td>BEOL (back-end-of-line)</td><td>Metal layers and vias</td><td>Routing resources, RC delay of wires, IR drop and electromigration on power</td></tr>
+</table></div>
+
+<h3>The process design kit</h3>
+<div class="tw"><table class="tight">
+<tr><th>Part of a PDK</th><th>Used for</th></tr>
+<tr><td>Design rules (DRC deck)</td><td>Minimum widths, spacings, enclosures, densities: what the fab can make reliably</td></tr>
+<tr><td>LVS deck</td><td>Extract the circuit from the layout and compare with the netlist</td></tr>
+<tr><td>Extraction rules (RC tech files)</td><td>Wire resistance and capacitance for timing</td></tr>
+<tr><td>Device models (SPICE, BSIM)</td><td>Transistor behaviour at every corner</td></tr>
+<tr><td>Standard cells, I/O cells, memory compilers</td><td>Often from the foundry or third-party IP vendors</td></tr>
+<tr><td>Technology LEF, layer map</td><td>Place and route tools' view of the metal stack</td></tr>
+</table></div>
+<p>Open PDKs exist and are used by open shuttle programmes: SkyWater SKY130 (130 nm), GlobalFoundries GF180MCU (180 nm) and IHP SG13G2 (130 nm SiGe BiCMOS), plus the ASAP7 predictive 7 nm kit for research (not manufacturable).</p>
+
+<h3>Yield, test and cost</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Model</th><th>Consequence</th></tr>
+<tr><td>Die yield</td><td class="m">Y ≈ e<sup>−D·A</sup> (Poisson; D = defect density, A = die area)</td><td>At D = 0.1/cm², a 1 cm² die yields 90 %; a 6 cm² die only 55 %. Large dice cost far more per good die, which drives chiplets.</td></tr>
+<tr><td>Wafer sort</td><td>Probe card contacts each die; scan and BIST tests</td><td>Bad dice are marked before packaging</td></tr>
+<tr><td>Final test</td><td>Packaged parts on automatic test equipment (ATE)</td><td>Speed binning: the same design sold at several frequencies</td></tr>
+<tr><td>Burn-in</td><td>Stress at high temperature and voltage</td><td>Removes infant-mortality failures; mandatory for automotive</td></tr>
+</table></div>
+
+<h3>Packaging</h3>
+<div class="tw"><table class="tight">
+<tr><th>Package</th><th>How</th><th>Used for</th></tr>
+<tr><td>Wire-bond (QFN, QFP, BGA)</td><td>Gold or copper wires from pads to the package</td><td>Cheap, up to a few hundred pins; microcontrollers</td></tr>
+<tr><td>Flip-chip</td><td>Die face-down on solder bumps across its whole area</td><td>Thousands of I/Os, good power delivery; processors</td></tr>
+<tr><td>2.5D (interposer)</td><td>Several dice side by side on a silicon interposer</td><td>GPUs with HBM memory stacks</td></tr>
+<tr><td>3D stacking, chiplets</td><td>Dice stacked (TSVs, hybrid bonding) or joined by die-to-die links such as UCIe</td><td>Mix processes; split a huge design into high-yield pieces</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why do designs add "dummy" metal fill that carries no signal?
+<details class="ans"><summary>Answer</summary><div><p>CMP removes material at a rate that depends on local pattern density. Areas with little metal dish or erode, changing wire thickness and resistance. Fill keeps density within the PDK's minimum and maximum so polishing is uniform.</p></div></details></li>
+<li>Defect density 0.2/cm². Compare the yield of one 4 cm² die with four 1 cm² chiplets.
+<details class="ans"><summary>Answer</summary><div><p>Monolithic: e<sup>−0.8</sup> ≈ 45 %. Each chiplet: e<sup>−0.2</sup> ≈ 82 %; chiplets are tested before assembly, so only good ones are used. Far less silicon is thrown away per working product, at the cost of die-to-die links and packaging.</p></div></details></li>
+</ol>
+</chapter>

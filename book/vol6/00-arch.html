@@ -1,0 +1,178 @@
+<part n="I" title="The system">A processor becomes a product when it is wrapped in a system: memory, a memory map, buses, interrupt controllers, peripherals, a way to boot and a way to move data without the CPU. This part lays out the SoC built in this volume against the open SoCs you will meet in industry, then the buses that connect everything.</part>
+
+<chapter id="socarch" title="Anatomy of a RISC-V SoC">
+<p class="lede">The SoC of this volume wraps the coherent cluster of Volume 5 with everything a real chip needs: a shared L2 with a directory, a DRAM port, a device fabric, a boot ROM, a PLIC, a 16550 UART, GPIO, an SPI NOR flash controller with execute-in-place, a watchdog, a DMA engine and a standard JTAG debug port (the PULP Debug Module). Each block is small enough to read whole and is verified with the rest of the system; OpenSBI boots on it and GDB debugs it through OpenOCD.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Draw the SoC and name every block, bus and interrupt line.</li>
+<li>Read and design a memory map: cacheable versus device regions, alignment, decode.</li>
+<li>Compare this SoC with CORE-V Wally, the CVA6 APU and PULP Cheshire.</li>
+</ul></div>
+
+<h3>Datasheet</h3>
+<div class="tw"><table>
+<tr><th>Parameter</th><th>Value</th></tr>
+<tr><td>Harts</td><td class="m">N = 2 or 4 (parameter); mc_core RV32IMAFDC_Zicsr_Zifencei_B_Zicond_Zve32f, M/S/U, Sv32, PMP</td></tr>
+<tr><td>Per hart</td><td class="m">store buffer (4 entries, byte forwarding, lazy drain), L1 (unified, MESI, 1 KiB default)</td></tr>
+<tr><td>Shared</td><td class="m">L2 (inclusive, directory, 4 KiB default, write-back), non-blocking coherence home (one MSHR per requester, hit under miss, AXI IDs, 4-line write-back buffer), coherent agent port (DMA, debugger)</td></tr>
+<tr><td>Memory port</td><td class="m">AXI4 master, 32-bit, 4-beat INCR bursts (one 16-byte line)</td></tr>
+<tr><td>Device fabric</td><td class="m">3 AXI4-Lite masters (harts, DMA, debug SBA) -> AXI-to-APB bridge -> 11 APB slaves</td></tr>
+<tr><td>Peripherals</td><td class="m">boot ROM, test device, CLINT, PLIC (31 sources, 2N contexts), NS16550A UART (FIFOs, serial pins), SPI NOR controller with XIP, GPIO 32-bit, watchdog, DMA</td></tr>
+<tr><td>Debug</td><td class="m">JTAG (IDCODE 0x249511C3) -> PULP riscv-dbg Debug Module 0.13: halt/resume/step, abstract commands, 8-word program buffer, system bus access (coherent), ndmreset; 2 Sdtrig triggers per hart</td></tr>
+<tr><td>Reset vector</td><td class="m">0x0000_1000 (boot ROM) for every hart</td></tr>
+<tr><td>Boot</td><td class="m">SPI flash (XIP window) -> DRAM by DMA, checksum, IPIs to secondary harts; or strap GPIO[0] = 1: jump to DRAM. Runs OpenSBI 1.5.1 (generic platform, device tree tools/opensbi/gen_dts.py)</td></tr>
+<tr><td>RTL</td><td class="m">rtl/soc/ (one module per file, list in rtl/soc/soc.f): soc_top, soc_sb, soc_l2, soc_coh_mux, soc_apb, soc_rom, soc_testdev, soc_clint, soc_plic, soc_uart, soc_spi, soc_gpio, soc_wdt, soc_dma, soc_sba; reuses rtl/mc and rtl/mp/mp_l1.sv; ip/pulp/ (riscv-dbg, common_cells, tech_cells_generic)</td></tr>
+</table></div>
+
+<figure><div class="figwrap"><svg class="fig" viewBox="0 0 860 470" role="img" aria-label="SoC block diagram">
+  <rect class="fb st" x="20" y="16" width="190" height="42" rx="8"/><text x="115" y="42" text-anchor="middle" class="b">hart 0 (mc_core)</text>
+  <rect class="fb st" x="230" y="16" width="190" height="42" rx="8"/><text x="325" y="42" text-anchor="middle" class="b">hart 1</text>
+  <rect class="fb ghost" x="440" y="16" width="190" height="42" rx="8"/><text x="535" y="42" text-anchor="middle" class="s">hart 2, 3 (N = 4)</text>
+  <rect class="fb isa" x="660" y="16" width="180" height="58" rx="8"/><text x="750" y="38" text-anchor="middle" class="b">Debug Module</text><text x="750" y="56" text-anchor="middle" class="t">riscv-dbg + JTAG TAP</text>
+  <path class="fw" d="M660 37 H630" stroke-dasharray="4 3"/><text x="655" y="12" text-anchor="end" class="r">haltreq</text>
+  <path class="fw" d="M750 74 V196"/><text x="756" y="140" class="c">SBA</text>
+  <rect class="fb mux" x="20" y="74" width="190" height="34" rx="8"/><text x="115" y="96" text-anchor="middle">store buffer</text>
+  <rect class="fb mux" x="230" y="74" width="190" height="34" rx="8"/><text x="325" y="96" text-anchor="middle">store buffer</text>
+  <rect class="fb isa" x="20" y="124" width="190" height="40" rx="8"/><text x="115" y="149" text-anchor="middle" class="b">L1, MESI</text>
+  <rect class="fb isa" x="230" y="124" width="190" height="40" rx="8"/><text x="325" y="149" text-anchor="middle" class="b">L1, MESI</text>
+  <g class="fw"><path d="M115 58 V74"/><path d="M325 58 V74"/><path d="M115 108 V124"/><path d="M325 108 V124"/><path d="M115 164 V196"/><path d="M325 164 V196"/></g>
+  <rect class="fb" x="20" y="196" width="610" height="62" rx="10"/>
+  <text x="325" y="222" text-anchor="middle" class="b">L2 + coherence home (soc_l2)</text>
+  <text x="325" y="242" text-anchor="middle" class="t">inclusive, directory (presence bit per hart), back-invalidation, DMA coherence port</text>
+  <rect class="fb st" x="660" y="196" width="180" height="62" rx="10"/><text x="750" y="222" text-anchor="middle" class="b">DMA engine</text><text x="750" y="242" text-anchor="middle" class="t">soc_dma</text>
+  <path class="fw acc" d="M660 227 H630"/><text x="645" y="190" text-anchor="middle" class="c">coherent</text>
+  <path class="fw gold" d="M200 258 V300"/><text x="210" y="290" class="c">AXI4 bursts</text>
+  <rect class="fb" x="110" y="300" width="180" height="44" rx="8"/><text x="200" y="327" text-anchor="middle" class="b">DRAM (1 MiB)</text>
+  <path class="fw" d="M480 258 V300"/><text x="490" y="290" class="c">AXI4-Lite</text>
+  <path class="fw" d="M750 258 V322 H560"/><text x="660" y="316" class="c">AXI4-Lite</text>
+  <rect class="fb mux" x="400" y="300" width="160" height="44" rx="8"/><text x="480" y="327" text-anchor="middle" class="b">AXI-Lite to APB</text>
+  <path class="fw bus" d="M30 380 H840"/><text x="40" y="372" class="c">APB</text>
+  <path class="fw" d="M480 344 V380"/>
+  <g class="fw"><path d="M55 380 V400"/><path d="M131 380 V400"/><path d="M207 380 V400"/><path d="M283 380 V400"/><path d="M359 380 V400"/><path d="M435 380 V400"/><path d="M511 380 V400"/><path d="M587 380 V400"/><path d="M663 380 V400"/><path d="M739 380 V400"/><path d="M815 380 V400"/></g>
+  <rect class="fb" x="20" y="400" width="70" height="54" rx="7"/><text x="55" y="423" text-anchor="middle" class="b" style="font-size:12px">DM</text><text x="55" y="441" text-anchor="middle" class="t" style="font-size:9.5px">0x0000_0000</text>
+  <rect class="fb" x="96" y="400" width="70" height="54" rx="7"/><text x="131" y="423" text-anchor="middle" class="b" style="font-size:12px">boot ROM</text><text x="131" y="441" text-anchor="middle" class="t" style="font-size:9.5px">0x0000_1000</text>
+  <rect class="fb" x="172" y="400" width="70" height="54" rx="7"/><text x="207" y="423" text-anchor="middle" class="b" style="font-size:12px">test</text><text x="207" y="441" text-anchor="middle" class="t" style="font-size:9.5px">0x0010_0000</text>
+  <rect class="fb" x="248" y="400" width="70" height="54" rx="7"/><text x="283" y="423" text-anchor="middle" class="b" style="font-size:12px">CLINT</text><text x="283" y="441" text-anchor="middle" class="t" style="font-size:9.5px">0x0200_0000</text>
+  <rect class="fb" x="324" y="400" width="70" height="54" rx="7"/><text x="359" y="423" text-anchor="middle" class="b" style="font-size:12px">PLIC</text><text x="359" y="441" text-anchor="middle" class="t" style="font-size:9.5px">0x0C00_0000</text>
+  <rect class="fb" x="400" y="400" width="70" height="54" rx="7"/><text x="435" y="423" text-anchor="middle" class="b" style="font-size:12px">UART</text><text x="435" y="441" text-anchor="middle" class="t" style="font-size:9.5px">0x1000_0000</text>
+  <rect class="fb" x="476" y="400" width="70" height="54" rx="7"/><text x="511" y="423" text-anchor="middle" class="b" style="font-size:12px">SPI regs</text><text x="511" y="441" text-anchor="middle" class="t" style="font-size:9.5px">0x1004_0000</text>
+  <rect class="fb" x="552" y="400" width="70" height="54" rx="7"/><text x="587" y="423" text-anchor="middle" class="b" style="font-size:12px">GPIO</text><text x="587" y="441" text-anchor="middle" class="t" style="font-size:9.5px">0x1006_0000</text>
+  <rect class="fb" x="628" y="400" width="70" height="54" rx="7"/><text x="663" y="423" text-anchor="middle" class="b" style="font-size:12px">DMA regs</text><text x="663" y="441" text-anchor="middle" class="t" style="font-size:9.5px">0x1008_0000</text>
+  <rect class="fb" x="704" y="400" width="70" height="54" rx="7"/><text x="739" y="423" text-anchor="middle" class="b" style="font-size:12px">WDT</text><text x="739" y="441" text-anchor="middle" class="t" style="font-size:9.5px">0x1009_0000</text>
+  <rect class="fb" x="780" y="400" width="70" height="54" rx="7"/><text x="815" y="423" text-anchor="middle" class="b" style="font-size:12px">SPI XIP</text><text x="815" y="441" text-anchor="middle" class="t" style="font-size:9.5px">0x2000_0000</text>
+</svg></div><figcaption><b>The SoC.</b> Cacheable traffic (instructions and data in DRAM) flows through the store buffers, the L1s and the L2 to DRAM over AXI4. Device traffic leaves the L2 home as single AXI4-Lite accesses and reaches the peripherals over APB. The DMA engine and the Debug Module's system bus access (SBA) share the home's coherent port (soc_coh_mux) for DRAM and reach devices through the fabric. The Debug Module halts harts (haltreq) and the harts fetch its debug ROM at 0x800.</figcaption></figure>
+
+<h3>The memory map</h3>
+<div class="tw"><table class="tight">
+<tr><th>Base</th><th>Size</th><th>Device</th><th>Attributes</th><th>Same as QEMU virt</th></tr>
+<tr><td class="m">0x0000_0000</td><td class="m">4 KiB</td><td>Debug Module (riscv-dbg)</td><td>park loop 0x800, exception entry 0x808; fetched by halted harts</td><td>no (SiFive places debug at 0x0 too)</td></tr>
+<tr><td class="m">0x0000_1000</td><td class="m">4 KiB</td><td>Boot ROM</td><td>read, execute; device (uncached)</td><td>ROM at 0x1000 (reset vector)</td></tr>
+<tr><td class="m">0x0010_0000</td><td class="m">4 KiB</td><td>Test device (exit)</td><td>write</td><td>sifive_test</td></tr>
+<tr><td class="m">0x0200_0000</td><td class="m">64 KiB</td><td>CLINT</td><td>read, write</td><td>yes</td></tr>
+<tr><td class="m">0x0C00_0000</td><td class="m">64 MiB</td><td>PLIC</td><td>read, write; claim has a read side effect</td><td>yes (layout and contexts)</td></tr>
+<tr><td class="m">0x1000_0000</td><td class="m">4 KiB</td><td>UART (16550)</td><td>byte registers; RBR read pops</td><td>yes (UART0, interrupt 10)</td></tr>
+<tr><td class="m">0x1004_0000</td><td class="m">4 KiB</td><td>SPI NOR controller registers</td><td>read, write; TXRX waits while a byte shifts</td><td>no</td></tr>
+<tr><td class="m">0x1006_0000</td><td class="m">4 KiB</td><td>GPIO</td><td>read, write</td><td>no</td></tr>
+<tr><td class="m">0x1008_0000</td><td class="m">4 KiB</td><td>DMA engine</td><td>read, write</td><td>no</td></tr>
+<tr><td class="m">0x1009_0000</td><td class="m">4 KiB</td><td>Watchdog</td><td>read, write; KICK key, LOCK</td><td>no</td></tr>
+<tr><td class="m">0x100A_0000</td><td class="m">4 KiB</td><td>Peripheral subsystem: timer/PWM +0x000, I2C +0x100, RTC +0x200 (own clock and power domain), pin mux +0x300; PLIC sources 7, 8, 9</td><td>read, write; RTC accesses cross clocks; error while the RTC is off</td><td>no</td></tr>
+<tr><td class="m">0x2000_0000</td><td class="m">16 MiB (aliased in 256 MiB; 1 MiB part fitted)</td><td>SPI flash, execute in place</td><td>read, execute; writes fault; wait states while SPI shifts</td><td>pflash at 0x2000_0000</td></tr>
+<tr><td class="m">0x8000_0000</td><td class="m">1 MiB</td><td>DRAM</td><td>cacheable, coherent, idempotent, AMOs, LR/SC</td><td>yes</td></tr>
+</table></div>
+<div class="box rule"><b>Rules for a memory map</b><ul>
+<li>Cacheable memory and devices never share a region: a cached device register returns stale values and its side effects happen at eviction time.</li>
+<li>Every device is aligned to its size so decoding is a comparison of high address bits.</li>
+<li>Reads with side effects (a FIFO pop, an interrupt claim) live only in device regions, which the store buffer and caches never touch out of order.</li>
+<li>Unmapped addresses must answer with an error (here: AXI SLVERR from the bridge, an access fault in the hart), never hang.</li>
+<li>Reuse a known layout where you can: matching QEMU virt lets the same drivers and test programs run on QEMU and on the RTL.</li>
+</ul></div>
+
+<h3>How this SoC compares</h3>
+<div class="tw"><table>
+<tr><th>SoC</th><th>Cores</th><th>Buses</th><th>Peripherals</th><th>Coherence</th></tr>
+<tr><td>CORE-V Wally (Harris et al., <em>RISC-V System-on-Chip Design</em>)</td><td>one configurable 5-stage core, RV32/RV64</td><td>AHB-Lite</td><td>CLINT, PLIC, UART, GPIO, SPI, SD card</td><td>single core</td></tr>
+<tr><td>CVA6 APU (OpenHW)</td><td>CVA6, RV64, Linux-capable</td><td>AXI4</td><td>Debug, ROM, CLINT, PLIC, UART, timer, SPI, Ethernet, GPIO</td><td>single core (multi-core via OpenPiton or Culsans)</td></tr>
+<tr><td>PULP Cheshire</td><td>up to 31 CVA6 cores</td><td>AXI4 + register bus</td><td>UART, I2C, SPI, GPIO, VGA, DMA, serial link, boot ROM (SD, SPI flash, I2C)</td><td>self-invalidation based</td></tr>
+<tr><td>This volume</td><td>2-4 multi-cycle harts</td><td>AXI4 (DRAM), AXI4-Lite + APB (devices)</td><td>Debug (riscv-dbg, JTAG), ROM, CLINT, PLIC, 16550 UART, SPI NOR + XIP, GPIO, watchdog, DMA</td><td>MESI L1s, directory L2, I/O-coherent DMA and debugger</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why must the UART's receive register never be in a cacheable region?
+<details class="ans"><summary>Answer</summary><div><p>A read pops the FIFO. A cache would read the whole line at an arbitrary time (a miss, a prefetch), consuming characters nobody asked for, and later reads would return the stale cached byte.</p></div></details></li>
+<li>A store to address 0x3000_0000 reaches the bridge. What happens?
+<details class="ans"><summary>Answer</summary><div><p>No device decodes it, so the bridge answers SLVERR without starting an APB access. The L2 home returns the error to the L1, the hart takes a store access fault (mcause 7) with mtval = the address.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="buses" title="Buses: AXI4, AXI4-Lite, APB, AHB and TileLink">
+<p class="lede">A bus protocol is a contract: which signals exist, when a transfer happens, how errors, bursts and ordering work. The SoC uses three of the AMBA family: AXI4 for DRAM bursts, AXI4-Lite for single device accesses, APB for the slow peripherals. This chapter gives each one as a datasheet, then the bridge that joins them.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>List every channel and handshake of AXI4 and AXI4-Lite and draw a burst.</li>
+<li>Run an APB transfer by hand: SETUP, ACCESS, wait states, errors.</li>
+<li>Choose between AXI, AHB, APB and TileLink for a given block.</li>
+</ul></div>
+
+<h3>The handshake every AXI channel uses</h3>
+<p>The source drives VALID with the payload; the destination drives READY; a transfer happens in a clock where both are high. VALID must not wait for READY (it may not depend on it), so no deadlock is possible; READY may wait for VALID.</p>
+
+<h3>AXI4: five independent channels</h3>
+<div class="tw"><table>
+<tr><th>Channel</th><th>Direction</th><th>Main signals</th><th>In this SoC</th></tr>
+<tr><td class="m">AW</td><td>master → slave</td><td class="m">AWADDR, AWLEN (beats − 1), AWSIZE (bytes per beat = 2^size), AWBURST (FIXED, INCR, WRAP), AWID</td><td>L2 write-back: AWLEN 3, AWSIZE 2, INCR</td></tr>
+<tr><td class="m">W</td><td>master → slave</td><td class="m">WDATA, WSTRB (byte enables), WLAST</td><td>4 beats, WSTRB 0xF</td></tr>
+<tr><td class="m">B</td><td>slave → master</td><td class="m">BRESP (OKAY, EXOKAY, SLVERR, DECERR), BID</td><td>one per burst</td></tr>
+<tr><td class="m">AR</td><td>master → slave</td><td class="m">ARADDR, ARLEN, ARSIZE, ARBURST, ARID</td><td>L2 refill: ARLEN 3</td></tr>
+<tr><td class="m">R</td><td>slave → master</td><td class="m">RDATA, RRESP, RLAST, RID</td><td>4 beats</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Clock</th><th>AR</th><th>R</th><th>Note</th></tr>
+<tr><td class="n">0</td><td>ARVALID, ARREADY, ARADDR = 0x8000_1230, ARLEN = 3</td><td>-</td><td>address accepted</td></tr>
+<tr><td class="n">1 .. lat</td><td>-</td><td>-</td><td>DRAM latency (lat = 20 by default in the testbench)</td></tr>
+<tr><td class="n">lat+1</td><td>-</td><td>RVALID, RREADY, RDATA = word 0</td><td>beat 0 (address 0x...230)</td></tr>
+<tr><td class="n">lat+2, +3</td><td>-</td><td>words 1, 2</td><td></td></tr>
+<tr><td class="n">lat+4</td><td>-</td><td>word 3, RLAST</td><td>line complete: the L2 installs it</td></tr>
+</table></div>
+<p>IDs allow several outstanding transactions that may complete out of order between IDs. The L2 here gives each requester's refill its own ARID (one MSHR per requester), so up to N + 1 refills are in flight and DRAM may answer them in any order, even interleaving their beats; write-backs share one AWID so DRAM keeps them in order (chapter 5).</p>
+
+<fig name="axich">The five AXI4 channels and the handshake.</fig>
+<h3>AXI4-Lite</h3>
+<p>The same five channels without bursts (one beat), IDs, locking or caching attributes: the right weight for registers. The L2 home's uncached accesses and the DMA engine's device accesses are AXI4-Lite. The byte address is preserved (ARADDR 0x1000_0005 for the UART LSR), which is why the core passes the low address bits of a data access down to the fabric.</p>
+
+<h3>APB</h3>
+<div class="tw"><table>
+<tr><th>Phase</th><th>PSEL</th><th>PENABLE</th><th>Rule</th></tr>
+<tr><td>IDLE</td><td class="n">0</td><td class="n">0</td><td>no transfer</td></tr>
+<tr><td>SETUP</td><td class="n">1</td><td class="n">0</td><td>PADDR, PWRITE, PWDATA, PSTRB valid; exactly one clock</td></tr>
+<tr><td>ACCESS</td><td class="n">1</td><td class="n">1</td><td>held until PREADY; PRDATA and PSLVERR valid with PREADY</td></tr>
+</table></div>
+<p>APB is not pipelined: two clocks per transfer at least. Every peripheral here ties PREADY high (zero wait states) and reads its registers combinationally.</p>
+
+<h3>The bridge (rtl/soc/soc_apb.sv)</h3>
+<include src="rtl/soc/soc_apb.sv" lines="1-19"/>
+<div class="tw"><table>
+<tr><th>State</th><th>Action</th><th>Next</th></tr>
+<tr><td class="m">A_IDLE</td><td>Pick a port (round robin) with AR, or AW and W together; accept; decode the address</td><td>A_SETUP, or A_RESP with SLVERR if nothing decodes</td></tr>
+<tr><td class="m">A_SETUP</td><td>PSEL of the device</td><td>A_ACCESS</td></tr>
+<tr><td class="m">A_ACCESS</td><td>PENABLE; wait for PREADY; latch PRDATA, PSLVERR</td><td>A_RESP</td></tr>
+<tr><td class="m">A_RESP</td><td>BVALID (write) or RVALID (read) to the port, RESP = SLVERR if PSLVERR</td><td>A_IDLE when accepted</td></tr>
+</table></div>
+
+<h3>Choosing a bus</h3>
+<div class="tw"><table>
+<tr><th>Protocol</th><th>Strength</th><th>Weakness</th><th>Typical use</th></tr>
+<tr><td>AXI4</td><td>Independent channels, bursts, many outstanding and out-of-order transactions</td><td>Many signals; ordering rules per ID take care</td><td>Memory, DMA, high-bandwidth masters</td></tr>
+<tr><td>AXI4-Lite</td><td>Simple, still AXI</td><td>One beat, no IDs</td><td>Register files</td></tr>
+<tr><td>AHB / AHB-Lite</td><td>Pipelined address and data phase, simple single master (Lite)</td><td>One transfer in flight per phase; no independent read/write</td><td>Microcontrollers; CORE-V Wally's system bus</td></tr>
+<tr><td>APB</td><td>Tiny, low power</td><td>Slow, unpipelined</td><td>Peripherals behind a bridge</td></tr>
+<tr><td>TileLink (TL-UL, TL-UH, TL-C)</td><td>One protocol from registers to cache coherence; deadlock freedom by channel priority</td><td>Smaller third-party IP ecosystem than AMBA</td><td>SiFive and Rocket Chip SoCs</td></tr>
+<tr><td>AMBA CHI</td><td>Packetised coherence for meshes</td><td>Complex</td><td>Many-core coherent interconnects (XiangShan Kunminghu V2)</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>An AXI master raises AWVALID only after it sees AWREADY. What is wrong?
+<details class="ans"><summary>Answer</summary><div><p>A slave may legally wait for AWVALID before raising AWREADY; if the master also waits, neither moves. The protocol forbids VALID from depending on READY.</p></div></details></li>
+<li>How many clocks does the bridge need for one UART register read, from AR accepted to R accepted, with PREADY tied high?
+<details class="ans"><summary>Answer</summary><div><p>Four: IDLE (accept), SETUP, ACCESS (PREADY high, data latched), RESP (RVALID accepted). The L2 home adds its own lookup and response clocks around it.</p></div></details></li>
+</ol>
+</chapter>

@@ -1,0 +1,167 @@
+<chapter id="v0start" n="0" title="Start here: from one transistor to a computer">
+<p class="lede">Every processor in this book, and every chip you will ever work on, is built from one device: a transistor used as a voltage-controlled switch. This volume climbs from that switch to a working stored-program computer, one rung at a time, and every rung is measured or tested in this repository. It is written for two readers: the fresher who needs every step, and the experienced engineer who wants one place where each fundamental is stated precisely, with numbers.</p>
+<div class="goals"><b>After this volume you can</b><ul>
+<li>Explain how a MOSFET switches, and what sets a gate's delay, energy and leakage.</li>
+<li>Build any logic function from CMOS gates, and size it so it is not needlessly slow.</li>
+<li>Design adders, multipliers, shifters, FSMs, FIFOs and clock-domain crossings, and say what each costs in gates and depth.</li>
+<li>Do a setup and hold check by hand, and write the SDC that tells a tool to do it.</li>
+<li>Write synthesizable SystemVerilog without latches or simulation-synthesis mismatches, and verify it against a reference model.</li>
+<li>Name every step of the chip flow from specification to silicon, with the open-source and commercial tool for each.</li>
+<li>Build a stored-program computer from the parts, and explain what a RISC-V core adds to it.</li>
+</ul></div>
+<fig name="v0ladder">The abstraction ladder this volume climbs. Each rung is a contract: a gate designer relies on the transistor's I-V behaviour, an RTL designer relies on the gate library's timing, a programmer relies on the instruction set.</fig>
+
+<h3>How Volume 0 is organised</h3>
+<div class="tw"><table class="tight">
+<tr><th>Part</th><th>Chapters</th><th>Question it answers</th><th>Evidence in the repository</th></tr>
+<tr><td>I · Devices</td><td>1-5</td><td>What is a transistor, how does a CMOS gate work, how is a chip made?</td><td>ngspice runs: I-V curves, inverter transfer curve, delays, energy, ring oscillator (<span class="m">tools/vol0/spice.py</span>)</td></tr>
+<tr><td>II · Logic</td><td>6-8</td><td>How do gates compute: Boolean algebra, building blocks, arithmetic?</td><td>RTL tested exhaustively or with 100,000s of random vectors; gates and depth measured with Yosys</td></tr>
+<tr><td>III · Time</td><td>9-11</td><td>How do circuits remember, how fast can they be clocked, how do they sequence?</td><td>LFSR period, FSM against a reference, timing worked examples</td></tr>
+<tr><td>IV · Storage and crossings</td><td>12-13</td><td>How do memories work, and how does data move safely between clocks?</td><td>SECDED with every 1- and 2-bit error; async FIFO across two unrelated clocks</td></tr>
+<tr><td>V · Design practice</td><td>14-17</td><td>How is RTL written, verified and turned into silicon, and how do the parts make a computer?</td><td>Verilator -Wall lint clean; Atlas-8 runs two programs</td></tr>
+</table></div>
+
+<h3>How to read it</h3>
+<div class="tw"><table class="tight">
+<tr><th>You are</th><th>Read</th></tr>
+<tr><td>New to hardware</td><td>Every chapter in order. Answer the Check yourself questions before opening the answers.</td></tr>
+<tr><td>A student who has had a digital-logic course</td><td>Skim 1-8 using the tables; read 10 (static timing), 13 (clock-domain crossing), 14 (SystemVerilog pitfalls), 16 (chip flow) properly.</td></tr>
+<tr><td>A working engineer</td><td>Use the datasheet tables and the measured numbers as a reference; the Before you read strip under each heading shows what a chapter builds on.</td></tr>
+</table></div>
+
+<h3>Run everything yourself</h3>
+<pre class="code">bash tests/run_vol0.sh            # lint every Volume 0 module, then test every block: build/vol0_tests.txt
+python3 tools/vol0/spice.py       # the device and gate measurements (needs ngspice): book/data/vol0_spice.json
+bash tools/vol0/adder_ppa.sh      # gates and logic depth of the adders and multiplier: book/data/vol0_ppa.json</pre>
+<div class="box why"><b>Why a level-1 SPICE model, and what it does not show</b><p>The device chapters use ngspice with the simplest MOSFET model (level 1, Shichman-Hodges) and parameters chosen to look like a 180 nm process: VDD 1.8 V, |Vt| 0.45 V, pMOS about 2.5 times weaker than nMOS. It is enough to show every mechanism in Part I with real curves. It has no velocity saturation, no short-channel effects and no realistic leakage, so absolute delays are illustrative. The ratios and trends (NAND versus NOR, fan-out, supply voltage) are the point. A process design kit's BSIM models are what sign-off uses; the chip-flow chapter says where they come in.</p></div>
+</chapter>
+
+<part n="I" title="Devices: from charge to a gate">
+Electricity, the MOSFET, the CMOS inverter, CMOS gates, and how a chip is manufactured. Everything later is built from what these five chapters establish.
+</part>
+
+<chapter id="charge" title="Electricity for chip designers">
+<p class="lede">A digital circuit is a network of resistors (transistors that are on, and wires) charging and discharging capacitors (transistor gates and wires). Almost every speed, power and reliability question in this book reduces to six quantities and three equations.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Compute an RC delay and the energy to charge a node.</li>
+<li>Explain why dynamic power is α·C·V²·f and why voltage matters more than anything else.</li>
+<li>Estimate why long wires are slow (delay grows with length squared).</li>
+</ul></div>
+
+<h3>The six quantities</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Symbol, unit</th><th>Meaning</th><th>Typical on chip</th></tr>
+<tr><td>Charge</td><td class="m">Q, coulomb (C)</td><td>Number of electrons × 1.602 × 10⁻¹⁹ C</td><td>1 fF at 1 V holds 1 fC ≈ 6,240 electrons</td></tr>
+<tr><td>Voltage</td><td class="m">V, volt</td><td>Energy per unit charge between two nodes; logic 1 = VDD, 0 = GND</td><td>0.6-1.8 V supply; 0.2-0.5 V threshold</td></tr>
+<tr><td>Current</td><td class="m">I = dQ/dt, ampere</td><td>Charge moving per second</td><td>10-1,000 µA per transistor when on; pA-nA when off</td></tr>
+<tr><td>Resistance</td><td class="m">R = V/I, ohm</td><td>How hard it is to push current; an on transistor ≈ a resistor</td><td>1-20 kΩ per minimum transistor; wires from ~1 Ω/µm (older nodes) to tens of Ω/µm (lowest metals of advanced nodes)</td></tr>
+<tr><td>Capacitance</td><td class="m">C = Q/V, farad</td><td>Charge stored per volt; every gate input and wire is one</td><td>~0.5-2 fF per gate input; ~0.1-0.2 fF per µm of wire</td></tr>
+<tr><td>Power, energy</td><td class="m">P = V·I (W), E = ∫P dt (J)</td><td>Rate of energy use; energy per operation</td><td>fJ per gate switch; W for a whole chip</td></tr>
+</table></div>
+
+<h3>The three equations that matter</h3>
+<div class="tw"><table class="tight">
+<tr><th>Equation</th><th>What it gives</th><th>Consequence for chips</th></tr>
+<tr><td class="m">V(t) = VDD (1 − e<sup>−t/RC</sup>)</td><td>A capacitor charged through a resistor; τ = RC</td><td>50 % point at t = ln 2 · RC ≈ 0.69 RC: this is the propagation delay of a gate. Halve R (wider transistor) or C (smaller load) to halve delay.</td></tr>
+<tr><td class="m">E = C·VDD²</td><td>Energy drawn from the supply to charge C from 0 to VDD</td><td>Half is stored on C (½CV²) and half is burnt in the resistor, whatever its value. Discharging burns the stored half. So one 0→1→0 cycle costs C·V².</td></tr>
+<tr><td class="m">P<sub>dyn</sub> = α · C · VDD² · f</td><td>Switching power; α = fraction of clocks a node toggles</td><td>Voltage enters squared: 1.8 V → 1.0 V cuts energy by 3.2×. This is why supply voltages fell, and why DVFS lowers V with f.</td></tr>
+</table></div>
+<p>Two circuit laws hold everywhere: the currents into a node sum to zero (Kirchhoff's current law), and the voltages around a loop sum to zero (Kirchhoff's voltage law). Every SPICE simulator solves exactly these two sets of equations at each time step.</p>
+
+<h3>Wires: why long ones are slow</h3>
+<p>A wire of length L has resistance R = ρL/(W·t) and capacitance roughly c·L. Both grow with L, so its RC delay grows with <b>L²</b>: twice as long, four times as slow. The Elmore estimate for a distributed RC line is 0.38·r·c·L² (r, c per unit length). Designers break long wires with repeaters (buffers) every few hundred µm, which makes delay linear in length again. Chapter 16 (chip flow) shows where this happens: buffering during placement and routing.</p>
+<div class="box rule"><b>Worked example</b><p>A gate drives 20 fF at 1.8 V through an effective 2 kΩ. Delay ≈ 0.69 × 2 kΩ × 20 fF = 27.6 ps. Energy per full cycle = 20 fF × 1.8² = 64.8 fJ. If it toggles every other clock (α = 0.5) at 500 MHz, it draws 0.5 × 64.8 fJ × 500 MHz = 16.2 µW. A million such nodes: 16 W. The measured inverter of chapter 3 drives about this load and draws <data k="spice:inv_fo4.energy_fj"/> fJ per cycle.</p></div>
+
+<h3>Scale: units you will meet</h3>
+<div class="tw"><table class="tight">
+<tr><th>Prefix</th><th>Factor</th><th>Example</th></tr>
+<tr><td>milli (m)</td><td>10⁻³</td><td>mW of a microcontroller core</td></tr>
+<tr><td>micro (µ)</td><td>10⁻⁶</td><td>µm of transistor width; µA of on-current</td></tr>
+<tr><td>nano (n)</td><td>10⁻⁹</td><td>ns clock period (1 GHz = 1 ns); nm of oxide; nA of leakage</td></tr>
+<tr><td>pico (p)</td><td>10⁻¹²</td><td>ps of gate delay; pF of an I/O pad</td></tr>
+<tr><td>femto (f)</td><td>10⁻¹⁵</td><td>fF of a gate input; fJ per switching event</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A node of 10 fF toggles 0→1→0 a billion times per second at 1.0 V. What power does it draw?
+<details class="ans"><summary>Answer</summary><div><p>E per cycle = C·V² = 10 fF × 1 V² = 10 fJ. P = 10 fJ × 10⁹/s = 10 µW.</p></div></details></li>
+<li>A wire's delay is 100 ps. You make it three times longer without repeaters. Roughly what is its delay now?
+<details class="ans"><summary>Answer</summary><div><p>Delay grows with L², so about 9 × 100 ps = 900 ps. With repeaters it would grow about linearly instead.</p></div></details></li>
+<li>Why does a larger resistor not reduce the energy lost when charging a capacitor?
+<details class="ans"><summary>Answer</summary><div><p>The current is smaller but flows for longer; the integral of I²R over the charging time is always ½CV², independent of R. Only lowering C or V reduces it (or charging adiabatically, slowly through a ramped supply, which chips do not do).</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="mosfet" title="Semiconductors and the MOSFET">
+<p class="lede">A MOSFET is a switch whose control terminal draws no steady current: the gate is a capacitor plate. A voltage on it attracts carriers into a thin channel that connects two terminals. Everything about speed, power and leakage in digital design traces back to the few equations of this chapter.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain doping, the pn junction and how a gate voltage creates a channel.</li>
+<li>Name the three operating regions and write the drain current in each.</li>
+<li>Say why nMOS passes a good 0, pMOS a good 1, and why CMOS needs both.</li>
+<li>Explain leakage, Dennard scaling and why it ended, and what FinFETs and nanosheets fix.</li>
+</ul></div>
+
+<h3>Silicon, doping, junctions</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Mechanism</th><th>Number to remember</th></tr>
+<tr><td>Intrinsic silicon</td><td>Each atom shares 4 electrons with neighbours; few free carriers at room temperature</td><td>n<sub>i</sub> ≈ 10¹⁰ cm⁻³ against 5 × 10²² atoms/cm³</td></tr>
+<tr><td>n-type</td><td>Add a group-V atom (phosphorus, arsenic): one spare electron each; electrons are the majority carrier</td><td>10¹⁵-10²⁰ dopants/cm³</td></tr>
+<tr><td>p-type</td><td>Add a group-III atom (boron): one missing electron, a "hole" that moves like a positive charge</td><td>holes move ~2-3× slower than electrons (lower mobility)</td></tr>
+<tr><td>pn junction</td><td>Carriers diffuse across, leaving a depletion region with a built-in field; forward bias conducts, reverse bias blocks</td><td>A diode; in a chip every source/drain to body is one, and must stay reverse biased</td></tr>
+</table></div>
+
+<fig name="mosxs">The nMOS transistor, and the drain current in its three regions. k = µ·C<sub>ox</sub>·W/L; λ models the slight increase of current with VDS in saturation (channel-length modulation).</fig>
+
+<h3>How the channel forms</h3>
+<ol>
+<li>Gate at 0 V: p-type body under the oxide; source and drain are two back-to-back pn junctions; no path. <b>Off.</b></li>
+<li>Gate slightly positive: holes are pushed away, a depletion layer forms. Still no carriers to conduct.</li>
+<li>Gate above the threshold voltage Vt: enough electrons are attracted to the surface to invert it into a thin n-type layer, a channel from source to drain. <b>On.</b> More gate voltage, more electrons, more current.</li>
+<li>Drain voltage raised: current flows. When VDS reaches VGS − Vt the channel pinches off near the drain and the current saturates: the transistor becomes a current source set by VGS.</li>
+</ol>
+<fig name="idvd">Measured output characteristics of the level-1 nMOS used throughout this volume. In a logic gate the transistor spends most of a transition in saturation, so the saturation current, which grows with (VGS − Vt)², sets the gate's speed.</fig>
+
+<h3>nMOS and pMOS as switches</h3>
+<div class="tw"><table class="tight">
+<tr><th></th><th>nMOS</th><th>pMOS</th></tr>
+<tr><td>Body</td><td>p-type, tied to GND</td><td>n-type (an n-well), tied to VDD</td></tr>
+<tr><td>On when</td><td>gate high (VGS &gt; Vt)</td><td>gate low (VGS &lt; −|Vt|)</td></tr>
+<tr><td>Passes</td><td>a strong 0; a 1 only up to VDD − Vt (weak 1)</td><td>a strong 1; a 0 only down to |Vt| (weak 0)</td></tr>
+<tr><td>Carrier, speed</td><td>electrons, faster</td><td>holes, ~2-3× slower for the same size: pMOS is made wider</td></tr>
+<tr><td>Used</td><td>pull-down network: connects output to GND</td><td>pull-up network: connects output to VDD</td></tr>
+</table></div>
+<p>That asymmetry is why <b>CMOS</b> (complementary MOS) uses both: pMOS to pull up, nMOS to pull down, each passing the value it passes well. In steady state one network is off, so a CMOS gate draws (almost) no current when it is not switching.</p>
+
+<h3>Non-ideal behaviour that matters in real chips</h3>
+<div class="tw"><table class="tight">
+<tr><th>Effect</th><th>Mechanism</th><th>Consequence</th></tr>
+<tr><td>Subthreshold leakage</td><td>Below Vt the current falls exponentially, not to zero: about 10× per 60-100 mV at room temperature</td><td>Lowering Vt for speed multiplies leakage; billions of off transistors leak watts. Libraries offer high-Vt (slow, low-leak) and low-Vt (fast, leaky) cells.</td></tr>
+<tr><td>Gate leakage</td><td>Electrons tunnel through a very thin oxide</td><td>Solved at 45 nm by high-k dielectrics with metal gates (HKMG)</td></tr>
+<tr><td>Body effect</td><td>Source above body raises Vt</td><td>Stacked transistors (NAND, NOR) are slower than the simple model says</td></tr>
+<tr><td>Velocity saturation</td><td>In a short channel, carriers reach a maximum speed</td><td>Current grows roughly linearly, not squarely, with VGS − Vt; level 1 does not model this</td></tr>
+<tr><td>Temperature</td><td>Mobility falls with heat (slower); Vt also falls (faster)</td><td>At low supply voltage the second wins: "temperature inversion", so cold can be the slow corner (chapter 10)</td></tr>
+<tr><td>Variation</td><td>Random dopant count, line-edge roughness, film thickness</td><td>Two identical transistors differ; timing uses corners and statistical derates</td></tr>
+</table></div>
+
+<h3>Scaling: 50 years in one table</h3>
+<div class="tw"><table class="tight">
+<tr><th>Era</th><th>What changed</th><th>Why</th></tr>
+<tr><td>Dennard scaling (1974 to ~2005)</td><td>Shrink every dimension and the voltage by k: k² more transistors, each k× faster, same power density</td><td>Worked while VDD could fall with size</td></tr>
+<tr><td>End of Dennard (~2005)</td><td>VDD stuck near 0.8-1.0 V; clock rates flattened near 3-5 GHz; multi-core became the answer (Volume 5)</td><td>Vt cannot fall further without exploding subthreshold leakage</td></tr>
+<tr><td>Strain, HKMG (90-45 nm)</td><td>Stretched silicon raises mobility; high-k oxide stops gate leakage</td><td>Keep improving without lowering voltage</td></tr>
+<tr><td>FinFET (Intel 22 nm, 2011; foundries 16/14 nm)</td><td>The channel is a vertical fin with the gate on three sides</td><td>Better electrostatic control: lower leakage at the same speed</td></tr>
+<tr><td>Gate-all-around nanosheets (Samsung 3 nm 2022; TSMC N2, Intel 18A from 2025)</td><td>Stacked horizontal sheets, gate on four sides</td><td>Even better control; width tunable by sheet width</td></tr>
+</table></div>
+<div class="box trap"><b>"3 nm" is a name, not a length</b><p>Node names stopped matching any physical dimension around 28 nm. A "3 nm" process has gate pitches around 45-50 nm and metal pitches around 20-25 nm. Compare processes by transistor density (millions per mm²), cell height and measured power and speed, not by the name.</p></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>An nMOS pass transistor with its gate at VDD connects a node at VDD to an output. What voltage does the output reach, and why?
+<details class="ans"><summary>Answer</summary><div><p>About VDD − Vt (minus a little more due to the body effect). As the output rises, VGS falls; when it reaches Vt the transistor turns off. That is a weak 1, which is why a transmission gate pairs an nMOS with a pMOS.</p></div></details></li>
+<li>Why is a pMOS typically drawn 2-3 times wider than the nMOS in the same gate?
+<details class="ans"><summary>Answer</summary><div><p>Holes have lower mobility, so a pMOS of the same size conducts less current. Widening it equalises the pull-up and pull-down strength, so rise and fall times match.</p></div></details></li>
+<li>Lowering Vt by 100 mV makes the gate faster. What does it do to leakage?
+<details class="ans"><summary>Answer</summary><div><p>Subthreshold leakage grows roughly 10× per 60-100 mV, so it rises about 10-50×. This trade is why libraries ship several threshold flavours and why power-critical paths use high-Vt cells.</p></div></details></li>
+</ol>
+</chapter>

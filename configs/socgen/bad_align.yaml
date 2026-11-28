@@ -1,0 +1,3 @@
+name: bad_align
+devices:
+  uart: {base: 0x1000_0800, irq: 10}

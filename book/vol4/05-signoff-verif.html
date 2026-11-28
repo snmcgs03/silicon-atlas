@@ -1,0 +1,148 @@
+<part n="VI" title="Verification to sign-off">
+How an industrial verification team closes a block: a class-based environment with a register model and scoreboard, functional and code coverage, formal proofs, and a plan that says when verification is done.
+</part>
+
+<chapter id="uvmenv" title="A class-based (UVM-style) environment, coverage and closure">
+<p class="lede">Directed tests check what their author thought of. A class-based environment separates stimulus from checking: a driver turns transactions into pins, a monitor turns pins back into transactions, a register model predicts what every read must return, and coverage measures what was exercised. It runs here on Verilator against the peripheral subsystem of Volume 6, and it found a real bug.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Build the components of a UVM environment and say what each one checks.</li>
+<li>Generate a register model from the register description and use it as the scoreboard's reference.</li>
+<li>Measure functional and code coverage and decide what closure means.</li>
+</ul></div>
+
+<h3>Components (tb/tb_periph.sv)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Class here</th><th>UVM equivalent</th><th>Job</th></tr>
+<tr><td>apb_if, apb_rsp_if</td><td>interface + virtual interface</td><td>the pins the classes reach</td></tr>
+<tr><td>apb_item</td><td>uvm_sequence_item</td><td>one transfer: write/read, address, data, strobes, response</td></tr>
+<tr><td>apb_driver + mailbox</td><td>uvm_driver + uvm_sequencer</td><td>APB SETUP / ACCESS on the pins, one item at a time</td></tr>
+<tr><td>apb_monitor</td><td>uvm_monitor + analysis port</td><td>rebuilds each completed transfer from the pins; feeds scoreboard and coverage</td></tr>
+<tr><td>reg_model (tb/gen/periph_ral.sv)</td><td>uvm_reg_block (RAL)</td><td>mirror of every register, generated from regs/periph.json; predicts RW, W1C and WP behaviour with byte strobes</td></tr>
+<tr><td>scoreboard</td><td>uvm_scoreboard</td><td>every read against the mirror, PSLVERR against the map, RTC accesses while powered off</td></tr>
+<tr><td>coverage</td><td>covergroup + uvm_subscriber</td><td>register × access, strobe patterns, holes, 20 functional bins</td></tr>
+<tr><td>models: I2C EEPROM, pin-mux reference, power switches</td><td>reactive agents, reference models</td><td>EEPROM with clock stretching; expected pad levels for every function</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Verilator 5.020 limit</th><th>What this environment does instead</th></tr>
+<tr><td>Constraints in randomize() are ignored</td><td>$urandom_range in the sequences</td></tr>
+<tr><td>Covergroups are not supported</td><td>a coverage class counts the same bins; the equivalent covergroup is kept under `ifndef VERILATOR for Questa, VCS, Xcelium</td></tr>
+<tr><td>No UVM library</td><td>the same structure in plain classes; porting to UVM is mechanical (factory, phases, config_db)</td></tr>
+<tr><td>Virtual interface written by the DUT and the classes</td><td>requester and completer halves in separate interfaces (otherwise the simulation does not converge)</td></tr>
+</table></div>
+
+<h3>Results (tests/run_periph.sh)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Measure</th><th>Value</th></tr>
+<tr><td>Checks</td><td><data k="ig:periph_checks"/>, 0 failures</td></tr>
+<tr><td>Transfers checked by the scoreboard</td><td><data k="ig:sb_transfers"/>, <data k="ig:sb_errors"/> mismatches</td></tr>
+<tr><td>Functional coverage</td><td><data k="ig:fcov_got"/> / <data k="ig:fcov_all"/> bins (<data k="ig:fcov_pct"/> %)</td></tr>
+<tr><td>Code coverage, rtl/periph (Verilator line + toggle points, per source line)</td><td><data k="ig:code_cov"/> %</td></tr>
+<tr><td>Bug found</td><td>I2C status: for one clock after a command, busy had fallen and done was not yet set, so polling software saw "idle, nothing done" and missed completion. Fixed: busy held until done is set</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Closure criterion</th><th>Typical target</th></tr>
+<tr><td>Functional coverage</td><td>100 % of planned bins, every exclusion reviewed</td></tr>
+<tr><td>Code coverage</td><td>line &gt; 95 %, branch/condition &gt; 90 %, toggle &gt; 90 %; every hole explained or waived</td></tr>
+<tr><td>Bug rate</td><td>no new bugs for 2-4 weeks of regression</td></tr>
+<tr><td>Regression</td><td>all tests pass on many seeds; no open critical bugs</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Code coverage is 100 %. Can a bug remain?
+<details class="ans"><summary>Answer</summary><div><p>Yes. Code coverage shows that lines and toggles were exercised, not that the results were checked or that the right scenarios happened. Functional coverage with checking (scoreboard) is needed. The I2C race had every line covered.</p></div></details></li>
+<li>What does the register model predict for a W1C bit after a write of 1, and what for an RO field?
+<details class="ans"><summary>Answer</summary><div><p>W1C: cleared, unless hardware sets it in the same clock (set wins). RO: nothing; its value belongs to hardware, so the scoreboard does not compare it.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="formalfv" title="Formal verification in practice">
+<p class="lede">Simulation samples behaviour; a formal tool considers every input sequence. Properties are written once in the RTL, proved with an SMT solver, and checked again in simulation. Each proof is then tested itself: a deliberately broken copy of the RTL must make it fail.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write assertions and assumptions and decide which belong in the RTL.</li>
+<li>Run bounded model checking and k-induction, and add invariants until induction succeeds.</li>
+<li>Use mutation to show a property set actually constrains the design.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Engine (tools/formal/formal.py)</th><th>Answers</th></tr>
+<tr><td>BMC to depth N</td><td>is any assertion violated within N cycles of reset? A failure comes with a trace</td></tr>
+<tr><td>k-induction</td><td>if the assertions hold for k steps, do they hold at k+1 from any state? With BMC, a complete proof</td></tr>
+<tr><td>Combinational equivalence (SAT miter)</td><td>do two circuits give the same outputs for all inputs?</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Design</th><th>Properties</th><th>BMC</th><th>Proof</th><th>Mutant</th><th>Caught at step</th></tr>
+<tr><td>Sync FIFO (Volume 0), shadow-queue model</td><td><data k="fv:jobs.0.asserts"/></td><td><data k="fv:jobs.0.bmc"/> (depth <data k="fv:jobs.0.depth"/>)</td><td><data k="fv:jobs.0.proof"/></td><td><data k="fv:jobs.0.mutant"/></td><td><data k="fv:jobs.0.mutant_step"/></td></tr>
+<tr><td>Round-robin arbiter</td><td><data k="fv:jobs.1.asserts"/></td><td><data k="fv:jobs.1.bmc"/></td><td><data k="fv:jobs.1.proof"/></td><td><data k="fv:jobs.1.mutant"/></td><td><data k="fv:jobs.1.mutant_step"/></td></tr>
+<tr><td>Generated APB register block</td><td><data k="fv:jobs.2.asserts"/></td><td><data k="fv:jobs.2.bmc"/></td><td><data k="fv:jobs.2.proof"/></td><td><data k="fv:jobs.2.mutant"/></td><td><data k="fv:jobs.2.mutant_step"/></td></tr>
+<tr><td>APB clock-domain bridge, two free clocks of any ratio</td><td><data k="fv:jobs.3.asserts"/></td><td><data k="fv:jobs.3.bmc"/> (depth <data k="fv:jobs.3.depth"/> global steps)</td><td>bounded only</td><td><data k="fv:jobs.3.mutant"/></td><td><data k="fv:jobs.3.mutant_step"/></td></tr>
+</table></div>
+<include src="rtl/vol0/v0_fifo.sv" from="`ifdef FORMAL" to="`endif"/>
+<div class="tw"><table class="tight">
+<tr><th>Practice</th><th>Reason</th></tr>
+<tr><td>Assumptions on inputs only (reset first, protocol of the requester)</td><td>an assumption on an internal signal can hide a bug</td></tr>
+<tr><td>Invariants on internal state (pointer difference = occupancy; one-hot arbiter state)</td><td>k-induction fails without them, because unreachable states break the step</td></tr>
+<tr><td>Mutation (one deliberate bug per property set)</td><td>proves the properties are not vacuous: every passing property set has a mutant that makes it fail</td></tr>
+<tr><td>Same assertions in simulation (verilator -DFORMAL --assert)</td><td>the Volume 0 regression runs with them enabled: silent</td></tr>
+<tr><td>Equivalence</td><td>ripple-carry and Kogge-Stone adders proved equal at 16 and 32 bits by a SAT miter</td></tr>
+<tr><td>Tools</td><td>open: SymbiYosys / yosys-smtbmc with z3, Boolector, Yices; commercial: JasperGold, VC Formal, Questa Formal</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why did the FIFO proof need the invariant wp - rp == occupancy?
+<details class="ans"><summary>Answer</summary><div><p>k-induction starts from any state satisfying the assertions. Without the invariant it can start from unreachable states (pointers inconsistent with the count) and fail. The invariant excludes them.</p></div></details></li>
+<li>A property set passes. How do you show it constrains the design at all?
+<details class="ans"><summary>Answer</summary><div><p>Mutate the RTL (one deliberate bug) and rerun. The properties must fail with a counterexample; if they still pass, they are vacuous or too weak.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="vplan" title="The verification plan and sign-off">
+<p class="lede">A verification plan is a contract: every feature in the specification maps to a check, every check to evidence, and sign-off is the day all the evidence is green. Here is the plan for the peripheral subsystem, filled with this repository's results.</p>
+<div class="tw"><table class="tight">
+<tr><th>Feature</th><th>Method</th><th>Evidence</th><th>Status</th></tr>
+<tr><td>Register map: reset values, access types, strobes, holes</td><td>RAL tests + scoreboard; formal on the generated block</td><td>tests/run_periph.sh, tests/run_formal.sh</td><td>closed</td></tr>
+<tr><td>Timer reload, one-shot, interrupt</td><td>directed-random</td><td>coverage bins timer_*</td><td>closed</td></tr>
+<tr><td>PWM duty and polarity on pads</td><td>measured duty on 4 channels</td><td>pwm_duty, pwm_pol</td><td>closed</td></tr>
+<tr><td>I2C write, read, NACK, repeated start, clock stretching</td><td>EEPROM model</td><td>i2c_* bins</td><td>closed (1 bug fixed)</td></tr>
+<tr><td>RTC across clocks; alarm</td><td>two clock ratios</td><td>rtc_* bins</td><td>closed</td></tr>
+<tr><td>Clock-domain crossings</td><td>structural CDC check; formal BMC of the bridge; real-time simulation at 3 ratios</td><td>tests/run_clkrst.sh, run_formal.sh</td><td>closed</td></tr>
+<tr><td>Power-down behaviour</td><td>power-aware simulation with corruption; negative test without isolation</td><td>pa_* bins</td><td>closed</td></tr>
+<tr><td>Pin mux</td><td>300 random configurations against a reference table</td><td>pinmux_* bins</td><td>closed</td></tr>
+<tr><td>Integration into soc_top (address, interrupts, pads)</td><td>SoC program on 2 and 4 harts: timer rate, PWM sampled through the pads, I2C EEPROM, RTC rate and alarm across the clock crossing; same program on three generated SoCs</td><td>sw/soc/periph.c; tests/run_soc_all.sh; tests/run_socgen_all.sh</td><td>closed</td></tr>
+<tr><td>Gate-level simulation with SDF timing</td><td>after place and route</td><td>-</td><td>open</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Sign-off checklist item</th><th>Owner</th></tr>
+<tr><td>All plan items closed or waived with a reason</td><td>verification lead</td></tr>
+<tr><td>Coverage targets met; holes reviewed</td><td>verification lead + designer</td></tr>
+<tr><td>Lint, CDC, RDC clean or waived</td><td>designer</td></tr>
+<tr><td>Formal properties proved; mutants caught</td><td>formal engineer</td></tr>
+<tr><td>No open critical or major bugs; minor bugs documented</td><td>project lead</td></tr>
+<tr><td>Regression green on the tape-out RTL tag</td><td>CI owner</td></tr>
+</table></div>
+<h3>What "closed" means for one row</h3>
+<div class="tw"><table class="tight">
+<tr><th>Condition</th><th>Why it is required</th></tr>
+<tr><td>The check exists and runs in the regression on the tape-out tag</td><td>evidence from an older RTL proves nothing about the shipped one</td></tr>
+<tr><td>It passes, and was shown to fail when the feature is broken (a mutant or a negative test)</td><td>a check that cannot fail is not evidence: this plan's power-down row has a run without isolation that must fail</td></tr>
+<tr><td>Its coverage bins are hit, or each unhit bin is waived with a reason a reviewer accepted</td><td>"100 % of the bins we wrote" is only as good as the bins</td></tr>
+<tr><td>Every bug found under it is fixed and has a regression test</td><td>the I2C status race has a scoreboard check that would catch it again</td></tr>
+</table></div>
+<h3>Reading convergence</h3>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Healthy</th><th>Warning</th></tr>
+<tr><td>Bugs found per week</td><td>falling to near zero while stimulus keeps changing (new seeds, new tests)</td><td>zero because nobody changed the stimulus</td></tr>
+<tr><td>Functional coverage</td><td>rises fast, then the last bins are closed one by one with targeted tests</td><td>stuck below target: missing stimulus, or a bin that is unreachable and should be waived</td></tr>
+<tr><td>Code coverage</td><td>high, with every unhit line explained</td><td>high but functional coverage low: lines run without their results being checked</td></tr>
+<tr><td>Formal</td><td>proofs complete; bounded results listed with their depth</td><td>"passed" with no depth stated</td></tr>
+</table></div>
+<h3>What this plan still cannot claim</h3>
+<p>Gate-level simulation with SDF timing needs a placed and routed netlist; the CDC bridge is checked by bounded model checking (depth 32), not a complete proof. Both are listed as such, not rounded up to "closed". A plan that hides its open items is worse than one that lists them.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A coverage report shows 100 %. What else must be true before a row can be closed?
+<details class="ans"><summary>Answer</summary><div><p>The check runs on the tape-out RTL, it was shown to fail on a broken design (mutant or negative test), the bins themselves were reviewed, and every bug found has a regression test.</p></div></details></li>
+<li>The bug rate has been zero for three weeks. Is verification done?
+<details class="ans"><summary>Answer</summary><div><p>Only if stimulus kept changing (new seeds, new tests, new configurations) during those weeks. Zero bugs from an unchanged regression means only that it finds nothing new.</p></div></details></li>
+<li>Why list a bounded formal result separately from a complete proof?
+<details class="ans"><summary>Answer</summary><div><p>Bounded model checking shows no failure within N cycles from reset; a deeper bug can remain. Calling it "proved" overstates the evidence.</p></div></details></li>
+</ol>
+</chapter>

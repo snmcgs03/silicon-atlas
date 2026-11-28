@@ -1,0 +1,295 @@
+<part n="V" title="Verification and the frontier">The full industrial verification stack run on the reference core: compliance tests against the Sail golden model, riscv-dv random programs, and the map of every other tool. Then where RISC-V stands today: profiles, the ratified specifications, and what is being standardised next.</part>
+
+<chapter id="archtest" title="Compliance: riscv-arch-test and the Sail golden model">
+<p class="lede">riscv-tests prove that a core runs programs. The architectural tests prove something narrower and stricter: that every result the core writes is the result the specification's formal model writes. They are the basis of RISC-V International's compatibility testing, and this chapter runs them on the reference core.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>State what a compliance test checks and what it does not.</li>
+<li>Configure Sail for a specific core, and know why the configuration matters.</li>
+<li>Run riscv-arch-test 3.x with the RISCOF method, and understand the ACT4 flow that replaces it.</li>
+<li>Diagnose a signature mismatch down to a WARL field choice.</li>
+</ul></div>
+
+<h3>Datasheet</h3>
+<div class="tw"><table>
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Suite</td><td class="m">riscv-arch-test 3.10.0 (github.com/riscv-non-isa/riscv-arch-test)</td></tr>
+<tr><td>Reference model</td><td class="m">Sail RISC-V, sail_riscv_sim, configured by tests/act/make_config.py</td></tr>
+<tr><td>Device under test</td><td class="m">rtl/mc (multi-cycle reference core) + FPU, tb/tb_mc.sv, Verilator with 4 MiB RAM (build/vl_big, -DBIGMEM)</td></tr>
+<tr><td>ISA string matched by the tests</td><td class="m">RV32IMAFDCZicsr_Zifencei_Zicond_Zba_Zbb_Zbc_Zbs</td></tr>
+<tr><td>Compiler</td><td class="m">clang-20, -march=rv32imafdc_zicsr_zifencei_zicond_zba_zbb_zbc_zbs</td></tr>
+<tr><td>Pass criterion</td><td>Signature region (begin_signature .. end_signature) identical word for word to Sail's</td></tr>
+<tr><td>Runner</td><td class="m">tests/act/run_arch_test.py</td></tr>
+<tr><td>Result file</td><td class="m">build/arch_test.txt</td></tr>
+</table></div>
+
+<h3>Mechanism</h3>
+<div class="tw"><table>
+<tr><th>Step</th><th>What happens</th><th>File</th></tr>
+<tr><td class="n">1</td><td>Each test source carries <code>RVTEST_CASE(... "check ISA:=regex(...); def X=Y")</code>. The runner matches the regex against the core's ISA string; a test that does not match is <em>not applicable</em>, not failed.</td><td class="m">riscv-test-suite/rv32i_m/*/src/*.S</td></tr>
+<tr><td class="n">2</td><td>Compile once with the core's model macros: how to halt, where the signature lives, how to raise and clear interrupts.</td><td class="m">tests/act/v3/model_test.h, tests/act/v3/link.ld</td></tr>
+<tr><td class="n">3</td><td>Run on Sail: <code>sail_riscv_sim --config sail.json --test-signature ref.sig --signature-granularity 4 test.elf</code></td><td class="m">config/atlas/atlas-mc/sail.json</td></tr>
+<tr><td class="n">4</td><td>Run on the RTL; the testbench dumps the same address range when the program writes tohost.</td><td class="m">tb/tb_mc.sv: +sig_file +sig_begin +sig_end</td></tr>
+<tr><td class="n">5</td><td>Compare. Any differing word is a failure.</td><td class="m">build/arch_test/I/add-01.ref.sig vs add-01.dut.sig</td></tr>
+</table></div>
+<div class="box why"><b>Why Sail and not Spike</b><p>Sail is the formal specification written as executable code: RISC-V International adopted it as the golden model. Spike is a fast reference simulator but not normative. For compliance, the answer must come from the model the specification is written in.</p></div>
+
+<h3>Configuring the model is part of the test</h3>
+<p>The specification leaves many choices to the implementation (WARL fields, optional behaviours). Sail must make the same choice the core makes, or the test compares two different legal machines. Sail (0.16 here) validates its configuration strictly; each error it reported was a real decision the core had to make:</p>
+<div class="tw"><table>
+<tr><th>Parameter</th><th>Sail setting</th><th>Core behaviour</th><th>Finding</th></tr>
+<tr><td class="m">pmpcfg R=0 W=1</td><td class="m">PMP_ClearPermissions</td><td>Reserved combination cleared to R=W=X=0</td><td>RTL changed to match (mc_csr.sv pmpcfg_legal)</td></tr>
+<tr><td class="m">mtvec/stvec mode 2,3</td><td class="m">Xtvec_Ignore</td><td>Write of a reserved mode keeps the old mode bit</td><td>RTL changed to match</td></tr>
+<tr><td class="m">menvcfg.FIOM</td><td class="m">writable_fiom = true</td><td>FIOM implemented in menvcfg / senvcfg</td><td>Required with Sv32; RTL added it</td></tr>
+<tr><td class="m">hpmevent width</td><td class="m">32</td><td>No Sscofpmf</td><td>56 bits only valid with Sscofpmf</td></tr>
+<tr><td class="m">misaligned access</td><td class="m">AlignmentException</td><td>Trap (allowed)</td><td>ma_data tests not applicable</td></tr>
+<tr><td class="m">PMP</td><td class="m">16 entries, grain 0, NA4 on</td><td>Same</td><td>-</td></tr>
+<tr><td class="m">LR/SC reservation</td><td class="m">exact, size 2<sup>2</sup> bytes</td><td>Same</td><td>-</td></tr>
+<tr><td class="m">WFI</td><td class="m">wfi_is_nop</td><td>NOP</td><td>-</td></tr>
+</table></div>
+<div class="box trap"><b>Pitfall</b><p>A test that "fails" after a model-config change is not proof of an RTL bug. First ask whether the core and the model made the same legal choice. Only when the configuration matches the core's documented behaviour does a mismatch indict the RTL.</p></div>
+
+<h3>Results on the reference core</h3>
+<div class="tw"><table class="tight">
+<tr><th>Suite</th><th>Passed</th><th>Failed</th><th>Not applicable</th><th>Note</th></tr>
+<tr><td class="m">I</td><td class="n">39</td><td class="n">0</td><td class="n">0</td><td></td></tr>
+<tr><td class="m">M</td><td class="n">8</td><td class="n">0</td><td class="n">0</td><td></td></tr>
+<tr><td class="m">A</td><td class="n">9</td><td class="n">0</td><td class="n">0</td><td></td></tr>
+<tr><td class="m">C</td><td class="n">29</td><td class="n">0</td><td class="n">11</td><td>Zcb not implemented</td></tr>
+<tr><td class="m">F</td><td class="n">142</td><td class="n">0</td><td class="n">0</td><td></td></tr>
+<tr><td class="m">D</td><td class="n">147</td><td class="n">0</td><td class="n">0</td><td></td></tr>
+<tr><td class="m">B (Zba Zbb Zbc Zbs)</td><td class="n">32</td><td class="n">0</td><td class="n">0</td><td></td></tr>
+<tr><td class="m">Zicond</td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td></td></tr>
+<tr><td class="m">Zifencei</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td></td></tr>
+<tr><td class="m">privilege</td><td class="n">15</td><td class="n">0</td><td class="n">0</td><td></td></tr>
+<tr><td><b>Total</b></td><td class="n"><b>424</b></td><td class="n"><b>0</b></td><td class="n">11</td><td></td></tr>
+</table></div>
+<p>pmp32 is not run: in 3.10.0 those tests reference an undefined <code>Vmode</code> symbol and do not assemble with any toolchain. PMP is covered by riscv-tests rv32mi and the PMP checks of Volume 3.</p>
+<code lang="sh" cap="reproduce: tools, model, configuration, run">sudo apt-get install -y clang-20 lld-20 llvm-20 verilator
+mkdir -p ~/riscv && cd ~/riscv
+git clone -b 3.10.0 https://github.com/riscv-non-isa/riscv-arch-test arch-test-3
+git clone https://github.com/riscv-non-isa/riscv-arch-test -b act4 riscv-arch-test
+curl -L https://github.com/riscv/sail-riscv/releases/latest/download/sail-riscv-Linux-x86_64.tar.gz | tar xz
+cd ~/riscv/riscv-atlas
+bash tests/run_vector_tests.sh 2>/dev/null; ls build/vl_big/vsim   # builds the 4 MiB-RAM model (-DBIGMEM): the FMA tests exceed 1 MiB
+python3 tests/act/make_config.py ~/riscv/riscv-arch-test ~/riscv/sail-riscv-Linux-x86_64/bin/sail_riscv_sim
+python3 tests/act/run_arch_test.py ~/riscv/arch-test-3 ~/riscv/sail-riscv-Linux-x86_64/bin/sail_riscv_sim \
+    ~/riscv/riscv-arch-test/config/atlas/atlas-mc/sail.json build/vl_big/vsim | tee build/arch_test.txt</code>
+
+<h3>ACT4: the next framework</h3>
+<div class="tw"><table>
+<tr><th>Aspect</th><th>3.x (RISCOF)</th><th>ACT4</th></tr>
+<tr><td>Hart description</td><td>riscv-config ISA and platform YAML</td><td>RISC-V Unified Database (UDB) YAML + Sail JSON</td></tr>
+<tr><td>Expected results</td><td>Signature from a reference run, compared afterwards</td><td>Sail computes expected values at build time; ELFs are self-checking</td></tr>
+<tr><td>DUT needs</td><td>Signature dump</td><td>Only pass/fail halt (tohost 1 = pass, 3 = fail)</td></tr>
+<tr><td>Toolchain</td><td>Any GCC/Clang</td><td>Clang 20+, Ruby (UDB gem), make</td></tr>
+<tr><td>Status in this repo</td><td>Run, results above</td><td>Configuration generated (tests/act/make_config.py, tests/act/rvmodel_macros.h); not run here because the UDB gem installs from rubygems.org, which this build machine cannot reach</td></tr>
+</table></div>
+<code lang="sh" cap="ACT4 on a machine with internet access">cd ~/riscv/riscv-arch-test && bundle install
+make CONFIG=config/atlas/atlas-mc/test_config.yaml        # builds self-checking ELFs into work/
+for f in work/atlas-mc/elfs/*.elf; do ~/riscv/riscv-atlas/build/vl/vsim +elf=$f; done</code>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A test does not run because its ISA regex does not match the core. Is that a failure?
+<details class="ans"><summary>Answer</summary><div><p>No: it is not applicable. The test requires an extension or configuration the core does not claim.</p></div></details></li>
+<li>Why is Sail, not Spike, the reference for compliance?
+<details class="ans"><summary>Answer</summary><div><p>Sail is the formal specification written as executable code and adopted by RISC-V International as the golden model; Spike is fast but not normative.</p></div></details></li>
+<li>A signature differs only in a CSR field. What is the usual cause, and the fix?
+<details class="ans"><summary>Answer</summary><div><p>A WARL field: the core legally returns a different value than Sail is configured for. Configure Sail to match the core's documented choice, or fix the core if its choice is illegal.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="riscvdv" title="Random programs: riscv-dv">
+<p class="lede">Directed and compliance tests check what someone thought to check. riscv-dv generates legal random programs: instruction mixes, hazard chains, loops, page-crossing loads, illegal opcodes, invalid CSR accesses. Each program runs on the core and on Spike in lock-step; the first differing register write is a bug or a legal implementation choice to document.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Run riscv-dv's Python generator without a commercial simulator.</li>
+<li>Map each riscv-dv test type to the class of bug it targets.</li>
+<li>Know the limits of the Python generator against the SystemVerilog one.</li>
+</ul></div>
+
+<h3>Datasheet</h3>
+<div class="tw"><table>
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Generator</td><td class="m">riscv-dv pygen (pure Python, pyvsc constraint solver)</td></tr>
+<tr><td>Target</td><td class="m">--target=rv32imafdc</td></tr>
+<tr><td>Assembler / linker</td><td class="m">clang, riscv-dv scripts/link.ld, user_extension/ includes</td></tr>
+<tr><td>Reference</td><td class="m">Spike, --isa=rv32imafdc_zicsr_zicntr_zifencei_zba_zbb_zbc_zbs_zicond_zve32f_zvl128b (the core's full ISA)</td></tr>
+<tr><td>Comparison</td><td class="m">tools/cosim.py: pc, instruction and register write of every retired instruction, in lock-step</td></tr>
+<tr><td>Runner / result</td><td class="m">tests/run_riscv_dv.sh, build/riscv_dv.txt</td></tr>
+</table></div>
+
+<h3>Test types and results</h3>
+<div class="tw"><table class="tight">
+<tr><th>riscv-dv test</th><th>Targets</th><th>Result (5 seeds)</th><th>pygen defect</th></tr>
+<tr><td class="m">riscv_arithmetic_basic_test</td><td>ALU corner values (0, -1, min, max, overflow)</td><td>5 / 5 match</td><td>-</td></tr>
+<tr><td class="m">riscv_jump_stress_test</td><td>Jump targets, fetch redirection</td><td>5 / 5 match</td><td>-</td></tr>
+<tr><td class="m">riscv_no_fence_test</td><td>Ordering without FENCE</td><td>5 / 5 match</td><td>-</td></tr>
+<tr><td class="m">riscv_machine_mode_rand_test</td><td>Boot in M mode, random mix</td><td>5 / 5 match</td><td>-</td></tr>
+<tr><td class="m">riscv_privileged_mode_rand_test</td><td>Boot into M/S/U, mstatus setup, trap delegation</td><td>5 / 5 match</td><td>-</td></tr>
+<tr><td class="m">riscv_invalid_csr_test</td><td>CSR access from the wrong privilege: must trap</td><td>5 / 5 match</td><td>-</td></tr>
+<tr><td class="m">riscv_sfence_exception_test</td><td>SFENCE.VMA permission (TVM, U mode)</td><td>5 / 5 match</td><td>-</td></tr>
+<tr><td class="m">riscv_floating_point_arithmetic_test</td><td>F/D datapath, fcsr flags</td><td>5 / 5 match</td><td>-</td></tr>
+<tr><td class="m">riscv_rand_instr_test, riscv_loop_test</td><td>Full mix; backward branches, counters</td><td>not generated</td><td>loop stream: init instruction not constrained to ADDI</td></tr>
+<tr><td class="m">riscv_rand_jump_test, riscv_mmu_stress_test, riscv_unaligned_load_store_test, riscv_floating_point_rand_test, riscv_floating_point_mmu_stress_test</td><td>Dense and multi-page load/store, misaligned access, FP load/store</td><td>not generated</td><td>load/store stream: solver failure in randomize_gpr</td></tr>
+<tr><td class="m">riscv_illegal_instr_test</td><td>Illegal-instruction trap path</td><td>not generated</td><td>solver failure in insert_illegal_hint_instr</td></tr>
+<tr><td class="m">riscv_ebreak_test</td><td>Breakpoint exception</td><td>not generated</td><td>KeyError C_EBREAK: no instruction template</td></tr>
+<tr><td class="m">riscv_amo_test</td><td>LR/SC and AMOs</td><td>not generated</td><td>riscv_amo_instr_lib: NoneType has no size</td></tr>
+<tr><td><b>Total</b></td><td></td><td><b>40 / 40 generated programs identical to Spike, 72,432 instructions</b></td><td>50 programs not generated</td></tr>
+</table></div>
+<p>The paths the ungenerated types target are covered elsewhere: illegal instructions and EBREAK by riscv-tests rv32mi and riscv-arch-test privilege, AMOs by rv32ua and arch-test A, loads and stores by every suite, misaligned-access traps by rv32mi and the random vector programs under paging.</p>
+
+<h3>Worked divergence: the reference must be the same machine</h3>
+<p>First run, test <code>riscv_arithmetic_basic_test</code>, seed 4, Spike started with the generator's target ISA (<code>rv32imafdc</code>) instead of the core's:</p>
+<code lang="sh" cap="tools/cosim.py output, instruction 2878">  >> spike: pc 8000243a insn 300026f3 x13 = 1800
+     rtl:   pc 8000243a insn 300026f3 x13 = 80001e00</code>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Finding</th></tr>
+<tr><td class="n">1</td><td><code>300026f3</code> = <code>csrr a3, mstatus</code>, in the trap handler after an ECALL</td></tr>
+<tr><td class="n">2</td><td>Difference 0x80001e00 ^ 0x1800 = 0x80000600: SD (bit 31) and VS (bits 10:9)</td></tr>
+<tr><td class="n">3</td><td>riscv-dv's boot code writes <code>mstatus = 0x1e00</code> (MPP = M, VS = 3)</td></tr>
+<tr><td class="n">4</td><td>The core implements Zve32f, so VS is writable and SD follows; a Spike without a vector extension has VS read-only zero</td></tr>
+<tr><td class="n">5</td><td>Verdict: both legal for their configuration. Fix: start Spike with the core's full ISA. Rerun: 2,925 instructions identical</td></tr>
+</table></div>
+<div class="box trap"><b>Pitfall</b><p>The reference model must be configured as the same machine as the DUT, not as the machine the test generator targets. The same rule as the Sail configuration in the compliance chapter.</p></div>
+
+<h3>Limits of the Python generator</h3>
+<div class="tw"><table>
+<tr><th>Limit</th><th>Effect</th><th>Covered instead by</th></tr>
+<tr><td>pygen does not implement the sub-program call stack (<code>riscv_asm_program_gen</code> has no <code>callstack_gen</code>)</td><td>All tests run with <code>--num_of_sub_program=0</code>: no generated function calls</td><td>riscv-tests jal/jalr, CoreMark, the mini kernel</td></tr>
+<tr><td>pygen needs pyvsc 0.9.1 and a pyboolector that still exports <code>BTOR_OPT_INCREMENTAL</code></td><td>Use Python 3.12 (wheels exist); newer pyboolector breaks the solver</td><td>-</td></tr>
+<tr><td>On a constraint the solver cannot satisfy, pygen calls <code>sys.exit(1)</code> inside a <code>multiprocessing.Pool</code> worker; <code>SystemExit</code> escapes <code>except Exception</code>, the worker dies and <code>Pool.map</code> waits forever</td><td>A generation that hangs instead of failing</td><td><code>tests/dv_gen.py</code> runs the generator in-process: the failure is immediate and the program is reported as <em>not generated</em>, counted apart from core failures</td></tr>
+<tr><td><code>riscv_loop_instr</code> in pygen picks <em>any</em> random instruction to initialise the loop counter and limit (a TODO in the source; the SystemVerilog generator uses ADDI), then constrains it to <code>rs1 = x0</code> and a possibly negative immediate: usually unsolvable</td><td><code>riscv_rand_instr_test</code>, <code>riscv_loop_test</code> and others with the loop stream are mostly not generated</td><td>Loops in riscv-tests, CoreMark and the kernel; the SystemVerilog generator</td></tr>
+<tr><td>Interrupt and debug tests need an external stimulus agent (UVM)</td><td>Not run</td><td>Interrupt tests in riscv-arch-test privilege, mini kernel timer</td></tr>
+<tr><td>Instruction count capped (DV_INSTR, default 3000) because pygen is slow</td><td>Shorter programs, more seeds</td><td>Raise DV_INSTR and seeds overnight</td></tr>
+</table></div>
+<code lang="sh" cap="reproduce">git clone https://github.com/chipsalliance/riscv-dv ~/riscv/riscv-dv
+python3.12 -m venv ~/riscv/dvvenv && . ~/riscv/dvvenv/bin/activate
+pip install PyYAML bitstring tabulate pandas pyvsc==0.9.1.10086043874 pyucis==0.1.3.7162246580 pyboolector==3.2.4.20240823.1
+cd ~/riscv/riscv-atlas && DV_INSTR=3000 bash tests/run_riscv_dv.sh ~/riscv/riscv-dv 2 | tee build/riscv_dv.txt</code>
+<div class="box rule"><b>Rule</b><p>Industrial sign-off runs the SystemVerilog generator (riscv-dv under a commercial simulator, or the UVM environment of OpenHW core-v-verif) for thousands of seeds per night, and tracks functional coverage. The Python flow here proves the flow and the core; it is not a coverage claim.</p></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What does riscv-dv find that riscv-tests and the arch tests usually miss?
+<details class="ans"><summary>Answer</summary><div><p>Bugs from rare sequences: hazard chains, unusual instruction mixes, trap paths from illegal opcodes or CSR accesses in the wrong mode, found by lock-step comparison with Spike.</p></div></details></li>
+<li>Several test types were "not generated" here. Is that a gap in the core's verification, and how would you close it?
+<details class="ans"><summary>Answer</summary><div><p>Yes: those streams (loops, dense load/store, MMU stress, misaligned access) were not exercised. Close it with the SystemVerilog generator or FORCE-RISCV, or by fixing the pygen defects listed.</p></div></details></li>
+<li>Why compare every retired instruction rather than only the final registers?
+<details class="ans"><summary>Answer</summary><div><p>A wrong intermediate value can be overwritten before the end; lock-step catches the first divergence at the instruction that caused it.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="vtools" title="The verification toolbox, fresher to sign-off">
+<p class="lede">Every major open RISC-V verification tool, what it proves, and where it sits in a project. Rows marked <em>run</em> have results in this book.</p>
+
+<h3>Tool matrix</h3>
+<div class="tw"><table class="tight">
+<tr><th>Tool</th><th>Class</th><th>Proves</th><th>Reference</th><th>Here</th></tr>
+<tr><td>riscv-tests</td><td>Directed ISA</td><td>Each instruction, basic traps, Sv32 (env v)</td><td>Self-checking</td><td>run (Vol 1, 2, 3)</td></tr>
+<tr><td>riscv-arch-test 3.x</td><td>Compliance</td><td>Results equal the formal model's</td><td>Sail</td><td>run (<a href="#archtest">compliance chapter</a>)</td></tr>
+<tr><td>riscv-arch-test ACT4</td><td>Compliance</td><td>Same, self-checking ELFs, UDB-described hart</td><td>Sail at build time</td><td>configured</td></tr>
+<tr><td>riscv-dv</td><td>Constrained random</td><td>Rare instruction sequences, trap paths</td><td>Spike / Sail traces</td><td>run (<a href="#riscvdv">riscv-dv chapter</a>)</td></tr>
+<tr><td>Lock-step co-simulation</td><td>Trace compare</td><td>Every retired instruction matches</td><td>Spike</td><td>run (tools/cosim.py)</td></tr>
+<tr><td>Berkeley TestFloat</td><td>Arithmetic</td><td>IEEE 754 results and flags, all rounding modes</td><td>SoftFloat</td><td>run (FPU)</td></tr>
+<tr><td>riscv-vector-tests</td><td>Directed V</td><td>Vector instructions across vtype</td><td>Spike</td><td>run (vector unit)</td></tr>
+<tr><td>riscv-formal + RVFI</td><td>Formal (bounded)</td><td>No counterexample within N cycles</td><td>ISA properties</td><td>described</td></tr>
+<tr><td>FORCE-RISCV</td><td>Random generator</td><td>Like riscv-dv, ISS-driven, strong on MMU</td><td>Handcar (Spike-based)</td><td>described</td></tr>
+<tr><td>RISCV-ISAC / covergroups</td><td>Coverage</td><td>Which operand classes a test suite exercised</td><td>-</td><td>described</td></tr>
+<tr><td>core-v-verif</td><td>UVM environment</td><td>Industrial step-and-compare against an ISS, coverage closure</td><td>ImperasDV / Spike</td><td>described</td></tr>
+<tr><td>Imperas / ImperasDV</td><td>Commercial ISS + compare</td><td>Asynchronous events (interrupts, debug) in lock-step</td><td>riscvOVPsim</td><td>described</td></tr>
+<tr><td>Real software</td><td>System</td><td>Interactions under load</td><td>QEMU</td><td>run (CoreMark, mini kernel)</td></tr>
+</table></div>
+
+<h3>Which layer finds which bug</h3>
+<div class="tw"><table class="tight">
+<tr><th>Bug class</th><th>First found by</th></tr>
+<tr><td>Wrong opcode decode, wrong ALU op</td><td>riscv-tests</td></tr>
+<tr><td>Wrong WARL behaviour, wrong flag, wrong mtval</td><td>riscv-arch-test against Sail</td></tr>
+<tr><td>Forwarding / stall error under a rare sequence</td><td>riscv-dv + co-simulation</td></tr>
+<tr><td>Rounding / subnormal / NaN-boxing error</td><td>TestFloat</td></tr>
+<tr><td>Interrupt taken in the wrong cycle</td><td>UVM with ISS step-and-compare, formal</td></tr>
+<tr><td>Unreachable-by-simulation corner</td><td>Formal</td></tr>
+</table></div>
+
+<h3>Ladder: what to do at each level</h3>
+<div class="tw"><table>
+<tr><th>Level</th><th>Do</th></tr>
+<tr><td>Fresher</td><td>Run riscv-tests on your core; read one failing test's disassembly to the instruction that wrote the wrong value.</td></tr>
+<tr><td>1 to 3 years</td><td>Add lock-step co-simulation with Spike; run riscv-arch-test against Sail; explain every not-applicable test.</td></tr>
+<tr><td>3 to 8 years</td><td>Constrained random with riscv-dv or FORCE-RISCV; coverage with ISAC; TestFloat for every FP op.</td></tr>
+<tr><td>Lead / sign-off</td><td>UVM with step-and-compare including asynchronous events; formal (RVFI, riscv-formal) on decode and the pipeline; ACT4 report filed for compatibility; a written list of every legal deviation.</td></tr>
+</table></div>
+<div class="box rule"><b>Sign-off checklist</b><ul>
+<li>riscv-tests: all applicable pass; every skip justified.</li>
+<li>Compliance: every applicable test matches Sail with a model configuration matching the core's documentation.</li>
+<li>Random: seeds per night, failures triaged to zero, coverage tracked.</li>
+<li>FP: TestFloat on every operation and rounding mode.</li>
+<li>Formal: decode and register-file properties hold to the chosen bound.</li>
+<li>System: an OS boots; benchmarks match expected IPC.</li>
+</ul></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A core computes the wrong fflags for a subnormal result. Which tool would most likely find it first?
+<details class="ans"><summary>Answer</summary><div><p>Berkeley TestFloat, which checks IEEE 754 results and flags across all rounding modes against SoftFloat.</p></div></details></li>
+<li>What does lock-step co-simulation add on top of riscv-tests?
+<details class="ans"><summary>Answer</summary><div><p>It compares every retired instruction's architectural effect with a golden model (Spike), so a wrong value is caught at the instruction that produced it, even if the test's own self-check would not notice.</p></div></details></li>
+<li>Why is formal listed for interrupts taken in the wrong cycle?
+<details class="ans"><summary>Answer</summary><div><p>Such bugs depend on rare timing between asynchronous events and the pipeline; random simulation rarely hits the exact cycle, while formal explores every cycle within its bound.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="frontier" title="RISC-V today: profiles and the frontier">
+<p class="lede">Where the standard stands in November 2026, so a design targets what software will actually assume.</p>
+
+<h3>Ratified baseline</h3>
+<div class="tw"><table>
+<tr><th>Item</th><th>Status</th></tr>
+<tr><td>Base ISAs</td><td>RV32I, RV64I, RV32E, RV64E ratified; CHERI-based and RV128 bases in development</td></tr>
+<tr><td>ISA manual (Vol I unprivileged, Vol II privileged)</td><td>Version 20260120, January 2026</td></tr>
+<tr><td>RVA23 profile</td><td>Ratified October 2024. Mandates V (vector) and H (hypervisor) for application processors</td></tr>
+<tr><td>RVB23 profile</td><td>Ratified with RVA23. For customised application processors whose software is built for the product (Yocto, OpenEmbedded) rather than binary distributions</td></tr>
+<tr><td>RVA23.1 / RVB23.1</td><td>Minor revisions; internal review January to February 2026</td></tr>
+<tr><td>Server Platform</td><td>Version 1.0, May 2026</td></tr>
+<tr><td>Ratified Specifications Library</td><td>docs.riscv.org: every ratified specification in one place (launched May 2026)</td></tr>
+<tr><td>Sail golden model</td><td>0.10 (February 2026) moved to Sail's C++ backend; this book uses 0.16</td></tr>
+<tr><td>Compliance framework</td><td>ACT4 (Sail + UDB, self-checking) replacing RISCOF-based 3.x</td></tr>
+</table></div>
+
+<h3>Adoption signals</h3>
+<div class="tw"><table>
+<tr><th>Signal</th><th>Meaning for a designer</th></tr>
+<tr><td>Ubuntu raised its RISC-V baseline to RVA23S64 from 25.10; pre-RVA23 boards stay on 24.04 LTS</td><td>A new application core without V and H will not run current mainstream distributions</td></tr>
+<tr><td>First RVA23 silicon on boards (SpacemiT K3, 2026)</td><td>RVA23 is now a product requirement, not only a document</td></tr>
+<tr><td>Zacas is optional in RVA23 (expected mandatory later)</td><td>Software cannot assume CAS yet</td></tr>
+</table></div>
+
+<h3>In development (not ratified: track, do not depend)</h3>
+<div class="tw"><table>
+<tr><th>Area</th><th>Direction</th></tr>
+<tr><td>Matrix: IME</td><td>Matrix instructions on the existing vector registers</td></tr>
+<tr><td>Matrix: VME</td><td>Vector-matrix approach with dedicated accumulators</td></tr>
+<tr><td>Matrix: AME</td><td>Attached matrix unit with its own state, like Intel AMX / Arm SME</td></tr>
+<tr><td>Low-precision formats</td><td>OCP MX (FP8/FP6/FP4) for AI, may need new vtype encodings</td></tr>
+<tr><td>CHERI</td><td>Capability base ISA for memory safety</td></tr>
+<tr><td>Profiles</td><td>RVM (microcontroller) profile task group chartered 2026; next RVA major release</td></tr>
+<tr><td>Server SoC</td><td>Server SoC 1.1 specification with test suite</td></tr>
+</table></div>
+
+<h3>Where this book's cores sit</h3>
+<div class="tw"><table>
+<tr><th>Requirement</th><th>Reference core</th><th>Gap to RVA23</th></tr>
+<tr><td>XLEN</td><td>RV32 (RV64 taught in Vol 2)</td><td>RVA23 is RV64</td></tr>
+<tr><td>IMAFDC, Zicsr, Zifencei, B, Zicond</td><td>Implemented, verified</td><td>-</td></tr>
+<tr><td>V</td><td>Zve32f vector unit</td><td>Full V (ELEN 64, VLEN &gt;= 128)</td></tr>
+<tr><td>H</td><td>Not implemented</td><td>Hypervisor extension</td></tr>
+<tr><td>Sv39/Sv48</td><td>Sv32</td><td>Sv39 minimum</td></tr>
+<tr><td>Zcb, Zfa, Zihintpause, Zicbo*, Sstc, others</td><td>Not implemented</td><td>Listed in the Vol 2 extension map</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a new application core need V and H to be useful for mainstream Linux distributions?
+<details class="ans"><summary>Answer</summary><div><p>RVA23 mandates both, and distributions such as Ubuntu now build for RVA23; a core without them cannot run those binaries.</p></div></details></li>
+<li>Which of this book's gaps to RVA23 is the most fundamental?
+<details class="ans"><summary>Answer</summary><div><p>XLEN: RVA23 is RV64, while the reference core is RV32. V, H and Sv39 follow from that.</p></div></details></li>
+<li>Should a design depend on the matrix extensions (IME, VME, AME) today?
+<details class="ans"><summary>Answer</summary><div><p>No: they are in development, not ratified. Track them; do not build software or hardware that assumes them.</p></div></details></li>
+</ol>
+</chapter>

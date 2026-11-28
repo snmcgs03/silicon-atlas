@@ -1,0 +1,4 @@
+`verilator_config
+// Volume 11 blocks share sec_blocks.sv.
+lint_off -rule DECLFILENAME -file "rtl/sec/*"
+lint_off -rule DECLFILENAME -file "rtl/vol0/*"

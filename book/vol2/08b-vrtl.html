@@ -1,0 +1,158 @@
+<chapter id="vecrtl" title="Building a vector unit">
+<p class="lede">The reference core has a vector unit: RISC-V V 1.0 as the Zve32f profile with VLEN = 128 bits, so SEW of 8, 16 and 32, every LMUL from 1/8 to 8, single-precision vector floating point, and all 32 vector registers. This chapter builds it. It is element-serial, one element per step, which keeps it to about a thousand lines while implementing every instruction the profile defines. It passes all 1,402 tests of the riscv-vector-tests suite (516 instruction families, each test checking results computed by Spike), 200 random programs run in lock-step with Spike including illegal encodings, and 60 more run in user mode under Sv32 demand paging, where vector accesses take page faults part-way through and resume.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Choose a vector profile (Zve32x/f, Zve64*, V) for a core and say what each one costs and requires.</li>
+<li>Implement <code>vsetvl{i}</code>, <code>vill</code> and the AVL rules exactly.</li>
+<li>Organise a vector register file so that LMUL grouping, widening, narrowing, masks and segments need no special cases.</li>
+<li>Implement integer, fixed-point, floating-point, mask, reduction and permutation instructions, with masking and the tail policy.</li>
+<li>Run vector loads and stores through a core's translation and protection path, with precise traps, <code>vstart</code> and fault-only-first.</li>
+<li>Generate the riscv-vector-tests suite for your configuration, and co-simulate vector code against Spike.</li>
+</ul></div>
+
+<h3>Which vector profile</h3>
+<p>The V extension requires ELEN = 64: 64-bit integer elements and double-precision vector floating point. On an RV32 core that would mean a 64-bit vector datapath next to a 32-bit scalar one. The specification provides smaller profiles for exactly this situation, the Zve extensions (<a href="@vext">V chapter</a>), and the reference core implements the largest one that fits a 32-bit core:</p>
+<div class="tw"><table class="tight">
+<tr><th>Profile</th><th>ELEN</th><th>Element types</th><th>Needs</th><th>Here</th></tr>
+<tr><td class="m">Zve32x</td><td>32</td><td>int8/16/32</td><td>Zicsr</td><td>included</td></tr>
+<tr><td class="m">Zve32f</td><td>32</td><td>+ binary32 floating point</td><td>F</td><td><b>implemented</b></td></tr>
+<tr><td class="m">Zve64x, Zve64f, Zve64d</td><td>64</td><td>+ int64, + binary64</td><td>F, D</td><td>no</td></tr>
+<tr><td class="m">V</td><td>64</td><td>all of Zve64d, VLEN ≥ 128</td><td>F, D</td><td>no</td></tr>
+</table></div>
+<p>With ELEN = 32, SEW = 64 is not a legal type, and every instruction whose result or operand would be 64 bits wide is illegal: widening of SEW = 32 elements, the widening FP operations and reductions (<code>vfwadd</code>, <code>vfwredusum</code>), and conversions to or from binary64. The int16 ↔ binary32 conversions (<code>vfwcvt.f.x[u].v</code> and <code>vfncvt.x[u].f.w</code> with SEW = 16) remain, and the unit has them. VLEN = 128 is Zvl128b, the minimum for the V extension proper, so code written for V with VLEN = 128 and 32-bit elements runs unchanged.</p>
+
+<h3>The unit</h3>
+<fig name="vecunit">The vector unit. The sequencer walks one element per step through the register file; integer work takes one clock, divisions and FP operations wait for their unit, and every memory element goes through the core's ACCESS state.</fig>
+<include src="rtl/vec/mc_vec.sv" from="module mc_vec (" to=");"/>
+<p>The core treats the unit as one more multi-cycle functional unit. In EXEC it asks whether the instruction is a vector instruction and whether it is legal now; if so it pulses <code>start</code> and moves to a new state, <code>VEC</code> (<a href="@refcore">the reference core</a>). There the unit runs until it finishes (the core retires the instruction and writes an x or f register if the unit returns one), raises an exception, or asks for a memory access, in which case the core leaves <code>VEC</code> for <code>ACCESS</code>, translates the address, checks PMP, performs the access, and comes back. The FPU is the core's own, borrowed while the core is in <code>VEC</code>.</p>
+
+<h3>State and the register file</h3>
+<p>The architectural state is the 32 registers and seven CSRs: <code>vl</code>, <code>vtype</code>, <code>vstart</code>, <code>vxrm</code>, <code>vxsat</code>, their combination <code>vcsr</code>, and the constant <code>vlenb</code> = 16. The core routes CSR instructions on those addresses to the unit. All of them are illegal while <code>mstatus.VS</code> is Off, and any change sets VS to Dirty, exactly like FS for the FPU.</p>
+<p>The register file is 512 bytes, register r byte b at address 16r + b. Element i of a group starting at register v with element width EEW is then at byte 16v + i × EEW/8. That one formula covers every case that otherwise needs special logic: an LMUL = 4 group is four consecutive registers, so its element 9 at SEW = 32 is byte 36 of the group, which is in the third register; a widening instruction writes its destination with EEW = 2 × SEW and reads its sources with EEW = SEW; a segment load's field f lands in the group starting at v + f × EMUL. Mask registers use bit i of byte i/8 of the register. The unit reads three elements per step (ports A, B, D) and four mask bytes, and writes one element or one mask bit.</p>
+
+<h3>vsetvl, vsetvli, vsetivli</h3>
+<p>The configuration instructions are where most new implementations first disagree with the reference model, because the rules have several cases:</p>
+<div class="tw"><table>
+<tr><th>Condition</th><th>Result</th></tr>
+<tr><td>vtype has any bit set above bit 7, vlmul = 100, SEW &gt; ELEN, or a fractional LMUL with SEW &gt; ELEN × LMUL (with ELEN = 32: e8 with mf8, e16 with mf4 and smaller, e32 with mf2 and smaller)</td><td><code>vill</code>: vtype = 0x8000_0000, vl = 0</td></tr>
+<tr><td>rs1 = x0, rd = x0 (vsetvli/vsetvl), and VLMAX would change</td><td><code>vill</code> (this form may only change SEW and LMUL in proportion)</td></tr>
+<tr><td>rs1 = x0, rd = x0, VLMAX unchanged</td><td>vl keeps its value</td></tr>
+<tr><td>rs1 = x0, rd ≠ x0</td><td>vl = VLMAX</td></tr>
+<tr><td>otherwise (and always for vsetivli)</td><td>vl = min(AVL, VLMAX)</td></tr>
+</table></div>
+<p>VLMAX is VLEN/SEW × LMUL, a power of two from 4 to 128 here, so the unit computes it as a shift. The specification also allows vl = ceil(AVL/2) for VLMAX &lt; AVL &lt; 2 × VLMAX; this unit, like Spike, always takes min(AVL, VLMAX).</p>
+<include src="rtl/vec/mc_vec.sv" from="// ---------------- vsetvl{i} ----------------" to="else                                                   nvl = (avl &gt; {23'b0, nvlmax}) ? nvlmax[7:0] : avl[7:0];"/>
+
+<h3>Legality</h3>
+<p>A vector instruction can be illegal for reasons that depend on the current vtype, not only on its encoding. The unit checks them all in decode, combinationally, so the core can raise the exception in EXEC like any other illegal instruction:</p>
+<div class="tw"><table>
+<tr><th>Check</th><th>Applies to</th></tr>
+<tr><td>mstatus.VS ≠ Off</td><td>every vector instruction and vector CSR</td></tr>
+<tr><td>vtype is not vill</td><td>everything except vset* and whole-register loads and stores</td></tr>
+<tr><td>vstart = 0</td><td>arithmetic. Only loads and stores ever leave vstart non-zero (after a trap), and the specification lets an implementation refuse other vstart values.</td></tr>
+<tr><td>Register numbers aligned to the group size (EMUL)</td><td>every vector register operand, with its own EMUL: vs2 of <code>vzext.vf4</code> has EMUL = LMUL/4, the destination of a widening operation 2 × LMUL</td></tr>
+<tr><td>Destination group does not overlap a source group, except where the specification allows (destination equal to a same-width source; the highest-numbered part of a widening destination)</td><td>widening, narrowing, extension, slide-up, gather, compress, iota, and mask-producing compares</td></tr>
+<tr><td>Masked instructions do not write v0 (vd ≠ v0 when vm = 0), unless the result is a mask</td><td>all</td></tr>
+<tr><td>2 × SEW ≤ ELEN and LMUL ≤ 4</td><td>widening and narrowing</td></tr>
+<tr><td>SEW = 32, FS ≠ Off, frm ≤ 4</td><td>vector FP (SEW = 16 for the int16 ↔ binary32 conversions)</td></tr>
+<tr><td>EMUL in [1/8, 8], NFIELDS × EMUL ≤ 8, vd + NFIELDS × EMUL ≤ 32, EEW ≤ ELEN</td><td>loads and stores</td></tr>
+</table></div>
+<include src="rtl/vec/mc_vec.sv" from="// Common requirements: VS on; a valid vtype; vstart = 0 for arithmetic; FP needs FS on, a valid frm and SEW = 32" to="(fpk &amp;&amp; (fs == 2'b00 || frm &gt; 3'd4 || sew_l != (f16 ? 2'd1 : 2'd2))));"/>
+<div class="box trap"><b>Common mistake</b><p>The riscv-vector-tests suite only runs legal instructions, so a unit can pass all of it with wrong legality checks. Random co-simulation of illegal encodings against Spike found four in this unit after the whole suite passed: <code>vcompress</code> did not check that vd and vs2 were aligned to LMUL; <code>vzext</code>/<code>vsext</code> checked vs2 against LMUL instead of LMUL/2 or LMUL/4; the narrowing <code>.wv</code> forms did not check the alignment of vs1; and <code>vfmerge.vfm</code> with vd = v0 was accepted. Each one would let illegal code run silently instead of trapping.</p></div>
+
+<h3>The element loop</h3>
+<p>Every instruction runs through the same loop. On <code>start</code> the sequencer sets the element index to 0 (to vstart for loads and stores), clears its counters and loads the reduction accumulator with vs1[0]. Each step then does one of three things: if the index has reached the element count, finish; if the instruction is masked and v0[i] = 0, skip the element (leaving the destination untouched); otherwise process element i. Integer, mask, permutation and estimate operations finish in that clock; division, FP and memory operations start their unit and wait in <code>DIVW</code>, <code>FPUW</code> or <code>MEMW</code>.</p>
+<include src="rtl/vec/mc_vec.sv" from="    unique case (st)" to="          default: go_fin = 1'b1;"/>
+<p>The element count is vl for ordinary instructions, one for <code>vmv.s.x</code> and <code>vfmv.s.f</code> (when vl &gt; 0), ceil(vl/8) for <code>vlm</code>/<code>vsm</code>, NFIELDS × VLEN/EEW for whole-register loads and stores, and NREG × VLEN/SEW for <code>vmv&lt;nr&gt;r.v</code>.</p>
+<div class="box rule"><b>Rule</b><p>Tail elements (index ≥ vl) and inactive elements (masked off) are never written. The specification gives software two policies, undisturbed and agnostic, and agnostic means "either undisturbed or all ones", so leaving them untouched is always correct. It is also what Spike does by default, which matters: the conformance tests compare whole registers, tails included.</p></div>
+
+<h3>Integer and fixed-point arithmetic</h3>
+<p>The integer datapath extends both operands to 64 bits, signed or unsigned as the instruction needs, computes, and writes the low EEW bits. Doing all arithmetic at 64 bits makes the widening forms (a 16 × 16 product is 32 bits), the carry and borrow of <code>vmadc</code>/<code>vmsbc</code>, the high halves of <code>vmulh*</code> and the saturation checks exact without width-specific logic. The products use one 64-bit multiplier per signedness combination, as the scalar <code>mulh*</code> do (<a href="@mext">M</a>). Division reuses the scalar iterative divider, with operands sign- or zero-extended to 32 bits; the RISC-V corner cases (divide by zero, the one overflowing quotient) then come out right at every SEW because they are right at 32 bits and truncate correctly.</p>
+<p>Fixed-point instructions round with the mode in <code>vxrm</code>: shift right by d, then add a rounding increment that depends on the bits shifted out:</p>
+<include src="rtl/vec/mc_vec.sv" from="// Fixed-point rounding (vxrm): (v &gt;&gt; d) plus the rounding increment." to="  endfunction"/>
+<div class="tw"><table class="tight">
+<tr><th>Instructions</th><th>Computation</th></tr>
+<tr><td class="m">vsadd[u], vssub[u]</td><td>Exact sum or difference, clamped to the SEW range; clamping sets vxsat.</td></tr>
+<tr><td class="m">vaadd[u], vasub[u]</td><td>(a ± b) with one extra bit, rounded right by 1: an average that never overflows.</td></tr>
+<tr><td class="m">vsmul</td><td>(a × b) rounded right by SEW − 1: the Q-format multiply. Only (−2<sup>SEW−1</sup>)² overflows; it saturates and sets vxsat.</td></tr>
+<tr><td class="m">vssrl, vssra</td><td>Shift right with rounding.</td></tr>
+<tr><td class="m">vnclip[u]</td><td>Narrowing shift with rounding, clamped to the narrow range; clamping sets vxsat.</td></tr>
+</table></div>
+
+<h3>Floating point on the shared FPU</h3>
+<p>Each active element costs one FPU operation, with the operands NaN-boxed into the FPU's 64-bit inputs and the result taken from its low 32 bits; the exception flags of all elements are ORed into <code>fflags</code>. The FMA forms differ only in which operand is multiplied and which added:</p>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>Result</th><th>FPU operation</th></tr>
+<tr><td class="m">vfmacc / vfnmacc / vfmsac / vfnmsac</td><td>±(vs1 × vs2) ± vd</td><td>MADD / NMADD / MSUB / NMSUB with (vs1, vs2, vd)</td></tr>
+<tr><td class="m">vfmadd / vfnmadd / vfmsub / vfnmsub</td><td>±(vs1 × vd) ± vs2</td><td>the same four with (vs1, vd, vs2)</td></tr>
+<tr><td class="m">vfrsub, vfrdiv, vmfgt, vmfge</td><td>the operands swapped</td><td>SUB, DIV, LT, LE</td></tr>
+<tr><td class="m">vmfne</td><td>not equal (quiet)</td><td>EQ, inverted</td></tr>
+</table></div>
+<p>Two FP instructions have no scalar counterpart. <code>vfrec7.v</code> and <code>vfrsqrt7.v</code> return 7-bit-accurate estimates of 1/x and 1/√x for Newton-Raphson iteration, from two 128-entry tables in the specification. The module <code>rtl/vec/vec_est7.sv</code> was generated from the tables and checked against SoftFloat's own implementation on two million inputs (all exponents, every subnormal shift, every special value, all rounding modes), results and flags, with no difference. Reductions run in element order (<code>vfredosum</code>'s required order; <code>vfredusum</code> may use any order and this unit uses the same one), and <code>vfredmin</code>/<code>vfredmax</code> use the scalar <code>fmin</code>/<code>fmax</code> rules.</p>
+
+<h3>Masks, reductions and permutations</h3>
+<div class="tw"><table>
+<tr><th>Instruction</th><th>One step (element i)</th></tr>
+<tr><td class="m">vmseq … vmsgt, vmfeq … vmfge, vmadc, vmsbc</td><td>Write bit i of vd. Compares are masked; carry and borrow use v0 as carry-in instead.</td></tr>
+<tr><td class="m">vmand.mm … vmxnor.mm</td><td>Bit i of vd = f(bit i of vs2, bit i of vs1), for i &lt; vl.</td></tr>
+<tr><td class="m">vcpop.m, vfirst.m</td><td>Count active set bits, or record the first; the result goes to an x register.</td></tr>
+<tr><td class="m">vmsbf, vmsif, vmsof</td><td>Write 1 before (and at, for sif/of) the first active set bit of vs2, 0 after it.</td></tr>
+<tr><td class="m">viota.m, vid.v</td><td>Write the number of active set bits of vs2 below i, or i itself.</td></tr>
+<tr><td class="m">vred*, vwred*, vfred*</td><td>acc = acc ∘ vs2[i]; at the end, vd[0] = acc (only if vl &gt; 0).</td></tr>
+<tr><td class="m">vslideup, vslidedown, vslide1up, vslide1down</td><td>Read vs2 at i − OFFSET or i + OFFSET (0 past VLMAX), or the scalar at the end.</td></tr>
+<tr><td class="m">vrgather.vv/vx/vi, vrgatherei16.vv</td><td>Read vs2 at the index in vs1[i] (16-bit for ei16), x[rs1] or the immediate; 0 if it is ≥ VLMAX.</td></tr>
+<tr><td class="m">vcompress.vm</td><td>If bit i of vs1 is set, write vs2[i] to vd[count] and count up.</td></tr>
+</table></div>
+<p>All of them fall out of the same loop with one read address computed differently, which is the advantage of an element-serial design: a permutation that is a crossbar in a parallel unit is just an address here.</p>
+
+<h3>Loads and stores through the core</h3>
+<p>The unit computes one element address at a time and hands it to the core, which runs it through the same ACCESS state as a scalar load: Sv32 translation (a page walk, or the TLB), the PMP check and the bus access. A vector access therefore gets page faults, access faults and protection exactly like scalar code, with no second copy of that logic.</p>
+<include src="rtl/vec/mc_vec.sv" from="  // Loads and stores: the element address" to="  wire [3:0]  nfm1"/>
+<div class="tw"><table class="tight">
+<tr><th>Form</th><th>Address of element i, field f</th><th>Register written</th></tr>
+<tr><td>unit stride (vle, vse, vlseg, vsseg, vle*ff)</td><td>base + (i × NF + f) × EEW/8</td><td>group vd + f × EMUL</td></tr>
+<tr><td>strided (vlse, vsse, vlsseg, vssseg)</td><td>base + i × x[rs2] + f × EEW/8</td><td>group vd + f × EMUL</td></tr>
+<tr><td>indexed (vluxei, vloxei, vsuxei, vsoxei and segments)</td><td>base + vs2[i] (index EEW) + f × SEW/8</td><td>group vd + f × LMUL (data EEW = SEW)</td></tr>
+<tr><td>whole register (vl&lt;n&gt;re&lt;eew&gt;, vs&lt;n&gt;r)</td><td>base + i × EEW/8, for n × VLEN/EEW elements</td><td>vd .. vd + n − 1, ignoring vtype</td></tr>
+<tr><td>mask (vlm, vsm)</td><td>base + i, for ceil(vl/8) bytes</td><td>vd</td></tr>
+</table></div>
+<p>A trap on element i is precise in the vector sense: elements before i have been written, the trap leaves <code>vstart</code> = i, and when the handler returns, the same instruction runs again from element i. A misaligned element raises the address-misaligned exception (the specification allows that instead of performing it). A <em>fault-only-first</em> load raises an exception only for element 0; a fault on any later element instead sets vl to that element's index and the instruction completes, which is how <code>strlen</code> can read past the end of a string without risk (<a href="@vprog">vector programming</a>). In the core this is one check: when an access made for a fault-only-first load faults and the element index is not zero, the trap is cancelled and the unit is told to shorten vl.</p>
+
+<h3>How fast is it</h3>
+<p>Measured on the core with <code>sw/fpv_bench.S</code>:</p>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>vl</th><th>Clocks</th><th>Per element</th></tr>
+<tr><td class="m">vadd.vv e32, m1</td><td>4</td><td>9</td><td>about 1, plus 5 per instruction</td></tr>
+<tr><td class="m">vadd.vv e32, m8</td><td>32</td><td>37</td><td>1</td></tr>
+<tr><td class="m">vadd.vv e8, m8</td><td>128</td><td>133</td><td>1</td></tr>
+<tr><td class="m">vmul.vv, vredsum.vs (e32, m8)</td><td>32</td><td>37</td><td>1</td></tr>
+<tr><td class="m">vfadd.vv, vfmacc.vf (e32, m8)</td><td>32</td><td>69</td><td>2 (one FPU operation)</td></tr>
+<tr><td class="m">vle32.v, vse32.v, vlse32.v (m8)</td><td>32</td><td>69</td><td>2 (one memory access)</td></tr>
+<tr><td class="m">vdiv.vv e32, m1</td><td>4</td><td>141</td><td>34</td></tr>
+</table></div>
+<p>SAXPY over 256 floats takes 7,171 clocks as a scalar loop (28 per element: two loads, an FMA, a store and four loop instructions, each paying for its own fetch) and 2,371 as a strip-mined vector loop with LMUL = 8 (9.3 per element): <b>3.0× faster</b> with the same single memory port and the same FPU. The speedup comes entirely from not fetching and decoding an instruction per element. A lane-parallel unit would add a second factor, the number of lanes, on top.</p>
+
+<h3>Proving it</h3>
+<p><strong>riscv-vector-tests.</strong> The CHIPS Alliance suite generates, for each instruction, programs that run it over many vtypes, vl values, masks and operand patterns. The generator runs every test once on Spike to record the correct results and then compiles them into self-checking tests. <code>tests/gen_vector_tests.sh</code> builds the suite for this configuration; <code>tests/run_vector_tests.sh</code> runs it. The last run: all 1,402 tests, covering 516 instruction families, pass, in 291 million simulated clocks.</p>
+<code lang="sh" cap="build and run the riscv-vector-tests suite (Verilator: about 20 minutes on two cores)">git clone https://github.com/chipsalliance/riscv-vector-tests ../riscv-vector-tests
+bash tests/gen_vector_tests.sh ../riscv-vector-tests /path/to/spike-install
+bash tests/run_vector_tests.sh             # or a subset: tests/run_vector_tests.sh '^vf'</code>
+<div class="box trap"><b>Common mistake</b><p>Spike's ISA string decides ELEN. With <code>rv32gcv</code>, the <code>v</code> implies Zve64d and ELEN = 64, so Spike accepts SEW = 64 and computes reference results that a Zve32f unit must reject. The reference run must use <code>rv32imafdc_zve32f_zvl128b</code>: Spike then behaves as the hardware should.</p></div>
+<p><strong>Random co-simulation.</strong> <code>tools/v_random.py</code> writes programs of random vector instructions over random vtypes: every instruction in the profile, random and often illegal register choices, vstart left non-zero on purpose, misaligned bases, fault-only-first loads running off the end of memory, and changes of vxrm and frm. Every three vector instructions it stores all 32 vector registers and loads them back into x registers, so the co-simulator, which compares register writes, sees the whole vector state. A trap handler records and skips the instructions that trap, so illegal-instruction detection is compared too. LLVM refuses to assemble some illegal register combinations, so <code>tools/vasm_fix.py</code> assembles each with legal registers and patches the real register numbers into the encoding. The last run: 200 programs, 4,367,352 instructions, identical to Spike.</p>
+<p><strong>Under paging.</strong> The same generator with <code>vm</code> builds the programs for the riscv-tests virtual-memory environment, which runs them in user mode under Sv32 and maps pages on first touch. They also touch a 128 KiB region with page-crossing strides, so vector loads and stores take page faults part-way through an instruction, and the instruction has to resume at vstart after the handler maps the page. The last run: 60 programs, 21,671,714 instructions (most of them the environment's page-fault handler), identical to Spike, with up to 32 page faults per program landing part-way through a vector instruction.</p>
+<code lang="sh" cap="random vector co-simulation against Spike">bash tests/run_v_random.sh 200 400                         # machine mode
+bash tests/run_v_random.sh 60 200 vm ../riscv-tests        # user mode, Sv32, demand paging</code>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is an e8, mf8 vtype illegal on this core but legal on a core with the V extension?
+<details class="ans"><summary>Answer</summary><div><p>A fractional LMUL is only allowed when SEW ≤ ELEN × LMUL, so that a register group still holds at least one element of the widest type. With ELEN = 32, ELEN × 1/8 = 4 bits &lt; 8. With V, ELEN = 64 and 64/8 = 8, so e8 with mf8 is legal.</p></div></details></li>
+<li><code>vsetvli t0, x0, e16, m2</code> follows <code>vsetvli x0, a0, e32, m4</code> with a0 = 100. What are vl and t0? And for <code>vsetvli x0, x0, e8, m1</code> instead?
+<details class="ans"><summary>Answer</summary><div><p>After the first, VLMAX = 128/32 × 4 = 16 and vl = min(100, 16) = 16. The second has rs1 = x0 and rd ≠ x0, so vl = VLMAX = 128/16 × 2 = 16, and t0 = 16. For <code>e8, m1</code> with rd = rs1 = x0, VLMAX would be 16 as well (128/8 × 1), unchanged, so it is legal and vl stays 16.</p></div></details></li>
+<li>A <code>vle32.v v8, (a0)</code> with vl = 32 takes a page fault on element 13. What has happened to v8 to v15, what is vstart, and what happens when the handler returns?
+<details class="ans"><summary>Answer</summary><div><p>Elements 0 to 12 have been written; elements 13 to 31 are unchanged. vstart = 13 and sepc points at the vle32.v. After the handler maps the page and returns, the instruction runs again from element 13, and sets vstart back to 0 when it completes.</p></div></details></li>
+<li>Why does this unit not need a crossbar for <code>vrgather</code>?
+<details class="ans"><summary>Answer</summary><div><p>It reads one element per step, so a gather is just a read port whose address is computed from the index (vs1[i]) instead of from i. A unit that processes many elements per clock needs a full crossbar (or several passes over a smaller one) because any destination element may need any source element.</p></div></details></li>
+<li>The suite passes, but a random program diverges from Spike at a <code>vnclip.wv v28, v0, v15, v0.t</code> with LMUL = 2. Spike traps; the RTL does not. What is wrong?
+<details class="ans"><summary>Answer</summary><div><p>vs1 = v15 is not aligned to the LMUL = 2 group, so the instruction is illegal. The narrowing check tested vd and vs2 (which has EMUL = 2 × LMUL) but not vs1. This was one of the four legality bugs random co-simulation found.</p></div></details></li>
+</ol>
+</chapter>

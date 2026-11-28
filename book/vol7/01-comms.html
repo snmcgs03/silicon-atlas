@@ -1,0 +1,244 @@
+<part n="II" title="Communication systems">
+Modulation, error correction, OFDM, 5G NR with MIMO and beamforming, radar and software-defined radio: the physical layers inside every phone, base station, Wi-Fi chip and car radar. Results are Monte Carlo simulations with fixed seeds (tools/dsp/comms.py) checked against theory.
+</part>
+
+<chapter id="modulation" title="Modulation and detection">
+<p class="lede">A digital transmitter maps groups of bits to points in the complex plane (symbols), shapes them into a band-limited waveform, and moves it to a carrier. The receiver undoes each step and decides which point was sent. How close the points can be packed for a given noise level is the whole trade between data rate and range.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Map bits to BPSK, QPSK and M-QAM with Gray coding, and compute spectral efficiency.</li>
+<li>Read a BER curve and predict the SNR a modulation needs.</li>
+<li>Explain pulse shaping, matched filtering, EVM and the receiver chain.</li>
+</ul></div>
+
+<h3>Constellations</h3>
+<div class="tw"><table class="tight">
+<tr><th>Scheme</th><th>Bits per symbol</th><th>Eb/N0 for BER 1e-5 (theory)</th><th>Used in</th></tr>
+<tr><td>BPSK</td><td>1</td><td>9.6 dB</td><td>GPS, control channels, deep space</td></tr>
+<tr><td>QPSK</td><td>2</td><td>9.6 dB (same per bit as BPSK)</td><td>satellite, LTE/5G at cell edge</td></tr>
+<tr><td>16-QAM</td><td>4</td><td>~13.4 dB</td><td>LTE, Wi-Fi mid rates</td></tr>
+<tr><td>64-QAM</td><td>6</td><td>~17.8 dB</td><td>Wi-Fi, LTE, cable</td></tr>
+<tr><td>256-QAM, 1024-QAM, 4096-QAM</td><td>8, 10, 12</td><td>needs very clean channels</td><td>5G NR, Wi-Fi 6/7</td></tr>
+</table></div>
+<p><b>Gray coding</b> labels neighbouring points so they differ in one bit: the most likely error (to a neighbour) costs one bit, not several. <b>Spectral efficiency</b> is bits per symbol × coding rate, in bit/s/Hz.</p>
+<fig name="berplot">Measured BER against theory.</fig>
+
+<h3>The transmitter and receiver chain</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Transmit</th><th>Receive</th></tr>
+<tr><td>Bits</td><td>scramble (LFSR), encode (next chapter), interleave</td><td>descramble, decode, deinterleave</td></tr>
+<tr><td>Symbols</td><td>map to the constellation</td><td>decide (hard) or compute bit likelihoods (soft LLRs)</td></tr>
+<tr><td>Pulse shaping</td><td>root-raised-cosine FIR, roll-off α: bandwidth = R<sub>s</sub>(1 + α)</td><td>the same RRC (matched filter): together a raised cosine with zero inter-symbol interference</td></tr>
+<tr><td>Synchronisation</td><td>preambles, pilots</td><td>timing recovery, carrier frequency and phase recovery, AGC</td></tr>
+<tr><td>Up/down conversion</td><td>NCO and mixer (or analog IQ modulator), DAC, PA</td><td>LNA, mixer, ADC, digital down-conversion (NCO + CIC + FIR)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Impairment</th><th>Effect on the constellation</th></tr>
+<tr><td>Thermal noise</td><td>round clouds around every point</td></tr>
+<tr><td>Phase noise</td><td>points smeared along arcs (worst on the outer points)</td></tr>
+<tr><td>IQ imbalance</td><td>a squashed, skewed grid</td></tr>
+<tr><td>PA compression</td><td>outer points pulled inwards</td></tr>
+<tr><td>EVM</td><td>rms distance from ideal points; standards set a limit per modulation (e.g. about −35 dB for 1024-QAM)</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A 20 MHz channel carries 64-QAM with rate-3/4 coding and α = 0.25 pulse shaping. What is the data rate?
+<details class="ans"><summary>Answer</summary><div><p>Symbol rate 20 / 1.25 = 16 Msym/s; 6 × 0.75 = 4.5 information bits per symbol: 72 Mbit/s.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="chcoding" title="Error detection and correction">
+<p class="lede">Channel codes add structured redundancy so the receiver can find and fix errors. Detection (CRC) decides whether a packet must be resent; correction (convolutional, LDPC, polar codes) lets a link run several dB closer to the noise. Every modern standard uses both.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Implement a CRC in hardware and say what it detects.</li>
+<li>Explain convolutional codes and Viterbi decoding, and read a coding-gain curve.</li>
+<li>Compare LDPC, polar and turbo codes and say where each is used.</li>
+</ul></div>
+
+<h3>CRC (rtl/dsp/dsp_crc32.sv: tested against zlib)</h3>
+<include src="rtl/dsp/dsp_blocks.sv" lines="79-90"/>
+<div class="tw"><table class="tight">
+<tr><th>Property of CRC-32</th><th>Value</th></tr>
+<tr><td>Detects</td><td>all 1-, 2- and 3-bit errors in Ethernet-sized frames, all odd numbers of errors, all bursts up to 32 bits; a random error escapes with probability 2<sup>−32</sup></td></tr>
+<tr><td>Hardware</td><td>an LFSR: 1 bit per clock serially, or unrolled for 8, 32 or 512 bits per clock (as here: 8)</td></tr>
+<tr><td>Check value</td><td>"123456789" → CBF43926 (in the test set)</td></tr>
+<tr><td>Measured</td><td><data k="dsp:crc.checked"/> random messages, all equal to zlib.crc32</td></tr>
+</table></div>
+
+<h3>Forward error correction</h3>
+<fig name="coding">Measured coding gain of a small convolutional code.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Code</th><th>Decoder</th><th>Distance from capacity</th><th>Where</th></tr>
+<tr><td>Hamming / SECDED</td><td>syndrome lookup</td><td>far: corrects 1 error</td><td>memories (Volume 0)</td></tr>
+<tr><td>Reed-Solomon</td><td>Berlekamp-Massey</td><td>strong against bursts</td><td>CDs, QR codes, storage, optical links (with interleaving)</td></tr>
+<tr><td>Convolutional</td><td>Viterbi (soft), 2<sup>K−1</sup> states</td><td>~3-5 dB coding gain</td><td>GSM, Wi-Fi a/g, LTE control (K = 7)</td></tr>
+<tr><td>Turbo</td><td>iterative BCJR</td><td>within ~0.5-1 dB of capacity</td><td>3G, LTE data</td></tr>
+<tr><td>LDPC</td><td>iterative belief propagation on a sparse graph, highly parallel</td><td>within ~0.5 dB</td><td>Wi-Fi n/ac/ax, 5G NR data, DVB-S2, 10G Ethernet, SSD controllers</td></tr>
+<tr><td>Polar</td><td>successive cancellation list</td><td>near capacity at short lengths</td><td>5G NR control channels</td></tr>
+</table></div>
+<p>Shannon's limit: reliable transmission is possible at any rate below C = B log<sub>2</sub>(1 + SNR), and impossible above it. For rate 1/2 BPSK the minimum Eb/N0 is about 0.2 dB; the K = 3 code measured here needs about 5 dB for BER 1e-4, LDPC codes about 1.5 dB. The gap is what decoder silicon area buys.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why do LDPC decoders map well to hardware?
+<details class="ans"><summary>Answer</summary><div><p>Every check node and variable node does a small, identical computation using only its neighbours in a sparse graph; thousands of them run in parallel each iteration, with structured (quasi-cyclic) graphs making the routing regular.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="ofdm" title="OFDM: the waveform of Wi-Fi, LTE and 5G">
+<p class="lede">A wideband channel with multipath echoes would need a long, adaptive equaliser. OFDM sidesteps it: send many slow subcarriers in parallel with an inverse FFT, add a cyclic prefix longer than the echoes, and every subcarrier sees a flat channel that one complex division corrects. The FFT of chapter 3 is the modem's heart.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain why the cyclic prefix turns multipath into one complex gain per subcarrier.</li>
+<li>Size an OFDM system: FFT size, subcarrier spacing, CP length, overhead.</li>
+<li>Name OFDM's weaknesses (PAPR, frequency offset) and their fixes.</li>
+</ul></div>
+<fig name="ofdmconst">Measured: the cyclic prefix is the difference between a clean constellation and an error floor.</fig>
+
+<h3>How it works</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Mechanism</th></tr>
+<tr><td>IFFT</td><td>N QAM symbols, one per subcarrier, become one time-domain OFDM symbol</td></tr>
+<tr><td>Cyclic prefix</td><td>copy the last L samples to the front. If L ≥ channel delay spread, linear convolution with the channel equals circular convolution: the FFT turns it into a multiplication</td></tr>
+<tr><td>Channel estimation</td><td>known pilot subcarriers or symbols give H[k]</td></tr>
+<tr><td>Equalisation</td><td>X̂[k] = Y[k] / H[k]: one complex division per subcarrier (the measurement above, with the true H)</td></tr>
+<tr><td>Frequency selectivity</td><td>subcarriers in a channel null are lost: coding and interleaving across subcarriers recover them</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Measured (64 subcarriers, 16-QAM, 4-tap channel, <data k="comms:ofdm.snr_db"/> dB SNR)</th><th>EVM</th><th>BER</th></tr>
+<tr><td>Cyclic prefix of 16 samples</td><td><data k="comms:ofdm.with_cp.evm_pct"/> %</td><td><data k="comms:ofdm.with_cp.ber"/></td></tr>
+<tr><td>No cyclic prefix</td><td><data k="comms:ofdm.without_cp.evm_pct"/> %</td><td><data k="comms:ofdm.without_cp.ber"/></td></tr>
+</table></div>
+
+<h3>OFDM in the standards</h3>
+<div class="tw"><table class="tight">
+<tr><th>System</th><th>Subcarrier spacing</th><th>FFT size</th><th>CP</th><th>Highest QAM</th></tr>
+<tr><td>Wi-Fi 4/5 (802.11n/ac)</td><td>312.5 kHz</td><td>64-512</td><td>0.8 µs (0.4 short)</td><td>256</td></tr>
+<tr><td>Wi-Fi 6/7 (802.11ax/be)</td><td>78.125 kHz</td><td>256-4096</td><td>0.8-3.2 µs</td><td>1024 / 4096</td></tr>
+<tr><td>LTE</td><td>15 kHz</td><td>128-2048</td><td>~4.7 µs</td><td>256</td></tr>
+<tr><td>5G NR</td><td>15 · 2<sup>µ</sup> kHz (µ = 0-4, up to 240 kHz for mmWave)</td><td>up to 4096</td><td>scales with spacing</td><td>256 (1024 optional)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Weakness</th><th>Why</th><th>Fix</th></tr>
+<tr><td>High peak-to-average power (PAPR, ~10-12 dB)</td><td>many subcarriers add up in phase occasionally</td><td>clipping and filtering, crest-factor reduction, DFT-spread OFDM (5G uplink), digital predistortion of the PA</td></tr>
+<tr><td>Carrier frequency offset</td><td>subcarriers no longer orthogonal: inter-carrier interference</td><td>estimate from the CP or preambles, de-rotate with an NCO</td></tr>
+<tr><td>Timing offset</td><td>FFT window misplaced</td><td>correlate on the CP or preamble</td></tr>
+<tr><td>CP overhead</td><td>the prefix carries no new data</td><td>~7 % in LTE normal CP</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why must the cyclic prefix be at least as long as the channel's delay spread?
+<details class="ans"><summary>Answer</summary><div><p>Then each received symbol is the circular convolution of the transmitted symbol with the channel, which the FFT turns into one complex gain per subcarrier. A shorter prefix lets the previous symbol's echo leak in: inter-symbol interference and an error floor.</p></div></details></li>
+<li>LTE uses 15 kHz subcarriers. How long is one OFDM symbol without the prefix?
+<details class="ans"><summary>Answer</summary><div><p>1 / 15 kHz ≈ 66.7 µs.</p></div></details></li>
+<li>Why does the 5G uplink offer DFT-spread OFDM?
+<details class="ans"><summary>Answer</summary><div><p>Plain OFDM has a high peak-to-average power ratio (about 10-12 dB), which forces the phone's power amplifier to back off and waste battery; spreading with a DFT first lowers the PAPR.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="wireless" title="5G NR, MIMO and beamforming">
+<p class="lede">5G NR combines OFDM, LDPC and polar codes with many antennas. Multiple antennas give either more streams (spatial multiplexing) or a narrow beam aimed at the user (beamforming), and at millimetre-wave frequencies the beam is what makes the link work at all. The baseband chips that do this are some of the largest DSP designs in production.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>List the key 5G NR physical-layer parameters.</li>
+<li>Explain MIMO capacity, precoding and beamforming, and read an array pattern.</li>
+<li>Sketch a 5G baseband SoC and the radio unit's digital front end.</li>
+</ul></div>
+
+<h3>5G NR physical layer</h3>
+<div class="tw"><table class="tight">
+<tr><th>Parameter</th><th>Value</th></tr>
+<tr><td>Frequency ranges</td><td>FR1: 410 MHz-7.125 GHz; FR2: 24.25-71 GHz (mmWave)</td></tr>
+<tr><td>Bandwidth per carrier</td><td>up to 100 MHz (FR1), 400 MHz (FR2); carrier aggregation beyond</td></tr>
+<tr><td>Waveform</td><td>CP-OFDM; DFT-spread OFDM option on the uplink (lower PAPR)</td></tr>
+<tr><td>Numerology</td><td>subcarrier spacing 15 · 2<sup>µ</sup> kHz; slot of 14 symbols lasts 1 ms / 2<sup>µ</sup></td></tr>
+<tr><td>Channel coding</td><td>LDPC (data), polar (control)</td></tr>
+<tr><td>Modulation</td><td>π/2-BPSK to 256-QAM (1024-QAM in later releases)</td></tr>
+<tr><td>Retransmission</td><td>HARQ: soft-combine failed attempts with the retransmission</td></tr>
+<tr><td>Antennas</td><td>massive MIMO at the base station (32-64 transceivers typical in FR1), hybrid beamforming in FR2</td></tr>
+</table></div>
+
+<h3>Multiple antennas</h3>
+<div class="tw"><table class="tight">
+<tr><th>Technique</th><th>What it buys</th><th>Signal processing</th></tr>
+<tr><td>Receive diversity (MRC)</td><td>fewer deep fades; array gain 10 log<sub>10</sub>(N) dB</td><td>weight each antenna by its conjugate channel and add</td></tr>
+<tr><td>Spatial multiplexing</td><td>min(N<sub>tx</sub>, N<sub>rx</sub>) streams: capacity grows linearly with antennas</td><td>MIMO detection per subcarrier (ZF, MMSE, sphere decoding): small matrix inversions at huge rates</td></tr>
+<tr><td>Precoding</td><td>shape transmit signals to the channel</td><td>SVD or codebook (the UE reports a precoding matrix index)</td></tr>
+<tr><td>Beamforming</td><td>array gain toward a user, nulls toward others</td><td>a phase (and amplitude) weight per antenna: digital, analog (phase shifters) or hybrid</td></tr>
+<tr><td>Massive MU-MIMO</td><td>serve many users on the same frequencies</td><td>large matrix operations every slot: a strong fit for NPU-like matrix engines (Volume 8)</td></tr>
+</table></div>
+<fig name="beamfig">A steered array pattern, simulated.</fig>
+
+<h3>Inside a base station and a phone</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Function</th><th>Typical silicon</th></tr>
+<tr><td>Radio unit digital front end</td><td>DUC/DDC (NCO, CIC, half-band FIRs), crest-factor reduction, digital predistortion, beamforming weights</td><td>RFSoC FPGAs, custom ASICs with integrated data converters</td></tr>
+<tr><td>Low PHY</td><td>FFT/IFFT, CP, PRACH, beamforming</td><td>FPGA or ASIC accelerators</td></tr>
+<tr><td>High PHY</td><td>channel estimation, MIMO detection, LDPC/polar, HARQ</td><td>DSP clusters plus hardware accelerators (LDPC engines), or GPUs in virtualised RAN</td></tr>
+<tr><td>Phone modem</td><td>all of the above at lower antenna counts, at milliwatts</td><td>a modem SoC with vector DSPs and fixed-function blocks next to the application processor</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What is the slot duration for 5G NR numerology µ = 2?
+<details class="ans"><summary>Answer</summary><div><p>Subcarrier spacing 15 · 2² = 60 kHz; a 14-symbol slot lasts 1 ms / 2² = 0.25 ms.</p></div></details></li>
+<li>What does spatial multiplexing buy, and what is the cost in the baseband?
+<details class="ans"><summary>Answer</summary><div><p>Up to min(N<sub>tx</sub>, N<sub>rx</sub>) parallel streams on the same frequencies, so capacity grows with antennas. The cost is MIMO detection (ZF, MMSE or sphere decoding) per subcarrier per symbol: many small matrix inversions.</p></div></details></li>
+<li>Why is beamforming essential at mmWave but optional at FR1?
+<details class="ans"><summary>Answer</summary><div><p>Path loss is far higher at 24-71 GHz and the antennas are tiny; only the array gain of a steered beam closes the link budget. At FR1 the link often works without it.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="radar" title="Radar and software-defined radio">
+<p class="lede">A car's 77 GHz radar is a transmitter, a receiver and three FFTs: one over each chirp for range, one across chirps for velocity, one across antennas for angle. A software-defined radio is the general version: a wideband RF front end and data converters, with everything else in DSP. Both reuse the blocks of this volume directly.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Compute FMCW range resolution and maximum range, and turn beat frequency into distance.</li>
+<li>Explain range-Doppler-angle processing and the radar SoC that does it.</li>
+<li>Draw an SDR receiver from antenna to baseband samples.</li>
+</ul></div>
+
+<h3>FMCW radar</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Formula</th><th>Automotive example</th></tr>
+<tr><td>Chirp slope</td><td class="m">S = B / T<sub>c</sub></td><td>4 GHz over 40 µs</td></tr>
+<tr><td>Beat frequency</td><td class="m">f<sub>b</sub> = 2 R S / c</td><td>mixing the echo with the transmitted chirp</td></tr>
+<tr><td>Range resolution</td><td class="m">ΔR = c / (2B)</td><td>4 GHz: 3.75 cm</td></tr>
+<tr><td>Maximum range</td><td class="m">R<sub>max</sub> = f<sub>s</sub> c / (2S) (complex sampling)</td><td>set by the IF bandwidth and ADC rate</td></tr>
+<tr><td>Velocity</td><td>phase change of a target's beat tone from chirp to chirp: second FFT</td><td>resolution λ / (2 · frame time)</td></tr>
+<tr><td>Angle</td><td>phase difference across receive antennas: third FFT (or beamforming)</td><td>MIMO radar: N<sub>tx</sub> × N<sub>rx</sub> virtual antennas</td></tr>
+<tr><td>Detection</td><td>CFAR: compare each cell with the local noise estimate</td><td>constant false-alarm rate in clutter</td></tr>
+</table></div>
+<fig name="radarfig">A range FFT, simulated with two targets.</fig>
+<p>Single-chip radars integrate the 77 GHz transmitters and receivers, ADCs, an FFT accelerator, a DSP and a microcontroller on one CMOS die; the range FFT is usually a hardware pipeline exactly like chapter 3's, run once per chirp.</p>
+
+<h3>Software-defined radio</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Function</th><th>Building block in this book</th></tr>
+<tr><td>RF front end</td><td>filter, LNA, mixer to baseband (direct conversion) or IF</td><td>analog: Volume 9 (amplifiers, PLLs, data converters)</td></tr>
+<tr><td>ADC</td><td>I and Q at tens to thousands of MS/s</td><td>chapter 1</td></tr>
+<tr><td>Digital down-conversion</td><td>NCO mixes the channel to 0 Hz; CIC and FIR decimate</td><td>chapter 4 (CORDIC, FIR)</td></tr>
+<tr><td>Demodulation</td><td>synchronisation, equalisation, OFDM FFT, detection</td><td>chapters 3, 5, 7</td></tr>
+<tr><td>Decoding</td><td>Viterbi, LDPC, CRC</td><td>chapter 6</td></tr>
+<tr><td>Software</td><td>GNU Radio, liquid-dsp; open hardware such as the RTL-SDR dongle, HackRF, USRP, LimeSDR</td><td>where to try it for under a few thousand rupees</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A radar sweeps 1 GHz. What is its range resolution?
+<details class="ans"><summary>Answer</summary><div><p>ΔR = c / (2B) = 3e8 / 2e9 = 15 cm.</p></div></details></li>
+<li>With a chirp slope of 100 MHz/µs, what beat frequency does a target at 30 m give?
+<details class="ans"><summary>Answer</summary><div><p>f<sub>b</sub> = 2RS/c = 2 · 30 · 1e14 / 3e8 = 20 MHz.</p></div></details></li>
+<li>Which three FFTs does an FMCW radar run, and over what?
+<details class="ans"><summary>Answer</summary><div><p>Range: over the samples of each chirp. Velocity (Doppler): over the same range bin across chirps. Angle: across receive (virtual) antennas.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v7-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Topic</th><th>Source</th></tr>
+<tr><td>DSP fundamentals</td><td>A. Oppenheim, R. Schafer, <i>Discrete-Time Signal Processing</i>, 3rd ed., Pearson, 2010; R. Lyons, <i>Understanding Digital Signal Processing</i>, 3rd ed., 2010</td></tr>
+<tr><td>FFT and its architectures</td><td>J. Cooley, J. Tukey, Math. Comp., 1965; S. He, M. Torkelson, "A new approach to pipeline FFT processor" (radix-2<sup>2</sup> SDF), IPPS 1996; F. Harris, "On the use of windows for harmonic analysis with the DFT", Proc. IEEE, 1978</td></tr>
+<tr><td>DSP in hardware, CORDIC</td><td>K. Parhi, <i>VLSI Digital Signal Processing Systems</i>, Wiley, 1999; J. Volder, IRE Trans., 1959; R. Andraka, "A survey of CORDIC algorithms for FPGA based computers", FPGA 1998</td></tr>
+<tr><td>Data converters</td><td>W. Kester (ed.), <i>The Data Conversion Handbook</i>, Analog Devices, 2005</td></tr>
+<tr><td>Digital communications</td><td>J. Proakis, M. Salehi, <i>Digital Communications</i>, 5th ed., 2008; A. Goldsmith, <i>Wireless Communications</i>, 2005</td></tr>
+<tr><td>Coding</td><td>C. Shannon, 1948; A. Viterbi, 1967; S. Lin, D. Costello, <i>Error Control Coding</i>, 2nd ed., 2004; E. Arıkan, "Channel polarization", IEEE Trans. IT, 2009</td></tr>
+<tr><td>5G NR</td><td>3GPP TS 38.211 (physical channels and modulation), 38.212 (multiplexing and channel coding); E. Dahlman, S. Parkvall, J. Sköld, <i>5G NR: The Next Generation Wireless Access Technology</i>, 2nd ed., 2020</td></tr>
+<tr><td>Radar</td><td>M. Richards, <i>Fundamentals of Radar Signal Processing</i>, 2nd ed., 2014; Texas Instruments, "The fundamentals of millimeter wave radar sensors", 2017</td></tr>
+</table></div>
+</chapter>

@@ -1,0 +1,120 @@
+<part n="I" title="More than one hart">Why processors went multi-core, what changes when two harts share one memory, and the vocabulary every later chapter uses. From the first question a fresher asks to the questions an architect has to answer before choosing a coherence protocol.</part>
+
+<chapter id="mcwhy" title="Why multi-core">
+<p class="lede">For thirty years a new process node made one core faster for free. Around 2005 that stopped: clock frequency hit the power wall, and the transistors each node still delivered had to be spent on more cores instead of faster ones. This chapter explains why, what parallel hardware can and cannot buy, and the names RISC-V gives to the parts.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain the power wall and why it made multi-core the default.</li>
+<li>Apply Amdahl's and Gustafson's laws to a real program.</li>
+<li>Tell a hart from a core from a cluster, and SMP from AMP from heterogeneous designs.</li>
+<li>List what a single-core design must change to become one hart of many.</li>
+</ul></div>
+
+<h3>The power wall</h3>
+<p>Dynamic power of CMOS logic is <code>P = α · C · V² · f</code>: activity, switched capacitance, supply voltage squared, frequency. Until about 2005 each process node shrank C and let V fall with it (Dennard scaling), so frequency could rise at constant power. Below roughly 1 V the supply could no longer drop without leakage current exploding, so V stopped falling. From then on, more frequency meant more power, and chips were already at the limit of what a package can cool.</p>
+<div class="tw"><table>
+<tr><th>Option for the next node's transistors</th><th>Gain</th><th>Cost</th></tr>
+<tr><td>Higher frequency</td><td>Every program faster</td><td>Power rises with f, and with V² if voltage must rise to reach f</td></tr>
+<tr><td>Wider, deeper out-of-order core</td><td>Single-thread IPC, slowly (Volume 4)</td><td>Area and power grow faster than performance</td></tr>
+<tr><td>More cores at the same frequency</td><td>Throughput, almost proportional to cores for parallel work</td><td>Software must be parallel; memory must stay coherent</td></tr>
+<tr><td>Specialised units (vector, matrix, accelerators)</td><td>Large gains on their workloads</td><td>Only on those workloads</td></tr>
+</table></div>
+
+<h3>What parallel hardware buys: Amdahl and Gustafson</h3>
+<p>If a fraction <code>p</code> of a program's time can run in parallel on <code>N</code> harts and the rest is serial, the speed-up is</p>
+<pre class="code">Amdahl (fixed problem):     S(N) = 1 / ((1 - p) + p / N)          limit as N grows: 1 / (1 - p)
+Gustafson (problem grows):  S(N) = (1 - p) + p · N                 parallel part scaled to fill N harts</pre>
+<div class="tw"><table class="tight">
+<tr><th>p (parallel fraction)</th><th>N = 2</th><th>N = 4</th><th>N = 16</th><th>N = 64</th><th>Limit</th></tr>
+<tr><td class="n">0.50</td><td class="n">1.33</td><td class="n">1.60</td><td class="n">1.88</td><td class="n">1.97</td><td class="n">2</td></tr>
+<tr><td class="n">0.90</td><td class="n">1.82</td><td class="n">3.08</td><td class="n">6.40</td><td class="n">8.77</td><td class="n">10</td></tr>
+<tr><td class="n">0.99</td><td class="n">1.98</td><td class="n">3.88</td><td class="n">13.9</td><td class="n">39.3</td><td class="n">100</td></tr>
+</table></div>
+<p>Two more limits come from the hardware, not the program: <strong>load imbalance</strong> (the slowest hart decides when a parallel phase ends) and <strong>communication</strong> (every shared variable becomes traffic on the interconnect). Chapter <a href="@mpperf">Performance</a> measures both on the cluster this volume builds.</p>
+
+<h3>The vocabulary</h3>
+<div class="tw"><table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Hart</td><td>RISC-V's word for a hardware thread: one program counter and one register file, an independent stream of instructions. <code>mhartid</code> gives its number; hart 0 must exist.</td></tr>
+<tr><td>Core</td><td>The hardware that runs one or more harts. A core with two harts is simultaneously multithreaded (SMT): the harts share the pipeline.</td></tr>
+<tr><td>Cluster / complex</td><td>A group of cores sharing a level of cache and a coherence point (SiFive "core complex", Arm "cluster", Andes "MP" configurations).</td></tr>
+<tr><td>SMP</td><td>Symmetric multiprocessing: identical harts, one shared coherent memory, one operating system schedules any thread on any hart.</td></tr>
+<tr><td>AMP</td><td>Asymmetric: harts run separate software (for example Linux on some, an RTOS on another) and communicate through shared buffers and interrupts.</td></tr>
+<tr><td>Heterogeneous</td><td>Harts of different designs in one system: big and little cores, or application cores beside real-time cores. Software sees the same ISA (or a common profile) with different speed.</td></tr>
+<tr><td>Coherent</td><td>Every hart sees one value per memory location, whatever caches hold. Chapter <a href="@coherence">Coherence</a>.</td></tr>
+<tr><td>Consistent (memory model)</td><td>The rules for the order in which one hart's accesses to <em>different</em> locations become visible to others. RVWMO, Volume 2 (<a href="@rvwmo">RVWMO</a>).</td></tr>
+</table></div>
+
+<h3>What a core must change to become one hart of many</h3>
+<div class="tw"><table>
+<tr><th>Item</th><th>Single core</th><th>Multi-core</th><th>This volume's core</th></tr>
+<tr><td><code>mhartid</code></td><td>0</td><td>Unique per hart</td><td>Parameter <code>HARTID</code> of <code>mc_core</code></td></tr>
+<tr><td>Caches</td><td>Private, nobody else writes memory</td><td>Coherent with every other cache</td><td><code>rtl/mp/mp_l1.sv</code>, MESI</td></tr>
+<tr><td>AMOs</td><td>Read and write in two accesses is atomic: nobody else exists</td><td>The line must be held from the read to the write</td><td>Output <code>mem_lock</code></td></tr>
+<tr><td>LR/SC reservation</td><td>Cleared by SC, traps, xRET</td><td>Also cleared when another hart writes the line</td><td>Input <code>resv_kill</code></td></tr>
+<tr><td>FENCE</td><td>No effect (one hart, in order)</td><td>Must order accesses as seen by other harts</td><td>No effect: the cluster is sequentially consistent (<a href="@consistency">Consistency</a>)</td></tr>
+<tr><td>Interrupts</td><td>Timer, external</td><td>Plus inter-processor interrupts; one timer compare per hart</td><td>CLINT <code>msip</code> and <code>mtimecmp</code> per hart</td></tr>
+<tr><td>Boot</td><td>One hart runs from reset</td><td>All harts start; software picks one to initialise and releases the others</td><td><code>sw/mp/crt0.S</code></td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A program spends 5% of its time reading input serially. What is the most any number of harts can speed it up, and what do 8 harts give?
+<details class="ans"><summary>Answer</summary><div><p>Limit 1/0.05 = 20. With 8 harts: 1 / (0.05 + 0.95/8) = 5.9.</p></div></details></li>
+<li>Why did the industry not simply keep raising the clock and add cooling?
+<details class="ans"><summary>Answer</summary><div><p>Once supply voltage stopped scaling, power grew at least linearly with frequency (and with V² when higher f needs higher V), while a package can remove only a fixed amount of heat per area at reasonable cost. Spending the transistors on more cores at the same frequency raises throughput at nearly constant power density.</p></div></details></li>
+<li>Two harts on one SMT core and two harts on two cores: which pair can disagree about memory without a coherence protocol?
+<details class="ans"><summary>Answer</summary><div><p>The two cores, if each has a private cache. SMT harts share the core's caches, so they see the same copies (they still need the memory model's ordering rules).</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="consistency" title="Consistency in hardware: what FENCE costs">
+<p class="lede">Volume 2 defined RVWMO from the programmer's side: which reorderings software may observe and which FENCE forbids them (<a href="@rvwmo">RVWMO</a>). This chapter takes the hardware side: which structures create the reorderings, what a core does to honour a FENCE or an .aq/.rl bit, and why the cluster built in this volume never shows a relaxed outcome. It ends with litmus tests run on that cluster and on QEMU.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the microarchitectural structures that make memory accesses visible out of order.</li>
+<li>Describe how a core implements FENCE, .aq, .rl and Ztso.</li>
+<li>Read a litmus test result table and say which outcomes RVWMO allows.</li>
+<li>Explain why an in-order, blocking-cache design is sequentially consistent.</li>
+</ul></div>
+
+<h3>Where reordering comes from</h3>
+<div class="tw"><table>
+<tr><th>Structure</th><th>What it reorders</th><th>Litmus test that shows it</th></tr>
+<tr><td>Store buffer (stores retire into a FIFO, loads bypass it)</td><td>A later load completes before an earlier store is visible: store→load</td><td>SB: both harts read 0</td></tr>
+<tr><td>Non-FIFO store buffer, write-combining, out-of-order store drain</td><td>Two stores become visible in either order: store→store</td><td>MP: flag seen, data not</td></tr>
+<tr><td>Out-of-order or non-blocking loads (hit under miss)</td><td>A later load completes before an earlier one: load→load</td><td>MP on the reader side</td></tr>
+<tr><td>Speculative execution of loads past branches</td><td>Load→load, until a coherence event squashes the load</td><td>MP, if the core does not replay</td></tr>
+<tr><td>Loads that issue before an earlier load's value returns, then a dependent store</td><td>Load→store (rare in hardware)</td><td>LB: both harts read 1</td></tr>
+</table></div>
+
+<h3>How a core implements the ordering instructions</h3>
+<div class="tw"><table>
+<tr><th>Instruction</th><th>Required</th><th>Typical implementation</th></tr>
+<tr><td><code>fence rw, rw</code></td><td>All earlier accesses visible before any later one</td><td>Stall issue of later memory ops until the store buffer drains and earlier loads complete</td></tr>
+<tr><td><code>fence w, w</code></td><td>Earlier stores before later stores</td><td>Mark a barrier in the store buffer; stores behind it wait</td></tr>
+<tr><td><code>fence r, r</code></td><td>Earlier loads before later loads</td><td>Later loads wait (or are replayed if a snoop hits a speculatively completed load)</td></tr>
+<tr><td><code>fence.tso</code></td><td>TSO ordering: all except store→load</td><td>Like <code>fence rw,rw</code> without draining for later loads</td></tr>
+<tr><td>AMO / LR / SC with <code>.aq</code></td><td>No later access before this one</td><td>Later accesses wait for this one to complete</td></tr>
+<tr><td>... with <code>.rl</code></td><td>No earlier access after this one</td><td>This one waits for the store buffer to drain</td></tr>
+<tr><td>Ztso extension</td><td>The whole hart is TSO</td><td>FIFO store buffer, loads in order (or replayed); FENCE r,r / w,w become free</td></tr>
+</table></div>
+<div class="box why"><b>Why the cost matters</b><p>A full fence on an out-of-order core with a 50-entry store buffer and a cache miss in flight can cost hundreds of cycles. That is why RVWMO gives FENCE separate predecessor and successor sets, and why C/C++ atomics map acquire and release to the cheapest instruction that suffices (Volume 2, <a href="@rvwmo">RVWMO</a>).</p></div>
+
+<h3>Why the cluster of this volume is sequentially consistent</h3>
+<p>Each hart of the cluster (<a href="@cluster">The cluster</a>) is the multi-cycle reference core: one memory access at a time, in program order, and each access completes (the cache answers or the bus transaction finishes) before the next one starts. The coherent caches serialise all writes to a line. So every hart's accesses become visible in program order and all harts agree on one interleaving: Lamport's sequential consistency, stronger than RVWMO requires. FENCE needs no hardware here; the core treats it as a no-op, which is legal because a stronger order always satisfies a weaker model.</p>
+
+<h3>Litmus tests on the cluster and on QEMU</h3>
+<p><code>sw/mp/litmus.c</code> runs three classic tests 400 times each on harts 0 and 1, with and without fences, and counts outcomes. The harts start together at a barrier, then each waits a different short delay so that many interleavings are tried.</p>
+<code lang="c" cap="the three tests (sw/mp/litmus.c)">SB  (store buffering)   h0: x=1; r0=y        h1: y=1; r1=x        r0=r1=0 allowed by RVWMO, not by SC
+MP  (message passing)   h0: d=1; f=1         h1: r0=f; r1=d       r0=1,r1=0 allowed by RVWMO, not by SC
+LB  (load buffering)    h0: r0=x; y=1        h1: r1=y; x=1        r0=r1=1 allowed by RVWMO, not by SC</code>
+<p>The measured counts are in chapter <a href="@mpverify">Verifying</a>. On the cluster the relaxed outcome never appears, as the argument above predicts; with the fences it is forbidden on any RISC-V implementation, and the program fails if it ever sees it.</p>
+<div class="box trap"><b>Pitfall</b><p>"My test never shows a relaxed outcome" does not mean the code is correct. It means this machine did not reorder. The same binary on an out-of-order core with a store buffer can fail. Correctness comes from the memory model, not from tests on one implementation.</p></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>An in-order core adds a store buffer so stores no longer stall. Which litmus outcome becomes possible, and which fence restores SC for it?
+<details class="ans"><summary>Answer</summary><div><p>SB: each hart's load can pass its own buffered store, so both may read 0. <code>fence w, r</code> (or <code>rw, rw</code>) between the store and the load forbids it; the hardware drains the buffer before the load.</p></div></details></li>
+<li>Why is it legal for the cluster to execute <code>fence</code> as a no-op?
+<details class="ans"><summary>Answer</summary><div><p>A memory model specifies which outcomes are allowed. Every execution of the cluster is sequentially consistent, a subset of what RVWMO allows, so any ordering a fence asks for already holds.</p></div></details></li>
+</ol>
+</chapter>

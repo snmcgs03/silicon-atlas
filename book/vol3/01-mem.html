@@ -1,0 +1,151 @@
+<part n="II" title="Memory">Virtual memory gives every process its own address space; physical memory protection fences off what even the operating system may touch. Both are checked on every access, by hardware.</part>
+
+<chapter id="vm" title="Virtual memory: Sv32, Sv39, Sv48, Sv57">
+<p class="lede">With paging on, every address a program uses is translated through page tables that the kernel controls. That one mechanism gives isolation between processes, a separate kernel space, memory that appears only when touched, shared libraries and copy-on-write. RISC-V's page tables are radix trees with an identical structure at every level, so learning Sv32 means learning all four schemes.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Split a virtual address into VPNs and offset and walk the page table by hand.</li>
+<li>Give every PTE bit its meaning and know which combinations are reserved.</li>
+<li>Apply the permission rules, including U, SUM and MXR.</li>
+<li>Explain A and D handling (Svade vs Svadu), superpages, and SFENCE.VMA with ASIDs.</li>
+<li>Extend everything to Sv39, Sv48 and Sv57.</li>
+<li>Read the reference core's hardware page walker.</li>
+</ul></div>
+
+<h3>satp: turning paging on</h3>
+<bits t="satp (RV32)" f="MODE:1::f7|ASID:9::f3|PPN of the root table:22::imm"/>
+<p>MODE = 0 is Bare (no translation); MODE = 1 is Sv32. The PPN is the physical page number of the root page table, i.e. its address divided by 4096. The ASID (address-space identifier) tags translations so that the TLB need not be flushed on every context switch; an implementation may support fewer than 9 ASID bits, or none (the reference core keeps 0). Translation applies in S and U mode, and in M mode only for loads and stores with <code>MPRV</code> set and <code>MPP</code> below M. The mini kernel's <code>satp</code> is <code>0x8008_0015</code>: Sv32, root table at physical <code>0x8001_5000</code>.</p>
+
+<h3>The page-table entry</h3>
+<bits t="Sv32 PTE" f="PPN[1]:12::imm|PPN[0]:10::imm|RSW:2::zero|D:1::rd|A:1::rd|G:1::f3|U:1::f7|X:1::rs1|W:1::rs1|R:1::rs1|V:1::op"/>
+<div class="tw"><table class="tight">
+<tr><th>Bit</th><th>Meaning</th></tr>
+<tr><td>V</td><td>Valid. If 0, the rest is ignored and any access faults.</td></tr>
+<tr><td>R, W, X</td><td>Readable, writable, executable. All three 0: a pointer to the next level. W without R is reserved (except the shadow-stack encoding R=0, W=1, X=0 with Zicfiss).</td></tr>
+<tr><td>U</td><td>User page: accessible in U mode; in S mode only for loads/stores with SUM = 1, never for fetch.</td></tr>
+<tr><td>G</td><td>Global: present in every address space (kernel mappings). The TLB may keep it across ASID changes.</td></tr>
+<tr><td>A, D</td><td>Accessed and dirty: set when the page is read/written. Used by the kernel's page replacement and to avoid writing back clean pages.</td></tr>
+<tr><td>RSW</td><td>Reserved for the supervisor's own use; hardware ignores them.</td></tr>
+<tr><td>PPN</td><td>Physical page number: of the next table for a pointer, of the page for a leaf. 22 bits in Sv32, so physical addresses have 34 bits.</td></tr>
+</table></div>
+
+<h3>Walking the table</h3>
+<fig name="sv32">Translating 0x0040_0010 in the mini kernel: VPN[1] = 1 selects a pointer in the root table, VPN[0] = 0 selects the leaf, and the leaf's PPN plus the offset is the physical address.</fig>
+<p>The algorithm, for Sv32 (LEVELS = 2, PTESIZE = 4):</p>
+<ol>
+<li>a = satp.PPN × 4096; i = 1.</li>
+<li>pte = the word at a + VPN[i] × 4. (This access is itself checked by PMP; an access fault here raises an access-fault exception of the original access type.)</li>
+<li>If V = 0, or R = 0 and W = 1: page fault.</li>
+<li>If R = 1 or X = 1, this is a leaf: go to step 5. Otherwise i = i − 1; if i &lt; 0, page fault; else a = pte.PPN × 4096 and go to step 2.</li>
+<li>Check permissions (R/W/X for the access type, U against the mode, SUM, MXR). Failure: page fault.</li>
+<li>If i &gt; 0 and the low PPN fields are not zero: misaligned superpage, page fault.</li>
+<li>If A = 0, or the access is a store and D = 0: with Svade, page fault (software sets the bits); with Svadu, hardware sets them atomically.</li>
+<li>Physical address = pte.PPN × 4096 + offset (for a superpage, the low VPNs of the virtual address replace the low PPN fields).</li>
+</ol>
+<p>Worked with the mini kernel's real tables, for the user-mode fetch at virtual <code>0x0040_0010</code>:</p>
+<div class="tw"><table class="tight m">
+<tr><th>Step</th><th>Address read</th><th>PTE value</th><th>Decoded</th></tr>
+<tr><td>VA split</td><td colspan="3">VPN[1] = 0x001, VPN[0] = 0x000, offset = 0x010</td></tr>
+<tr><td>Level 1</td><td>0x8001_5000 + 1×4 = 0x8001_5004</td><td>0x2000_5801</td><td>PPN = 0x80016, V only: pointer to the table at 0x8001_6000</td></tr>
+<tr><td>Level 0</td><td>0x8001_6000 + 0×4 = 0x8001_6000</td><td>0x2000_04DF</td><td>PPN = 0x80001, D A U X W R V: user page at 0x8000_1000</td></tr>
+<tr><td>Result</td><td colspan="3">physical 0x8000_1000 + 0x010 = 0x8000_1010 (the user program's code, linked at 0x8000_1000)</td></tr>
+</table></div>
+<p>The kernel itself is mapped with one 4 MiB <strong>megapage</strong>: root entry 0x200 (for virtual 0x8000_0000) holds <code>0x2000_00EF</code>, a leaf at level 1 with D A G X W R V, so kernel addresses translate to themselves in one memory access instead of two.</p>
+<p>In the reference core the walk is one state, executed once per level, with the checks done combinationally on the PTE just read:</p>
+<include src="rtl/mc/mc_core.sv" from="wire [31:0] pte = use_tlb" to="Svade: software sets A/D"/>
+<include src="rtl/mc/mc_core.sv" from="if (pte_leaf) begin" to="lvl &lt;= 1&#x27;b0; pte_addr"/>
+<p>This core has no TLB, so every memory access in S or U mode walks the table again: a user-mode load costs a fetch walk (two reads), the fetch, a data walk (two reads) and the load. It is correct and slow; <a href="@caches--the-tlb">Volume 4</a> adds the TLB. The official <code>v-rv32ui/um/ua/uc</code> tests, which run every unprivileged test in U mode under Sv32 with demand paging and A/D faults handled by software, all pass on it.</p>
+
+<h3>Permissions in detail</h3>
+<ul>
+<li>A fetch needs X; a load needs R (or X when <code>MXR</code> = 1, so a debugger or JIT can read code pages); a store or AMO needs W.</li>
+<li>U mode may only use pages with U = 1.</li>
+<li>S mode may never fetch from a U page (this stops a kernel bug from executing user-controlled code), and may load/store U pages only with <code>SUM</code> = 1. Linux sets SUM only inside its <code>copy_from_user</code> and <code>copy_to_user</code> routines; the mini kernel does the same in its <code>write</code> system call.</li>
+<li>The exception is always a page fault of the original type: instruction (12), load (13), store/AMO (15), with the faulting virtual address in <code>stval</code>.</li>
+</ul>
+
+<h3>SFENCE.VMA</h3>
+<p>Translations are cached in TLBs, and the hardware does not watch the page tables. After changing a PTE, the kernel must execute <code>sfence.vma rs1, rs2</code>: rs1 = a virtual address (or x0 for all), rs2 = an ASID (or x0 for all). It also orders the earlier page-table stores before later implicit page-table reads. The mini kernel executes <code>sfence.vma tval, zero</code> after mapping a demand-paged heap page, and a full <code>sfence.vma</code> around writing satp. Svinval splits the fence into <code>sinval.vma</code> (invalidate, cheap, many in a row) bracketed by <code>sfence.w.inval</code> and <code>sfence.inval.ir</code>, so that a kernel unmapping 100 pages pays for one ordering operation instead of 100.</p>
+<div class="box trap"><b>Common mistake</b><p>Forgetting that <em>making a page valid</em> also needs a fence. It is tempting to assume that a TLB never caches an invalid entry, but the specification allows it, so the access after the change may fault again. The Svvptc extension promises that a newly valid PTE becomes visible "eventually" without a fence, which lets Linux skip it in the common case.</p></div>
+
+<h3>Sv39, Sv48 and Sv57</h3>
+<div class="tw"><table class="tight">
+<tr><th>Scheme</th><th>satp.MODE (RV64)</th><th>Levels</th><th>VA bits</th><th>PA bits</th><th>Superpages</th></tr>
+<tr><td>Sv39</td><td class="m">8</td><td>3</td><td>39 (512 GiB)</td><td>56</td><td>2 MiB, 1 GiB</td></tr>
+<tr><td>Sv48</td><td class="m">9</td><td>4</td><td>48 (256 TiB)</td><td>56</td><td>2 MiB, 1 GiB, 512 GiB</td></tr>
+<tr><td>Sv57</td><td class="m">10</td><td>5</td><td>57 (128 PiB)</td><td>56</td><td>up to 256 TiB</td></tr>
+</table></div>
+<p>On RV64, PTEs are 8 bytes, so a 4 KiB table holds 512 entries and each VPN is 9 bits. The algorithm is the one above with more levels. A virtual address must be sign-extended from its top implemented bit (bits 63:39 equal to bit 38 for Sv39); otherwise it faults. That splits the space into a lower half (user, Linux) and an upper half (kernel). The upper PTE bits hold the Svpbmt and Svnapot fields (bits 62:61 and 63).</p>
+
+<h3>The Sv extensions</h3>
+<div class="tw"><table>
+<tr><th>Extension</th><th>Adds</th></tr>
+<tr><td><strong>Svnapot</strong></td><td>A leaf PTE with N = 1 maps a naturally aligned power-of-two range of 4 KiB pages (64 KiB in version 1.0), so one TLB entry covers 16 pages</td></tr>
+<tr><td><strong>Svpbmt</strong></td><td>A 2-bit memory type in the PTE: PMA (use the platform's attributes), NC (non-cacheable, idempotent), IO (non-cacheable, strongly ordered)</td></tr>
+<tr><td><strong>Svinval</strong></td><td>Fine-grained TLB invalidation instructions, described above</td></tr>
+<tr><td><strong>Svadu</strong></td><td>Hardware updates A and D atomically instead of faulting (Svade)</td></tr>
+<tr><td><strong>Svvptc</strong></td><td>Valid-making PTE changes become visible without SFENCE.VMA, eventually</td></tr>
+<tr><td><strong>Svrsw60t59b</strong></td><td>Two more PTE bits reserved for software</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Sv32, satp.PPN = 0x80015. Where is the root PTE for virtual address 0xC012_3456?
+<details class="ans"><summary>Answer</summary><div><p>VPN[1] = 0xC0123456 &gt;&gt; 22 = 0x300. Address = 0x8001_5000 + 0x300 × 4 = 0x8001_5C00.</p></div></details></li>
+<li>A leaf PTE has R = 1, W = 1, X = 0, U = 1, A = 1, D = 0. A user store hits it. What happens on the reference core, and on a core with Svadu?
+<details class="ans"><summary>Answer</summary><div><p>Reference core (Svade): store page fault, cause 15; the kernel sets D and retries. With Svadu the hardware sets D atomically and the store completes.</p></div></details></li>
+<li>Why does a megapage need its PPN[0] field to be zero?
+<details class="ans"><summary>Answer</summary><div><p>The physical address of a 4 MiB page must be 4 MiB aligned, because the low 22 bits of the physical address come straight from the virtual address. A non-zero PPN[0] would describe a misaligned superpage, which is reserved and raises a page fault.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="pmp" title="Physical memory protection">
+<p class="lede">Page tables are written by the operating system, so they cannot protect anything from the operating system. Physical memory protection is the layer below: a small table of address ranges and permissions, programmed by machine mode, that every access by S and U mode (including page-table walks) must pass. It is how firmware protects itself from the kernel, and how a microcontroller without virtual memory isolates tasks.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Encode a region with TOR, NA4 and NAPOT, including the NAPOT size trick.</li>
+<li>Apply the priority and default rules, and the effect of the lock bit on M mode.</li>
+<li>Write the PMP setup every firmware needs before entering S mode.</li>
+<li>Explain the Smepmp rules that keep M mode out of S-mode memory.</li>
+<li>Distinguish PMP from PMA, and name the newer IOPMP and SPMP efforts.</li>
+</ul></div>
+
+<h3>The registers</h3>
+<p>Up to 64 entries, each an address register <code>pmpaddrN</code> and an 8-bit configuration field packed four to a <code>pmpcfgM</code> register on RV32:</p>
+<bits t="pmpNcfg" f="L:1::f7|00:2::zero|A:2::f3|X:1::rs1|W:1::rs1|R:1::rs1"/>
+<p><code>pmpaddrN</code> holds bits 33:2 of a physical address on RV32 (bits 55:2 on RV64): addresses are in units of 4 bytes. A selects the matching mode:</p>
+<div class="tw"><table>
+<tr><th>A</th><th>Mode</th><th>Matches</th></tr>
+<tr><td class="m">00</td><td>OFF</td><td>Nothing</td></tr>
+<tr><td class="m">01</td><td>TOR, top of range</td><td>pmpaddr(N−1) ≤ addr/4 &lt; pmpaddrN (entry 0 uses 0 as the bottom)</td></tr>
+<tr><td class="m">10</td><td>NA4</td><td>The 4 bytes at pmpaddrN × 4</td></tr>
+<tr><td class="m">11</td><td>NAPOT</td><td>A naturally aligned power-of-two region of 8 bytes or more, size encoded in the trailing ones of pmpaddr</td></tr>
+</table></div>
+
+<h3>NAPOT encoding</h3>
+<p>For a region of 2<sup>k</sup> bytes at base B (B a multiple of 2<sup>k</sup>): pmpaddr = (B &gt;&gt; 2) | (2<sup>k−3</sup> − 1). The number of trailing ones, t, gives the size 2<sup>t+3</sup>. For 64 KiB at 0x8001_0000: B &gt;&gt; 2 = 0x2000_4000, 2<sup>13</sup> − 1 = 0x1FFF, pmpaddr = 0x2000_5FFF. All ones (the value every firmware writes to entry 0 to give S mode everything) is the whole address space. In hardware the comparison masks off the trailing ones and the bit above them:</p>
+<include src="rtl/mc/mc_pmp.sv" from="// One comparator per entry, all in parallel." to="end"/>
+
+<h3>Priority, defaults and locking</h3>
+<ul>
+<li>Entries are checked in order; the <strong>lowest-numbered</strong> matching entry decides, even if a later one would allow the access.</li>
+<li>If no entry matches: M mode is allowed, S and U are denied (if any entry is implemented). This is why firmware must configure at least one entry before dropping to S mode, as the mini kernel's firmware does with a NAPOT all-ones entry.</li>
+<li>An entry's permissions apply to S and U always, and to M mode only if <strong>L</strong> (lock) is set. A locked entry also cannot be changed until reset, and locks the address register below it if it is TOR. Locking is how a boot ROM makes its own memory unreadable even to later M-mode code.</li>
+<li>The check covers the whole access: an access that straddles a region boundary fails.</li>
+</ul>
+<p>The official <code>rv32mi/pmpaddr</code> test checks the TOR/NAPOT address rules on the reference core, and every <code>rv32si</code> and <code>v-*</code> test relies on the default rule (they program entry 0 before entering S or U).</p>
+
+<h3>Smepmp: locking M mode out</h3>
+<p>Plain PMP protects M from S, but not S from M: firmware can read any kernel or user memory, which an attacker who compromises firmware exploits. <strong>Smepmp</strong> adds <code>mseccfg</code> with three bits. <strong>MML</strong> (machine mode lockdown) changes the meaning of the L bit: locked entries become M-only, unlocked entries become S/U-only, so M mode can no longer execute or (depending on the encoding) access S/U regions. <strong>MMWP</strong> (machine mode whitelist policy) makes unmatched accesses fail in M mode too. <strong>RLB</strong> (rule locking bypass) allows editing locked entries during boot, and is then cleared.</p>
+
+<h3>PMA, IOPMP and SPMP</h3>
+<p><strong>Physical memory attributes</strong> are fixed properties of the platform's address map: which ranges are RAM, I/O or empty, cacheable or not, which access widths and atomics are supported, whether reads have side effects. They are not CSRs; hardware checks them, and an access that violates them (an AMO to a device that does not support it, a fetch from I/O space) raises an access fault. The reference core's testbench has a trivial PMA: RAM, five device registers, and access faults elsewhere. <strong>IOPMP</strong> applies PMP-like checks to DMA masters, and <strong>SPMP</strong> lets S mode protect U mode without page tables (for RTOS kernels in S mode); both are separate specifications being finalised in 2026.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Encode a NAPOT region of 4 KiB at 0x8000_3000, read-only.
+<details class="ans"><summary>Answer</summary><div><p>pmpaddr = (0x8000_3000 &gt;&gt; 2) | (2<sup>9</sup> − 1) = 0x2000_0C00 | 0x1FF = 0x2000_0DFF. cfg = A = 11, R = 1: 0x19.</p></div></details></li>
+<li>Entry 0 allows R for 0x8000_0000–0x8000_0FFF; entry 1 allows RWX for all memory. Can S mode write to 0x8000_0010?
+<details class="ans"><summary>Answer</summary><div><p>No. Entry 0 is the lowest-numbered match and grants only R; entry 1 is never consulted for that address.</p></div></details></li>
+<li>Why are page-table walks checked by PMP as S-mode accesses even when the original access is in U mode?
+<details class="ans"><summary>Answer</summary><div><p>The page tables belong to the supervisor, who reads them on behalf of the access; checking them as S-mode reads lets firmware forbid the kernel from placing page tables in protected memory.</p></div></details></li>
+</ol>
+</chapter>

@@ -1,0 +1,106 @@
+<part n="I" title="Organisations">The same instruction set can be implemented with very different hardware. This part compares the two basic organisations in this repository, the multi-cycle core and the pipeline, measured on the same programs, and shows how a pipeline handles traps precisely.</part>
+
+<chapter id="multicycle" title="The multi-cycle core, measured">
+<p class="lede">Volume 2 introduced the reference core as a vehicle for extensions. Here we look at it as a microarchitecture: where its clocks go, why the smallest commercial cores look like it, and what it costs in area. Every number in this volume comes from a run of the RTL in this repository, and the scripts that produce them are in <code>tests/</code>.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Predict the CPI of a multi-cycle core from an instruction mix.</li>
+<li>Explain why one memory port forces several clocks per instruction.</li>
+<li>Compare the multi-cycle, single-cycle and pipelined designs on time, area and clock frequency.</li>
+<li>Say when a multi-cycle design is the right choice.</li>
+</ul></div>
+
+<h3>Where the clocks go</h3>
+<p>Every instruction spends one clock in FETCH (checking for interrupts), one in ACCESS reading the instruction, and one in EXEC. A load or store adds one ACCESS; a 32-bit instruction that straddles two words adds one fetch; a division adds 33; a page walk adds one per level. For the Volume 1 test program, whose dynamic mix is 10,113 ALU instructions, 4,001 loads, 4,023 stores, 2,075 branches and 1,979 jumps, the prediction 3 × 22,237 + 4,001 + 4,023 = 74,735 clocks is within 0.1% of the measured 74,775. A multi-cycle core is simple enough that its performance is arithmetic.</p>
+<div class="tw"><table class="tight">
+<tr><th>Core (same program, same compiler)</th><th>Clocks</th><th>CPI</th><th>Memory ports</th></tr>
+<tr><td>Single-cycle (Volume 1)</td><td>22,236</td><td>1.00</td><td>2 (instruction + data)</td></tr>
+<tr><td>Five-stage pipeline, no prediction (Volume 1)</td><td>27,874</td><td>1.25</td><td>2</td></tr>
+<tr><td>Five-stage pipeline, gshare + BTB + RAS (this volume)</td><td>22,747</td><td>1.02</td><td>2</td></tr>
+<tr><td>Multi-cycle reference core</td><td>74,775</td><td>3.36</td><td>1</td></tr>
+</table></div>
+
+<h3>Clock frequency changes the picture</h3>
+<p>CPI alone is misleading, because the three designs do not run at the same clock frequency. In the single-cycle core the clock period must cover instruction memory, register read, ALU, data memory and register write in sequence. The multi-cycle core's period only needs to cover the slowest single state, roughly one memory access or one ALU operation, and the pipeline's the slowest stage. Time = instructions × CPI × period, so a multi-cycle core with CPI 3.4 at three times the frequency of a single-cycle core is about as fast, and far smaller: the single-cycle design needs two memories (or a dual-ported one) and cannot share its adders, while the multi-cycle design reuses one memory port and one ALU across states.</p>
+<div class="box why"><b>Why it is built this way</b><p>The smallest RISC-V cores are multi-cycle or bit-serial because area and power, not speed, are what a sensor node or a housekeeping controller inside a bigger chip is judged by. SERV processes one bit per clock (32 clocks per add) and fits in a few hundred FPGA lookup tables; PicoRV32 is a multi-cycle design with a CPI around 4. Ibex, a two-stage pipeline, reaches about 2.5 to 3 CoreMark/MHz (lowRISC's figures for its "small" and "maxperf" configurations).</p></div>
+
+<h3>Measured: CoreMark</h3>
+<p>CoreMark is the standard embedded benchmark: list processing, matrix arithmetic, a state machine and a CRC, with self-checking results. The repository's port (<code>sw/coremark</code>) times it with the CLINT <code>mtime</code> counter, which in the testbenches advances once per clock, so its "iterations per second" are iterations per million clocks: CoreMark/MHz. Runs of one or two iterations are far shorter than the 10 seconds the CoreMark rules require for a publishable score, so CoreMark prints "Errors detected" for that reason alone; the checksums (crclist 0xe714, crcmatrix 0x1fd7, crcstate 0x8e3a) are the correct ones, which shows the cores computed correctly.</p>
+<div class="tw"><table class="tight" id="cm-table">
+<tr><th>Core and ISA</th><th>Clocks for 2 iterations</th><th>Instructions</th><th>CoreMark/MHz</th></tr>
+<tr><td>Multi-cycle, RV32IM</td><td>2,410,235</td><td>765,343</td><td>0.83</td></tr>
+<tr><td>Multi-cycle, RV32IMC</td><td>2,571,935</td><td>765,383</td><td>0.78</td></tr>
+<tr><td>Five-stage, RV32I (software multiply), no prediction</td><td>2,321,262</td><td>1,838,101</td><td>0.86</td></tr>
+<tr><td>Five-stage, RV32I (software multiply), gshare + BTB + RAS</td><td>1,894,544</td><td>1,838,101</td><td>1.06</td></tr>
+</table></div>
+<p>The pipeline, without a multiplier and therefore executing 2.4 times as many instructions, still beats the multi-cycle core that has one. Give the pipeline M (as every real pipeline has) and the gap grows to roughly the ratio of the CPIs, about 3. The "Clocks" column is CoreMark's own timed region; the instruction counts cover the whole run.</p>
+
+<h3>Area</h3>
+<p>Synthesised with Yosys for a Xilinx 7-series FPGA (<code>tools/synth.sh</code>; full table in <a href="@ppa">chapter 9</a>), the multi-cycle core is not small, because it implements far more of the ISA than the Volume 1 cores: M with three multipliers, the whole bit-manipulation set including carry-less multiply, all of the M/S/U CSRs and 16 PMP comparators applied to two addresses. The organisation is cheap; the features are not.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A program is 30% loads and stores, no divisions, all 32-bit instructions aligned. Predict the multi-cycle core's CPI.
+<details class="ans"><summary>Answer</summary><div><p>3 + 0.3 = 3.3.</p></div></details></li>
+<li>Why does the multi-cycle core get slower with compressed code, while a pipeline with a fetch buffer gets faster?
+<details class="ans"><summary>Answer</summary><div><p>The multi-cycle core fetches one 32-bit word per instruction and needs a second fetch for a 32-bit instruction that straddles two words. A fetch buffer reads aligned blocks and serves instructions from them, so smaller code means fewer fetches and fewer instruction-cache misses.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="pipevariants" title="Pipelines: depth, hazards and precise traps">
+<p class="lede">Volume 1's pipeline had a gap: no traps. A pipeline holds five instructions at once, some of which should never have run; making exceptions and interrupts precise is the central difficulty of every pipelined processor. This chapter builds a pipeline with precise machine-mode traps, passes the official tests with it, and then looks at the design space: shorter pipelines like Ibex, longer ones like CVA6 and the application cores.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Define a precise trap and say what can go wrong without one.</li>
+<li>Choose a commit point and explain why everything older than it must complete and everything younger be squashed.</li>
+<li>Read the p5 core's trap logic and its valid bits.</li>
+<li>Trade pipeline depth against clock frequency and hazard penalties.</li>
+<li>Describe the two- and three-stage organisation of small cores.</li>
+</ul></div>
+
+<h3>What precise means</h3>
+<p>A trap is <strong>precise</strong> if, when the handler starts, every instruction before the trapping one has completed, and neither the trapping instruction nor any after it has changed anything visible: registers, memory, CSRs. Then <code>mepc</code> points to a clean restart point. In a pipeline, younger instructions have already been fetched and decoded when the trap is discovered, and an older load may still be in MEM. Without care, a younger store could already have written memory, or an older instruction could be thrown away.</p>
+
+<h3>One commit point</h3>
+<p>The p5 core in <code>rtl/p5/</code> makes EX the commit point. Every exception it implements is known by the time an instruction reaches EX: illegal instruction, ecall and ebreak from decode; misaligned jump target and misaligned load or store address from the ALU result. Interrupts are attached to whichever valid instruction is in EX. When a trap is decided in EX:</p>
+<ul>
+<li>The instructions in MEM and WB are older: they complete normally, including a store in MEM.</li>
+<li>The trapping instruction does not enter EX/MEM: it never writes memory or a register.</li>
+<li>IF/ID and ID/EX are younger: they are squashed, and fetch restarts at the trap vector.</li>
+</ul>
+<include src="rtl/p5/p5_core.sv" from="// ---- CSRs and traps, decided here ----" to="assign trap = idex_valid"/>
+<p>CSR instructions and MRET also execute in EX, so their effects are ordered with the trap decision, and a younger instruction can forward a CSR read result like any ALU result. This is only possible because no exception can arise after EX in this design. A core with page faults or bus errors in MEM must move the commit point to MEM or later and hold stores until the instruction is known not to fault; out-of-order cores generalise this with the reorder buffer (<a href="@ooo">chapter 6</a>).</p>
+
+<h3>Valid bits</h3>
+<p>The Volume 1 pipeline turned bubbles into <code>addi x0, x0, 0</code>. That is no longer enough: an interrupt must not be attached to a bubble (it has no pc to return to) and statistics need to count real instructions. Every pipeline register in p5 carries a valid bit, cleared by reset, by a squash and by a stall bubble. The official tests pass on p5 with every predictor: 40 rv32ui tests (including fence.i) plus 7 rv32mi tests for each of the four predictors, 188 runs in all, and the timer-interrupt demo of Volume 1 runs unchanged.</p>
+
+<h3>The hazards, all in one place</h3>
+<div class="tw"><table>
+<tr><th>Hazard</th><th>p5 handles it by</th><th>Cost</th></tr>
+<tr><td>Data: ALU result needed by the next instruction</td><td>Forwarding from EX/MEM and MEM/WB</td><td>0</td></tr>
+<tr><td>Data: load result needed by the next instruction</td><td>One-cycle stall, then forward</td><td>1 per occurrence</td></tr>
+<tr><td>Control: branch or jump</td><td>Predict in IF, check in EX, squash 2 on a mistake</td><td>2 per misprediction</td></tr>
+<tr><td>Trap or MRET</td><td>Squash 2, redirect</td><td>2</td></tr>
+<tr><td>Structural: instruction and data memory</td><td>Separate ports (Harvard)</td><td>0</td></tr>
+</table></div>
+
+<h3>Depth</h3>
+<p>Cutting a pipeline into more stages shortens each one and raises the clock frequency, but makes every misprediction more expensive (the branch is resolved later) and adds load-use latency. Real designs:</p>
+<div class="tw"><table>
+<tr><th>Core</th><th>Stages</th><th>Organisation</th></tr>
+<tr><td>Ibex (lowRISC)</td><td>2 (optionally 3)</td><td>Fetch; decode and execute in one stage, with optional writeback stage. In-order, RV32IMC(B).</td></tr>
+<tr><td>CV32E40X / CV32E40S (OpenHW)</td><td>4</td><td>In-order microcontroller cores</td></tr>
+<tr><td>CORE-V Wally</td><td>5</td><td>The classic textbook pipeline, RV32/64 with optional caches and virtual memory</td></tr>
+<tr><td>CVA6 (OpenHW)</td><td>6</td><td>In-order, single issue, RV64GC, Linux-capable, with BTB/BHT/RAS and hardware page walker</td></tr>
+<tr><td>BOOM, XiangShan, commercial application cores</td><td>10 to 15</td><td>Out-of-order (<a href="@realcores">chapter 7</a>)</td></tr>
+</table></div>
+<p>A two-stage pipeline like Ibex has no load-use stall to speak of and needs no branch prediction to be efficient (a taken branch costs about a cycle), at the price of a longer critical path through decode, register read, ALU and register write in one stage. That is a good point for a microcontroller at a few hundred MHz.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A store is in MEM and the instruction in EX raises an illegal-instruction trap in the same clock. Does the store write memory?
+<details class="ans"><summary>Answer</summary><div><p>Yes. It is older than the trapping instruction, so precise semantics require it to complete.</p></div></details></li>
+<li>Why can't p5 take an interrupt on a cycle when EX holds a bubble?
+<details class="ans"><summary>Answer</summary><div><p>A bubble has no pc, so there is no restart address for <code>mepc</code>. The interrupt waits one clock for a valid instruction; this adds at most a cycle or two of latency.</p></div></details></li>
+<li>If p5 gained a data cache whose misses could raise a bus error in MEM, what would have to change?
+<details class="ans"><summary>Answer</summary><div><p>The commit point would move to MEM: an instruction in EX could no longer be allowed to commit CSR writes, and a trap in MEM would have to squash EX as well. Stores must not write until they are known not to fault.</p></div></details></li>
+</ol>
+</chapter>

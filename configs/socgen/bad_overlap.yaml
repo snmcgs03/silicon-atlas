@@ -1,0 +1,4 @@
+name: bad_overlap
+devices:
+  uart: {base: 0x1000_0000, irq: 10}
+  gpio: {base: 0x1000_0000, irq: 3}

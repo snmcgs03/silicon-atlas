@@ -1,0 +1,121 @@
+<chapter id="cext" title="C: compressed instructions">
+<p class="lede">Most instructions in real programs are simple: small constants, the stack pointer as a base, the same register as source and destination, a handful of popular registers. The C extension gives those common cases a 16-bit encoding. Programs shrink by a quarter, every compressed instruction is exactly one 32-bit instruction in disguise, and the hardware cost is a decompressor of a hundred lines.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Tell the length of any RISC-V instruction from its first two bits.</li>
+<li>List the nine compressed formats and the restrictions that make 16 bits enough.</li>
+<li>Expand any RV32C instruction into its 32-bit equivalent, and encode one by hand.</li>
+<li>Explain what C changes in fetch: 2-byte alignment and instructions that straddle words.</li>
+<li>Describe Zca, Zcf, Zcd, Zcb, Zcmp, Zcmt and Zcmop.</li>
+</ul></div>
+
+<h3>Measured: what C saves</h3>
+<p>The Volume 1 test program, built twice with the same compiler options, on the reference core:</p>
+<div class="tw"><table class="tight">
+<tr><th>Build</th><th>Code bytes</th><th>Instructions retired</th><th>Clocks</th></tr>
+<tr><td class="m">-march=rv32im</td><td>540</td><td>22,237</td><td>74,775</td></tr>
+<tr><td class="m">-march=rv32imc</td><td>410 (−24%)</td><td>22,237</td><td>80,880 (+8%)</td></tr>
+</table></div>
+<p>Same instructions, a quarter fewer bytes. Larger programs see similar savings: smaller code means a smaller instruction cache, less flash in a microcontroller, and fewer cache misses. The 8% more clocks is a property of this particular core, which fetches one 32-bit word at a time; we will see why below and how real cores avoid it.</p>
+
+<h3>Length encoding</h3>
+<p>Bits 1:0 of every instruction say how long it is: <code>00</code>, <code>01</code> and <code>10</code> are 16-bit instructions (quadrants 0, 1 and 2), <code>11</code> means 32 bits or longer. A decoder therefore knows the length after looking at two bits, and can find instruction boundaries in a fetched block without decoding anything else.</p>
+<p>Turning on C relaxes one rule of the base ISA: instructions need only be aligned on 2-byte boundaries (IALIGN = 16). Branch and jump targets may now be any even address, so the instruction-address-misaligned exception can no longer occur on a core with C. A 32-bit instruction may start at an address that is 2 mod 4 and continue into the next 32-bit word.</p>
+
+<h3>How 16 bits can be enough</h3>
+<p>A 32-bit R-type instruction spends 15 bits on three register numbers. The compressed formats save space with four restrictions, each chosen from instruction statistics:</p>
+<ul>
+<li><strong>Two-address form</strong>: rd is also rs1 (<code>c.add a0, a1</code> means a0 = a0 + a1).</li>
+<li><strong>Popular registers</strong>: many formats have 3-bit register fields that name only x8 to x15 (s0, s1, a0 to a5), the registers compilers use most. They are written rd′, rs1′ and rs2′.</li>
+<li><strong>Implied registers</strong>: x0 (zero), x1 (ra) and x2 (sp) are built into some instructions, such as stack-relative loads and stores.</li>
+<li><strong>Small, scaled immediates</strong>: offsets are scaled by the access size (a word load's offset is a multiple of 4, so its two low bits are not stored) and constants are 6 bits.</li>
+</ul>
+
+<h3>The formats</h3>
+<p>Every format has the 2-bit quadrant in bits 1:0 and a 3-bit funct3 in bits 15:13. The rest is arranged so that register fields stay in the same positions wherever possible, just as in the 32-bit formats.</p>
+<bits t="CR: register (c.mv, c.add, c.jr, c.jalr)" f="funct4:4|rd/rs1:5::rd|rs2:5|op:2::opcode"/>
+<bits t="CI: immediate (c.li, c.addi, c.lui, c.lwsp, c.slli)" f="funct3:3|imm:1|rd/rs1:5::rd|imm:5|op:2::opcode"/>
+<bits t="CSS: stack-relative store (c.swsp)" f="funct3:3|imm:6|rs2:5|op:2::opcode"/>
+<bits t="CIW: wide immediate (c.addi4spn)" f="funct3:3|imm:8|rd′:3::rd|op:2::opcode"/>
+<bits t="CL: load (c.lw)" f="funct3:3|imm:3|rs1′:3::rs1|imm:2|rd′:3::rd|op:2::opcode"/>
+<bits t="CS: store (c.sw)" f="funct3:3|imm:3|rs1′:3::rs1|imm:2|rs2′:3::rs2|op:2::opcode"/>
+<bits t="CA: arithmetic (c.sub, c.xor, c.or, c.and)" f="funct6:6|rd′/rs1′:3::rd|funct2:2|rs2′:3::rs2|op:2::opcode"/>
+<bits t="CB: branch, shift-immediate (c.beqz, c.bnez, c.srli, c.srai, c.andi)" f="funct3:3|offset:3|rs1′:3::rs1|offset:5|op:2::opcode"/>
+<bits t="CJ: jump (c.j, c.jal)" f="funct3:3|jump target:11::imm|op:2::opcode"/>
+
+<h3>The RV32C instructions and what they mean</h3>
+<div class="tw"><table class="tight">
+<tr><th>Compressed</th><th>Expands to</th><th>Restriction</th></tr>
+<tr><td class="m">c.lwsp rd, off(sp)</td><td class="m">lw rd, off(sp)</td><td>rd ≠ x0; off = 0..252, multiple of 4</td></tr>
+<tr><td class="m">c.swsp rs2, off(sp)</td><td class="m">sw rs2, off(sp)</td><td>off = 0..252, multiple of 4</td></tr>
+<tr><td class="m">c.lw rd′, off(rs1′)</td><td class="m">lw rd′, off(rs1′)</td><td>off = 0..124, multiple of 4</td></tr>
+<tr><td class="m">c.sw rs2′, off(rs1′)</td><td class="m">sw rs2′, off(rs1′)</td><td>off = 0..124, multiple of 4</td></tr>
+<tr><td class="m">c.j off / c.jal off</td><td class="m">jal x0, off / jal ra, off</td><td>±2 KiB; c.jal is RV32 only</td></tr>
+<tr><td class="m">c.jr rs1 / c.jalr rs1</td><td class="m">jalr x0, 0(rs1) / jalr ra, 0(rs1)</td><td>rs1 ≠ x0 (c.jr ra is <code>ret</code>)</td></tr>
+<tr><td class="m">c.beqz / c.bnez rs1′, off</td><td class="m">beq / bne rs1′, x0, off</td><td>±256 bytes</td></tr>
+<tr><td class="m">c.li rd, imm</td><td class="m">addi rd, x0, imm</td><td>imm = −32..31</td></tr>
+<tr><td class="m">c.lui rd, imm</td><td class="m">lui rd, imm</td><td>rd ≠ x0, x2; imm ≠ 0, 6 bits sign-extended into bits 17:12</td></tr>
+<tr><td class="m">c.addi rd, imm</td><td class="m">addi rd, rd, imm</td><td>imm = −32..31 (rd = 0: <code>c.nop</code>)</td></tr>
+<tr><td class="m">c.addi16sp imm</td><td class="m">addi sp, sp, imm</td><td>imm multiple of 16, −512..496, ≠ 0</td></tr>
+<tr><td class="m">c.addi4spn rd′, imm</td><td class="m">addi rd′, sp, imm</td><td>imm multiple of 4, 4..1020 (pointer to a stack slot)</td></tr>
+<tr><td class="m">c.slli / c.srli / c.srai</td><td class="m">slli / srli / srai rd, rd, shamt</td><td>c.srli and c.srai use rd′; shamt 1..31 on RV32</td></tr>
+<tr><td class="m">c.andi rd′, imm</td><td class="m">andi rd′, rd′, imm</td><td>imm = −32..31</td></tr>
+<tr><td class="m">c.mv rd, rs2</td><td class="m">add rd, x0, rs2</td><td>rs2 ≠ x0</td></tr>
+<tr><td class="m">c.add rd, rs2</td><td class="m">add rd, rd, rs2</td><td>rs2 ≠ x0</td></tr>
+<tr><td class="m">c.and / c.or / c.xor / c.sub</td><td class="m">and / or / xor / sub rd′, rd′, rs2′</td><td>registers x8..x15</td></tr>
+<tr><td class="m">c.ebreak</td><td class="m">ebreak</td><td></td></tr>
+</table></div>
+<p>With F or D, C also has compressed floating-point loads and stores (<code>c.flw</code>, <code>c.fsd</code> and stack-relative forms); these are the Zcf and Zcd parts. The all-zero 16-bit word is defined to be illegal, so that executing zeroed memory traps immediately.</p>
+<div class="box why"><b>Why it is built this way</b><p>The rule "every compressed instruction expands to exactly one 32-bit instruction" is what makes C cheap. The decompressor sits in front of an otherwise unchanged decoder, the compiler can choose 16 or 32 bits per instruction purely for size, and the assembler does it automatically: you write <code>addi sp, sp, -16</code> and get <code>c.addi16sp</code>. Compare ARM's Thumb, which in its first version was a different instruction set that needed mode switches.</p></div>
+
+<h3>Encoding one by hand</h3>
+<p>Encode <code>c.lw a0, 4(a1)</code>. CL format: funct3 = 010 for c.lw; rd′ = a0 = x10 → 3-bit code 010 (x8 is 000); rs1′ = a1 = x11 → 011. The offset 4 is a multiple of 4 from 0 to 124: offset bits 5:3 go in instruction bits 12:10, offset bit 2 in bit 6, offset bit 6 in bit 5. Here offset[5:3] = 000, offset[2] = 1, offset[6] = 0.</p>
+<bits t="c.lw a0, 4(a1)" f="funct3:3:010|uimm[5:3]:3:000:imm|rs1′:3:011:rs1|uimm[2|6]:2:10:imm|rd′:3:010:rd|op:2:00:opcode"/>
+<p>Reading the bits from 15 down to 0: 010 000 011 10 010 00 = 0100 0001 1100 1000 = <code>0x41C8</code>. The assembler agrees: <code><enc i="c.lw a0, 4(a1)" march="rv32ic"/></code>. The scrambled immediate looks arbitrary, but it is chosen so that the immediate bits that c.lw and c.sw share sit in the same instruction bits, and so that bit 12 is the sign bit in every format with a signed immediate, exactly as bit 31 is in the 32-bit formats.</p>
+
+<h3>The assembler does the work</h3>
+<asm qemu march="rv32imc_zicsr" expect="a0=15,a1=5,a2=10">  # Written as ordinary instructions; with C enabled, the assembler picks
+  # 16-bit encodings wherever one exists (all of these qualify).
+  li    a1, 5          # c.li
+  li    a2, 10         # c.li
+  mv    a0, a1         # c.mv
+  add   a0, a0, a2     # c.add
+  addi  sp, sp, -16    # c.addi16sp
+  sw    a0, 12(sp)     # c.swsp
+  lw    a0, 12(sp)     # c.lwsp
+  addi  sp, sp, 16     # c.addi16sp</asm>
+<p>Run <code>llvm-objdump -d</code> on any program built with <code>-march=rv32imc</code> and you will see a mix of 2-byte and 4-byte instructions. Linkers also use C during <em>relaxation</em>: a <code>call</code> whose target turns out to be near becomes a single <code>c.jal</code>.</p>
+
+<h3>Hardware: decompression and fetch</h3>
+<p>The decompressor is one combinational table. The reference core's version handles all of RV32C (Zca) and reports the floating-point forms and reserved encodings as illegal:</p>
+<include src="rtl/mc/rvc_expand.sv"/>
+<p>Fetch is the harder part. With a 32-bit memory and instructions aligned to 2 bytes, an instruction can be in one of three places: a compressed instruction in either half of a word, a 32-bit instruction filling a word, or a 32-bit instruction that starts in the upper half of one word and ends in the lower half of the next. The reference core handles the third case with a second fetch access:</p>
+<include src="rtl/mc/mc_core.sv" from="K_IF1: begin" to="K_IF2: begin ir &lt;= {mem_rdata[15:0], ir_lo}; ilen2 &lt;= 1&#x27;b0; c_illegal &lt;= 1&#x27;b0; state &lt;= S_EXEC; end"/>
+<p>That second access is the 8% extra time measured above. Every serious implementation avoids it with a <strong>fetch buffer</strong>: it fetches aligned blocks (32 to 256 bits at a time) into a small queue and extracts instructions from the queue at any 16-bit boundary, so a straddling instruction is just two halves already sitting next to each other. Superscalar cores pre-decode instruction lengths when lines are written into the instruction cache, so that the boundaries of several instructions are known in parallel.</p>
+<div class="box trap"><b>Common mistake</b><p>Checking <code>mtval</code>/<code>mepc</code> alignment assumptions copied from an RV32I-only design. With C, <code>mepc</code> can be any even address, an exception handler that skips the faulting instruction must add 2 or 4 depending on its length (read its low two bits), and a fetch page fault can occur on the second half of an instruction, with <code>mtval</code> pointing at that half.</p></div>
+
+<h3>Beyond C: Zcb, Zcmp, Zcmt and Zcmop</h3>
+<p>The Zc* family (2023) splits C into parts and adds more 16-bit instructions, mostly for microcontrollers:</p>
+<div class="tw"><table>
+<tr><th>Extension</th><th>Contents</th></tr>
+<tr><td><strong>Zca</strong></td><td>All of C except the floating-point loads and stores. "C" on a core without F/D is exactly Zca.</td></tr>
+<tr><td><strong>Zcf</strong>, <strong>Zcd</strong></td><td>The compressed float (RV32 only) and double loads and stores.</td></tr>
+<tr><td><strong>Zcb</strong></td><td>Simple additions: <code>c.lbu</code>, <code>c.lhu</code>, <code>c.lh</code>, <code>c.sb</code>, <code>c.sh</code>, <code>c.zext.b</code>, <code>c.sext.b</code>, <code>c.zext.h</code>, <code>c.sext.h</code>, <code>c.zext.w</code> (RV64), <code>c.not</code>, <code>c.mul</code>. Mandatory in RVA23.</td></tr>
+<tr><td><strong>Zcmp</strong></td><td><code>cm.push</code>, <code>cm.pop</code>, <code>cm.popret</code>, <code>cm.popretz</code>: save or restore ra and s0..sN and adjust sp in one instruction, the whole prologue or epilogue of a function. <code>cm.mva01s</code> and <code>cm.mvsa01</code> move two registers at once.</td></tr>
+<tr><td><strong>Zcmt</strong></td><td><code>cm.jt</code> and <code>cm.jalt</code>: jump through a table of up to 256 addresses held in memory and pointed to by the <code>jvt</code> CSR, turning a 4-byte call into a 2-byte one for frequently called functions.</td></tr>
+<tr><td><strong>Zcmop</strong></td><td>Compressed "may-be-operations" <code>c.mop.n</code>: encodings reserved for future extensions to redefine, executing as no-ops until then (see the Zimop section of the <a href="@smallext">next chapter but one</a>).</td></tr>
+<tr><td><strong>Zclsd</strong></td><td>Compressed load/store pair for RV32 (with Zilsd): <code>c.ld</code>/<code>c.sd</code>-style 64-bit accesses to an even/odd register pair.</td></tr>
+</table></div>
+<p>Zcmp and Zcmt reuse the encodings of the compressed double-precision loads and stores, so they cannot be combined with Zcd: they target cores without D, where those encodings were idle.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>The halfword at pc is <code>0x4108</code>. How long is the instruction, and which quadrant is it in?
+<details class="ans"><summary>Answer</summary><div><p>Bits 1:0 are <code>00</code>: a 16-bit instruction in quadrant 0. (Bits 15:13 = 010 make it <code>c.lw</code>.)</p></div></details></li>
+<li>Can <code>add a5, a5, t3</code> be compressed? And <code>sub a5, a5, t3</code>?
+<details class="ans"><summary>Answer</summary><div><p><code>c.add</code> takes any registers (two-address form), so yes. <code>c.sub</code> is CA format, which allows only x8..x15; t3 is x28, so no.</p></div></details></li>
+<li>Why is executing all-zero memory guaranteed to trap on a core with C?
+<details class="ans"><summary>Answer</summary><div><p>The 16-bit word 0x0000 would be <code>c.addi4spn</code> with a zero immediate, which is defined as illegal. A jump into zeroed memory therefore stops at once instead of executing junk.</p></div></details></li>
+<li>A trap handler emulates an instruction and must return past it. How does it know whether to add 2 or 4 to <code>mepc</code>?
+<details class="ans"><summary>Answer</summary><div><p>Load the halfword at <code>mepc</code>; if bits 1:0 are <code>11</code> the instruction is 4 bytes, otherwise 2.</p></div></details></li>
+</ol>
+</chapter>

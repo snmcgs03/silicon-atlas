@@ -1,0 +1,54 @@
+<chapter id="v2-index" n="A" title="Reference: every unprivileged extension">
+<p>Every extension in the RISC-V Unprivileged ISA manual, version 20260120, with its version and where this book covers it. The privileged extensions (Sm*, Ss*, Sv*, Sh*, H) are indexed in Volume 3.</p>
+<div class="tw"><table class="tight">
+<tr><th>Extension</th><th>Version</th><th>Summary</th><th>Covered in</th></tr>
+<tr><td>RV32I / RV64I</td><td>2.1</td><td>Base integer ISAs</td><td><a href="@instructions">Vol 1</a>, <a href="@rv64">RV64</a></td></tr>
+<tr><td>RV32E / RV64E</td><td>2.0</td><td>16-register bases</td><td><a href="@rv64">RV64 and RV32E</a></td></tr>
+<tr><td>Zifencei</td><td>2.0</td><td>Instruction-fetch fence</td><td><a href="@smallext">Small extensions</a></td></tr>
+<tr><td>Zicsr</td><td>2.0</td><td>CSR instructions</td><td><a href="@traps">Vol 1, traps</a></td></tr>
+<tr><td>Zicntr, Zihpm</td><td>2.0</td><td>Counters and timers, performance counters</td><td><a href="@smallext">Small extensions</a></td></tr>
+<tr><td>Zihintntl, Zihintpause</td><td>1.0, 2.0</td><td>Non-temporal and pause hints</td><td><a href="@smallext">Small extensions</a></td></tr>
+<tr><td>Zimop, Zcmop</td><td>1.0</td><td>May-be-operations</td><td><a href="@smallext">Small extensions</a></td></tr>
+<tr><td>Zicond</td><td>1.0.0</td><td>Conditional zero</td><td><a href="@smallext">Small extensions</a></td></tr>
+<tr><td>M, Zmmul</td><td>2.0</td><td>Multiply and divide; multiply only</td><td><a href="@mext">M</a></td></tr>
+<tr><td>A = Zaamo + Zalrsc</td><td>2.1</td><td>Atomics</td><td><a href="@aext">A</a></td></tr>
+<tr><td>Zawrs</td><td>1.01</td><td>Wait on reservation set</td><td><a href="@aext">A</a></td></tr>
+<tr><td>Zacas</td><td>1.0.0</td><td>Compare-and-swap AMOs</td><td><a href="@aext">A</a></td></tr>
+<tr><td>Zabha</td><td>1.0</td><td>Byte and halfword AMOs</td><td><a href="@aext">A</a></td></tr>
+<tr><td>Zalasr</td><td>1.0</td><td>Load-acquire, store-release</td><td><a href="@aext">A</a></td></tr>
+<tr><td>RVWMO</td><td>2.0</td><td>Memory consistency model</td><td><a href="@rvwmo">RVWMO</a></td></tr>
+<tr><td>Ztso</td><td>1.0</td><td>Total store ordering</td><td><a href="@rvwmo">RVWMO</a></td></tr>
+<tr><td>Zicbom, Zicboz, Zicbop</td><td>1.0.0</td><td>Cache-block management, zero, prefetch</td><td><a href="@smallext">Small extensions</a></td></tr>
+<tr><td>F, D, Q</td><td>2.2</td><td>Single, double, quad floating point</td><td><a href="@fext">F and D</a>, <a href="@fpmore">Q</a></td></tr>
+<tr><td>Zfh, Zfhmin</td><td>1.0</td><td>Half precision</td><td><a href="@fpmore">Half precision</a></td></tr>
+<tr><td>Zfbfmin, Zvfbfmin, Zvfbfwma</td><td>1.0</td><td>BFloat16</td><td><a href="@fpmore">BFloat16</a></td></tr>
+<tr><td>Zfa</td><td>1.0</td><td>Additional FP instructions</td><td><a href="@fpmore">Zfa</a></td></tr>
+<tr><td>Zfinx, Zdinx, Zhinx, Zhinxmin</td><td>1.0</td><td>FP in integer registers</td><td><a href="@fpmore">Zfinx</a></td></tr>
+<tr><td>C = Zca (+ Zcf, Zcd)</td><td>2.0</td><td>Compressed instructions</td><td><a href="@cext">C</a></td></tr>
+<tr><td>Zcb, Zcmp, Zcmt</td><td>1.0.0</td><td>More code-size extensions</td><td><a href="@cext">C</a></td></tr>
+<tr><td>B = Zba + Zbb + Zbs; Zbc</td><td>1.0.0</td><td>Bit manipulation</td><td><a href="@bext">B</a></td></tr>
+<tr><td>Zbkb, Zbkc, Zbkx</td><td>1.0</td><td>Bit manipulation for cryptography</td><td><a href="@crypto">Cryptography</a></td></tr>
+<tr><td>V; Zve32x … Zve64d; Zvl*b</td><td>1.0</td><td>Vectors and embedded subsets</td><td><a href="@vext">V</a>, <a href="@vprog">vector programming</a></td></tr>
+<tr><td>Zvfh, Zvfhmin, Zvbb, Zvbc, Zvkb</td><td>1.0</td><td>Vector half precision and bit manipulation</td><td><a href="@vprog">vector programming</a></td></tr>
+<tr><td>Zkne, Zknd, Zknh, Zksed, Zksh, Zkr, Zkt</td><td>1.0</td><td>Scalar cryptography, entropy, constant time</td><td><a href="@crypto">Cryptography</a></td></tr>
+<tr><td>Zvkned, Zvknha/b, Zvkg, Zvksed, Zvksh, Zvkt</td><td>1.0</td><td>Vector cryptography</td><td><a href="@crypto">Cryptography</a></td></tr>
+<tr><td>Zicfilp, Zicfiss</td><td>1.0</td><td>Landing pads, shadow stack</td><td><a href="@cfi">CFI</a></td></tr>
+<tr><td>Zilsd, Zclsd</td><td>1.0</td><td>RV32 load/store pair: 64-bit <code>ld</code>/<code>sd</code> on an even/odd register pair, and compressed forms</td><td>this table; same mechanism as Zdinx register pairs</td></tr>
+</table></div>
+</chapter>
+
+<chapter id="v2-sources" n="B" title="Sources and further reading">
+<div class="tw"><table>
+<tr><th>Source</th><th>Used for</th></tr>
+<tr><td>The RISC-V Instruction Set Manual, Volume I: Unprivileged Architecture, version 20260120 (<a href="https://docs.riscv.org/reference/home">docs.riscv.org</a>)</td><td>Every encoding, semantic rule and extension list in this volume</td></tr>
+<tr><td>RVA23 Profiles, version 1.0 (<a href="https://docs.riscv.org/reference/rva23/rva23-profiles.html">docs.riscv.org</a>)</td><td>Profile contents</td></tr>
+<tr><td>riscv-tests (<a href="https://github.com/riscv-software-src/riscv-tests">github.com/riscv-software-src/riscv-tests</a>)</td><td>Verification of the reference core</td></tr>
+<tr><td>RISC-V Vector Extension Intrinsics (<a href="https://github.com/riscv-non-isa/rvv-intrinsic-doc">github.com/riscv-non-isa/rvv-intrinsic-doc</a>)</td><td>Programming RVV from C</td></tr>
+<tr><td>T. Granlund, P. Montgomery, "Division by Invariant Integers using Multiplication", PLDI 1994</td><td>Division by constants</td></tr>
+<tr><td>D. Goldberg, "What Every Computer Scientist Should Know About Floating-Point Arithmetic", ACM Computing Surveys, 1991</td><td>IEEE 754 background</td></tr>
+<tr><td>IEEE Std 754-2019, IEEE Standard for Floating-Point Arithmetic</td><td>Formats, rounding, exceptions</td></tr>
+<tr><td>D. Lustig et al., "A Formal Specification of the RISC-V Weak Memory Ordering Model", and the RVWMO chapter's litmus-test appendix</td><td>Memory model</td></tr>
+<tr><td>D. J. Bernstein, "Cache-timing attacks on AES", 2005</td><td>Why Zkt exists</td></tr>
+<tr><td>QEMU (<a href="https://www.qemu.org">qemu.org</a>), version 8.2, user-mode emulation</td><td>Executing every example marked <em>runs on QEMU</em></td></tr>
+</table></div>
+</chapter>

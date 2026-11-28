@@ -1,0 +1,139 @@
+<chapter id="pipeline" title="Pipelining">
+<p class="lede">The single-cycle core finishes one instruction before starting the next. A pipeline starts the next instruction as soon as the first has moved out of the way. Each instruction still takes as long as before, but five are in progress at once.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the five stages and say what each pipeline register carries.</li>
+<li>Draw a pipeline diagram for a code sequence, including stalls and flushes.</li>
+<li>Write the forwarding and hazard-detection conditions from memory.</li>
+<li>Explain why a taken branch costs two cycles in this design and how prediction reduces that.</li>
+<li>State what makes a trap precise in a pipeline.</li>
+</ul></div>
+
+<h3>The idea</h3>
+<p>In the single-cycle datapath a signal passes through instruction memory, register file, ALU, data memory and the write-back mux in sequence. While the ALU is working on an instruction, the instruction memory is idle; it could already be fetching the next one, if there were somewhere to hold the first instruction's partial results.</p>
+<p>That is what pipelining does. Cut the datapath into stages, and put a register at each cut. On every clock edge each instruction moves one stage forward and its intermediate values are captured in the register ahead of it. The clock period now only has to cover the slowest single stage.</p>
+<div class="tw"><table>
+<tr><th>Stage</th><th>Name</th><th>Work done</th></tr>
+<tr><td class="m">IF</td><td>Instruction fetch</td><td>Read the instruction at the pc; compute pc + 4</td></tr>
+<tr><td class="m">ID</td><td>Instruction decode</td><td>Decode; read rs1 and rs2; build the immediate</td></tr>
+<tr><td class="m">EX</td><td>Execute</td><td>ALU operation; branch comparison and target</td></tr>
+<tr><td class="m">MEM</td><td>Memory access</td><td>Read or write data memory</td></tr>
+<tr><td class="m">WB</td><td>Write back</td><td>Write the result to rd</td></tr>
+</table></div>
+<p>With five stages and no complications, a new instruction completes every cycle and the cycle is about a fifth as long: close to five times the throughput. Note what did not improve: the <strong>latency</strong> of one instruction is still five stage times, slightly worse than before because of the added registers. Pipelining improves throughput only.</p>
+<fig name="pipeline"><b>Figure 12.1.</b> The pipelined datapath. The four tall bars are the pipeline registers. Blue and green wires are the forwarding paths; the dashed orange wires are the two ways the normal flow is overridden.</fig>
+
+<h3>What the pipeline registers carry</h3>
+<p>An instruction's control signals are generated once, in ID, and must travel with it. So does everything a later stage will need, including the destination register number, which is not used until WB, three stages after it was decoded.</p>
+<div class="tw"><table class="tight">
+<tr><th>Register</th><th>Data</th><th>Control still needed</th></tr>
+<tr><td class="m">IF/ID</td><td>pc, instruction</td><td>none yet</td></tr>
+<tr><td class="m">ID/EX</td><td>pc, rs1 value, rs2 value, immediate, rs1/rs2/rd numbers, funct3</td><td>alu_op, a_sel, b_sel, branch, jal, jalr, mem_read, mem_write, reg_write</td></tr>
+<tr><td class="m">EX/MEM</td><td>result (ALU output or pc + 4), store data, rd, funct3</td><td>mem_read, mem_write, reg_write</td></tr>
+<tr><td class="m">MEM/WB</td><td>value to write, rd</td><td>reg_write</td></tr>
+</table></div>
+<div class="box trap"><b>Common mistake</b><p>Wiring the register file's write address from the instruction currently in ID. The instruction writing back is three instructions older. The rd number must be carried down the pipeline and come back from MEM/WB, as the long wire along the bottom of Figure 12.1 shows.</p></div>
+
+<h3>Reading a pipeline diagram</h3>
+<p>The standard way to reason about a pipeline is a table with one row per instruction and one column per clock cycle. Reading across a row shows an instruction's progress. Reading down a column shows what every stage is doing in that cycle.</p>
+<fig name="hazard"><b>Figure 12.2.</b> Four instructions that all depend on x2. The arrows are forwarding: a result leaves the pipeline register where it currently sits and enters the ALU of a later instruction.</fig>
+
+<h3>Data hazards</h3>
+<p>Look at Figure 12.2 without the arrows. <code>sub</code> computes x2 in cycle 3 and writes it to the register file in cycle 5. But <code>and</code> reads x2 from the register file in cycle 3 and <code>or</code> in cycle 4. Both would read the <em>old</em> x2. A <strong>data hazard</strong> exists whenever an instruction needs a value that an earlier instruction has not yet written back.</p>
+
+<h4>Solution 1: forwarding</h4>
+<p>The value <code>and</code> needs already exists at the end of cycle 3; it is sitting in the EX/MEM register, merely not in the register file yet. <strong>Forwarding</strong> (also called bypassing) adds wires from the later pipeline registers back to the ALU inputs, and multiplexers to select them. The hardware compares register numbers to decide:</p>
+<div class="box rule"><b>Rule</b>
+<p><strong>Forward from EX/MEM</strong> to an ALU input when the instruction in MEM writes a register, that register is not x0, and its rd equals the rs1 (or rs2) of the instruction in EX.</p>
+<p><strong>Otherwise forward from MEM/WB</strong> under the same three conditions for the instruction in WB.</p>
+<p><strong>Otherwise</strong> use the value read from the register file.</p></div>
+<p>The order matters. If both older instructions wrote the same register, the one in MEM is more recent and must win. The x0 test matters too: an instruction whose rd field is 0 produces a "result" that must never be forwarded, since x0 stays zero. In the source this is five lines:</p>
+<code lang="sv" cap="from rtl/rv_core_pipe.sv">
+if      (exmem_reg_write && exmem_rd != 5'd0 && exmem_rd == idex_rs1) fwd_a = 2'b10;
+else if (wb_reg_write    && wb_rd    != 5'd0 && wb_rd    == idex_rs1) fwd_a = 2'b01;
+</code>
+<p>The fourth instruction in Figure 12.2, <code>add</code>, reads x2 in the same cycle that <code>sub</code> writes it. This is resolved inside the register file: a read of the register being written returns the new value. That is the <code>BYPASS</code> parameter of <code>rv_regfile.sv</code>.</p>
+
+<h4>Solution 2: stall, when forwarding is not enough</h4>
+<p>One case cannot be forwarded. A load's data comes out of memory at the end of MEM. If the very next instruction needs it in EX, it needs it one cycle before it exists:</p>
+<asm>
+    lw   t1, 0(t0)          # t1 is available at the END of this instruction's MEM stage
+    add  t2, t1, t1         # ... but this EX stage would run in that same cycle
+</asm>
+<p>The only cure is to delay the dependent instruction by one cycle, after which the value can be forwarded from MEM/WB. This is the <strong>load-use hazard</strong>, and the unit that detects it sits in ID:</p>
+<div class="box rule"><b>Rule</b><p><strong>Stall</strong> when the instruction in EX is a load, its rd is not x0, and its rd equals rs1 or rs2 of the instruction in ID.</p></div>
+<p>A stall is implemented with three actions in one cycle: do not update the pc, do not update IF/ID (so the same instruction is decoded again next cycle), and clear the control signals going into ID/EX. Clearing the controls creates a <strong>bubble</strong>: an instruction that writes nothing and so has no effect, travelling down the pipeline in the gap.</p>
+<p>Compilers know about this cost and try to put an unrelated instruction after a load when they can.</p>
+
+<h3>Control hazards</h3>
+<p>The pipeline fetches a new instruction every cycle, but after a branch it does not yet know which one to fetch. In this design the branch condition and target are computed in EX. By then the two instructions after the branch are already in IF and ID.</p>
+<p>The simplest policy is <strong>predict not taken</strong>: keep fetching sequentially. If the branch is not taken, nothing was lost. If it is taken, the two instructions fetched after it are from the wrong path and must be <strong>flushed</strong>: IF/ID and ID/EX are cleared, turning them into bubbles, and the pc is loaded with the target. Flushing is safe because neither instruction has reached a stage where it changes state; nothing is written before MEM.</p>
+<div class="box rule"><b>Rule</b><p>A taken branch or jump costs as many cycles as there are stages between fetch and the stage that resolves it. Here: resolved in EX, two stages after IF, two cycles lost.</p></div>
+<p>Ways to reduce the cost, in increasing order of effort:</p>
+<ul>
+<li><strong>Resolve earlier.</strong> Moving the comparison and target adder into ID cuts the penalty to one cycle, at the price of a longer ID stage and more forwarding paths.</li>
+<li><strong>Static prediction.</strong> Guess "backward branches are taken, forward branches are not". Loops branch backward and repeat, so this is right most of the time.</li>
+<li><strong>Dynamic prediction.</strong> Keep a small table indexed by branch address. A 2-bit saturating counter per entry remembers the recent behaviour of that branch and must be wrong twice before it changes its prediction. A branch target buffer remembers where taken branches went, so the target is available in IF itself. Good predictors in large cores are right well over 95 percent of the time.</li>
+</ul>
+
+<h3>See it happen</h3>
+<div class="tool" id="tool-pipe">
+<h4>Pipeline chart</h4>
+<p class="h">The program is executed, then its first 24 instructions are placed in the five stages of the design in this chapter (branches resolved in EX, load-use stall). Switch forwarding off to see what the pipeline would cost without it. Edit the program and redraw.</p>
+<div class="row"><button type="button" data-fw="1" aria-pressed="true">With forwarding</button><button type="button" data-fw="0" aria-pressed="false">Without forwarding</button><button type="button" class="primary" id="pipe-go">Redraw</button></div>
+<div class="pg"><div><label for="pipe-src" style="display:block;margin-bottom:4px">Program</label><textarea id="pipe-src" spellcheck="false" autocomplete="off" style="min-height:230px"></textarea></div>
+<div style="font-size:14px;color:var(--muted)"><p><b style="color:var(--ink)">What to look for.</b> With forwarding, the only repeated ID cell is the instruction after the load. The two hatched rows after the taken branch are the flushed wrong-path instructions; the target is fetched in the cycle after the branch's EX. Without forwarding, every dependent instruction waits in ID until its source has reached WB.</p></div></div>
+<div id="pipe-out"></div>
+</div>
+
+<h3>Where the cycles went in a real program</h3>
+<p>The test bench counts stalls and flushes. For the program of chapter 8 on this pipeline:</p>
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>Events</th><th>Cycles each</th><th>Cycles lost</th></tr>
+<tr><td>Instructions</td><td class="n">22,236</td><td class="n">1</td><td class="n">22,236</td></tr>
+<tr><td>Load-use stalls</td><td class="n">22</td><td class="n">1</td><td class="n">22</td></tr>
+<tr><td>Taken branches and jumps</td><td class="n">2,806</td><td class="n">2</td><td class="n">5,612</td></tr>
+<tr><td>Filling the pipeline</td><td class="n">1</td><td class="n">4</td><td class="n">4</td></tr>
+<tr><th>Total</th><td></td><td></td><td class="n"><b>27,874</b></td></tr>
+</table></div>
+<p>Almost the entire CPI penalty of 0.25 comes from control hazards. Data hazards, thanks to forwarding, cost 22 cycles in 22 thousand. This is typical, and it is why branch prediction receives so much attention in processor design.</p>
+
+<h3>The source code</h3>
+<p>The pipelined core reuses the decoder, ALU, register file and load/store unit from chapter 11 unchanged. Only the top level is new. Read it stage by stage; each <code>always_ff</code> block is one pipeline register, and the bubble case at the top of ID/EX handles reset, flush and stall in one place.</p>
+<include src="rtl/rv_core_pipe.sv"/>
+<p>A few details are worth pointing out in the listing:</p>
+<ul>
+<li>The store data sent to EX/MEM is the <em>forwarded</em> rs2. A store that follows the instruction producing its data would otherwise write a stale value.</li>
+<li><code>jalr</code> takes its base register through the same forwarding mux as everything else, so <code>ret</code> immediately after restoring <code>ra</code> works, with a one-cycle load-use stall.</li>
+<li>The write-back mux is evaluated at the end of MEM, so MEM/WB carries a single value and one forwarding source covers ALU results and loaded data alike.</li>
+<li>This core has no CSRs. SYSTEM instructions pass through as bubbles; adding traps is the exercise outlined next, and <a href="@pipevariants">Volume 4</a> builds the result, with precise traps and branch prediction, and tests it.</li>
+</ul>
+
+<h3>Exceptions in a pipeline</h3>
+<p>Chapter 13 defines traps for the single-cycle core, where they are easy: one instruction is in the machine, and it either completes or does not. In a pipeline five instructions are in flight, and the architecture still demands that a trap be <strong>precise</strong>: every instruction before the faulting one has completed, the faulting one and everything after it have had no effect, and the saved pc identifies the faulting instruction exactly.</p>
+<p>The standard recipe:</p>
+<ol>
+<li><strong>Detect where you can, act in one place.</strong> An illegal instruction is discovered in ID, a misaligned address in EX or MEM. Do not react at once. Record the cause in the pipeline register and let it travel with the instruction.</li>
+<li><strong>Take the trap at a single commit point</strong>, normally MEM or WB. When an instruction arrives there carrying an exception, older instructions have by construction already passed that point and completed.</li>
+<li><strong>Squash everything younger.</strong> Flush all earlier stages, and suppress the faulting instruction's own register and memory writes.</li>
+<li><strong>Redirect.</strong> Write mepc with that instruction's pc (which is why the pc travels down the pipeline), write mcause, and load the pc from mtvec.</li>
+</ol>
+<p>Acting at a single point also settles ordering. If a load faults in MEM in the same cycle that a younger instruction is found illegal in ID, the older one reaches the commit point first, traps, and the younger one is flushed; its exception never happened. Interrupts fit the same scheme: an interrupt is attached to whichever instruction is at the commit point and treated as an exception belonging to it.</p>
+<div class="box trap"><b>Common mistake</b><p>Letting a store behind a faulting instruction reach memory. In a five-stage pipeline with commit in MEM this cannot happen, because the store is still in EX. Move the commit point to WB, or add stages, and it can: the store's write enable must then be gated by "no older instruction is trapping".</p></div>
+
+<h3>Beyond five stages</h3>
+<p>Faster processors apply the same ideas more aggressively. Deeper pipelines cut each stage into shorter ones for a higher clock rate and pay a larger branch penalty. Superscalar processors fetch and execute several instructions per cycle. Out-of-order processors let instructions execute as soon as their operands are ready and use a reorder buffer to commit them in program order, which is the commit-point idea above taken to its conclusion. All of them are, at the ISA level, indistinguishable from the single-cycle core of chapter 11. That is the contract of chapter 1 doing its job.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Draw the pipeline diagram for <code>lw t1, 0(t0)</code> ; <code>add t2, t1, t1</code> ; <code>sub t3, t2, t0</code>. How many cycles until all three have completed?
+<details class="ans"><summary>Answer</summary><div><p>Eight. Without hazards three instructions take 3 + 4 = 7 cycles; the load-use stall adds one. <code>add</code> repeats ID in cycle 4 and gets t1 from MEM/WB; <code>sub</code> gets t2 from EX/MEM with no further delay.</p></div></details></li>
+<li>Why must the forwarding logic check <code>rd != 0</code>?
+<details class="ans"><summary>Answer</summary><div><p>An instruction such as <code>addi x0, a0, 1</code> computes a nonzero ALU result with rd = 0. Without the check that value would be forwarded to a later instruction reading x0, which must see zero.</p></div></details></li>
+<li>If the branch decision moved to ID, what new stall would appear?
+<details class="ans"><summary>Answer</summary><div><p>A branch that depends on the instruction immediately before it would need that result in ID, one stage earlier than forwarding to EX provides: one stall after an ALU instruction, two after a load.</p></div></details></li>
+<li>In this design, can a wrong-path instruction ever write memory before it is flushed?
+<details class="ans"><summary>Answer</summary><div><p>No. When a branch resolves in EX, the wrong-path instructions are in IF and ID. Memory is written in MEM, two stages further on.</p></div></details></li>
+<li>A program has 20 percent branches, 60 percent of them taken, and 2 percent of instructions suffer a load-use stall. Estimate the CPI on this pipeline.
+<details class="ans"><summary>Answer</summary><div><p>1 + 0.20 × 0.60 × 2 + 0.02 × 1 = 1.26.</p></div></details></li>
+</ol>
+</chapter>

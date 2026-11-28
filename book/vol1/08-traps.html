@@ -1,0 +1,150 @@
+<chapter id="traps" title="Traps, interrupts and CSRs">
+<p class="lede">So far the processor only ever does what the next instruction says. A trap is the mechanism that lets something else take over: an error in the program, a request from it, or an event in the outside world. One small set of registers and one fixed sequence handle all three.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Distinguish exception, interrupt and trap, and give two examples of each cause.</li>
+<li>Read and write CSRs with the six Zicsr instructions.</li>
+<li>State exactly what the hardware does when a trap is taken and when <code>mret</code> executes.</li>
+<li>Write a machine-mode trap handler and set up a periodic timer interrupt.</li>
+<li>Follow the same sequence in the hardware of the single-cycle core.</li>
+</ul></div>
+
+<h3>Three words</h3>
+<div class="tw"><table>
+<tr><th>Term</th><th>Meaning</th><th>Examples</th></tr>
+<tr><td><strong>Exception</strong></td><td>An unusual condition caused by the instruction being executed. Synchronous: the same program with the same data hits it at the same instruction every time.</td><td>Illegal instruction, misaligned address, <code>ecall</code>, <code>ebreak</code></td></tr>
+<tr><td><strong>Interrupt</strong></td><td>An event from outside the instruction stream. Asynchronous: it can arrive between any two instructions.</td><td>Timer expired, a byte arrived on a UART, a button was pressed</td></tr>
+<tr><td><strong>Trap</strong></td><td>The transfer of control to a handler, whichever of the two caused it.</td><td></td></tr>
+</table></div>
+<p>RISC-V defines privilege levels so that an operating system can protect itself from applications: <strong>M</strong> (machine), <strong>S</strong> (supervisor) and <strong>U</strong> (user). Every RISC-V processor has M-mode, and a simple microcontroller has nothing else. This chapter covers M-mode only; S and U, and the delegation of traps between levels, are the subject of <a href="@privmodes">Volume 3</a>.</p>
+
+<h3>Control and status registers</h3>
+<p>The registers that configure and record traps are not among x0 to x31. They live in a separate address space of up to 4096 <strong>control and status registers</strong> (CSRs), each identified by a 12-bit number. The Zicsr extension adds six instructions to reach them, all I-type with the SYSTEM opcode and the CSR number where the immediate would be:</p>
+<bits f="csr:12|rs1 / uimm:5::rs1|funct3:3|rd:5|opcode:7:1110011"/>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>funct3</th><th>Effect, performed as one indivisible step</th></tr>
+<tr><td class="m">csrrw rd, csr, rs1</td><td class="m">001</td><td>rd = old CSR value; CSR = rs1</td></tr>
+<tr><td class="m">csrrs rd, csr, rs1</td><td class="m">010</td><td>rd = old CSR value; CSR = CSR | rs1 (set the bits that are 1 in rs1)</td></tr>
+<tr><td class="m">csrrc rd, csr, rs1</td><td class="m">011</td><td>rd = old CSR value; CSR = CSR &amp; ~rs1 (clear those bits)</td></tr>
+<tr><td class="m">csrrwi / csrrsi / csrrci</td><td class="m">101 / 110 / 111</td><td>The same three, using the 5-bit field as a zero-extended constant instead of a register</td></tr>
+</table></div>
+<p>The set and clear forms exist so that one bit can be changed without a read-modify-write sequence that an interrupt could split. If rs1 is x0 (or the constant is 0), <code>csrrs</code> and <code>csrrc</code> do not write at all, which makes them the standard way to read. In practice you write these pseudo-instructions:</p>
+<div class="tw"><table class="tight m">
+<tr><th>You write</th><th>The assembler emits</th><th>Meaning</th></tr>
+<tr><td>csrr t0, mcause</td><td>csrrs t0, mcause, x0</td><td>Read</td></tr>
+<tr><td>csrw mtvec, t0</td><td>csrrw x0, mtvec, t0</td><td>Write</td></tr>
+<tr><td>csrs mie, t0 &nbsp;/&nbsp; csrsi mstatus, 8</td><td>csrrs x0, mie, t0 &nbsp;/&nbsp; csrrsi x0, mstatus, 8</td><td>Set bits</td></tr>
+<tr><td>csrc mie, t0 &nbsp;/&nbsp; csrci mstatus, 8</td><td>csrrc x0, mie, t0 &nbsp;/&nbsp; csrrci x0, mstatus, 8</td><td>Clear bits</td></tr>
+</table></div>
+<p>The CSR number itself encodes two properties. Bits 11:10 equal to <code>11</code> mark a read-only register, and bits 9:8 give the lowest privilege level allowed to access it (<code>11</code> = machine only). Writing a read-only CSR, or touching one that does not exist, raises an illegal-instruction exception.</p>
+
+<h3>The machine-mode trap registers</h3>
+<div class="tw"><table>
+<tr><th>CSR</th><th>Number</th><th>Purpose</th></tr>
+<tr><td class="m">mstatus</td><td class="m">0x300</td><td>Global interrupt enable <code>MIE</code> (bit 3) and its saved copy <code>MPIE</code> (bit 7); previous privilege <code>MPP</code> (bits 12:11)</td></tr>
+<tr><td class="m">mie</td><td class="m">0x304</td><td>Individual interrupt enables: software (bit 3), timer (bit 7), external (bit 11)</td></tr>
+<tr><td class="m">mip</td><td class="m">0x344</td><td>Interrupts currently pending, same bit positions as <code>mie</code></td></tr>
+<tr><td class="m">mtvec</td><td class="m">0x305</td><td>Address of the trap handler, and the vectoring mode in bits 1:0</td></tr>
+<tr><td class="m">mepc</td><td class="m">0x341</td><td>pc of the instruction that was interrupted or that caused the exception</td></tr>
+<tr><td class="m">mcause</td><td class="m">0x342</td><td>Why the trap happened: bit 31 = interrupt, low bits = code</td></tr>
+<tr><td class="m">mtval</td><td class="m">0x343</td><td>Extra detail: the faulting address, or the illegal instruction's bits</td></tr>
+<tr><td class="m">mscratch</td><td class="m">0x340</td><td>One spare word for the handler, usually a pointer to a save area</td></tr>
+</table></div>
+<bits t="mstatus, bits 15:0 (the fields an M-mode-only core uses)" f="…:3|MPP:2|…:3|MPIE:1|…:3|MIE:1|…:3"/>
+<bits t="mie and mip, bits 15:0" f="…:4|MEI:1|…:3|MTI:1|…:3|MSI:1|…:3"/>
+<bits t="mcause: bit 31 is the interrupt flag" f="Int:1|Exception code:31"/>
+<p>The values of <code>mcause</code> that an M-mode-only RV32I core can produce:</p>
+<div class="two">
+<div class="tw"><table class="tight">
+<tr><th>mcause</th><th>Exception</th></tr>
+<tr><td class="m">0</td><td>Instruction address misaligned</td></tr>
+<tr><td class="m">1</td><td>Instruction access fault</td></tr>
+<tr><td class="m">2</td><td>Illegal instruction</td></tr>
+<tr><td class="m">3</td><td>Breakpoint (<code>ebreak</code>)</td></tr>
+<tr><td class="m">4</td><td>Load address misaligned</td></tr>
+<tr><td class="m">5</td><td>Load access fault</td></tr>
+<tr><td class="m">6</td><td>Store address misaligned</td></tr>
+<tr><td class="m">7</td><td>Store access fault</td></tr>
+<tr><td class="m">11</td><td>Environment call from M-mode (<code>ecall</code>)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>mcause</th><th>Interrupt</th></tr>
+<tr><td class="m">0x8000_0003</td><td>Machine software interrupt</td></tr>
+<tr><td class="m">0x8000_0007</td><td>Machine timer interrupt</td></tr>
+<tr><td class="m">0x8000_000B</td><td>Machine external interrupt</td></tr>
+</table></div>
+</div>
+<p>Because the interrupt flag is the top bit, a handler can separate interrupts from exceptions with a single signed comparison: <code>mcause</code> is negative exactly when the trap is an interrupt.</p>
+
+<h3>What happens on a trap</h3>
+<p>When a trap is taken, the hardware performs the following in a single step, with no instruction executing in between:</p>
+<fig name="trapflow"><b>Figure 13.1.</b> The complete trap round trip. Hardware does the two green boxes; everything in between is ordinary instructions in the handler.</fig>
+<ol>
+<li><code>mepc</code> ← the pc of the instruction that did not complete (for an interrupt, the instruction that would have run next).</li>
+<li><code>mcause</code> ← the reason.</li>
+<li><code>mtval</code> ← additional information, or zero.</li>
+<li><code>mstatus.MPIE</code> ← <code>mstatus.MIE</code>, then <code>mstatus.MIE</code> ← 0. Interrupts are now disabled, and the old setting is remembered.</li>
+<li>pc ← <code>mtvec</code>.</li>
+</ol>
+<p>The instruction that trapped has no effect of its own: it does not write its rd and does not store to memory. The return instruction <code>mret</code> (<enc i="mret"/>) undoes the sequence: pc ← <code>mepc</code>, <code>MIE</code> ← <code>MPIE</code>, <code>MPIE</code> ← 1.</p>
+<div class="box why"><b>Why it is built this way</b><p>The hardware saves the minimum that software cannot save for itself. The pc has to be captured by hardware because the first instruction of the handler has already replaced it. The interrupt enable has to be cleared by hardware because otherwise a second interrupt could arrive before the handler's first instruction and overwrite <code>mepc</code>. Everything else, all 31 general registers included, is left for the handler to save, since only the handler knows which of them it will use.</p></div>
+<div class="box trap"><b>Common mistake</b><p>Returning from an <code>ecall</code> handler with a plain <code>mret</code>. For an exception, <code>mepc</code> points <em>at</em> the instruction that caused it, so returning there executes the <code>ecall</code> again, forever. The handler must add 4 to <code>mepc</code> first. For an interrupt, <code>mepc</code> already points at the instruction to resume and must not be changed.</p></div>
+
+<h3>When is an interrupt taken?</h3>
+<p>Three conditions must hold at once: the source is asserting its request (its bit in <code>mip</code> is 1), that source is enabled (the same bit in <code>mie</code>), and interrupts are globally enabled (<code>mstatus.MIE</code>).</p>
+<fig name="irqgate"><b>Figure 13.2.</b> The interrupt decision. If several sources are pending and enabled, external is taken first, then software, then timer.</fig>
+<p>The bits of <code>mip</code> are not written by the handler. Each reflects a request line from a device, and the request goes away only when the handler deals with the device: reading the received byte, or moving the timer deadline.</p>
+
+<h3>The timer</h3>
+<p>Every RISC-V system with interrupts provides two memory-mapped 64-bit registers. <code>mtime</code> counts up continuously at a constant rate. <code>mtimecmp</code> is a deadline. The timer interrupt request <code>mip.MTIP</code> is 1 whenever <code>mtime</code> ≥ <code>mtimecmp</code>. Writing a later value to <code>mtimecmp</code> removes the request. Their addresses are chosen by the platform; the test bench in this book follows the widely used layout with <code>mtimecmp</code> at <code>0x0200_4000</code> and <code>mtime</code> at <code>0x0200_BFF8</code>, and implements the low 32 bits of each.</p>
+
+<h3>A complete example: periodic timer interrupts</h3>
+<p>The program below sets up an interrupt every 200 clock cycles. The main loop only counts. The handler prints a dot, schedules the next interrupt and increments a counter that the main loop is watching. Enabling follows a fixed order: handler address first, then the source, then the global enable last.</p>
+<include src="sw/timer_irq.S"/>
+<code lang="sh" cap="run it on the single-cycle core">
+make timer
+</code>
+<code lang="text" cap="output">
+.....PASS (1032 cycles)
+</code>
+<p>Five dots, one per interrupt, at 200-cycle intervals. The main loop never calls the handler and has no idea when it runs; from its point of view register s0 changes by itself.</p>
+<div class="box rule"><b>Rule</b><p>A handler must leave every register exactly as it found it, including the temporaries and <code>ra</code>. The interrupted code did not make a call and expects nothing to change. (This example bends the rule on purpose for s0, which is the channel between handler and main loop. Real code uses a variable in memory.)</p></div>
+<p>A handler written in C needs a short assembly wrapper that saves all the caller-saved registers (ra, t0–t6, a0–a7), calls the C function, restores them and executes <code>mret</code>. The callee-saved registers need no attention; the C function preserves them as usual. GCC and Clang can generate this wrapper for a function declared with <code>__attribute__((interrupt))</code>.</p>
+
+<h3>Direct and vectored mode</h3>
+<p>With <code>mtvec</code> bits 1:0 = 0 (<strong>direct</strong>), every trap goes to the same address and the handler examines <code>mcause</code>, as above. With bits 1:0 = 1 (<strong>vectored</strong>), exceptions still go to BASE, but an interrupt with cause number <em>n</em> goes to BASE + 4·n, where a table of jump instructions sends each source to its own handler: slot 3 for software, 7 for timer, 11 for external. Vectoring saves the dispatch code at the cost of a table.</p>
+
+<h3>The hardware</h3>
+<p>All of the above is one module. It contains the CSR storage, the read multiplexer, the write logic for the three kinds of CSR instruction, the interrupt gating of Figure 13.2 and the state update for trap entry and <code>mret</code>.</p>
+<include src="rtl/rv_csr.sv"/>
+<p>The core of chapter 11 connects to it in four places. Go back to <code>rv_core_single.sv</code> and find each one:</p>
+<div class="tw"><table>
+<tr><th>In the core</th><th>What it does</th></tr>
+<tr><td>The <code>exc</code> block</td><td>Collects the exception sources in priority order: illegal instruction (from the decoder or the CSR module), misaligned jump target, <code>ecall</code>, <code>ebreak</code>, misaligned load, misaligned store.</td></tr>
+<tr><td><code>trap = irq_take || exc</code></td><td>An enabled interrupt wins over the current instruction, which will be executed after the handler returns.</td></tr>
+<tr><td><code>reg_write &amp;&amp; !trap</code>, <code>mem_write &amp;&amp; !trap</code></td><td>A trapping instruction must not change any state.</td></tr>
+<tr><td>The <code>pc_next</code> chain</td><td>Trap vector first, then <code>mepc</code> for <code>mret</code>, then a taken branch or jump, then pc + 4.</td></tr>
+</table></div>
+<p>The fourth write-back input, <code>csr_rdata</code>, delivers the old CSR value to rd. That is the entire cost of traps in a single-cycle design: one module, one extra mux input and a few gates. The official machine-mode tests <code>csr</code>, <code>mcsr</code>, <code>illegal</code>, <code>ma_addr</code>, <code>ma_fetch</code>, <code>sbreak</code> and <code>scall</code> pass on this implementation.</p>
+
+<h3>What a larger system adds</h3>
+<ul>
+<li><strong>An interrupt controller.</strong> The single external interrupt line is shared by all devices through a platform-level interrupt controller (PLIC) or the newer advanced interrupt architecture, which prioritises sources and tells the handler which one fired.</li>
+<li><strong>Privilege levels.</strong> With U-mode, <code>mstatus.MPP</code> records which mode was interrupted and <code>mret</code> returns to it. An <code>ecall</code> from U-mode has cause 8 and is how applications request operating system services.</li>
+<li><strong>Physical memory protection.</strong> PMP registers let M-mode restrict which addresses lower privilege levels may read, write or execute.</li>
+<li><strong><code>wfi</code>.</strong> "Wait for interrupt" lets an idle processor stop its clock until something happens. It is always legal to implement it as a NOP, which is what these cores do.</li>
+</ul>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>An illegal instruction at <code>0x8000_0040</code> traps. What are <code>mepc</code>, <code>mcause</code> and the pc afterwards, if <code>mtvec</code> = <code>0x8000_0100</code>?
+<details class="ans"><summary>Answer</summary><div><p><code>mepc</code> = <code>0x8000_0040</code>, <code>mcause</code> = 2, pc = <code>0x8000_0100</code>. <code>mtval</code> may hold the instruction bits.</p></div></details></li>
+<li>Write one instruction that disables interrupts globally and one that reads the previous <code>mstatus</code> into t0 while doing so.
+<details class="ans"><summary>Answer</summary><div><p><code>csrci mstatus, 8</code> clears MIE (bit 3). <code>csrrci t0, mstatus, 8</code> does the same and returns the old value in t0, which lets you restore the previous state later.</p></div></details></li>
+<li>The timer handler forgets to write <code>mtimecmp</code>. What happens after <code>mret</code>?
+<details class="ans"><summary>Answer</summary><div><p><code>mret</code> restores MIE to 1, MTIP is still 1, so the interrupt is taken again immediately. The main program makes no progress at all.</p></div></details></li>
+<li>Why does trap entry clear <code>MIE</code> automatically?
+<details class="ans"><summary>Answer</summary><div><p>A second interrupt arriving before the handler has saved <code>mepc</code> and <code>mcause</code> would overwrite them, and the first interrupted context would be lost. A handler that wants nesting saves those CSRs and then sets MIE itself.</p></div></details></li>
+<li>In vectored mode with BASE = <code>0x8000_0200</code>, where does a machine timer interrupt go? An illegal instruction?
+<details class="ans"><summary>Answer</summary><div><p>Timer: <code>0x8000_0200</code> + 4 × 7 = <code>0x8000_021C</code>. Exceptions are not vectored: <code>0x8000_0200</code>.</p></div></details></li>
+</ol>
+</chapter>

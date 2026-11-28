@@ -1,0 +1,96 @@
+{
+ "gate_pulses": 160,
+ "mux_edges": 123587,
+ "mux_min": "3.65",
+ "mux_fast_min": "3.65",
+ "cdc_writes": 2250,
+ "cdc_reads": 2250,
+ "cdc_errors": 639,
+ "clkrst_checks": 6558,
+ "cdc_demo": {
+  "bits": 271,
+  "sync": 2,
+  "qualified": 192,
+  "logic": 0,
+  "unsync": 0
+ },
+ "cdc_bad": {
+  "bits": 23,
+  "sync": 1,
+  "qualified": 0,
+  "logic": 1,
+  "unsync": 8
+ },
+ "sb_transfers": 8267,
+ "sb_errors": 0,
+ "fcov_got": 89,
+ "fcov_all": 89,
+ "fcov_pct": "100.0",
+ "periph_checks": 2407,
+ "pa_raw": 88,
+ "pa_iso": 0,
+ "noiso_raw": 84,
+ "noiso_iso": 84,
+ "code_cov": "99.2",
+ "code_cov_files": [
+  {
+   "file": "gen/i2c_regs.sv",
+   "hit": 58,
+   "all": 58,
+   "pct": "100.0"
+  },
+  {
+   "file": "gen/pinmux_regs.sv",
+   "hit": 52,
+   "all": 52,
+   "pct": "100.0"
+  },
+  {
+   "file": "gen/rtc_regs.sv",
+   "hit": 56,
+   "all": 56,
+   "pct": "100.0"
+  },
+  {
+   "file": "gen/timer_regs.sv",
+   "hit": 82,
+   "all": 83,
+   "pct": "98.8"
+  },
+  {
+   "file": "ps_periph.sv",
+   "hit": 126,
+   "all": 128,
+   "pct": "98.4"
+  }
+ ],
+ "irq": {
+  "arm_timer_min": 16,
+  "arm_timer_avg": 16,
+  "arm_timer_max": 16,
+  "wfi_timer_min": 22,
+  "wfi_timer_avg": 22,
+  "wfi_timer_max": 23,
+  "arm_msip_min": 16,
+  "arm_msip_avg": 16,
+  "arm_msip_max": 17,
+  "wfi_timer_err": 20
+ },
+ "ps": {
+  "timer_cycles": 1888,
+  "timer_clk_per_tick_x1000": 4001,
+  "pwm0_pct": 20,
+  "pwm1_pct": 40,
+  "pwm2_pct": 60,
+  "pwm3_pct": 80,
+  "i2c_irqs": 29,
+  "rtc_clk_per_s_x100": 1491,
+  "rtc_t0": 1004,
+  "rtc_alarm_at": 1056,
+  "rtc_irqs": 1
+ },
+ "socprog": {
+  "passed": 32,
+  "total": 32
+ }
+}

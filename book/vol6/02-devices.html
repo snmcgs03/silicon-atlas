@@ -1,0 +1,271 @@
+<part n="III" title="Devices, interrupts and boot">The parts of an SoC that turn a coherent cluster into a computer: interrupt controllers, a 16550 UART, an SPI NOR flash controller with execute-in-place, GPIO, a watchdog, a boot ROM that brings the harts up from flash, and a DMA engine that moves data without disturbing the caches' view of memory.</part>
+
+<chapter id="plic" title="Interrupts in the SoC: CLINT and PLIC built">
+<p class="lede">Volume 3 described the controllers (<a href="@interrupts">Interrupt controllers</a>); here they are RTL. The CLINT gives each hart a software interrupt and a timer; the PLIC collects device interrupts, prioritises them and routes each to the harts that enabled it.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Program the PLIC: priorities, enables per context, threshold, claim and complete.</li>
+<li>Trace a device interrupt from the source pin to the hart's trap handler and back.</li>
+<li>Explain level-triggered gateways and why complete is a separate step.</li>
+</ul></div>
+
+<h3>PLIC register map (QEMU virt compatible)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Offset</th><th>Register</th><th>Access</th></tr>
+<tr><td class="m">0x000000 + 4·id</td><td>priority of source id (1..31), 3 bits; 0 = never</td><td>RW</td></tr>
+<tr><td class="m">0x001000</td><td>pending bits</td><td>R</td></tr>
+<tr><td class="m">0x002000 + 0x80·c</td><td>enable bits of context c</td><td>RW</td></tr>
+<tr><td class="m">0x200000 + 0x1000·c</td><td>priority threshold of context c</td><td>RW</td></tr>
+<tr><td class="m">0x200004 + 0x1000·c</td><td>claim (read: highest enabled pending id above threshold; clears pending) / complete (write the id)</td><td>R side effect / W</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Source id</th><th>Device</th><th>Context</th><th>Target</th></tr>
+<tr><td class="n">3</td><td>GPIO (rising edge on an enabled pin)</td><td class="m">2h</td><td>hart h, machine mode (mip.MEIP)</td></tr>
+<tr><td class="n">4</td><td>DMA (done or error, IRQ_EN set)</td><td class="m">2h+1</td><td>hart h, supervisor mode (mip.SEIP)</td></tr>
+<tr><td class="n">5</td><td>watchdog (first expiry, BITE1)</td><td></td><td></td></tr>
+<tr><td class="n">6</td><td>SPI controller (command-mode byte done, IE)</td><td></td><td></td></tr>
+<tr><td class="n">7, 8, 9</td><td>peripheral subsystem: timer expired, I2C command done, RTC alarm (the RTC line through a 2-flop synchroniser from its own clock domain)</td><td></td><td></td></tr>
+<tr><td class="n">10</td><td>UART (line status, RX data at trigger, RX timeout, THR empty: IIR priority order)</td><td></td><td></td></tr>
+</table></div>
+
+<h3>The life of one interrupt</h3>
+<div class="tw"><table>
+<tr><th>Step</th><th>Where</th><th>What</th></tr>
+<tr><td class="n">1</td><td>Device</td><td>Raises its line (level): DMA DONE with IRQ_EN</td></tr>
+<tr><td class="n">2</td><td>PLIC gateway</td><td>Sets pending[id] unless the source is already claimed</td></tr>
+<tr><td class="n">3</td><td>PLIC core</td><td>For each context: highest-priority pending enabled source above the threshold; any → that context's EIP</td></tr>
+<tr><td class="n">4</td><td>Hart</td><td>mip.MEIP; with mie.MEIE and mstatus.MIE it traps, mcause = 0x8000_000B</td></tr>
+<tr><td class="n">5</td><td>Handler</td><td>Reads claim: gets the id, pending cleared, source marked in service</td></tr>
+<tr><td class="n">6</td><td>Handler</td><td>Services the device so it lowers its line (DMA: write STATUS.DONE = 1 to clear)</td></tr>
+<tr><td class="n">7</td><td>Handler</td><td>Writes the id to complete: the gateway may forward the source again</td></tr>
+</table></div>
+<div class="box trap"><b>Pitfall</b><p>Completing before the device lowers its line makes a level-triggered source pending again at once: the hart takes the same interrupt twice. Service the device, then complete.</p></div>
+<include src="rtl/soc/soc_plic.sv" from="// ---------------------------------------------------------------- PLIC" to="always_comb for (int h = 0; h &lt; N; h++) begin meip"/>
+<p>Tested by <code>sw/soc/dma.c</code> (DMA completion routed to hart 1, context 2), <code>sw/soc/uart.c</code> (UART receive to hart 0) and <code>sw/soc/gpio.c</code> (GPIO edges), and by the boot ROM itself, which waits for the DMA interrupt and checks that the claim returns id 4.</p>
+<h3>Arbitration: a tree, not a chain</h3>
+<div class="tw"><table class="tight">
+<tr><th>Version</th><th>Per context</th><th>Delay on SKY130 (1 hart)</th></tr>
+<tr><td>First RTL</td><td>sources 1..31 scanned in order, each compared with the best so far: 31 compare-select stages in series</td><td>30.8 ns, so at most 32 MHz</td></tr>
+<tr><td>rtl/soc/soc_plic_arb.sv</td><td>binary tree of compare-select nodes, 5 levels; the lower-numbered input wins ties at every node</td><td>8.0 ns</td></tr>
+</table></div>
+<p>The two are proved to choose the same source for all 2<sup>158</sup> combinations of pending, enable, priority and threshold (formal/fv_plic_arb.sv). The slow version was found by the block-level timing of the SoC generator; how it would read as a silicon erratum is in Volume 16 ("Errata").</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is complete a separate write instead of happening automatically at claim?
+<details class="ans"><summary>Answer</summary><div><p>The source is level-triggered: the gateway must not forward it again until the handler has serviced the device and the line is low. Complete marks that moment; claim only takes ownership.</p></div></details></li>
+<li>A handler completes before clearing the device's DONE flag. What happens?
+<details class="ans"><summary>Answer</summary><div><p>The line is still high, so the source becomes pending again at once and the hart takes the same interrupt twice.</p></div></details></li>
+<li>Which context number reaches hart 1 in supervisor mode?
+<details class="ans"><summary>Answer</summary><div><p>Context 2h + 1 = 3.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="periph" title="Peripherals: 16550 UART, SPI NOR flash with XIP, GPIO, watchdog">
+<p class="lede">Four devices with the behaviour real software expects. The UART is a register-compatible NS16550A with FIFOs and serial pins, so OpenSBI's and Linux's 8250 drivers run unchanged. The flash is a real SPI NOR part behind a controller that executes in place. The watchdog is the two-stage kind every product ships with. Each one is checked by its own test program.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Program a 16550: divisor, frame format, FIFOs, interrupt identification, loopback.</li>
+<li>Talk to a SPI NOR flash: JEDEC ID, write enable, erase, page program, status polling, and read it through an XIP window.</li>
+<li>Use a two-stage watchdog safely: kick, lock, interrupt, then reset.</li>
+<li>Explain why device reads need byte addresses.</li>
+</ul></div>
+
+<h3>UART: NS16550A (rtl/soc/soc_uart.sv)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Offset</th><th>Read</th><th>Write</th><th>Notes</th></tr>
+<tr><td class="m">0</td><td>RBR (pops the RX FIFO)</td><td>THR (pushes the TX FIFO)</td><td>DLL when LCR.DLAB = 1</td></tr>
+<tr><td class="m">1</td><td>IER</td><td>IER [3:0] = MSI RLSI THRI RDI</td><td>DLM when LCR.DLAB = 1</td></tr>
+<tr><td class="m">2</td><td>IIR [7:6] = 11 (FIFOs), [3:0] = source</td><td>FCR: [0] enable, [1] clear RX, [2] clear TX, [7:6] RX trigger 1/4/8/14</td><td>reading IIR clears a THRE interrupt</td></tr>
+<tr><td class="m">3</td><td>LCR</td><td>LCR: [1:0] 5-8 data bits, [2] 2 stop bits, [3] parity, [4] even, [5] stick, [6] break, [7] DLAB</td><td>reset 0x03 (8N1)</td></tr>
+<tr><td class="m">4</td><td>MCR</td><td>MCR: [4] loopback</td><td></td></tr>
+<tr><td class="m">5</td><td>LSR: DR OE PE FE BI THRE TEMT RXFE</td><td>-</td><td>OE/PE/FE/BI clear when read</td></tr>
+<tr><td class="m">6</td><td>MSR (CTS DSR DCD set; loopback mirrors MCR)</td><td>-</td><td></td></tr>
+<tr><td class="m">7</td><td>SCR</td><td>SCR</td><td></td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>IIR[3:0]</th><th>Source (highest priority first)</th><th>Cleared by</th></tr>
+<tr><td class="m">6</td><td>receiver line status: OE, PE, FE, BI</td><td>reading LSR</td></tr>
+<tr><td class="m">4</td><td>RX data at or above the trigger level</td><td>reading RBR below the level</td></tr>
+<tr><td class="m">C</td><td>RX timeout: data below the level, no activity for 4 character times</td><td>reading RBR</td></tr>
+<tr><td class="m">2</td><td>THR empty (TX FIFO drained, or THRI enabled while empty)</td><td>writing THR, or reading IIR while it says 2</td></tr>
+<tr><td class="m">1</td><td>none</td><td></td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Mechanism</th><th>Implementation</th></tr>
+<tr><td>Baud</td><td>tick every DIV = {DLM,DLL} clocks (0 counts as 1); 16 ticks per bit. Reset DIV = 1. OpenSBI writes DIV = clock-frequency / (16 x current-speed) from the device tree: 1843200 / (16 x 115200) = 1</td></tr>
+<tr><td>TX</td><td>16-byte FIFO; frame built LSB first: start, 5-8 data bits, optional parity, 1 or 2 stop bits</td></tr>
+<tr><td>RX</td><td>2-flop synchroniser; start confirmed at mid-bit (tick 8, a glitch is ignored); every bit sampled at mid-bit; 16-byte FIFO of {BI, FE, PE, data}</td></tr>
+<tr><td>Loopback</td><td>MCR[4]: TX feeds RX inside the UART, the TX pin idles high (how a driver self-tests)</td></tr>
+</table></div>
+<div class="box why"><b>Why byte addresses reach the device</b><p>The core's memory port carries word addresses with byte strobes, enough for stores. For loads the core reads a whole word and picks the byte itself, so without the low address bits the UART could not tell a read of RBR (offset 0, pops the FIFO) from a read of IIR (offset 2, does not). The core passes the byte offset of every data access (<code>mem_boff</code>) through the store buffer and the L1 to the AXI4-Lite address. AXI addresses are byte addresses for exactly this reason.</p></div>
+<div class="tw"><table class="tight">
+<tr><th>Test</th><th>Checks</th><th>Result</th></tr>
+<tr><td class="m">sw/soc/uart_lb.c</td><td>reset values (IIR C1, LCR 03, LSR 60), SCR and DLL, 16 bytes through the loopback in 8N1, 7E1 and 8O2, overrun (OE set, cleared by reading LSR), FCR clears the RX FIFO, IIR = THRE then cleared by reading IIR, IIR = RX data at trigger 4, MSR mirrors MCR</td><td>all checks passed</td></tr>
+<tr><td class="m">sw/soc/uart.c</td><td>the terminal model (tb/soc_models.sv) types "hello_atlas" on the RX pin after the prompt "ready&gt; "; the PLIC routes source 10 to hart 0</td><td>11 interrupts, line echoed</td></tr>
+</table></div>
+
+<h3>SPI NOR flash with execute-in-place (rtl/soc/soc_spi.sv)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Offset (0x1004_0000)</th><th>Register</th></tr>
+<tr><td class="m">0x00 CTRL</td><td>[15:0] DIV: SCLK = clk / (2 x (DIV+1)); [16] CPOL (SPI mode 0 or 3); [24] XIP enable (reset 1); [25] XIP uses FAST READ 0x0B + 8 dummy clocks (else READ 0x03); [26] XIP uses QUAD OUTPUT FAST READ 0x6B: command and address on IO0, 8 dummy clocks (IO0 turns around), data on IO0-IO3</td></tr>
+<tr><td class="m">0x04 CS</td><td>[0] = 1: CS# low for command mode (XIP reads then answer SLVERR)</td></tr>
+<tr><td class="m">0x08 TXRX</td><td>write: shift a byte out and one in; read: the byte received (the access waits until it is in)</td></tr>
+<tr><td class="m">0x0C STATUS</td><td>[0] busy, [1] XIP stream open</td></tr>
+<tr><td class="m">0x10 IE, 0x14 IP</td><td>interrupt when a command-mode byte completes (PLIC source 6); IP is write-1-to-clear</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>XIP read of word A (window 0x2000_0000 + A)</th><th>SPI clocks</th></tr>
+<tr><td>stream closed: CS# low, opcode 03 (or 0B), A[23:0] MSB first, [8 dummy], 32 data bits</td><td class="m">64 (72 with FAST READ)</td></tr>
+<tr><td>stream open and A = previous + 4: the flash auto-increments, only the data</td><td class="m">32</td></tr>
+<tr><td>stream open, A not sequential: CS# high for one SCLK (tSHSL), then a new command</td><td class="m">2 + 64</td></tr>
+<tr><td>quad (6B): command + address 32 clocks, 8 dummy, 8 data clocks per word; sequential words 8 clocks</td><td class="m">48, then 8</td></tr>
+<tr><td>pins: SCK, CS#, IO0 out with an output enable (released from the dummy clocks of a quad read until CS# rises), IO3..IO0 in</td><td></td></tr>
+<tr><td>byte k of the 32-bit word comes from flash address A + k (little-endian, as the core expects)</td><td></td></tr>
+</table></div>
+<div class="box trap"><b>Pitfall: answering a register read one byte late</b><p>The first version let a TXRX read complete in the clock the shifter finished, before the received byte was stored: every command-mode read returned the previous byte (the JEDEC ID came back as 00 EF 40, and status polling saw "not busy" during an erase, so the XIP read that followed hit a busy flash). The model counts that as a protocol error. The fix keeps PREADY low until the byte is in RXB.</p></div>
+<p>The flash model (<code>tb/soc_models.sv</code>, W25Q-style, 1 MiB, JEDEC ID EF 40 14) implements 03, 0B, 6B (quad, needs QE), 35/31 (status register 2), 9F, 05, 06, 04, 02 (256-byte pages, NOR: bits only go 1 to 0), 20, D8, C7/60 and AB, in SPI modes 0 and 3, with BUSY timing; it counts protocol errors (a command while busy, a program without WREN, an unknown opcode). The boot ROM is unchanged: it reads the image through the XIP window, now with real SPI wait states.</p>
+<div class="tw"><table class="tight">
+<tr><th>sw/soc/spi.c checks</th><th>Result</th></tr>
+<tr><td>JEDEC ID = EF 40 14; sector erase and page program with WREN and BUSY polling</td><td>ok</td></tr>
+<tr><td>the page read back through XIP: READ at clk/2 mode 0; FAST READ at clk/6 mode 3; random word order</td><td>ok</td></tr>
+<tr><td>NOR rules: a second program only clears bits; erase sets them</td><td>ok</td></tr>
+<tr><td>a store to the XIP window: SLVERR, the hart takes a store access fault (mcause 7)</td><td>ok</td></tr>
+<tr><td>IE/IP after a command-mode byte; IP write-1-to-clear</td><td>ok</td></tr>
+<tr><td>QE set through WRITE STATUS-2 (31) and read back (35); the page through XIP with QUAD OUTPUT FAST READ; IO0 never driven by both sides (the testbench fails on contention)</td><td>ok: the 256-byte page in 5,390 clocks quad versus 8,385 single (the rest is the L2/APB path per word)</td></tr>
+</table></div>
+
+<fig name="quadspi">One quad execute-in-place read on the wire.</fig>
+<h3>GPIO (rtl/soc/soc_gpio.sv)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Offset</th><th>Register</th></tr>
+<tr><td class="m">0x00</td><td>IN: pin levels (testbench: IN[0] = boot strap, IN[31:16] = OUT[15:0] looped back)</td></tr>
+<tr><td class="m">0x04, 0x08</td><td>OUT, OE</td></tr>
+<tr><td class="m">0x0C</td><td>RISE_IE: interrupt on a rising edge of each pin</td></tr>
+<tr><td class="m">0x10</td><td>RISE_IP: pending edges, write 1 to clear</td></tr>
+</table></div>
+<p>Measured: <code>sw/soc/gpio.c</code> raised OUT[3:0] one bit at a time: 4 edge interrupts on IN[19:16], each cleared by W1C.</p>
+
+<h3>Watchdog (rtl/soc/soc_wdt.sv)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Offset (0x1009_0000)</th><th>Register</th></tr>
+<tr><td class="m">0x00 CTRL</td><td>[0] EN, [1] RSTEN (the second expiry resets the SoC), [31] LOCK: CTRL and LOAD read-only until reset</td></tr>
+<tr><td class="m">0x04 LOAD</td><td>period in clocks</td></tr>
+<tr><td class="m">0x08 COUNT</td><td>current count (down)</td></tr>
+<tr><td class="m">0x0C KICK</td><td>write 0x5A5A_5A5A: reload, clear the first stage; any other value is ignored</td></tr>
+<tr><td class="m">0x10 STATUS</td><td>[0] BITE1: first expiry (interrupt, PLIC source 5); writing 1 also services the watchdog</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>sw/soc/wdt.c (run with +wdt_expect)</th><th>Result</th></tr>
+<tr><td>LOAD/CTRL/COUNT; 20 kicks at half the period keep BITE1 clear; a wrong key is ignored; LOCK freezes CTRL and LOAD</td><td>ok</td></tr>
+<tr><td>no more kicks: the first expiry interrupt is taken (the handler masks the source in the PLIC, it does not kick), the second expiry pulses wdt_reset</td><td>WATCHDOG RESET at cycle 382,351: PASS</td></tr>
+</table></div>
+<div class="box trap"><b>Pitfall: acknowledging is servicing</b><p>The first wdt.c cleared BITE1 in its interrupt handler, and the reset never came: each clear made the next expiry a first expiry again. That is the intended behaviour (on ARM's SP805 too, clearing the interrupt reloads the counter), so a handler that only wants to log must mask the interrupt, not clear it.</p></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>OpenSBI writes the 16550 divisor from the device tree. What value results for clock-frequency 1843200 and 115200 baud, and why does that work in simulation?
+<details class="ans"><summary>Answer</summary><div><p>1843200 / (16 × 115200) = 1. The simulation's UART ticks every DIV system clocks, so the device tree describes a clock that makes DIV = 1 and the serial line runs at 16 system clocks per bit.</p></div></details></li>
+<li>Why is a two-stage watchdog safer than one that resets at the first expiry?
+<details class="ans"><summary>Answer</summary><div><p>The first expiry raises an interrupt, giving software a chance to log the problem or recover; only a second expiry without a kick resets the chip.</p></div></details></li>
+<li>What must software do before a SPI NOR page program or erase?
+<details class="ans"><summary>Answer</summary><div><p>Send WRITE ENABLE, then the command, then poll the status register's busy bit until the operation finishes; XIP reads must not interleave with these command-mode sequences.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="bootflow" title="Boot: from reset to all harts running">
+<p class="lede">Every hart leaves reset at 0x0000_1000 knowing nothing. The boot ROM decides how to boot, loads and checks the image, and releases the other harts at the right moment. This is the zero-stage boot loader; on a Linux system OpenSBI and U-Boot follow it (Volume 3, <a href="@boot">Booting</a>).</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write a boot ROM that selects a boot source by strap and loads an image with DMA.</li>
+<li>Hold secondary harts and release them safely.</li>
+<li>Design an image header that the ROM can validate.</li>
+</ul></div>
+
+<h3>The flow (sw/soc/bootrom.S, 384 bytes)</h3>
+<div class="tw"><table>
+<tr><th>Step</th><th>Hart 0</th><th>Harts 1..N-1</th></tr>
+<tr><td class="n">1</td><td>Read the boot strap (GPIO IN[0]); 1 = image already in DRAM: go to step 7</td><td>Enable mie.MSIE, poll mip.MSIP (WFI is a NOP on this core)</td></tr>
+<tr><td class="n">2</td><td>Check the flash header magic "ATLS" (fail code 1)</td><td></td></tr>
+<tr><td class="n">3</td><td>PLIC: source 4 priority 1, enabled for context 0, threshold 0</td><td></td></tr>
+<tr><td class="n">4</td><td>DMA: SRC = flash + 16, DST = 0x8000_0000, LEN from the header, START | IRQ_EN</td><td></td></tr>
+<tr><td class="n">5</td><td>Poll mip.MEIP (mstatus.MIE stays 0: no trap), claim must be 4 (code 2), clear DONE, complete</td><td></td></tr>
+<tr><td class="n">6</td><td>Sum the copied words; must equal the header's checksum (code 3)</td><td></td></tr>
+<tr><td class="n">7</td><td>FENCE; write 1 to msip[1..7]; FENCE.I; jump to 0x8000_0000 with a0 = 0</td><td>Clear own msip, FENCE.I, jump to 0x8000_0000 with a0 = hartid</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Flash offset</th><th>Field (tools/mkflash.py)</th></tr>
+<tr><td class="m">0x00</td><td>magic 0x534C5441 ("ATLS")</td></tr>
+<tr><td class="m">0x04</td><td>payload length in bytes</td></tr>
+<tr><td class="m">0x08</td><td>sum of the payload's 32-bit words</td></tr>
+<tr><td class="m">0x10</td><td>payload: the program for 0x8000_0000</td></tr>
+</table></div>
+<include src="sw/soc/bootrom.S" nocheck="1" from="  li    t0, GPIO                  # 1. boot strap" to="  sw    t1, 12(s2)"/>
+<div class="box why"><b>Why FENCE.I before jumping</b><p>The image arrived in memory through the DMA engine, not through this hart's stores. The L1s are coherent and unified here, so the fetch would see it anyway; on a design with an incoherent instruction cache FENCE.I (or a cache invalidate) is what makes the new code visible to fetch, and portable boot code always does it.</p></div>
+<p>Every SoC program run in this volume boots this way, from a real SPI NOR flash through the XIP window: the DMA engine's sequential word reads keep the SPI stream open, so each word after the first costs 32 SPI clocks (64 system clocks at clk/2) plus the APB access. The measured hello run copied its image, took the completion interrupt, matched the checksum and released hart 1; the whole hello program on 2 harts took 98,358 clocks (55,737 with the earlier flash window that answered in one clock: the SPI wait states cost 42,600 clocks).</p>
+<div class="box rule"><b>What a production boot ROM adds</b><ul>
+<li>Several boot sources (SPI/QSPI flash, SD card, UART recovery, USB) selected by straps or OTP fuses.</li>
+<li>Authentication: the image is signed; the ROM verifies the signature with a key hash in OTP before running it (secure boot).</li>
+<li>Clock, PLL and DRAM controller initialisation before DRAM can be used.</li>
+<li>A watchdog and a recovery path if the image is bad.</li>
+</ul></div>
+<h3>One boot ROM source, three boot paths</h3>
+<div class="tw"><table class="tight">
+<tr><th>Configuration (soc_map.h)</th><th>Path</th><th>SoC in this book</th></tr>
+<tr><td>HAS_SPI, HAS_DMA</td><td>the flow above: strap, header, DMA copy with its interrupt, checksum</td><td>atlas (reference), 384 bytes</td></tr>
+<tr><td>HAS_SPI, no DMA</td><td>the CPU copies flash + 16 to DRAM word by word through the XIP window, then checks the sum</td><td>atlas_lite, 268 bytes; slower boot</td></tr>
+<tr><td>no SPI</td><td>skip to release: the image is already in DRAM (debugger, secure loader, testbench)</td><td>atlas_meter</td></tr>
+<tr><td>no GPIO</td><td>no strap pin: always the flash path</td><td>-</td></tr>
+</table></div>
+<p>The default build is byte-identical to the original ROM; that comparison caught a lost PLIC-enable store while the configuration switches were added (Volume 6, "An SoC generator").</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why do harts 1..N−1 wait for an IPI instead of running from reset with hart 0?
+<details class="ans"><summary>Answer</summary><div><p>The image is not yet in DRAM; they must not fetch it until hart 0 has copied and checked it. The IPI after a FENCE releases them safely.</p></div></details></li>
+<li>What does the boot ROM check before releasing the harts, and which failure code goes with each check?
+<details class="ans"><summary>Answer</summary><div><p>The header magic "ATLS" (code 1), that the DMA completion claim returns the DMA source (code 2), and that the sum of the copied words matches the header's checksum (code 3).</p></div></details></li>
+<li>Why is FENCE.I executed before jumping to the new image, even though it is unnecessary on this SoC?
+<details class="ans"><summary>Answer</summary><div><p>The image was written by DMA, not by this hart's stores. Here the L1s are coherent and unified, but on a core with an incoherent instruction cache, FENCE.I is what makes new code visible to fetch; portable boot code always does it.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dmaio" title="DMA and I/O coherence">
+<p class="lede">A DMA engine reads and writes memory while the harts run. If the harts' caches hold copies of that memory, someone has to keep them right: either software, with cache maintenance around every transfer, or hardware, with the DMA engine joining the coherence protocol. This SoC does it in hardware.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Program the DMA engine and handle its interrupt.</li>
+<li>Explain I/O-coherent versus non-coherent DMA and the software each needs.</li>
+<li>Show, with three transfers, that the hardware handles stale and dirty cached copies.</li>
+</ul></div>
+
+<h3>DMA registers (0x1008_0000)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Offset</th><th>Register</th></tr>
+<tr><td class="m">0x00 / 0x04 / 0x08</td><td>SRC / DST / LEN (bytes, multiple of 4)</td></tr>
+<tr><td class="m">0x0C</td><td>CTRL: bit 0 START, bit 1 IRQ_EN</td></tr>
+<tr><td class="m">0x10</td><td>STATUS: bit 0 BUSY, bit 1 DONE, bit 2 ERROR (write 1 to clear DONE or ERROR)</td></tr>
+</table></div>
+
+<h3>Coherent or not</h3>
+<div class="tw"><table>
+<tr><th></th><th>Non-coherent DMA</th><th>I/O-coherent DMA (this SoC)</th></tr>
+<tr><td>DMA path to memory</td><td>Straight to DRAM, beside the caches</td><td>Through the coherence home (the L2)</td></tr>
+<tr><td>Before the device reads a buffer</td><td>Software cleans (writes back) the buffer's lines: Zicbom <code>cbo.clean</code></td><td>Nothing: a dirty L1 copy is fetched by a probe</td></tr>
+<tr><td>After the device writes a buffer</td><td>Software invalidates the lines: <code>cbo.inval</code>, or reads stale data</td><td>Nothing: the write invalidates every L1 copy</td></tr>
+<tr><td>Industry examples</td><td>Many microcontrollers; SoCs with the I/O coherence port disabled (Linux then does cache maintenance in software)</td><td>Andes 45-series I/O coherence port (IOCP), AXI ACE-Lite masters, CHI I/O-coherent request nodes</td></tr>
+</table></div>
+<include src="rtl/soc/soc_dma.sv" lines="1-15"/>
+
+<h3>Measured (sw/soc/dma.c)</h3>
+<div class="tw"><table>
+<tr><th>Transfer</th><th>Cache state before</th><th>Must</th><th>Result</th></tr>
+<tr><td>A → B, 256 bytes</td><td>A just written by hart 0 (dirty in its L1, possibly still in its store buffer before the FENCE); hart 1 holds stale copies of B</td><td>Read hart 0's data; invalidate hart 1's B</td><td>Both harts read the new B</td></tr>
+<tr><td>D → E, 256 bytes</td><td>D written by hart 1 (dirty in hart 1's L1)</td><td>Fetch D from hart 1's cache</td><td>E equals hart 1's data</td></tr>
+<tr><td>flash + 16 → C, 256 bytes</td><td>device source (AXI4-Lite through the bridge)</td><td>Copy the image</td><td>C equals the program in DRAM</td></tr>
+</table></div>
+<p>Each completion interrupt went through the PLIC to hart 1 (context 2), whose handler claimed source 4, cleared DONE and completed: 3 interrupts, 0 wrong words on 2 and 4 harts. The golden-memory checker includes every DMA read and write.</p>
+<div class="box trap"><b>Pitfall: the store buffer and DMA</b><p>Hart 0 writes A and starts the DMA with device writes. Those device writes drain the store buffer first (device accesses wait for an empty buffer), so A is visible before the DMA can read it. A design where device writes overtake buffered stores would need an explicit FENCE w,o before starting the DMA; <code>dma.c</code> executes one anyway, as portable drivers must.</p></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What software does a non-coherent DMA need before a device reads a buffer and after it writes one?
+<details class="ans"><summary>Answer</summary><div><p>Before the read: clean (write back) the buffer's cache lines, e.g. cbo.clean. After the write: invalidate them, e.g. cbo.inval, or the CPU reads stale data.</p></div></details></li>
+<li>Hart 0 writes buffer A then starts a DMA copy from A. Why does the DMA see the new data even though stores sit in a store buffer?
+<details class="ans"><summary>Answer</summary><div><p>Device writes (the DMA start) wait for the store buffer to drain, so A's stores are in the coherent hierarchy before the DMA reads; the DMA's read then probes hart 0's dirty line.</p></div></details></li>
+<li>How does the measured test show that the hardware handles a dirty copy in another hart's cache?
+<details class="ans"><summary>Answer</summary><div><p>Transfer D → E where D was written by hart 1 and is dirty in its L1: E equals hart 1's data, so the DMA's read was served from hart 1's cache.</p></div></details></li>
+</ol>
+</chapter>

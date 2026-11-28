@@ -1,0 +1,254 @@
+<part n="I" title="The algorithms inside the tools">
+Every EDA tool is an algorithm for a hard problem plus decades of engineering. Each chapter here implements the core algorithm in a few hundred lines of Python and runs it on netlists from this repository.
+</part>
+
+<chapter id="edaintro" title="EDA: the problems and their algorithms">
+<p class="lede">Most chip-design problems are NP-hard: minimising logic, placing cells, routing wires, generating tests. Tools succeed because of good heuristics, good data structures and incremental updates. This chapter maps each tool to its problem and its algorithm family.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the core problem and algorithm inside each tool of the flow.</li>
+<li>Say which problems are exact and which are heuristic, and why.</li>
+<li>Find the Python implementation of each in this repository.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Tool</th><th>Problem</th><th>Complexity</th><th>Algorithms</th><th>Here</th></tr>
+<tr><td>Simulator</td><td>evaluate the design over time</td><td>linear per cycle</td><td>event-driven (Icarus, Xcelium) or compiled cycle-based (Verilator)</td><td>Volumes 1-6</td></tr>
+<tr><td>Logic synthesis</td><td>minimum logic for a function</td><td>Σ<sub>2</sub><sup>P</sup>-hard (two-level: NP-hard)</td><td>Quine-McCluskey, Espresso; AIG rewriting, balancing (ABC)</td><td>tools/eda/qm.py</td></tr>
+<tr><td>Technology mapping</td><td>cover the logic with library cells</td><td>tree covering: linear; DAG covering: NP-hard</td><td>dynamic programming on cuts, delay-optimal mapping</td><td>Yosys + ABC (Volume 12)</td></tr>
+<tr><td>Equivalence checking</td><td>do two circuits compute the same function?</td><td>co-NP-complete</td><td>BDDs, SAT, structural matching</td><td>tools/eda/bdd.py</td></tr>
+<tr><td>STA</td><td>latest arrival at every endpoint</td><td>linear in the netlist</td><td>topological propagation, NLDM interpolation</td><td>tools/pd/sta.py</td></tr>
+<tr><td>Placement</td><td>positions minimising wirelength under density</td><td>NP-hard</td><td>quadratic / analytic, annealing, partitioning</td><td>tools/eda/place.py</td></tr>
+<tr><td>Routing</td><td>connect every net without conflicts</td><td>NP-hard (Steiner tree per net)</td><td>maze (Lee, A*), negotiated congestion</td><td>tools/eda/route.py</td></tr>
+<tr><td>ATPG</td><td>a pattern that detects each fault</td><td>NP-complete per fault</td><td>fault simulation, PODEM, SAT</td><td>tools/pd/atpg.py (Volume 12)</td></tr>
+<tr><td>DRC / LVS</td><td>geometric rules; graph isomorphism of netlists</td><td>scanline: n log n; LVS: practical</td><td>edge-based geometry, hierarchical graph matching</td><td>Magic, KLayout, Netgen</td></tr>
+<tr><td>SPICE</td><td>solve nonlinear circuit equations over time</td><td>sparse LU per Newton step</td><td>modified nodal analysis, Newton-Raphson, trapezoidal / Gear integration</td><td>ngspice (Volume 9)</td></tr>
+</table></div>
+<h3>Why NP-hard problems still get solved daily</h3>
+<div class="tw"><table class="tight">
+<tr><th>Technique</th><th>Where</th><th>Effect</th></tr>
+<tr><td>Good-enough instead of optimal</td><td>placement, routing, two-level minimisation (Espresso)</td><td>near-optimal results in near-linear time; nobody needs the proven optimum of a 10<sup>8</sup>-cell placement</td></tr>
+<tr><td>Divide and conquer</td><td>partitioning in placement; hierarchical LVS; cut enumeration in mapping</td><td>many small problems instead of one huge one</td></tr>
+<tr><td>Canonical data structures</td><td>BDDs, AIGs with structural hashing</td><td>equal functions become equal structures: equivalence is a pointer compare</td></tr>
+<tr><td>Incremental update</td><td>STA after a cell resize; ECO routing</td><td>recompute only the affected cone, not the whole design</td></tr>
+<tr><td>Learning from conflicts</td><td>modern SAT solvers (CDCL) in equivalence, ATPG, bounded model checking</td><td>prune large parts of the search after each failure; why Volume 4's proofs finish in seconds</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>STA is linear in the netlist size, yet placement is NP-hard. What makes the difference?
+<details class="ans"><summary>Answer</summary><div><p>STA evaluates one fixed graph once in topological order. Placement searches over all possible positions of every cell, a combinatorial space.</p></div></details></li>
+<li>Why does an and-inverter graph with structural hashing make equivalence checking easier?
+<details class="ans"><summary>Answer</summary><div><p>Identical sub-structures are stored once, so much of two circuits merges automatically; only the remaining differences need SAT.</p></div></details></li>
+<li>Which algorithm family solves routing in this repository, and what does it add for congestion?
+<details class="ans"><summary>Answer</summary><div><p>Maze routing (Lee / A*) per net; negotiated congestion raises the cost of over-used tiles and re-routes nets until no tile is overused.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="logicmin" title="Logic minimisation">
+<p class="lede">The oldest EDA problem: given a truth table, find the smallest sum of products. Quine-McCluskey solves it exactly by finding every prime implicant and choosing a minimum cover. Modern synthesis works on multi-level and-inverter graphs, but the ideas carry over.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Run Quine-McCluskey by hand and in code: primes, essential primes, cover.</li>
+<li>Use don't-cares to shrink logic.</li>
+<li>Explain what ABC does to multi-level logic.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Step (tools/eda/qm.py)</th><th>Mechanism</th></tr>
+<tr><td>Cubes</td><td>(value, mask): mask bits are "don't care" positions; a minterm has mask 0</td></tr>
+<tr><td>Merge</td><td>two cubes with the same mask differing in one bit merge into one cube with that bit masked</td></tr>
+<tr><td>Prime implicants</td><td>cubes that merge with nothing</td></tr>
+<tr><td>Essential primes</td><td>the only prime covering some minterm: always chosen</td></tr>
+<tr><td>Cover the rest</td><td>exact search over remaining primes (fewest cubes, then fewest literals); greedy for large tables (Petrick's method is the textbook exact form)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Inputs</th><th>Average minterms</th><th>Cubes after QM</th><th>Literals after QM</th><th>Literals as minterms</th></tr>
+<tr><td>4</td><td><data k="eda:qm.rows.0.minterms"/></td><td><data k="eda:qm.rows.0.cubes"/></td><td><data k="eda:qm.rows.0.literals"/></td><td><data k="eda:qm.rows.0.sop_literals"/></td></tr>
+<tr><td>5</td><td><data k="eda:qm.rows.1.minterms"/></td><td><data k="eda:qm.rows.1.cubes"/></td><td><data k="eda:qm.rows.1.literals"/></td><td><data k="eda:qm.rows.1.sop_literals"/></td></tr>
+<tr><td>6</td><td><data k="eda:qm.rows.2.minterms"/></td><td><data k="eda:qm.rows.2.cubes"/></td><td><data k="eda:qm.rows.2.literals"/></td><td><data k="eda:qm.rows.2.sop_literals"/></td></tr>
+<tr><td>7</td><td><data k="eda:qm.rows.3.minterms"/></td><td><data k="eda:qm.rows.3.cubes"/></td><td><data k="eda:qm.rows.3.literals"/></td><td><data k="eda:qm.rows.3.sop_literals"/></td></tr>
+<tr><td>8</td><td><data k="eda:qm.rows.4.minterms"/></td><td><data k="eda:qm.rows.4.cubes"/></td><td><data k="eda:qm.rows.4.literals"/></td><td><data k="eda:qm.rows.4.sop_literals"/></td></tr>
+</table></div>
+<p>300 random functions with random don't-cares; every result checked against its truth table: <data k="eda:qm.wrong"/> wrong. The seven-segment decoder's segment a for BCD digits (codes 10-15 don't care): <span class="m"><data k="eda:qm.seg_a"/></span>.</p>
+<div class="tw"><table class="tight">
+<tr><th>Multi-level synthesis (ABC)</th><th>Mechanism</th></tr>
+<tr><td>AIG</td><td>every function as two-input AND nodes with inverted edges; structural hashing merges duplicates</td></tr>
+<tr><td>Rewriting</td><td>replace 4-input cuts by smaller precomputed equivalents</td></tr>
+<tr><td>Balancing</td><td>reduce depth of AND trees</td></tr>
+<tr><td>FRAIGing</td><td>merge functionally equivalent nodes found by simulation and proved by SAT</td></tr>
+<tr><td>Mapping</td><td>enumerate k-input cuts of each node, match to library cells, pick by delay then area</td></tr>
+</table></div>
+<h3>Worked example: a cyclic cover</h3>
+<p>f(a, b, c) = Σm(0, 1, 2, 5, 6, 7), that is minterms 000, 001, 010, 101, 110, 111.</p>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Result</th></tr>
+<tr><td>Merge pairs differing in one bit</td><td>00- (0,1), 0-0 (0,2), -01 (1,5), -10 (2,6), 1-1 (5,7), 11- (6,7)</td></tr>
+<tr><td>Merge again</td><td>none: no two of these have the same mask and differ in one bit; all six are prime</td></tr>
+<tr><td>Essential primes</td><td>none: every minterm is covered by exactly two primes (a cyclic table)</td></tr>
+<tr><td>Minimum cover (search)</td><td>3 primes, two solutions: a'b' + bc' + ac, or a'c' + b'c + ab</td></tr>
+</table></div>
+<p>Cyclic tables are where greedy covering can pick 4 primes and the exact search (or Petrick's method) finds 3. Both 3-prime answers were checked against every subset.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>When do two cubes merge in Quine-McCluskey?
+<details class="ans"><summary>Answer</summary><div><p>When they have the same mask (the same don't-care positions) and their values differ in exactly one remaining bit; that bit becomes a don't-care.</p></div></details></li>
+<li>What is an essential prime implicant, and why does a cyclic table have none?
+<details class="ans"><summary>Answer</summary><div><p>A prime that is the only one covering some minterm, so it must be in every cover. In a cyclic table every minterm is covered by at least two primes.</p></div></details></li>
+<li>How do don't-cares help, for example in the seven-segment decoder?
+<details class="ans"><summary>Answer</summary><div><p>Codes 10-15 never occur, so they can be treated as 1 or 0, whichever makes larger cubes: fewer, shorter product terms.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="formal" title="Formal verification: BDDs, SAT, equivalence">
+<p class="lede">Simulation tests the cases you think of; formal tools prove all of them. Equivalence checking proves a synthesised netlist computes the same function as its RTL. Below, a BDD package proves the ripple-carry and Kogge-Stone netlists equal, shows how variable order decides whether that is possible, and catches a one-gate mutation with a counterexample.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Build ROBDDs with a unique table and ITE, and explain canonicity.</li>
+<li>Explain why variable order matters and choose one for datapaths.</li>
+<li>Compare BDD and SAT approaches, and describe model checking.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>ROBDD (tools/eda/bdd.py)</th><th>Mechanism</th></tr>
+<tr><td>Node</td><td>(variable, low child, high child); terminals 0 and 1</td></tr>
+<tr><td>Reduction</td><td>no node with equal children; no two nodes alike (unique table)</td></tr>
+<tr><td>Canonical</td><td>for a fixed variable order, each function has exactly one node: equivalence is comparing two integers</td></tr>
+<tr><td>ITE</td><td>ite(f, g, h) = f·g + f'·h, recursive on the top variable, with a computed table: every Boolean operation</td></tr>
+<tr><td>Counterexample</td><td>any path to terminal 1 of (out<sub>A</sub> ⊕ out<sub>B</sub>)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Ripple-carry vs Kogge-Stone (SKY130 netlists)</th><th>8 bits</th><th>16 bits</th></tr>
+<tr><td>Equivalent (interleaved order a0 b0 a1 b1 ...)</td><td><data k="eda:bdd.rows.0.interleaved.equal"/>, <data k="eda:bdd.rows.0.interleaved.nodes"/> nodes</td><td><data k="eda:bdd.rows.1.interleaved.equal"/>, <data k="eda:bdd.rows.1.interleaved.nodes"/> nodes</td></tr>
+<tr><td>Separated order (all a, then all b)</td><td><data k="eda:bdd.rows.0.separated.nodes"/> nodes</td><td>exponential: not attempted</td></tr>
+<tr><td>Mutant: one nand2 replaced by nor2 in the Kogge-Stone netlist</td><td colspan="2">sum bit <data k="eda:bdd.mutant.bit"/> differs; counterexample a = <data k="eda:bdd.mutant.a"/>, b = <data k="eda:bdd.mutant.b"/>, cin = <data k="eda:bdd.mutant.cin"/>: correct <data k="eda:bdd.mutant.correct"/>, mutant gives <data k="eda:bdd.mutant.mutant"/> (checked by simulating the netlist)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Engine</th><th>Strength</th><th>Weakness</th></tr>
+<tr><td>BDD</td><td>canonical; all solutions at once; counting</td><td>size can be exponential (multipliers are exponential in any order)</td></tr>
+<tr><td>SAT (CDCL)</td><td>scales to millions of clauses; one counterexample fast</td><td>proving UNSAT can be slow; no canonical form</td></tr>
+<tr><td>Combinational equivalence (Conformal, Formality, eqy)</td><td>match flip-flops by name and structure, then prove each cone with SAT/BDD</td><td>retiming and resynthesis break matching: needs sequential equivalence</td></tr>
+<tr><td>Model checking (SymbiYosys, JasperGold, VC Formal)</td><td>prove SVA properties for all reachable states: bounded (BMC), k-induction, IC3/PDR</td><td>state explosion; constraints must be right</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why can two circuits be compared by comparing BDD node numbers?
+<details class="ans"><summary>Answer</summary><div><p>For a fixed variable order a reduced ordered BDD is canonical: equal functions have the same node.</p></div></details></li>
+<li>Which variable order suits an adder, and why?
+<details class="ans"><summary>Answer</summary><div><p>Interleaved a0 b0 a1 b1 …: the carry depends on nearby bit pairs, so the BDD stays linear; ordering all a's before all b's makes it exponential.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="statiming" title="Inside static timing analysis">
+<p class="lede">STA finds the slowest path without simulating a single vector. The Volume 12 numbers came from tools/pd/sta.py; this chapter takes it apart: the timing graph, the look-up tables, the propagation, and what a commercial timer adds.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Build a timing graph from a netlist and a Liberty file.</li>
+<li>Interpolate NLDM tables and propagate arrival times and slews.</li>
+<li>Compute slack and list what sign-off STA adds (CPPR, OCV, SI, MCMM).</li>
+</ul></div>
+<include src="tools/pd/sta.py" lines="106-116"/>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Mechanism in sta.py</th></tr>
+<tr><td>Timing graph</td><td>nodes are nets; edges are Liberty arcs from input pin to output pin of each cell</td></tr>
+<tr><td>Startpoints</td><td>primary inputs; flip-flop outputs (clock-to-Q from the rising_edge arc)</td></tr>
+<tr><td>Load</td><td>sum of fanout pin capacitances + 1.5 fF wire per fanout (wire-load estimate; after routing: extracted RC)</td></tr>
+<tr><td>Delay</td><td>bilinear interpolation of cell_rise / cell_fall in (input slew, load); output slew from rise/fall_transition</td></tr>
+<tr><td>Unateness</td><td>positive: rise causes rise; negative: rise causes fall; non-unate: both</td></tr>
+<tr><td>Propagation</td><td>topological order (Kahn's algorithm); keep the latest arrival per edge and its slew</td></tr>
+<tr><td>Endpoints</td><td>flip-flop D: required = period − setup (setup table in clock slew, data slew); primary outputs</td></tr>
+<tr><td>Fanout repair</td><td>nets above 10 loads get buffer trees before timing</td></tr>
+</table></div>
+<fig name="stascale">Adder delay against width.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Width</th><th>Ripple (ns)</th><th>Kogge-Stone (ns)</th><th>Ripple area (<span style="text-transform:none">µm²</span>)</th><th>Kogge-Stone area (<span style="text-transform:none">µm²</span>)</th></tr>
+<tr><td>4</td><td><data k="eda:sta.0.rca"/></td><td><data k="eda:sta.0.ks"/></td><td><data k="eda:sta.0.rca_area"/></td><td><data k="eda:sta.0.ks_area"/></td></tr>
+<tr><td>8</td><td><data k="eda:sta.1.rca"/></td><td><data k="eda:sta.1.ks"/></td><td><data k="eda:sta.1.rca_area"/></td><td><data k="eda:sta.1.ks_area"/></td></tr>
+<tr><td>16</td><td><data k="eda:sta.2.rca"/></td><td><data k="eda:sta.2.ks"/></td><td><data k="eda:sta.2.rca_area"/></td><td><data k="eda:sta.2.ks_area"/></td></tr>
+<tr><td>32</td><td><data k="eda:sta.3.rca"/></td><td><data k="eda:sta.3.ks"/></td><td><data k="eda:sta.3.rca_area"/></td><td><data k="eda:sta.3.ks_area"/></td></tr>
+<tr><td>64</td><td><data k="eda:sta.4.rca"/></td><td><data k="eda:sta.4.ks"/></td><td><data k="eda:sta.4.rca_area"/></td><td><data k="eda:sta.4.ks_area"/></td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Sign-off STA adds</th><th>Purpose</th></tr>
+<tr><td>Propagated clocks, CPPR</td><td>real clock-tree delays; remove pessimism for the common part of launch and capture clock paths</td></tr>
+<tr><td>Hold analysis</td><td>earliest arrival against the hold window, at fast corners</td></tr>
+<tr><td>OCV, AOCV, POCV/LVF</td><td>derates or statistical variation per cell (Liberty Variation Format)</td></tr>
+<tr><td>CCS / ECSM models</td><td>current-source models, more accurate than NLDM below ~40 nm</td></tr>
+<tr><td>SI</td><td>crosstalk delta delay from coupling capacitance and aggressor timing windows</td></tr>
+<tr><td>MCMM</td><td>every corner (process, voltage, temperature, RC) and every mode, at once</td></tr>
+<tr><td>Path-based analysis</td><td>re-time the worst paths exactly instead of worst-slew propagation</td></tr>
+</table></div>
+<h3>Worked example: one NLDM look-up</h3>
+<div class="tw"><table class="tight">
+<tr><th>cell_rise (ns)</th><th>load 2 fF</th><th>load 10 fF</th></tr>
+<tr><th>input slew 0.05 ns</th><td>0.060</td><td>0.110</td></tr>
+<tr><th>input slew 0.20 ns</th><td>0.085</td><td>0.140</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Step (slew 0.10 ns, load 6 fF)</th><th>Value</th></tr>
+<tr><td>Fraction along slew: (0.10 − 0.05)/(0.20 − 0.05)</td><td>1/3</td></tr>
+<tr><td>Fraction along load: (6 − 2)/(10 − 2)</td><td>1/2</td></tr>
+<tr><td>Bilinear blend of the four corners</td><td>0.060·(2/3)(1/2) + 0.110·(2/3)(1/2) + 0.085·(1/3)(1/2) + 0.140·(1/3)(1/2) = <b>0.094 ns</b></td></tr>
+</table></div>
+<p>The same interpolation on rise_transition gives the output slew, which becomes the input slew of the next cell: delay and slew propagate together. Outside the table the value is extrapolated, a common source of pessimism or optimism; sign-off flags such cases.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why must STA propagate slew as well as arrival time?
+<details class="ans"><summary>Answer</summary><div><p>A cell's delay depends on its input slew; the output slew of one cell is the input slew of the next. Ignoring slew mis-times every downstream stage.</p></div></details></li>
+<li>Interpolate the example table at slew 0.20 ns, load 6 fF.
+<details class="ans"><summary>Answer</summary><div><p>Along load only: halfway between 0.085 and 0.140, so 0.1125 ns.</p></div></details></li>
+<li>Name two things sign-off STA adds that tools/pd/sta.py does not.
+<details class="ans"><summary>Answer</summary><div><p>For example: propagated clocks with CPPR, hold analysis at fast corners, OCV/POCV derates, crosstalk delta delay, multi-corner multi-mode.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="placeroute" title="Inside placement and routing">
+<p class="lede">Placement and routing are the largest optimisation problems in the flow: millions of cells, billions of possible positions. The algorithms below are the textbook cores of RePlAce and TritonRoute, run on the SECDED netlist from Volume 12.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Formulate quadratic placement as a linear system and solve it.</li>
+<li>Legalise a placement and improve it by simulated annealing.</li>
+<li>Route nets with A* and resolve congestion by negotiation.</li>
+</ul></div>
+
+<h3>Placement (tools/eda/place.py)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Method</th><th>Mechanism</th><th>HPWL (µm)</th></tr>
+<tr><td>Random legal</td><td>baseline</td><td><data k="eda:place.hpwl_random"/></td></tr>
+<tr><td>Quadratic</td><td>minimise Σ w(x<sub>i</sub> − x<sub>j</sub>)² with a clique per net (w = 1/(k−1)) and fixed IO pins: solve L·x = b<sub>x</sub>, L·y = b<sub>y</sub></td><td><data k="eda:place.hpwl_quadratic"/> (overlapping, not legal)</td></tr>
+<tr><td>Legalised</td><td>fill rows in order of y, pack each row in order of x</td><td><data k="eda:place.hpwl_legal"/></td></tr>
+<tr><td>Annealed</td><td>swap equal-width cells; accept worse moves with probability e<sup>−Δ/T</sup>; T × 0.9997 per move; 120,000 moves</td><td><data k="eda:place.hpwl_anneal"/></td></tr>
+</table></div>
+<fig name="placefig">Quadratic solution and final legal placement.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Production placers</th><th>Mechanism</th></tr>
+<tr><td>Analytic (RePlAce, DREAMPlace)</td><td>smooth wirelength (log-sum-exp or weighted average) + density as electrostatic potential, solved with Nesterov's method; GPU-accelerated</td></tr>
+<tr><td>Min-cut (Capo)</td><td>recursive bisection with a hypergraph partitioner (hMETIS)</td></tr>
+<tr><td>Timing-driven</td><td>net weights from slack; re-weighted every few iterations</td></tr>
+</table></div>
+
+<h3>Global routing (tools/eda/route.py)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Mechanism</th></tr>
+<tr><td>Grid</td><td><data k="eda:route.grid"/> × <data k="eda:route.grid"/> tiles of <data k="eda:route.gcell_um"/> µm; each tile edge has a capacity in tracks</td></tr>
+<tr><td>Net decomposition</td><td>minimum spanning tree over the pins of each net: <data k="eda:route.nets2"/> two-pin connections</td></tr>
+<tr><td>Path search</td><td>A* with Manhattan-distance heuristic over edge costs</td></tr>
+<tr><td>Negotiation (PathFinder)</td><td>cost = (1 + history) × (1 + present overuse penalty); overflowing edges raise history; rip up and re-route every net each round</td></tr>
+</table></div>
+<fig name="congfig">Routing demand per tile.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Detailed routing adds</th><th>Purpose</th></tr>
+<tr><td>Track assignment, pin access</td><td>exact tracks per layer, reaching pins inside cells</td></tr>
+<tr><td>Design rules</td><td>spacing, end-of-line, minimum area, cut spacing for vias; double patterning at advanced nodes</td></tr>
+<tr><td>Rip-up and reroute with DRC cost</td><td>iterate until zero violations</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why must a quadratic placement be legalised?
+<details class="ans"><summary>Answer</summary><div><p>Minimising squared wirelength pulls connected cells together until they overlap; legalisation snaps them into rows and sites without overlap.</p></div></details></li>
+<li>What does negotiated congestion routing do when an edge is over capacity?
+<details class="ans"><summary>Answer</summary><div><p>It raises that edge's history cost, rips up all nets and re-routes them, so nets with alternatives move away until demand fits capacity, or overflow proves the problem infeasible.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v13-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Topic</th><th>Source</th></tr>
+<tr><td>EDA in general</td><td>L. Lavagno, I. Markov, G. Martin, L. Scheffer (eds.), <i>Electronic Design Automation for IC Implementation, Circuit Design, and Process Technology</i>, 2nd ed., CRC, 2016</td></tr>
+<tr><td>Logic synthesis</td><td>G. De Micheli, <i>Synthesis and Optimization of Digital Circuits</i>, McGraw-Hill, 1994; R. Brayton, A. Mishchenko, "ABC: an academic industrial-strength verification tool", CAV 2010</td></tr>
+<tr><td>BDDs, SAT</td><td>R. E. Bryant, "Graph-based algorithms for Boolean function manipulation", IEEE TC, 1986; J. Marques-Silva, K. Sakallah, "GRASP", 1999; N. Eén, N. Sörensson, "MiniSat", 2003</td></tr>
+<tr><td>STA</td><td>J. Bhasker, R. Chadha, <i>Static Timing Analysis for Nanometer Designs</i>, Springer, 2009; OpenSTA source (github.com/The-OpenROAD-Project/OpenSTA)</td></tr>
+<tr><td>Placement, routing</td><td>A. B. Kahng et al., <i>VLSI Physical Design</i>, 2nd ed., 2022; C.-K. Cheng et al., "RePlAce", IEEE TCAD 2019; L. McMurchie, C. Ebeling, "PathFinder", FPGA 1995</td></tr>
+</table></div>
+</chapter>

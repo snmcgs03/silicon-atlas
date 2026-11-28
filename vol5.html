@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silicon Atlas · Volume 5: Multi-core</title>
+<meta name="description" content="Silicon Atlas, Volume 5: From one hart to many: memory models, coherence, synchronization, interrupts, and a coherent cluster you can run. By Shashank Nadig M.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Lato:wght@700;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+/* Silicon Atlas : "navy & iris" theme.
+   Chrome (contents rail, heroes, dark bands) is deep navy with soft blue and iris (violet) glows, glass "HUD" cards
+   with corner brackets and iris gradient accents. The reading surface is a calm off-white page with white
+   cards. Colours keep one meaning everywhere:
+     iris   = structure and emphasis (kickers, numbers, active items)   blue/cyan = links, interaction
+     green  = verified, rules                                           coral     = pitfalls            */
+:root {
+  --bg: #f6f7fb; --surface: #ffffff; --ink: #14223d; --muted: #5a6680; --rule: #e3e7ef; --rule-2: #eef1f6;
+  --accent: #1f6fd1; --accent-soft: #e8f1fd; --cyan: #22b8cf;
+  --warn: #d2513a; --warn-soft: #fdeeea; --good: #12946a; --good-soft: #e3f5ee;
+  --gold-1: #dccfff; --gold-2: #a68bff; --gold-3: #6b4fd8; --gold: #8f6cf5; --gold-soft: #f3efff;
+  --gold-grad: linear-gradient(135deg, #cfc0ff 0%, #9a7cff 45%, #6a46e0 100%);
+  --code-bg: #eef1f6; --code-ink: #1b2a47;
+  /* navy chrome */
+  --n0: #070f1f; --n1: #0b1a33; --n2: #102446; --n3: #17305a; --n-ink: #e6ecf7; --n-muted: #93a3c0;
+  --n-line: rgba(140, 175, 230, .14); --glass: rgba(16, 36, 70, .55);
+  --shadow: 0 1px 2px rgba(16, 35, 66, .05), 0 8px 28px rgba(16, 35, 66, .08);
+  --shadow-lg: 0 2px 6px rgba(16, 35, 66, .06), 0 22px 50px rgba(16, 35, 66, .14);
+  /* instruction-field colours, used the same way in every figure and table */
+  --f-op: #e3e7ee; --f-rd: #cdeedd; --f-f3: #f8e6b8; --f-rs1: #d3e3fb; --f-rs2: #e5d9f9; --f-f7: #fad6ca; --f-imm: #c8ecef;
+  --display: "Lato", "Segoe UI", system-ui, sans-serif;
+  --body: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --r: 14px; --r-sm: 9px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #081226; --surface: #0e1d38; --ink: #e5ebf6; --muted: #9eadc8; --rule: #1f3358; --rule-2: #172a4b;
+    --accent: #74b3ff; --accent-soft: #13284a; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d27;
+    --gold-soft: #211a3a; --code-bg: #0a1730; --code-ink: #d9e3f3;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .35); --shadow-lg: 0 20px 50px rgba(0, 0, 0, .45);
+    --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #081226; --surface: #0e1d38; --ink: #e5ebf6; --muted: #9eadc8; --rule: #1f3358; --rule-2: #172a4b;
+  --accent: #74b3ff; --accent-soft: #13284a; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d27;
+  --gold-soft: #211a3a; --code-bg: #0a1730; --code-ink: #d9e3f3;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .35); --shadow-lg: 0 20px 50px rgba(0, 0, 0, .45);
+  --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 18px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16.5px/1.7 var(--body); -webkit-text-size-adjust: 100%;
+  font-feature-settings: "kern", "liga"; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; border-radius: 4px; }
+::selection { background: rgba(166, 139, 255, .35); }
+.gold-text { background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ---------- shared navy "chrome" background: grid + glows ---------- */
+.navy-bg {
+  background-color: var(--n1);
+  background-image:
+    radial-gradient(ellipse 60% 50% at 85% 0%, rgba(166, 139, 255, .16), transparent 70%),
+    radial-gradient(ellipse 55% 60% at 0% 100%, rgba(31, 111, 209, .30), transparent 70%),
+    radial-gradient(ellipse 40% 40% at 55% 55%, rgba(34, 184, 207, .08), transparent 70%),
+    linear-gradient(var(--n-line) 1px, transparent 1px), linear-gradient(90deg, var(--n-line) 1px, transparent 1px),
+    linear-gradient(180deg, var(--n1), var(--n2));
+  background-size: auto, auto, auto, 32px 32px, 32px 32px, auto;
+}
+/* HUD corner brackets: put .hud on a positioned element */
+.hud { position: relative; }
+.hud::before, .hud::after { content: ""; position: absolute; width: 18px; height: 18px; pointer-events: none; }
+.hud::before { left: 10px; top: 10px; border-left: 2px solid var(--gold-2); border-top: 2px solid var(--gold-2); border-top-left-radius: 4px; }
+.hud::after { right: 10px; bottom: 10px; border-right: 2px solid var(--gold-2); border-bottom: 2px solid var(--gold-2); border-bottom-right-radius: 4px; }
+/* pill kicker with a dot, and the diamond divider */
+.pillk { display: inline-flex; align-items: center; gap: 8px; font: 700 11px/1 var(--display); letter-spacing: .18em; text-transform: uppercase;
+  padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .55); color: var(--gold-3); background: var(--gold-soft); }
+.pillk::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold-2); box-shadow: 0 0 0 3px rgba(166, 139, 255, .25); }
+.on-navy .pillk { color: var(--gold-1); background: rgba(166, 139, 255, .1); }
+.diamond { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px auto 0; width: 120px; }
+.diamond::before, .diamond::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-2)); }
+.diamond::after { background: linear-gradient(90deg, var(--gold-2), transparent); }
+.diamond i { width: 7px; height: 7px; transform: rotate(45deg); background: var(--gold-2); flex: none; }
+.diamond.left { margin-left: 0; justify-content: flex-start; }
+
+/* ---------- shell: the contents rail ---------- */
+.shell { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100%; }
+nav.toc { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 22px 14px 40px 18px; color: var(--n-ink); font-size: 14px;
+  scrollbar-width: thin; scrollbar-color: var(--n3) transparent; border-right: 1px solid rgba(166, 139, 255, .18);
+  background-color: var(--n1);
+  background-image: radial-gradient(ellipse 120% 40% at 0% 0%, rgba(166, 139, 255, .12), transparent 60%),
+    radial-gradient(ellipse 120% 50% at 100% 100%, rgba(31, 111, 209, .22), transparent 60%),
+    linear-gradient(var(--n-line) 1px, transparent 1px), linear-gradient(90deg, var(--n-line) 1px, transparent 1px),
+    linear-gradient(180deg, var(--n1), var(--n2));
+  background-size: auto, auto, 28px 28px, 28px 28px, auto; background-attachment: local; }
+nav.toc .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 900 22px/1.1 var(--display); letter-spacing: .01em; color: #fff; text-decoration: none; }
+nav.toc .brand::before { content: ""; width: 30px; height: 30px; flex: none; border-radius: 8px; background: var(--gold-grad);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='6' y='6' width='12' height='12' rx='2'/%3E%3Cpath d='M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3'/%3E%3C/svg%3E") center / 24px no-repeat, linear-gradient(#000, #000);
+  -webkit-mask-composite: xor; mask-composite: exclude; box-shadow: 0 6px 18px rgba(166, 139, 255, .25); }
+nav.toc .brand small { flex-basis: 100%; font: 600 11px/1.4 var(--mono); color: var(--n-muted); margin-top: 4px; letter-spacing: .06em; text-transform: uppercase; }
+nav.toc h4 { font: 800 10.5px/1.3 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1); margin: 24px 0 8px 10px; opacity: .9; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; }
+nav.toc li a { display: flex; gap: 10px; padding: 6px 10px; border-radius: 9px; color: var(--n-ink); text-decoration: none; line-height: 1.38; transition: background .15s; }
+nav.toc li a .n { color: var(--n-muted); font: 600 11.5px/1.5 var(--mono); min-width: 20px; }
+nav.toc li a:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+nav.toc li a.cur { background: linear-gradient(90deg, rgba(166, 139, 255, .2), rgba(166, 139, 255, .04)); color: #fff; font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--gold-2); }
+nav.toc li a.cur .n { color: var(--gold-1); }
+nav.toc .vols { display: flex; gap: 5px; margin: 16px 0 6px; }
+nav.toc .vols a { flex: 1; text-align: center; font: 700 13px/1 var(--display); padding: 9px 0; border: 1px solid rgba(147, 163, 192, .25); border-radius: 999px;
+  color: var(--n-ink); text-decoration: none; background: rgba(255, 255, 255, .03); transition: all .15s; }
+nav.toc .vols a:hover { border-color: var(--gold-2); color: #fff; }
+nav.toc .vols a.cur { background: var(--gold-grad); border-color: transparent; color: #ffffff; box-shadow: 0 4px 14px rgba(166, 139, 255, .35); }
+main { min-width: 0; padding: 0 clamp(16px, 4vw, 64px) 120px; }
+main > section, main > header, main > .part, main > footer { max-width: 1010px; margin-left: auto; margin-right: auto; }
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 1fr; }
+  nav.toc { position: static; height: auto; max-height: 48vh; border-right: 0; border-bottom: 2px solid var(--gold-2); }
+}
+
+/* ---------- volume hero (top of every volume page) ---------- */
+.vhero { max-width: none !important; margin: 0 calc(-1 * clamp(16px, 4vw, 64px)) !important; padding: 54px clamp(16px, 4vw, 64px) 46px; color: var(--n-ink); border-bottom: 1px solid rgba(166, 139, 255, .3); }
+.vhero-in { max-width: 1010px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 34px; align-items: center; }
+.vhero h1 { font: 900 clamp(40px, 5.6vw, 66px)/1.02 var(--display); margin: 18px 0 12px; letter-spacing: -.01em; color: #fff; }
+.vhero h1 span { display: block; }
+.vhero .sub { font-size: 19px; color: #c9d5ea; max-width: 46ch; margin: 0; }
+.vhero .card { border-radius: var(--r); padding: 26px 26px 22px; background: var(--glass); border: 1px solid rgba(147, 163, 192, .25);
+  backdrop-filter: blur(6px); box-shadow: 0 20px 50px rgba(0, 0, 0, .35); }
+.vhero dl { margin: 0; display: grid; gap: 12px; }
+.vhero dt { font: 700 10.5px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--n-muted); margin-bottom: 4px; }
+.vhero dd { margin: 0; font-size: 15px; color: #fff; font-weight: 600; }
+.vhero dd.big { font: 900 30px/1 var(--display); }
+@media (max-width: 900px) { .vhero-in { grid-template-columns: 1fr; } }
+
+/* ---------- type ---------- */
+h1, h2, h3, h4 { font-family: var(--display); text-wrap: balance; line-height: 1.18; letter-spacing: -.005em; color: var(--ink); }
+.part { margin-top: 90px; padding: 34px 34px 30px; border-radius: 20px; color: var(--n-ink); box-shadow: var(--shadow-lg); overflow: hidden; }
+.part .pn { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--gold-1);
+  padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .5); background: rgba(166, 139, 255, .1); }
+.part h2 { font: 900 clamp(28px, 3.4vw, 38px)/1.12 var(--display); margin: 16px 0 10px; color: #fff; }
+.part p { color: #c6d2e8; max-width: 70ch; margin: 0; }
+section.ch { padding-top: 70px; }
+section.ch > h2 { font: 900 clamp(28px, 3.2vw, 36px)/1.15 var(--display); margin: 0 0 8px; display: flex; gap: 16px; align-items: center; }
+section.ch > h2 .num { flex: none; display: inline-grid; place-items: center; min-width: 46px; height: 46px; padding: 0 8px; border-radius: 12px;
+  font: 800 16px/1 var(--display); color: #ffffff; background: var(--gold-grad); box-shadow: 0 6px 16px rgba(106, 70, 224, .3); }
+section.ch > .lede { font-size: 18.5px; color: var(--muted); max-width: 68ch; margin: 10px 0 26px; line-height: 1.65; }
+h3 { font-size: 24px; font-weight: 800; margin: 50px 0 12px; padding-left: 16px; position: relative; }
+h3::before { content: ""; position: absolute; left: 0; top: .18em; bottom: .18em; width: 4px; border-radius: 4px; background: var(--gold-grad); }
+h4 { font-size: 17.5px; font-weight: 800; margin: 28px 0 6px; }
+p, ul, ol, dl { max-width: 72ch; }
+p { margin: 0 0 14px; }
+li { margin-bottom: 5px; }
+li::marker { color: var(--gold-3); }
+strong { font-weight: 700; }
+code, kbd { font: 500 .86em var(--mono); background: var(--code-bg); color: var(--code-ink); padding: 1px 6px; border-radius: 6px; }
+.goals { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 20px 22px 12px; margin: 0 0 28px; max-width: 72ch;
+  box-shadow: var(--shadow); overflow: hidden; }
+.goals::before { content: ""; position: absolute; left: 22%; right: 22%; top: 0; height: 3px; border-radius: 0 0 4px 4px; background: var(--gold-grad); }
+.goals b { display: inline-flex; font: 800 11px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--gold-3); margin-bottom: 8px; }
+.goals ul { margin: 0; padding: 0; list-style: none; }
+.goals li { position: relative; padding-left: 30px; margin-bottom: 8px; }
+.goals li::before { content: ""; position: absolute; left: 0; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--good-soft);
+  box-shadow: inset 0 0 0 1.5px var(--good); }
+.goals li::after { content: ""; position: absolute; left: 6px; top: 8px; width: 5px; height: 8px; border: solid var(--good); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+/* ---------- callouts ---------- */
+.box { position: relative; border-radius: var(--r); padding: 16px 20px 6px; margin: 22px 0; max-width: 72ch; border: 1px solid var(--rule); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+.box::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; }
+.box > b:first-child { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .16em; text-transform: uppercase;
+  padding: 7px 12px; border-radius: 999px; margin-bottom: 10px; }
+.box.why::before { background: linear-gradient(90deg, var(--accent), var(--cyan)); }
+.box.why > b:first-child { color: var(--accent); background: var(--accent-soft); }
+.box.trap::before { background: linear-gradient(90deg, var(--warn), #f0a35a); }
+.box.trap > b:first-child { color: var(--warn); background: var(--warn-soft); }
+.box.rule::before { background: linear-gradient(90deg, var(--good), #3fc6a0); }
+.box.rule > b:first-child { color: var(--good); background: var(--good-soft); }
+.box.wide { max-width: none; }
+
+/* ---------- code ---------- */
+pre.code { background: linear-gradient(180deg, #0c1a33, #0a1529); color: #dbe5f5; border: 1px solid #0a1428; border-radius: var(--r); padding: 16px 18px; overflow-x: auto;
+  font: 400 13.5px/1.65 var(--mono); margin: 14px 0 22px; position: relative; tab-size: 4; box-shadow: var(--shadow); }
+pre.code .c { color: #7d8eab; font-style: italic; }
+pre.code .k { color: #7cc4ff; font-weight: 600; }
+pre.code .r { color: #7ee2b6; }
+pre.code .l { color: #f3c879; }
+.codewrap { position: relative; }
+.codewrap .cap { font: 600 12px/1 var(--mono); color: #c9d5ea; margin: 18px 0 -14px; display: flex; justify-content: space-between; gap: 10px; align-items: center;
+  background: #12254a; padding: 9px 10px 9px 16px; border-radius: var(--r) var(--r) 0 0; border: 1px solid #0a1428; border-bottom: 1px solid rgba(166, 139, 255, .35); }
+.codewrap .cap::before { content: ""; width: 34px; height: 8px; flex: none; margin-right: 4px;
+  background: radial-gradient(circle at 4px 4px, #f07a6a 3.5px, transparent 4px), radial-gradient(circle at 17px 4px, #f3c879 3.5px, transparent 4px), radial-gradient(circle at 30px 4px, #6fd3a5 3.5px, transparent 4px); }
+.codewrap .cap > :first-child { flex: 1; }
+.codewrap .cap + pre.code, .codewrap .cap ~ pre.code { border-top-left-radius: 0; border-top-right-radius: 0; }
+.codewrap .cap button.copy { background: transparent; color: #c9d5ea; border-color: rgba(255, 255, 255, .2); }
+.codewrap .cap button.copy:hover { border-color: var(--gold-2); color: #fff; }
+button, .btn { font: 600 13.5px/1 var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 8px 14px; cursor: pointer; transition: all .15s; }
+button:hover { border-color: var(--accent); color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { color: #fff; filter: brightness(1.1); }
+button.copy { padding: 5px 10px; font-size: 12px; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 22px; align-items: start; }
+
+/* ---------- tables ---------- */
+.tw { overflow-x: auto; margin: 18px 0 24px; border-radius: var(--r); box-shadow: var(--shadow); }
+table { border-collapse: separate; border-spacing: 0; font-size: 14.5px; background: var(--surface); min-width: 420px; width: max-content; max-width: 100%;
+  border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; }
+.tw > table { width: 100%; }
+th, td { border-bottom: 1px solid var(--rule-2); padding: 9px 13px; text-align: left; vertical-align: top; }
+tr:last-child > td { border-bottom: 0; }
+th { font: 800 11px/1.3 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-1); white-space: nowrap;
+  background: linear-gradient(180deg, var(--n2), var(--n1)); border-bottom: 1px solid rgba(166, 139, 255, .35); }
+tbody tr:nth-child(even) td, table tr:nth-child(even) td { background: color-mix(in srgb, var(--bg) 60%, var(--surface)); }
+tr:hover td { background: var(--accent-soft) !important; }
+td.m, th.m, .m { font-family: var(--mono); font-size: 13px; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+table.tight td, table.tight th { padding: 6px 10px; }
+
+/* ---------- bit-field diagrams ---------- */
+.bits { margin: 16px 0 6px; overflow-x: auto; }
+.bits .grid { display: grid; grid-template-columns: repeat(var(--n, 32), minmax(17px, 1fr)); min-width: 640px; max-width: 900px; font-family: var(--mono); }
+.bits .pos { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; padding: 0 3px 2px; }
+.bits .fld { border: 1.5px solid var(--ink); border-left-width: 0; text-align: center; padding: 7px 2px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.bits .fld.first { border-left-width: 1.5px; border-radius: 8px 0 0 8px; } .bits .fld.last { border-radius: 0 8px 8px 0; }
+.bits .val { font-size: 12.5px; text-align: center; padding-top: 3px; color: var(--muted); letter-spacing: .04em; white-space: nowrap; overflow: hidden; }
+.bits .title { font: 700 12px/1 var(--mono); letter-spacing: .04em; margin-bottom: 7px; }
+.op { background: var(--f-op); } .rd { background: var(--f-rd); } .f3 { background: var(--f-f3); } .rs1 { background: var(--f-rs1); }
+.rs2 { background: var(--f-rs2); } .f7 { background: var(--f-f7); } .imm { background: var(--f-imm); } .zero { background: var(--surface); }
+.chip { font: 600 12.5px/1 var(--mono); padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+figure { margin: 26px 0 30px; }
+figcaption { font-size: 14px; color: var(--muted); max-width: 78ch; margin-top: 12px; padding-left: 14px; border-left: 3px solid var(--gold-2); }
+figcaption b { color: var(--ink); }
+.figwrap { overflow-x: auto; background-color: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 16px; box-shadow: var(--shadow);
+  background-image: radial-gradient(color-mix(in srgb, var(--rule) 90%, transparent) 1px, transparent 1.4px); background-size: 18px 18px; }
+
+/* ---------- SVG figures ---------- */
+svg.fig { display: block; width: 100%; height: auto; min-width: 640px; color: var(--ink); font-family: var(--body); }
+svg.fig .fb { fill: var(--surface); stroke: currentColor; stroke-width: 1.4; }
+svg.fig .fb.st { fill: var(--accent-soft); } svg.fig .fb.isa { fill: var(--good-soft); stroke: var(--good); }
+svg.fig .fb.ghost { stroke-dasharray: 4 3; fill: none; } svg.fig .fb.mux { fill: var(--f-f3); }
+svg.fig .fb.preg { fill: var(--f-rs2); } svg.fig .stage { fill: none; stroke: var(--rule); stroke-dasharray: 5 4; }
+svg.fig .fb.stg.if { fill: var(--f-op); } svg.fig .fb.stg.id { fill: var(--f-rs1); } svg.fig .fb.stg.ex { fill: var(--f-f3); }
+svg.fig .fb.stg.mem { fill: var(--f-f7); } svg.fig .fb.stg.wb { fill: var(--f-rd); }
+svg.fig .fw { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+svg.fig .fw.bus { stroke-width: 2.6; } svg.fig .fw.brace { stroke-width: 3; stroke: var(--rule); }
+svg.fig .fw.acc, svg.fig .fw.fwd { stroke: var(--accent); stroke-width: 2; } svg.fig .fw.fwd2 { stroke: var(--good); stroke-width: 2; }
+svg.fig .fw.red { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 6 3; }
+svg.fig .fw.gold { stroke: var(--gold-3); stroke-width: 2.4; }
+svg.fig .fd { fill: currentColor; }
+svg.fig text { fill: currentColor; font-size: 13px; }
+svg.fig text.b { font-weight: 700; } svg.fig text.s, svg.fig text.t { font-size: 11.5px; fill: var(--muted); }
+svg.fig text.t, svg.fig text.m { font-family: var(--mono); } svg.fig text.m { font-size: 12.5px; }
+svg.fig text.l { font-size: 12px; fill: var(--muted); font-style: italic; }
+svg.fig text.c { font-size: 12px; fill: var(--accent); font-weight: 700; } svg.fig text.c2 { font-size: 12px; fill: var(--good); font-weight: 700; }
+svg.fig text.r { font-size: 12px; fill: var(--warn); font-weight: 700; }
+svg.fig .bitc { fill: var(--bg); stroke: var(--rule); } svg.fig .bitc.hi { fill: var(--f-imm); } svg.fig .bitc.sg { fill: var(--f-f7); stroke: currentColor; }
+svg.fig.sel [data-on] { opacity: .16; transition: opacity .15s; }
+svg.fig.sel [data-on].on { opacity: 1; }
+svg.fig.sel .fw.on { stroke: var(--accent); stroke-width: 2.6; } svg.fig.sel .fd.on { fill: var(--accent); }
+svg.fig.sel .fb.on { stroke: var(--accent); stroke-width: 2.2; }
+
+/* ---------- interactive tools ---------- */
+.tool { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 0 20px 20px; margin: 26px 0 32px; overflow: hidden; box-shadow: var(--shadow); }
+.tool > h4 { margin: 0 -20px 12px; font: 800 12px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1); padding: 14px 20px;
+  background: linear-gradient(180deg, var(--n2), var(--n1)); border-bottom: 1px solid rgba(166, 139, 255, .35); display: flex; align-items: center; gap: 10px; }
+.tool > h4::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #5ee0a8; box-shadow: 0 0 0 3px rgba(94, 224, 168, .25), 0 0 12px #5ee0a8; }
+.tool > p.h { color: var(--muted); font-size: 14.5px; margin-bottom: 12px; max-width: 80ch; }
+.tool .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.tool label { font: 700 12px/1 var(--mono); letter-spacing: .03em; }
+.tool input[type="text"], .tool textarea, .tool select { font: 500 14px/1.5 var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 8px 10px; }
+.tool input[type="text"] { min-width: 0; flex: 1 1 240px; } .tool textarea { width: 100%; min-height: 250px; resize: vertical; tab-size: 4; white-space: pre; }
+.tool .out { font: 500 13.5px/1.6 var(--mono); } .tool .err { color: var(--warn); font-weight: 700; } .tool .ok { color: var(--good); font-weight: 700; }
+.pg { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; } @media (max-width: 1100px) { .pg { grid-template-columns: 1fr; } }
+.regs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font: 500 12px/1.3 var(--mono); }
+.regs div { background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 3px 6px; overflow: hidden; white-space: nowrap; }
+.regs div span { color: var(--muted); display: inline-block; min-width: 34px; } .regs div.chg { background: var(--good-soft); border-color: var(--good); }
+.lst { max-height: 300px; overflow: auto; border: 1px solid var(--rule); border-radius: var(--r-sm); font: 500 12.5px/1.55 var(--mono); background: var(--bg); }
+.lst div { padding: 0 8px; white-space: pre; } .lst div.pc { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.lst div span { color: var(--muted); }
+.pipe { overflow-x: auto; } .pipe table { font: 500 12px/1.2 var(--mono); min-width: 0; }
+.pipe td, .pipe th { padding: 4px 6px; text-align: center; min-width: 38px; } .pipe td.ins { text-align: left; white-space: nowrap; }
+.pipe td.note { text-align: left; white-space: nowrap; color: var(--muted); font-family: var(--body); border: 0; background: var(--bg); }
+.pipe .IF { background: var(--f-op) !important; } .pipe .ID { background: var(--f-rs1) !important; } .pipe .EX { background: var(--f-f3) !important; } .pipe .MEM { background: var(--f-f7) !important; } .pipe .WB { background: var(--f-rd) !important; }
+.pipe tr.sq td.ins { color: var(--muted); text-decoration: line-through; } .pipe tr.sq td.IF, .pipe tr.sq td.ID { background: repeating-linear-gradient(45deg, var(--warn-soft), var(--warn-soft) 4px, var(--surface) 4px, var(--surface) 8px) !important; color: var(--warn); }
+.stat { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 10px 0; font-size: 14px; } .stat b { font: 900 22px/1 var(--display); display: block; color: var(--gold-3); }
+details.ans { margin: 6px 0 10px; max-width: 72ch; } details.ans summary { cursor: pointer; color: var(--accent); font: 700 13px/1.4 var(--body); }
+details.ans > div { border-left: 3px solid var(--good); padding: 8px 0 4px 14px; margin-top: 6px; background: linear-gradient(90deg, var(--good-soft), transparent 70%); border-radius: 0 8px 8px 0; }
+ol.q > li { margin-bottom: 12px; } ol.q > li::marker { font-family: var(--display); font-weight: 800; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 10px 0 16px; }
+footer.end { margin: 90px auto 0; max-width: 1010px; padding-top: 20px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+
+/* ================= catalogue (index.html) ================= */
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 22px; padding: 12px clamp(16px, 4vw, 40px);
+  background: rgba(9, 22, 44, .82); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(166, 139, 255, .18); }
+.topbar .mark { display: flex; align-items: center; gap: 10px; font: 900 18px/1 var(--display); color: #fff; text-decoration: none; margin-right: auto; }
+.topbar .mark::before { content: ""; width: 26px; height: 26px; border-radius: 7px; background: var(--gold-grad); box-shadow: 0 4px 14px rgba(166, 139, 255, .3); }
+.topbar nav { display: flex; gap: 4px; }
+.topbar nav a { color: #d4deef; text-decoration: none; font: 600 14px/1 var(--body); padding: 9px 12px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--gold-1); background: rgba(255, 255, 255, .05); }
+.btn-gold { display: inline-flex; align-items: center; gap: 8px; font: 800 13px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: #ffffff !important;
+  text-decoration: none; padding: 13px 20px; border-radius: 999px; background: var(--gold-grad); box-shadow: 0 8px 22px rgba(166, 139, 255, .35); transition: transform .15s, box-shadow .15s; }
+.btn-gold:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(166, 139, 255, .45); }
+.btn-ghost { display: inline-flex; align-items: center; gap: 8px; font: 700 14px/1 var(--body); color: #e8eef9; text-decoration: none; padding: 12px 18px;
+  border-radius: 999px; border: 1px solid rgba(201, 213, 234, .35); background: rgba(255, 255, 255, .04); }
+.btn-ghost:hover { border-color: var(--gold-2); color: #fff; }
+.topbar .btn-gold { padding: 10px 16px; font-size: 12px; }
+@media (max-width: 760px) { .topbar nav { display: none; } }
+
+.hero { color: var(--n-ink); padding: 70px clamp(16px, 4vw, 40px) 64px; position: relative; overflow: hidden; }
+.hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-2), transparent); }
+.hero-in { position: relative; z-index: 1; max-width: 1220px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 44px; align-items: center; }
+.hero h1 { font: 900 clamp(54px, 8.2vw, 104px)/.95 var(--display); margin: 22px 0 6px; letter-spacing: -.02em; }
+.hero h1 .g1 { display: block; background: linear-gradient(180deg, #ffffff 30%, #a9c6ef); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero h1 .g2 { display: block; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .flow { display: grid; grid-template-columns: auto auto auto; gap: 10px 14px; align-items: center; justify-content: start; margin: 18px 0 18px;
+  font: 800 clamp(18px, 2vw, 23px)/1.1 var(--display); }
+.hero .flow .a { color: #fff; } .hero .flow .b { color: var(--gold-1); }
+.hero .flow i { display: inline-flex; align-items: center; gap: 0; color: var(--n-muted); font-style: normal; }
+.hero .flow i::before { content: ""; width: 34px; height: 1px; background: linear-gradient(90deg, transparent, var(--n-muted)); }
+.hero .flow i::after { content: "→"; font-size: 13px; width: 26px; height: 20px; display: grid; place-items: center; border: 1px solid rgba(147, 163, 192, .4); border-radius: 999px; margin-left: 4px; }
+.hero .tag { font-size: 18px; max-width: 54ch; color: #c9d5ea; margin: 0 0 24px; }
+.hero .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.search { position: relative; max-width: 640px; }
+.search input { width: 100%; font: 500 16px/1.3 var(--body); padding: 16px 18px 16px 48px; border-radius: 999px; border: 1px solid rgba(201, 213, 234, .3);
+  background: rgba(255, 255, 255, .97) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%235a6680' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m13 13 4 4'/%3E%3C/svg%3E") 19px 50% no-repeat;
+  color: #14223d; box-shadow: 0 14px 40px rgba(0, 0, 0, .35); }
+.search input:focus { outline: none; box-shadow: 0 0 0 3px rgba(166, 139, 255, .55), 0 14px 40px rgba(0, 0, 0, .35); }
+#qres { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 30; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--r); box-shadow: var(--shadow-lg); max-height: 60vh; overflow: auto; }
+#qres a { display: flex; gap: 12px; padding: 10px 16px; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule-2); }
+#qres a:last-child { border-bottom: 0; } #qres a.sel, #qres a:hover { background: var(--accent-soft); }
+#qres .v { font: 800 11px/2 var(--display); letter-spacing: .08em; color: var(--gold-3); white-space: nowrap; }
+#qres small { display: block; color: var(--muted); font-size: 12.5px; } #qres .none { padding: 12px 16px; color: var(--muted); }
+/* the HUD card on the right of the hero */
+.hcard { border-radius: 18px; padding: 30px 28px 24px; background: linear-gradient(160deg, rgba(23, 48, 90, .72), rgba(11, 26, 51, .78));
+  border: 1px solid rgba(147, 163, 192, .28); box-shadow: 0 30px 70px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06); backdrop-filter: blur(8px); }
+.hcard .top { text-align: center; font: 800 11px/1 var(--display); letter-spacing: .22em; text-transform: uppercase; color: var(--gold-1); }
+.hcard .top::before, .hcard .top::after { content: "★"; margin: 0 8px; color: var(--gold-2); }
+.hcard h2 { text-align: center; font: 900 25px/1.2 var(--display); color: #fff; margin: 14px 0 4px; }
+.hcard .core { text-align: center; font: 600 12.5px/1.5 var(--mono); color: #7fd9e8; margin: 0 0 16px; }
+.hcard .sep { text-align: center; font: 800 10px/1 var(--display); letter-spacing: .22em; text-transform: uppercase; color: var(--n-muted); margin: 6px 0 14px; display: flex; gap: 10px; align-items: center; }
+.hcard .sep::before, .hcard .sep::after { content: ""; flex: 1; height: 1px; background: rgba(147, 163, 192, .3); }
+.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.theme { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 16px 6px 12px; border-radius: 12px;
+  background: rgba(7, 15, 31, .65); border: 1px solid rgba(147, 163, 192, .2); color: #dbe5f5; text-decoration: none; font: 800 11px/1.25 var(--display);
+  letter-spacing: .04em; text-transform: uppercase; transition: transform .15s, border-color .15s; overflow: hidden; }
+.theme::before { content: ""; position: absolute; left: 22%; right: 22%; top: 0; height: 6px; border-radius: 0 0 8px 8px; background: var(--tc, var(--gold-2)); }
+.theme:hover { transform: translateY(-3px); border-color: var(--tc, var(--gold-2)); }
+.theme svg { width: 30px; height: 30px; stroke: var(--tc, var(--gold-2)); }
+.theme small { font: 700 10px/1 var(--mono); color: var(--n-muted); letter-spacing: .08em; }
+.hcard dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid rgba(147, 163, 192, .25); }
+.hcard dt { font: 800 10px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--n-muted); text-align: center; margin-bottom: 6px; }
+.hcard dd { margin: 0; text-align: center; font: 800 16px/1.2 var(--display); color: #fff; }
+@media (max-width: 1000px) { .hero-in { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .themes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* sections and their centred headers */
+.band { padding: 80px clamp(16px, 4vw, 40px); }
+.band-in { max-width: 1220px; margin: 0 auto; }
+.sechead { text-align: center; max-width: 760px; margin: 0 auto 40px; }
+.sechead h2 { font: 900 clamp(30px, 4vw, 44px)/1.1 var(--display); margin: 16px 0 0; }
+.sechead h2 em { font-style: normal; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sechead p { color: var(--muted); font-size: 17px; margin: 16px auto 0; max-width: 60ch; }
+.on-navy .sechead h2 { color: #fff; } .on-navy .sechead p { color: #b9c7de; }
+/* by the numbers */
+.ncards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+.ncard { position: relative; text-align: center; background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 30px 18px 24px; box-shadow: var(--shadow); }
+.ncard::before { content: ""; position: absolute; left: 25%; right: 25%; top: -1px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--nc, var(--gold-2)), transparent); }
+.ncard svg { width: 30px; height: 30px; stroke: var(--nc, var(--gold-2)); }
+.ncard b { display: block; font: 900 clamp(30px, 3.4vw, 40px)/1 var(--display); margin: 14px 0 12px; color: var(--ink); }
+.ncard span { display: block; font: 800 11px/1.4 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.ncard span::before { content: ""; display: block; width: 26px; height: 2px; margin: 0 auto 12px; background: var(--nc, var(--gold-2)); border-radius: 2px; }
+/* volumes on navy: glass phase cards */
+.vcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+.vcard { position: relative; border-radius: 18px; padding: 26px 26px 22px; color: var(--n-ink); background: linear-gradient(160deg, rgba(23, 48, 90, .65), rgba(9, 20, 40, .8));
+  border: 1px solid rgba(147, 163, 192, .25); box-shadow: 0 20px 50px rgba(0, 0, 0, .3); overflow: hidden; }
+.vcard::before { content: ""; position: absolute; left: 30%; right: 30%; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--vc, var(--gold-2)), transparent); }
+.vcard .vtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vcard .vn { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1);
+  padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .5); background: rgba(166, 139, 255, .08); text-decoration: none; }
+.vcard .vn::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold-2); }
+.vcard .ph { font: 800 12px/1 var(--mono); color: var(--gold-2); letter-spacing: .1em; }
+.vcard h3 { font: 900 25px/1.15 var(--display); margin: 18px 0 8px; padding: 0; color: #fff; } .vcard h3::before { display: none; }
+.vcard h3 a { color: #fff; text-decoration: none; } .vcard h3 a:hover { color: var(--gold-1); }
+.vcard p { color: #b9c7de; font-size: 15px; margin: 0 0 14px; }
+.vcard .tags { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 14px; border-top: 1px solid rgba(147, 163, 192, .2); }
+.vcard .tags span { font: 600 12px/1 var(--body); padding: 7px 11px; border-radius: 999px; border: 1px solid rgba(147, 163, 192, .3); color: #d5dfef; background: rgba(255, 255, 255, .03); }
+.vcard details { margin-top: 12px; } .vcard summary { cursor: pointer; font: 700 13px/1.4 var(--body); color: var(--gold-1); }
+.vcard ol { list-style: none; padding: 0; margin: 10px 0 0; font-size: 14px; columns: 2 200px; column-gap: 18px; }
+.vcard li a { display: flex; gap: 8px; padding: 3px 0; color: #dbe5f5; text-decoration: none; break-inside: avoid; }
+.vcard li a span { font: 600 11.5px/1.9 var(--mono); color: var(--n-muted); min-width: 18px; } .vcard li a:hover { color: var(--gold-1); }
+.vcard.soon { opacity: .7; }
+/* learning paths */
+.paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
+.path { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 24px 22px 16px; box-shadow: var(--shadow); overflow: hidden; }
+.path::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--pc, var(--gold-grad)); }
+.path h4 { margin: 0 0 12px; font: 900 18px/1.25 var(--display); }
+.path ol { margin: 0; padding: 0; list-style: none; counter-reset: s; font-size: 14.5px; }
+.path li { position: relative; padding: 5px 0 5px 34px; counter-increment: s; }
+.path li::before { content: counter(s); position: absolute; left: 0; top: 4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font: 800 11px/1 var(--display); color: var(--gold-3); background: var(--gold-soft); border: 1px solid rgba(166, 139, 255, .5); }
+.path li a { color: var(--ink); text-decoration: none; } .path li a:hover { color: var(--accent); }
+/* the map */
+.lead { color: var(--muted); max-width: 82ch; margin: 0 auto 18px; text-align: center; }
+.filters { position: sticky; top: 58px; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); padding: 12px 0; margin-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.filters .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; justify-content: center; }
+.filters .chip { font: 600 13px/1 var(--body); padding: 9px 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+.filters .chip:hover { border-color: var(--gold-2); } .filters .chip.on { background: var(--n1); color: #fff; border-color: var(--n1); }
+.filters .chip.clear { border-style: dashed; color: var(--muted); }
+.cgroup h3 { font: 800 12px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--gold-3); margin: 34px 0 12px; padding: 0; } .cgroup h3::before { display: none; }
+.cgroup h3 span { font-family: var(--mono); margin-left: 6px; color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.tile { position: relative; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; padding: 16px 16px 12px;
+  color: var(--ink); text-decoration: none; transition: transform .15s, box-shadow .15s, border-color .15s; box-shadow: 0 1px 2px rgba(16, 35, 66, .04); overflow: hidden; }
+.tile::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rule); }
+a.tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: rgba(166, 139, 255, .6); }
+.tile .tn { font: 900 18px/1.15 var(--display); } .tile .tf { font-size: 13.5px; font-weight: 700; margin: 4px 0 4px; color: var(--muted); }
+.tile .tl { font-size: 13.5px; color: var(--muted); flex: 1; line-height: 1.5; }
+.tile .tm { display: flex; flex-wrap: wrap; gap: 5px 8px; margin-top: 10px; font: 600 11px/1.7 var(--mono); color: var(--muted); }
+.tile .loc.soon { color: var(--warn); }
+.tile .ev { padding: 0 7px; border-radius: 999px; } .tile .ev.ok { background: var(--good-soft); color: var(--good); } .tile .ev.bad { background: var(--warn-soft); color: var(--warn); }
+.tile.d-built::before { background: var(--good); } .tile.d-run::before { background: var(--accent); }
+.tile.d-taught::before { background: var(--gold-2); } .tile.d-map::before { background: repeating-linear-gradient(180deg, var(--muted) 0 4px, transparent 4px 8px); }
+.dchip.d-built::before, .dchip.d-run::before, .dchip.d-taught::before, .dchip.d-map::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+.dchip.d-built::before { background: var(--good); } .dchip.d-run::before { background: var(--accent); } .dchip.d-taught::before { background: var(--gold-2); } .dchip.d-map::before { border: 1px dashed var(--muted); }
+.hide { display: none !important; }
+.foot { color: #b9c7de; padding: 40px clamp(16px, 4vw, 40px); text-align: center; font-size: 14px; }
+.foot p { max-width: 80ch; margin: 0 auto; }
+.foot b { color: #fff; }
+@media print {
+  nav.toc, button, .tool, .topbar { display: none !important; } .shell { display: block; } body { background: #fff; } section.ch { break-before: page; }
+  pre.code { background: #f4f4f4; color: #000; box-shadow: none; } th { background: #e8e8e8; color: #000; } .vhero, .part { background: #fff !important; color: #000; }
+}
+/* Before-you-read strip (book/prereq.py) */
+.prereq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0 18px; padding: 10px 14px; background: var(--gold-soft);
+  border: 1px solid var(--rule); border-left: 3px solid var(--gold-2); border-radius: var(--r-sm); font-size: 13.5px; }
+.prereq .pk { font: 800 11px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-3); margin-right: 4px; }
+.prereq a { padding: 3px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--rule); color: var(--accent); text-decoration: none; }
+.prereq a:hover { border-color: var(--gold-2); }
+.prereq .pa { flex-basis: 100%; color: var(--muted); }
+/* extra figure classes for Volumes 0, 4-6 */
+svg.fig .fb.hot { fill: var(--warn-soft); stroke: var(--warn); } svg.fig .fb.ok { fill: var(--good-soft); stroke: var(--good); }
+svg.fig .fb.iris { fill: var(--gold-soft); stroke: var(--gold-3); } svg.fig .fb.blue { fill: var(--accent-soft); stroke: var(--accent); }
+svg.fig .fb.n { fill: var(--f-rd); } svg.fig .fb.p { fill: var(--f-rs1); } svg.fig .fb.ox { fill: var(--f-f3); }
+svg.fig .fw.thin { stroke-width: 1; stroke: var(--muted); } svg.fig .fw.dash { stroke-dasharray: 5 4; }
+svg.fig .fw.wave { stroke: var(--accent); stroke-width: 2; } svg.fig .fw.wave2 { stroke: var(--good); stroke-width: 2; } svg.fig .fw.wave3 { stroke: var(--warn); stroke-width: 2; }
+svg.fig .fill { fill: var(--accent-soft); stroke: none; } svg.fig .fill2 { fill: var(--good-soft); stroke: none; } svg.fig .fill3 { fill: var(--warn-soft); stroke: none; }
+svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
+.paths-who { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: 14px 0 6px; }
+.paths-who div { padding: 14px 16px; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--rule); box-shadow: var(--shadow); }
+.paths-who b { display: block; font: 800 14px/1.3 var(--display); color: var(--ink); margin-bottom: 4px; }
+.paths-who i { display: block; font-style: normal; color: var(--accent); font-size: 13.5px; margin-bottom: 4px; }
+.paths-who span { display: block; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+/* ---------- mind map (index.html#mindmap) ---------- */
+.mm { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: 28px; align-items: start; margin-top: 10px; }
+#mmring { width: 100%; height: auto; overflow: visible; }
+#mmring .br { fill: none; stroke-width: 2.2; opacity: .45; transition: opacity .2s, stroke-width .2s; }
+#mmring .vn { cursor: pointer; outline: none; }
+#mmring .vn circle { fill: #0f1f3a; stroke-width: 2.6; transition: r .2s; }
+#mmring .vn text { fill: #e8eefc; font: 600 21px var(--sans, system-ui); text-anchor: middle; }
+#mmring .vn .num { font: 700 20px var(--sans, system-ui); }
+#mmring .vn:hover circle, #mmring .vn:focus circle { r: 31; }
+#mmring .vn.on circle { fill: var(--vc); r: 33; }
+#mmring .vn.on .num { fill: #0b1426; }
+#mmring .br.on { opacity: 1; stroke-width: 4; }
+#mmring .root circle { fill: url(#mmg); }
+#mmring .root text { fill: #0b1426; font: 800 24px var(--sans, system-ui); text-anchor: middle; }
+#mmring .root .sub { font: 700 10px var(--sans, system-ui); letter-spacing: .1em; }
+.mmtree { --vc: #e2b65a; border-left: 3px solid var(--vc); padding: 4px 0 4px 22px; min-height: 200px; }
+.mmtree h3 { margin: 0 0 4px; color: #fff; font-size: 22px; }
+.mmtree h3 a { color: inherit; text-decoration: none; }
+.mmtree .mmv { color: var(--vc); font: 700 12px var(--sans, system-ui); letter-spacing: .14em; text-transform: uppercase; }
+.mmtree .mmp { position: relative; margin: 16px 0 0 0; padding-left: 18px; }
+.mmtree .mmp::before { content: ""; position: absolute; left: -22px; top: 11px; width: 34px; border-top: 2px solid var(--vc); opacity: .7; }
+.mmtree .mmp > b { display: inline-block; color: var(--vc); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 2px 12px; }
+.mmtree ul { list-style: none; margin: 8px 0 0; padding: 0 0 0 16px; border-left: 1px dashed rgba(255,255,255,.22); }
+.mmtree li { position: relative; padding: 3px 0 3px 14px; }
+.mmtree li::before { content: ""; position: absolute; left: -16px; top: 14px; width: 24px; border-top: 1px dashed rgba(255,255,255,.3); }
+.mmtree li a { color: #dbe4f5; text-decoration: none; font-size: 15px; }
+.mmtree li a:hover { color: #fff; text-decoration: underline; text-decoration-color: var(--vc); }
+.mmtree li span { color: var(--vc); font: 600 12px var(--mono, monospace); margin-right: 8px; }
+.mmtree .mmall { margin-top: 18px; font-size: 13px; color: #9fb0cc; }
+@media (max-width: 820px) { .mm { grid-template-columns: 1fr; } #mmring { max-width: 440px; margin: 0 auto; } }
+@media print { #mmring { display: none; } .mm { display: block; } }
+
+.prereq.next { margin: 26px 0 6px; background: rgba(91,149,245,.08); }
+.prereq.next .pk { color: var(--accent); }
+.prereq .vv { font: 700 10px var(--display); letter-spacing: .08em; color: var(--muted); margin-right: 6px; text-transform: uppercase; }
+.mmtree .mmd { color: #a9b8d3; margin: 2px 0 6px; font-size: 15px; max-width: 60ch; }
+
+/* phone: topic groups folded into one line each (203 tiles would be ~36,000 px of scrolling) */
+@media (max-width: 820px) {
+  #map:not(.filtering) .cgroup:not(.open) .tiles { display: none; }
+  .cgroup h3 { cursor: pointer; display: flex; align-items: center; padding: 14px 0; margin: 0; border-bottom: 1px solid var(--rule); }
+  .cgroup h3::after { content: "+"; margin-left: auto; font: 700 18px var(--mono); color: var(--muted); }
+  .cgroup.open h3::after, #map.filtering .cgroup h3::after { content: "\2212"; }
+  .cgroup.open .tiles, #map.filtering .tiles { margin-top: 12px; }
+}
+
+</style>
+</head>
+<body>
+<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 5 · Multi-core</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" title="The Extensions">2</a><a href="vol3.html" title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" class=cur title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" title="Practice, Economics and Review">16</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><h4>Part I · More than one hart</h4><ol><li><a href="#mcwhy"><span class="n">1</span><span>Why multi-core</span></a></li><li><a href="#consistency"><span class="n">2</span><span>Consistency in hardware: what FENCE costs</span></a></li></ol><h4>Part II · Coherence</h4><ol><li><a href="#coherence"><span class="n">3</span><span>Cache coherence: invariants and protocols</span></a></li><li><a href="#interconnects"><span class="n">4</span><span>Coherent interconnects in industry</span></a></li></ol><h4>Part III · Synchronising and signalling</h4><ol><li><a href="#locks"><span class="n">5</span><span>Locks and barriers on real hardware</span></a></li><li><a href="#ipi"><span class="n">6</span><span>Inter-processor interrupts and the multi-hart platform</span></a></li></ol><h4>Part IV · The coherent cluster</h4><ol><li><a href="#cluster"><span class="n">7</span><span>The cluster: design</span></a></li><li><a href="#mpverify"><span class="n">8</span><span>Verifying a multi-core</span></a></li><li><a href="#mpperf"><span class="n">9</span><span>Performance: what four harts buy</span></a></li><li><a href="#v5-sources"><span class="n">A</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 5 of 0-16</span><h1><span>Multi-core</span></h1><p class="sub">From one hart to many: memory models, coherence, synchronization, interrupts, and a coherent cluster you can run.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">9 <small style="font-size:14px;color:#93a3c0">in 4 parts</small></dd></div><div><dt>Verified</dt><dd>riscv-tests on 2 and 4 harts, random multi-hart programs, five checkers on every clock</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Checked against</dt><dd>RISC-V ISA manuals 20260120</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v5-part-i"><div class="pn">Part I</div><h2>More than one hart</h2><p>Why processors went multi-core, what changes when two harts share one memory, and the vocabulary every later chapter uses. From the first question a fresher asks to the questions an architect has to answer before choosing a coherence protocol.</p></div>
+
+<section class="ch" id="mcwhy"><h2><span class="num">1</span>Why multi-core</h2><div class="prereq"><span class="pk">Before you read</span><a href="vol4.html#caches">Caches and the TLB</a> <a href="vol2.html#aext">A: atomic instructions</a><span class="pa">Assumes: Caches; atomics.</span></div>
+<p class="lede">For thirty years a new process node made one core faster for free. Around 2005 that stopped: clock frequency hit the power wall, and the transistors each node still delivered had to be spent on more cores instead of faster ones. This chapter explains why, what parallel hardware can and cannot buy, and the names RISC-V gives to the parts.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain the power wall and why it made multi-core the default.</li>
+<li>Apply Amdahl's and Gustafson's laws to a real program.</li>
+<li>Tell a hart from a core from a cluster, and SMP from AMP from heterogeneous designs.</li>
+<li>List what a single-core design must change to become one hart of many.</li>
+</ul></div>
+
+<h3 id="mcwhy--the-power-wall">The power wall</h3>
+<p>Dynamic power of CMOS logic is <code>P = α · C · V² · f</code>: activity, switched capacitance, supply voltage squared, frequency. Until about 2005 each process node shrank C and let V fall with it (Dennard scaling), so frequency could rise at constant power. Below roughly 1 V the supply could no longer drop without leakage current exploding, so V stopped falling. From then on, more frequency meant more power, and chips were already at the limit of what a package can cool.</p>
+<div class="tw"><table>
+<tr><th>Option for the next node's transistors</th><th>Gain</th><th>Cost</th></tr>
+<tr><td>Higher frequency</td><td>Every program faster</td><td>Power rises with f, and with V² if voltage must rise to reach f</td></tr>
+<tr><td>Wider, deeper out-of-order core</td><td>Single-thread IPC, slowly (Volume 4)</td><td>Area and power grow faster than performance</td></tr>
+<tr><td>More cores at the same frequency</td><td>Throughput, almost proportional to cores for parallel work</td><td>Software must be parallel; memory must stay coherent</td></tr>
+<tr><td>Specialised units (vector, matrix, accelerators)</td><td>Large gains on their workloads</td><td>Only on those workloads</td></tr>
+</table></div>
+
+<h3 id="mcwhy--what-parallel-hardware-buys-amdahl-and-gustafson">What parallel hardware buys: Amdahl and Gustafson</h3>
+<p>If a fraction <code>p</code> of a program's time can run in parallel on <code>N</code> harts and the rest is serial, the speed-up is</p>
+<pre class="code">Amdahl (fixed problem):     S(N) = 1 / ((1 - p) + p / N)          limit as N grows: 1 / (1 - p)
+Gustafson (problem grows):  S(N) = (1 - p) + p · N                 parallel part scaled to fill N harts</pre>
+<div class="tw"><table class="tight">
+<tr><th>p (parallel fraction)</th><th>N = 2</th><th>N = 4</th><th>N = 16</th><th>N = 64</th><th>Limit</th></tr>
+<tr><td class="n">0.50</td><td class="n">1.33</td><td class="n">1.60</td><td class="n">1.88</td><td class="n">1.97</td><td class="n">2</td></tr>
+<tr><td class="n">0.90</td><td class="n">1.82</td><td class="n">3.08</td><td class="n">6.40</td><td class="n">8.77</td><td class="n">10</td></tr>
+<tr><td class="n">0.99</td><td class="n">1.98</td><td class="n">3.88</td><td class="n">13.9</td><td class="n">39.3</td><td class="n">100</td></tr>
+</table></div>
+<p>Two more limits come from the hardware, not the program: <strong>load imbalance</strong> (the slowest hart decides when a parallel phase ends) and <strong>communication</strong> (every shared variable becomes traffic on the interconnect). Chapter <a href="#mpperf">Performance</a> measures both on the cluster this volume builds.</p>
+
+<h3 id="mcwhy--the-vocabulary">The vocabulary</h3>
+<div class="tw"><table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Hart</td><td>RISC-V's word for a hardware thread: one program counter and one register file, an independent stream of instructions. <code>mhartid</code> gives its number; hart 0 must exist.</td></tr>
+<tr><td>Core</td><td>The hardware that runs one or more harts. A core with two harts is simultaneously multithreaded (SMT): the harts share the pipeline.</td></tr>
+<tr><td>Cluster / complex</td><td>A group of cores sharing a level of cache and a coherence point (SiFive "core complex", Arm "cluster", Andes "MP" configurations).</td></tr>
+<tr><td>SMP</td><td>Symmetric multiprocessing: identical harts, one shared coherent memory, one operating system schedules any thread on any hart.</td></tr>
+<tr><td>AMP</td><td>Asymmetric: harts run separate software (for example Linux on some, an RTOS on another) and communicate through shared buffers and interrupts.</td></tr>
+<tr><td>Heterogeneous</td><td>Harts of different designs in one system: big and little cores, or application cores beside real-time cores. Software sees the same ISA (or a common profile) with different speed.</td></tr>
+<tr><td>Coherent</td><td>Every hart sees one value per memory location, whatever caches hold. Chapter <a href="#coherence">Coherence</a>.</td></tr>
+<tr><td>Consistent (memory model)</td><td>The rules for the order in which one hart's accesses to <em>different</em> locations become visible to others. RVWMO, Volume 2 (<a href="vol2.html#rvwmo">RVWMO</a>).</td></tr>
+</table></div>
+
+<h3 id="mcwhy--what-a-core-must-change-to-become-one-hart-of-ma">What a core must change to become one hart of many</h3>
+<div class="tw"><table>
+<tr><th>Item</th><th>Single core</th><th>Multi-core</th><th>This volume's core</th></tr>
+<tr><td><code>mhartid</code></td><td>0</td><td>Unique per hart</td><td>Parameter <code>HARTID</code> of <code>mc_core</code></td></tr>
+<tr><td>Caches</td><td>Private, nobody else writes memory</td><td>Coherent with every other cache</td><td><code>rtl/mp/mp_l1.sv</code>, MESI</td></tr>
+<tr><td>AMOs</td><td>Read and write in two accesses is atomic: nobody else exists</td><td>The line must be held from the read to the write</td><td>Output <code>mem_lock</code></td></tr>
+<tr><td>LR/SC reservation</td><td>Cleared by SC, traps, xRET</td><td>Also cleared when another hart writes the line</td><td>Input <code>resv_kill</code></td></tr>
+<tr><td>FENCE</td><td>No effect (one hart, in order)</td><td>Must order accesses as seen by other harts</td><td>No effect: the cluster is sequentially consistent (<a href="#consistency">Consistency</a>)</td></tr>
+<tr><td>Interrupts</td><td>Timer, external</td><td>Plus inter-processor interrupts; one timer compare per hart</td><td>CLINT <code>msip</code> and <code>mtimecmp</code> per hart</td></tr>
+<tr><td>Boot</td><td>One hart runs from reset</td><td>All harts start; software picks one to initialise and releases the others</td><td><code>sw/mp/crt0.S</code></td></tr>
+</table></div>
+
+<h3 id="mcwhy--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>A program spends 5% of its time reading input serially. What is the most any number of harts can speed it up, and what do 8 harts give?
+<details class="ans"><summary>Answer</summary><div><p>Limit 1/0.05 = 20. With 8 harts: 1 / (0.05 + 0.95/8) = 5.9.</p></div></details></li>
+<li>Why did the industry not simply keep raising the clock and add cooling?
+<details class="ans"><summary>Answer</summary><div><p>Once supply voltage stopped scaling, power grew at least linearly with frequency (and with V² when higher f needs higher V), while a package can remove only a fixed amount of heat per area at reasonable cost. Spending the transistors on more cores at the same frequency raises throughput at nearly constant power density.</p></div></details></li>
+<li>Two harts on one SMT core and two harts on two cores: which pair can disagree about memory without a coherence protocol?
+<details class="ans"><summary>Answer</summary><div><p>The two cores, if each has a private cache. SMT harts share the core's caches, so they see the same copies (they still need the memory model's ordering rules).</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="consistency"><h2><span class="num">2</span>Consistency in hardware: what FENCE costs</h2><div class="prereq"><span class="pk">Before you read</span><a href="#mcwhy">Why multi-core</a> <a href="vol2.html#rvwmo">RVWMO: the memory model</a><span class="pa">Assumes: RVWMO; FENCE.</span></div>
+<p class="lede">Volume 2 defined RVWMO from the programmer's side: which reorderings software may observe and which FENCE forbids them (<a href="vol2.html#rvwmo">RVWMO</a>). This chapter takes the hardware side: which structures create the reorderings, what a core does to honour a FENCE or an .aq/.rl bit, and why the cluster built in this volume never shows a relaxed outcome. It ends with litmus tests run on that cluster and on QEMU.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the microarchitectural structures that make memory accesses visible out of order.</li>
+<li>Describe how a core implements FENCE, .aq, .rl and Ztso.</li>
+<li>Read a litmus test result table and say which outcomes RVWMO allows.</li>
+<li>Explain why an in-order, blocking-cache design is sequentially consistent.</li>
+</ul></div>
+
+<h3 id="consistency--where-reordering-comes-from">Where reordering comes from</h3>
+<div class="tw"><table>
+<tr><th>Structure</th><th>What it reorders</th><th>Litmus test that shows it</th></tr>
+<tr><td>Store buffer (stores retire into a FIFO, loads bypass it)</td><td>A later load completes before an earlier store is visible: store→load</td><td>SB: both harts read 0</td></tr>
+<tr><td>Non-FIFO store buffer, write-combining, out-of-order store drain</td><td>Two stores become visible in either order: store→store</td><td>MP: flag seen, data not</td></tr>
+<tr><td>Out-of-order or non-blocking loads (hit under miss)</td><td>A later load completes before an earlier one: load→load</td><td>MP on the reader side</td></tr>
+<tr><td>Speculative execution of loads past branches</td><td>Load→load, until a coherence event squashes the load</td><td>MP, if the core does not replay</td></tr>
+<tr><td>Loads that issue before an earlier load's value returns, then a dependent store</td><td>Load→store (rare in hardware)</td><td>LB: both harts read 1</td></tr>
+</table></div>
+
+<h3 id="consistency--how-a-core-implements-the-ordering-instructions">How a core implements the ordering instructions</h3>
+<div class="tw"><table>
+<tr><th>Instruction</th><th>Required</th><th>Typical implementation</th></tr>
+<tr><td><code>fence rw, rw</code></td><td>All earlier accesses visible before any later one</td><td>Stall issue of later memory ops until the store buffer drains and earlier loads complete</td></tr>
+<tr><td><code>fence w, w</code></td><td>Earlier stores before later stores</td><td>Mark a barrier in the store buffer; stores behind it wait</td></tr>
+<tr><td><code>fence r, r</code></td><td>Earlier loads before later loads</td><td>Later loads wait (or are replayed if a snoop hits a speculatively completed load)</td></tr>
+<tr><td><code>fence.tso</code></td><td>TSO ordering: all except store→load</td><td>Like <code>fence rw,rw</code> without draining for later loads</td></tr>
+<tr><td>AMO / LR / SC with <code>.aq</code></td><td>No later access before this one</td><td>Later accesses wait for this one to complete</td></tr>
+<tr><td>... with <code>.rl</code></td><td>No earlier access after this one</td><td>This one waits for the store buffer to drain</td></tr>
+<tr><td>Ztso extension</td><td>The whole hart is TSO</td><td>FIFO store buffer, loads in order (or replayed); FENCE r,r / w,w become free</td></tr>
+</table></div>
+<div class="box why"><b>Why the cost matters</b><p>A full fence on an out-of-order core with a 50-entry store buffer and a cache miss in flight can cost hundreds of cycles. That is why RVWMO gives FENCE separate predecessor and successor sets, and why C/C++ atomics map acquire and release to the cheapest instruction that suffices (Volume 2, <a href="vol2.html#rvwmo">RVWMO</a>).</p></div>
+
+<h3 id="consistency--why-the-cluster-of-this-volume-is-sequentially-c">Why the cluster of this volume is sequentially consistent</h3>
+<p>Each hart of the cluster (<a href="#cluster">The cluster</a>) is the multi-cycle reference core: one memory access at a time, in program order, and each access completes (the cache answers or the bus transaction finishes) before the next one starts. The coherent caches serialise all writes to a line. So every hart's accesses become visible in program order and all harts agree on one interleaving: Lamport's sequential consistency, stronger than RVWMO requires. FENCE needs no hardware here; the core treats it as a no-op, which is legal because a stronger order always satisfies a weaker model.</p>
+
+<h3 id="consistency--litmus-tests-on-the-cluster-and-on-qemu">Litmus tests on the cluster and on QEMU</h3>
+<p><code>sw/mp/litmus.c</code> runs three classic tests 400 times each on harts 0 and 1, with and without fences, and counts outcomes. The harts start together at a barrier, then each waits a different short delay so that many interleavings are tried.</p>
+<div class="codewrap"><div class="cap"><span>the three tests (sw/mp/litmus.c)</span><button class="copy" type="button">Copy</button></div><pre class="code">SB  (store buffering)   h0: x=1; r0=y        h1: y=1; r1=x        r0=r1=0 allowed by RVWMO, not by SC
+MP  (message passing)   h0: d=1; f=1         h1: r0=f; r1=d       r0=1,r1=0 allowed by RVWMO, not by SC
+LB  (load buffering)    h0: r0=x; y=1        h1: r1=y; x=1        r0=r1=1 allowed by RVWMO, not by SC</pre></div>
+<p>The measured counts are in chapter <a href="#mpverify">Verifying</a>. On the cluster the relaxed outcome never appears, as the argument above predicts; with the fences it is forbidden on any RISC-V implementation, and the program fails if it ever sees it.</p>
+<div class="box trap"><b>Pitfall</b><p>"My test never shows a relaxed outcome" does not mean the code is correct. It means this machine did not reorder. The same binary on an out-of-order core with a store buffer can fail. Correctness comes from the memory model, not from tests on one implementation.</p></div>
+
+<h3 id="consistency--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>An in-order core adds a store buffer so stores no longer stall. Which litmus outcome becomes possible, and which fence restores SC for it?
+<details class="ans"><summary>Answer</summary><div><p>SB: each hart's load can pass its own buffered store, so both may read 0. <code>fence w, r</code> (or <code>rw, rw</code>) between the store and the load forbids it; the hardware drains the buffer before the load.</p></div></details></li>
+<li>Why is it legal for the cluster to execute <code>fence</code> as a no-op?
+<details class="ans"><summary>Answer</summary><div><p>A memory model specifies which outcomes are allowed. Every execution of the cluster is sequentially consistent, a subset of what RVWMO allows, so any ordering a fence asks for already holds.</p></div></details></li>
+</ol>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol6.html#storebuf"><span class="vv">Vol 6</span>The store buffer: RVWMO becomes real</a></div></section>
+
+<div class="part navy-bg hud" id="v5-part-ii"><div class="pn">Part II</div><h2>Coherence</h2><p>Private caches make each hart fast and make memory ambiguous: two caches can hold two different values for one address. Coherence protocols remove the ambiguity. First the invariants and the classic protocols, then how SiFive, Andes, Arm-based and open-source RISC-V systems build them at scale.</p></div>
+
+<section class="ch" id="coherence"><h2><span class="num">3</span>Cache coherence: invariants and protocols</h2><div class="prereq"><span class="pk">Before you read</span><a href="#consistency">Consistency in hardware: what FENCE costs</a> <a href="vol0.html#fsm">Finite state machines</a><span class="pa">Assumes: Caches; FSMs.</span></div>
+<p class="lede">A cache is a copy. With one hart, the copy and memory can differ for as long as the cache likes, because nobody else looks. With two harts and two caches, a write into one cache leaves a stale copy in the other. A coherence protocol is the set of rules that makes every copy either current or invalid.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>State the two invariants every coherence protocol maintains.</li>
+<li>Run MSI, MESI and MOESI by hand for any sequence of accesses.</li>
+<li>Choose between snooping and a directory for a given core count.</li>
+<li>Explain false sharing and inclusive versus non-inclusive caches.</li>
+</ul></div>
+
+<h3 id="coherence--the-problem-in-four-steps">The problem in four steps</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Hart 0 cache</th><th>Hart 1 cache</th><th>Memory</th></tr>
+<tr><td>Hart 0 reads X</td><td class="m">X = 5</td><td class="m">-</td><td class="m">5</td></tr>
+<tr><td>Hart 1 reads X</td><td class="m">X = 5</td><td class="m">X = 5</td><td class="m">5</td></tr>
+<tr><td>Hart 0 writes X = 6 (write-back cache)</td><td class="m">X = 6</td><td class="m">X = 5</td><td class="m">5</td></tr>
+<tr><td>Hart 1 reads X</td><td class="m">X = 6</td><td class="m">X = 5 (stale!)</td><td class="m">5</td></tr>
+</table></div>
+
+<h3 id="coherence--the-two-invariants">The two invariants</h3>
+<div class="tw"><table>
+<tr><th>Invariant</th><th>Statement</th><th>Checked in this volume by</th></tr>
+<tr><td>Single writer, multiple readers (SWMR)</td><td>At any time, a line has either one cache that may write it, or any number that may only read it</td><td>Testbench checker 3, every clock</td></tr>
+<tr><td>Data value</td><td>A read returns the value of the last write to that location in the global order of writes</td><td>Testbench checkers 1 (golden memory) and 4 (clean copies equal memory)</td></tr>
+</table></div>
+
+<h3 id="coherence--msi-mesi-moesi">MSI, MESI, MOESI</h3>
+<div class="tw"><table>
+<tr><th>State</th><th>Valid</th><th>May write</th><th>Dirty (memory stale)</th><th>Others may hold it</th><th>In</th></tr>
+<tr><td><b>M</b>odified</td><td>yes</td><td>yes</td><td>yes</td><td>no</td><td>MSI, MESI, MOESI</td></tr>
+<tr><td><b>O</b>wned</td><td>yes</td><td>no</td><td>yes: this cache must supply data and write back</td><td>yes, in S</td><td>MOESI (AMD, Arm CHI "SD")</td></tr>
+<tr><td><b>E</b>xclusive</td><td>yes</td><td>yes, silently becomes M</td><td>no</td><td>no</td><td>MESI, MOESI</td></tr>
+<tr><td><b>S</b>hared</td><td>yes</td><td>no: must upgrade first</td><td>no (MESI) / maybe (MOESI)</td><td>yes</td><td>all</td></tr>
+<tr><td><b>I</b>nvalid</td><td>no</td><td>no</td><td>-</td><td>-</td><td>all</td></tr>
+<tr><td><b>F</b>orward</td><td>yes</td><td>no</td><td>no</td><td>yes; this one answers requests</td><td>MESIF (Intel)</td></tr>
+</table></div>
+<div class="box why"><b>Why E exists</b><p>Most data is private: read, then written by the same hart. In MSI that costs two bus transactions (read, then upgrade). E records "nobody else has it", so the write needs no transaction. O lets a dirty line be shared without first writing it back to memory: valuable when memory is far away.</p></div>
+
+<figure><div class="figwrap"><svg class="fig" viewBox="0 0 880 400" role="img" aria-label="MESI state diagram">
+  <rect class="fb" x="60" y="40" width="130" height="56" rx="28"/><text x="125" y="74" text-anchor="middle" class="b">M  modified</text>
+  <rect class="fb st" x="560" y="40" width="130" height="56" rx="28"/><text x="625" y="74" text-anchor="middle" class="b">E  exclusive</text>
+  <rect class="fb isa" x="60" y="270" width="130" height="56" rx="28"/><text x="125" y="304" text-anchor="middle" class="b">S  shared</text>
+  <rect class="fb" x="560" y="270" width="130" height="56" rx="28"/><text x="625" y="304" text-anchor="middle" class="b">I  invalid</text>
+  <!-- E -> M silent -->
+  <path class="fw fwd2" d="M560 60 H190"/><text x="375" y="52" text-anchor="middle" class="c2">write hit: silent, no bus transaction</text>
+  <!-- I -> E and E -> I on the right -->
+  <path class="fw acc" d="M610 270 V96"/><text x="604" y="190" text-anchor="end" class="c">read miss,</text><text x="604" y="205" text-anchor="end" class="c">nobody has it:</text><text x="604" y="220" text-anchor="end" class="c">BusRd</text>
+  <path class="fw red" d="M650 96 V270"/><text x="660" y="190" class="r">snoop BusRdX /</text><text x="660" y="205" class="r">BusUpgr: invalidate</text><text x="660" y="220" class="r">snoop BusRd: to S</text>
+  <!-- S <-> M on the left -->
+  <path class="fw acc" d="M105 270 V96"/><text x="99" y="190" text-anchor="end" class="c">write:</text><text x="99" y="205" text-anchor="end" class="c">BusUpgr</text>
+  <path class="fw red" d="M145 96 V270"/><text x="155" y="190" class="r">snoop BusRd:</text><text x="155" y="205" class="r">supply data, to S</text>
+  <!-- I <-> S at the bottom -->
+  <path class="fw acc" d="M560 290 H190"/><text x="375" y="282" text-anchor="middle" class="c">read miss, others have it: BusRd</text>
+  <path class="fw red" d="M190 318 C 300 370, 450 370, 560 318"/><text x="375" y="384" text-anchor="middle" class="r">snoop BusRdX / BusUpgr: invalidate</text>
+  <!-- I -> M and M -> I diagonals -->
+  <path class="fw acc" d="M575 276 C 470 200, 330 140, 190 88"/><text x="300" y="128" class="c">write or AMO miss: BusRdX</text>
+  <path class="fw red" d="M190 92 C 340 170, 460 220, 568 272"/><text x="300" y="250" text-anchor="middle" class="r">snoop BusRdX: supply data, invalidate</text>
+</svg></div><figcaption><b>MESI as built in <code>rtl/mp/mp_l1.sv</code>.</b> Blue: this hart's requests. Green: the silent E to M write. Red: reactions to another hart's bus transaction (a snooped BusRd also moves E to S).</figcaption></figure>
+
+<figure><div class="figwrap"><svg class="fig" id="fig-mesi" viewBox="0 0 1000 360" role="img" aria-label="MESI, as seen by one cache line in one L1. Solid arcs: this hart&#x27;s own loads and stores. Dashed arcs: requests snooped from other harts. Exclusive lets a hart that read a line nobody else holds write it without a bus transaction; Modified means this cache owns the only up-to-date copy."><defs><marker id="mesi-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs><circle class="fb " cx="150" cy="260" r="46"/><text class="ft b" x="150" y="260" text-anchor="middle">I</text><text class="ft s" x="150" y="275" text-anchor="middle">invalid</text><circle class="fb blue" cx="150" cy="90" r="46"/><text class="ft b" x="150" y="90" text-anchor="middle">S</text><text class="ft s" x="150" y="105" text-anchor="middle">shared, clean</text><circle class="fb ok" cx="520" cy="260" r="46"/><text class="ft b" x="520" y="260" text-anchor="middle">E</text><text class="ft s" x="520" y="275" text-anchor="middle">exclusive, clean</text><circle class="fb hot" cx="520" cy="90" r="46"/><text class="ft b" x="520" y="90" text-anchor="middle">M</text><text class="ft s" x="520" y="105" text-anchor="middle">modified, dirty</text><path class="fw " d="M150,214 Q180.0,175.0 150,136" marker-end="url(#mesi-a)"/><circle cx="235.0" cy="171.0" r="9" fill="var(--surface)" stroke="none"/><text class="ft c" x="235.0" y="175.0" text-anchor="middle">load, others have it</text><path class="fw " d="M196,260 Q335.0,290.0 474,260" marker-end="url(#mesi-a)"/><circle cx="335.0" cy="305.0" r="9" fill="var(--surface)" stroke="none"/><text class="ft c" x="335.0" y="309.0" text-anchor="middle">load, nobody has it</text><path class="fw " d="M190,228 Q338.0,175.0 486,122" marker-end="url(#mesi-a)"/><circle cx="338.0" cy="157.0" r="9" fill="var(--surface)" stroke="none"/><text class="ft c" x="338.0" y="161.0" text-anchor="middle">store (read-for-ownership)</text><path class="fw " d="M196,90 Q335.0,60.0 474,90" marker-end="url(#mesi-a)"/><circle cx="335.0" cy="63.0" r="9" fill="var(--surface)" stroke="none"/><text class="ft c" x="335.0" y="67.0" text-anchor="middle">store (upgrade)</text><path class="fw " d="M520,214 Q550.0,175.0 520,136" marker-end="url(#mesi-a)"/><circle cx="479.0" cy="171.0" r="9" fill="var(--surface)" stroke="none"/><text class="ft c" x="479.0" y="175.0" text-anchor="middle">store (silent)</text><path class="fw dash" d="M474,104 Q335.0,74.0 196,104" marker-end="url(#mesi-a)"/><circle cx="335.0" cy="103.0" r="9" fill="var(--surface)" stroke="none"/><text class="ft c" x="335.0" y="107.0" text-anchor="middle">snoop read: write back</text><path class="fw dash" d="M474,246 Q335.4,278.0 196,250" marker-end="url(#mesi-a)"/><circle cx="335.2" cy="253.0" r="9" fill="var(--surface)" stroke="none"/><text class="ft c" x="335.21580500037965" y="256.9984475263879" text-anchor="middle">snoop read</text><path class="fw dash" d="M110,136 Q80.0,175.0 110,214" marker-end="url(#mesi-a)"/><circle cx="59.0" cy="171.0" r="9" fill="var(--surface)" stroke="none"/><text class="ft c" x="59.0" y="175.0" text-anchor="middle">snoop write</text><path class="fw dash" d="M560,136 Q590.0,175.0 560,214" marker-end="url(#mesi-a)"/><circle cx="625.0" cy="171.0" r="9" fill="var(--surface)" stroke="none"/><text class="ft c" x="625.0" y="175.0" text-anchor="middle">snoop write:</text><text class="ft c" x="610" y="192" text-anchor="middle">write back</text><text class="ft b" x="700" y="60" text-anchor="start">Invariants checked every clock</text><text class="ft s" x="700" y="88" text-anchor="start">• single writer: at most one M or E</text><text class="ft s" x="700" y="110" text-anchor="start">• M or E excludes every other copy</text><text class="ft s" x="700" y="132" text-anchor="start">• S copies all equal memory</text><text class="ft s" x="700" y="154" text-anchor="start">• a load returns the last store</text><text class="ft l" x="700" y="176" text-anchor="start">(tb/tb_mp.sv, five checkers)</text></svg></div><figcaption>The MESI protocol for one line in one cache.</figcaption></figure>
+<h3 id="coherence--snooping-or-a-directory">Snooping or a directory</h3>
+<div class="tw"><table>
+<tr><th>Aspect</th><th>Snooping (broadcast)</th><th>Directory</th></tr>
+<tr><td>How requests find the copies</td><td>Every request is seen by every cache</td><td>A directory at the home of the line records which caches hold it; only they are contacted</td></tr>
+<tr><td>Ordering point</td><td>The bus (or a broadcast hub) orders all requests</td><td>The directory serialises requests per line</td></tr>
+<tr><td>Traffic per miss</td><td>O(N) snoops</td><td>O(sharers)</td></tr>
+<tr><td>Latency</td><td>Low: one broadcast</td><td>Higher: request to home, home to owner, owner to requester (3 hops)</td></tr>
+<tr><td>Scales to</td><td>A few to roughly 8-16 cores</td><td>Tens to thousands</td></tr>
+<tr><td>Storage</td><td>None beyond the caches (a snoop filter reduces lookups)</td><td>Directory bits per line: full bit vector, limited pointers, or sparse/snoop-filter style</td></tr>
+<tr><td>Examples</td><td>Andes 25-series MP, Rocket Chip broadcast hub, CVA6 Culsans (ACE), this volume's cluster</td><td>Andes 45-series Coherence Manager, OpenPiton P-Mesh, CHI home nodes, SiFive inclusive L2</td></tr>
+</table></div>
+
+<figure><div class="figwrap"><svg class="fig" id="fig-sd" viewBox="0 0 1000 300" role="img" aria-label="Snooping versus a directory. Left: every miss is broadcast on a shared bus and every cache checks its tags; simple, ordered, but bus bandwidth and snoop energy grow with the number of cores. Right: a home node keeps a presence bit per cache and sends probes only to caches that may hold the line; this scales, at the cost of directory storage and more message types."><defs><marker id="sd-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs><rect class="fb blue" x="30" y="40" width="90" height="50" rx="4"/><text class="ft b" x="75.0" y="69.0" text-anchor="middle">hart 0 L1</text><rect class="fb blue" x="140" y="40" width="90" height="50" rx="4"/><text class="ft b" x="185.0" y="69.0" text-anchor="middle">hart 1 L1</text><rect class="fb blue" x="250" y="40" width="90" height="50" rx="4"/><text class="ft b" x="295.0" y="69.0" text-anchor="middle">hart 2 L1</text><rect class="fb blue" x="360" y="40" width="90" height="50" rx="4"/><text class="ft b" x="405.0" y="69.0" text-anchor="middle">hart 3 L1</text><polyline class="fw bus" points="20,140 460,140"/><text class="ft s" x="240" y="160" text-anchor="middle">shared bus: one broadcast per miss</text><polyline class="fw " points="75,90 75,140"/><polyline class="fw " points="185,90 185,140"/><polyline class="fw " points="295,90 295,140"/><polyline class="fw " points="405,90 405,140"/><rect class="fb ox" x="170" y="200" width="120" height="50" rx="4"/><text class="ft b" x="230.0" y="229.0" text-anchor="middle">memory</text><polyline class="fw " points="230,140 230,200"/><polyline class="fw red" points="75,90 75,118" marker-end="url(#sd-a)"/><text class="ft r" x="85" y="118" text-anchor="start">miss</text><text class="ft c" x="185" y="120" text-anchor="middle">snoop</text><text class="ft c" x="295" y="120" text-anchor="middle">snoop</text><text class="ft c" x="405" y="120" text-anchor="middle">snoop</text><rect class="fb blue" x="540" y="40" width="90" height="50" rx="4"/><text class="ft b" x="585.0" y="69.0" text-anchor="middle">hart 0 L1</text><rect class="fb blue" x="650" y="40" width="90" height="50" rx="4"/><text class="ft b" x="695.0" y="69.0" text-anchor="middle">hart 1 L1</text><rect class="fb blue" x="760" y="40" width="90" height="50" rx="4"/><text class="ft b" x="805.0" y="69.0" text-anchor="middle">hart 2 L1</text><rect class="fb blue" x="870" y="40" width="90" height="50" rx="4"/><text class="ft b" x="915.0" y="69.0" text-anchor="middle">hart 3 L1</text><rect class="fb iris" x="650" y="180" width="200" height="70" rx="4"/><text class="ft b" x="750.0" y="212.0" text-anchor="middle">home: L2 + directory</text><text class="ft s" x="750.0" y="228.0" text-anchor="middle">presence bits per line: 0110</text><polyline class="fw red" points="585,90 680,180" marker-end="url(#sd-a)"/><text class="ft r" x="610" y="150" text-anchor="middle">miss</text><polyline class="fw acc" points="720,180 695,90" marker-end="url(#sd-a)"/><polyline class="fw acc" points="780,180 805,90" marker-end="url(#sd-a)"/><text class="ft c" x="840" y="150" text-anchor="start">probes only to</text><text class="ft c" x="840" y="166" text-anchor="start">harts 1 and 2</text><text class="ft b" x="240" y="290" text-anchor="middle">Volume 5 cluster</text><text class="ft b" x="750" y="290" text-anchor="middle">Volume 6 SoC (soc_l2.sv)</text></svg></div><figcaption>The two ways to find the other copies of a line.</figcaption></figure>
+<h3 id="coherence--false-sharing">False sharing</h3>
+<p>Coherence works on lines, not variables. Two harts writing different variables that share a line fight over that line exactly as if they shared the variable: each write needs M, so the line moves cache to cache on almost every store. The cure is layout: align per-hart data to the line size. Measured on the cluster in chapter <a href="#mpperf">Performance</a>.</p>
+
+<h3 id="coherence--inclusion">Inclusion</h3>
+<div class="tw"><table>
+<tr><th>Policy</th><th>Meaning</th><th>Consequence</th></tr>
+<tr><td>Inclusive</td><td>Every line in an L1 is also in the shared L2</td><td>The L2 can act as the directory/snoop filter; an L2 eviction must back-invalidate L1 copies</td></tr>
+<tr><td>Exclusive</td><td>A line is in L1 or L2, never both</td><td>More total capacity; swaps on every L1 miss</td></tr>
+<tr><td>Non-inclusive (NINE)</td><td>Neither guaranteed</td><td>Needs a separate snoop filter or directory</td></tr>
+</table></div>
+
+<h3 id="coherence--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>MESI, two harts. Hart 0 reads X, hart 0 writes X, hart 1 reads X. List each cache's state after each step and the bus transactions.
+<details class="ans"><summary>Answer</summary><div><p>Read: BusRd, nobody has it → hart 0 E. Write: E→M silently, no transaction. Hart 1 read: BusRd; hart 0 snoops it in M, supplies the line (memory is updated), goes to S; hart 1 gets S. Two transactions in total (MSI would need three).</p></div></details></li>
+<li>Why does a snooping protocol need a single ordering point?
+<details class="ans"><summary>Answer</summary><div><p>Two harts may request write permission for the same line at the same time. All caches must agree which request came first, or each would believe it owns the line. The bus (or hub) grants one request at a time, so every cache sees the same order.</p></div></details></li>
+</ol>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol6.html#l2dir"><span class="vv">Vol 6</span>The shared L2: a non-blocking home with a directory</a></div></section>
+
+<section class="ch" id="interconnects"><h2><span class="num">4</span>Coherent interconnects in industry</h2><div class="prereq"><span class="pk">Before you read</span><a href="#coherence">Cache coherence: invariants and protocols</a><span class="pa">Assumes: MSI/MESI.</span></div>
+<p class="lede">A one-transaction-at-a-time bus is the clearest way to learn coherence and the slowest way to build it. Production systems pipeline requests, split each transaction into messages on separate channels, and add transient states to keep the protocol correct while messages are in flight. This chapter maps the RISC-V systems you are most likely to meet.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain why split transactions need transient states.</li>
+<li>Read TileLink TL-C and AMBA CHI transaction names and map them to MESI.</li>
+<li>Compare the coherence choices of SiFive, Andes, XiangShan, OpenPiton and CVA6 clusters.</li>
+</ul></div>
+
+<h3 id="interconnects--from-an-atomic-bus-to-split-transactions">From an atomic bus to split transactions</h3>
+<div class="tw"><table>
+<tr><th>Atomic bus (this volume's cluster)</th><th>Split-transaction protocol (industry)</th></tr>
+<tr><td>One transaction at a time, complete in the clock it is granted (or after a fixed latency, holding the bus)</td><td>Many requests in flight; request, probe, data and acknowledge are separate messages</td></tr>
+<tr><td>Only stable states (M, E, S, I)</td><td>Transient states such as "IS_D": was I, sent a read, waiting for data. Requests that arrive in a transient state are stalled or nacked</td></tr>
+<tr><td>Ordering by the bus grant</td><td>Ordering at the home node (directory or L2 slice), per line</td></tr>
+<tr><td>Deadlock impossible by construction</td><td>Deadlock avoided by separate channels or virtual networks with strict priority (responses never wait for requests)</td></tr>
+</table></div>
+
+<h3 id="interconnects--tilelink-sifive-rocket-chip-chipyard">TileLink (SiFive, Rocket Chip, Chipyard)</h3>
+<p>TileLink is the interconnect protocol of SiFive's cores and of the open-source Rocket Chip and Chipyard generators. Its cached variant <strong>TL-C</strong> uses five channels with fixed priority A &lt; B &lt; C &lt; D &lt; E, which makes conforming systems deadlock-free.</p>
+<div class="tw"><table>
+<tr><th>Channel</th><th>Direction</th><th>Main TL-C messages</th><th>MESI equivalent</th></tr>
+<tr><td class="m">A</td><td>client → manager</td><td class="m">AcquireBlock, AcquirePerm</td><td>BusRd / BusRdX / BusUpgr</td></tr>
+<tr><td class="m">B</td><td>manager → client</td><td class="m">ProbeBlock, ProbePerm</td><td>the snoop</td></tr>
+<tr><td class="m">C</td><td>client → manager</td><td class="m">ProbeAck, ProbeAckData, Release, ReleaseData</td><td>snoop response, write-back of a victim</td></tr>
+<tr><td class="m">D</td><td>manager → client</td><td class="m">Grant, GrantData, ReleaseAck</td><td>the fill</td></tr>
+<tr><td class="m">E</td><td>client → manager</td><td class="m">GrantAck</td><td>closes the transaction (makes it safe to probe again)</td></tr>
+</table></div>
+<p>Permissions are named for a tree: <em>Nothing</em> (I), <em>Branch</em> (read-only, S), <em>Trunk</em> / <em>Tip</em> (write permission, E/M). Rocket Chip offers a broadcast hub (snooping-like) or SiFive's inclusive L2, which tracks the L1 copies (directory-like).</p>
+
+<h3 id="interconnects--amba-ace-and-chi">AMBA ACE and CHI</h3>
+<div class="tw"><table>
+<tr><th>Protocol</th><th>Style</th><th>States</th><th>RISC-V users</th></tr>
+<tr><td>ACE (AXI Coherency Extensions)</td><td>Snooping on AXI channels plus snoop channels</td><td>MOESI (UniqueDirty, SharedDirty, UniqueClean, SharedClean, Invalid)</td><td>OpenHW CVA6 "Culsans" cluster: snoop-based MOESI</td></tr>
+<tr><td>CHI (Coherent Hub Interface)</td><td>Packetised, for meshes: request node (RN-F), home node (HN-F) with snoop filter, subordinate (SN-F)</td><td>Same five plus partial states</td><td>XiangShan Kunminghu V2: L2 is a fully coherent request node; transactions such as ReadNotSharedDirty, ReadUnique, MakeUnique, WriteBackFull, Evict</td></tr>
+</table></div>
+
+<h3 id="interconnects--map-of-risc-v-multi-core-designs">Map of RISC-V multi-core designs</h3>
+<div class="tw"><table>
+<tr><th>Design</th><th>Cores</th><th>Coherence</th><th>Notes</th></tr>
+<tr><td>Andes 25-series MP (A25MP, AX25MP)</td><td>up to 4</td><td>Snooping</td><td>Predecessor of the 45-series MP</td></tr>
+<tr><td>Andes 45-series MP (A45MP, AX45MP)</td><td>up to 4; AX45MPV up to 8</td><td>Directory-based Coherence Manager, optional L2 (up to 8 MB on AX45MPV)</td><td>I/O coherence port (IOCP) for DMA masters; used in Renesas RZ/Five</td></tr>
+<tr><td>SiFive core complexes (U74-MC and later)</td><td>several cores per complex</td><td>TileLink TL-C, inclusive L2 as point of coherence</td><td>Generated with Rocket Chip/diplomacy heritage</td></tr>
+<tr><td>Rocket Chip / Chipyard (open source)</td><td>configurable</td><td>TL-C with broadcast hub or SiFive inclusive cache</td><td>The common academic starting point</td></tr>
+<tr><td>XiangShan Kunminghu (open source)</td><td>multi-core tiles</td><td>MESI-based CoupledL2 as a CHI request node; OpenLLC shared L3; RVWMO</td><td>The TileLink-based L3 path was removed in favour of CHI</td></tr>
+<tr><td>OpenPiton + CVA6 (open source)</td><td>tiles in a 2-D mesh, addressing up to 500 million cores</td><td>P-Mesh: directory MESI at distributed shared-L2 slices, private L1.5 per tile, three NoCs</td><td>Manycore research platform</td></tr>
+<tr><td>CVA6 Culsans (open source)</td><td>small clusters</td><td>Snoop-based MOESI over ACE, HPDCache</td><td>Aimed at embedded/automotive SMP</td></tr>
+<tr><td>This volume's cluster</td><td>1-4 (parameter N)</td><td>Snooping MESI on an atomic bus</td><td>Built to be read in an afternoon and verified on every clock</td></tr>
+</table></div>
+<div class="box rule"><b>Rule of thumb</b><p>Up to about 4-8 cores, snooping (with a snoop filter) is simpler and lower latency. Beyond that, a directory at the shared cache level. Andes' move from a snooping protocol in the 25-series MP cores to a directory-based Coherence Manager in the 45-series is this rule applied in a product line.</p></div>
+
+<h3 id="interconnects--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>In TL-C, why must a client send GrantAck on channel E?
+<details class="ans"><summary>Answer</summary><div><p>Until the manager knows the client has received the Grant, a probe for the same line could overtake the Grant and reach a client that does not yet know it owns the line. GrantAck tells the manager the transaction is closed, so later probes for that line are safe.</p></div></details></li>
+<li>Your SoC has 32 cores. Why would a snooping bus be a poor choice, and what replaces it?
+<details class="ans"><summary>Answer</summary><div><p>Every miss would be broadcast to 31 caches: bandwidth and snoop power grow with N per miss, and one bus cannot carry the traffic. A directory (or snoop filter) at the shared L2/L3 slices on a mesh contacts only actual sharers.</p></div></details></li>
+</ol>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol6.html#noc"><span class="vv">Vol 6</span>Beyond one bus: crossbars, networks-on-chip and chiplets</a></div></section>
+
+<div class="part navy-bg hud" id="v5-part-iii"><div class="pn">Part III</div><h2>Synchronising and signalling</h2><p>Coherence makes memory agree; it does not make a read-modify-write safe or tell a hart that work is waiting. Locks, barriers and inter-processor interrupts do, and each one has a hardware cost you can measure.</p></div>
+
+<section class="ch" id="locks"><h2><span class="num">5</span>Locks and barriers on real hardware</h2><div class="prereq"><span class="pk">Before you read</span><a href="#coherence">Cache coherence: invariants and protocols</a> <a href="vol2.html#aext">A: atomic instructions</a><span class="pa">Assumes: LR/SC, AMOs, coherence traffic.</span></div>
+<p class="lede">Volume 2 introduced AMOs and LR/SC (<a href="vol2.html#aext">The A extension</a>). Here they run on four harts with coherent caches: four correct ways to update a shared counter, one incorrect way, and what each costs in bus traffic.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write a spinlock, a ticket lock and a barrier with RISC-V atomics and the right ordering bits.</li>
+<li>Explain what the cache must guarantee for an AMO and for LR/SC on a multi-core.</li>
+<li>Know why test-and-test-and-set beats test-and-set, and when a ticket lock is worth it.</li>
+<li>Recognise a race that passes tests by luck.</li>
+</ul></div>
+
+<h3 id="locks--four-correct-counters-and-one-wrong-one">Four correct counters and one wrong one</h3>
+<p><code>sw/mp/sync.c</code>: every hart adds 300 to each counter.</p>
+<div class="tw"><table>
+<tr><th>Method</th><th>Code</th><th>Hardware requirement</th></tr>
+<tr><td>AMO</td><td class="m">amoadd.w.aqrl</td><td>Line held in M from the read to the write: <code>mem_lock</code> holds the bus</td></tr>
+<tr><td>LR/SC</td><td class="m">lr.w; add; sc.w; bnez retry</td><td>Reservation lost when another hart takes the line: <code>resv_kill</code></td></tr>
+<tr><td>Test-and-test-and-set spinlock</td><td class="m">while (*l); amoswap.w.aq; ...; fence rw,w; sw 0</td><td>Spinning reads hit in the local cache (S): no bus traffic while waiting</td></tr>
+<tr><td>Ticket lock</td><td class="m">t = amoadd.w(next); while (serving != t); ...; serving = t+1 (release)</td><td>Fair: harts enter in arrival order</td></tr>
+<tr><td>No lock</td><td class="m">c = c + 1</td><td>None: two harts load the same value and both store value + 1</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Harts</th><th>Bus latency</th><th>AMO</th><th>LR/SC</th><th>Spinlock</th><th>Ticket</th><th>No lock</th></tr>
+<tr><td class="n">2</td><td class="n">0</td><td class="n">600</td><td class="n">600</td><td class="n">600</td><td class="n">600</td><td class="n"><b>302</b></td></tr>
+<tr><td class="n">4</td><td class="n">0</td><td class="n">1200</td><td class="n">1200</td><td class="n">1200</td><td class="n">1200</td><td class="n"><b>466</b></td></tr>
+<tr><td class="n">2</td><td class="n">10</td><td class="n">600</td><td class="n">600</td><td class="n">600</td><td class="n">600</td><td class="n">600</td></tr>
+<tr><td class="n">4</td><td class="n">10</td><td class="n">1200</td><td class="n">1200</td><td class="n">1200</td><td class="n">1200</td><td class="n">1200</td></tr>
+</table></div>
+<div class="box trap"><b>Pitfall: the race that passes</b><p>With a 10-clock bus latency the unlocked counter came out right on 2 and 4 harts: the loop's timing happened to keep the two harts' load-increment-store sequences from overlapping. With latency 0 it lost half the updates. Same code, different timing. A race is a bug even when every test passes; only synchronisation, never timing, makes it correct.</p></div>
+
+<h3 id="locks--what-the-hardware-must-do-for-atomics">What the hardware must do for atomics</h3>
+<div class="tw"><table>
+<tr><th>Operation</th><th>Single core</th><th>Multi-core requirement</th><th>Built as</th></tr>
+<tr><td>AMO</td><td>Read, then write</td><td>No other write to the line between them</td><td>Read obtains the line in E/M; while the core's <code>mem_lock</code> is high the L1 asserts <code>b_lock</code> and the arbiter grants nobody (a pending transaction is frozen)</td></tr>
+<tr><td>Production alternative</td><td>-</td><td>Same</td><td>"Cache locking": the L1 delays its snoop response for the line until the AMO's write (no bus lock), or the AMO executes at the L2/home node ("far atomics")</td></tr>
+<tr><td>LR</td><td>Load and set reservation</td><td>Reservation must observe other harts' writes</td><td>Cache kills the reservation on a snooped BusRdX/BusUpgr of the line or on its eviction</td></tr>
+<tr><td>SC</td><td>Store if reservation</td><td>Must not succeed if another hart wrote the line after the LR</td><td>The SC's write needs M; it completes in its bus transaction; a kill before that drops the write (the core then reports failure)</td></tr>
+<tr><td>Forward progress</td><td>-</td><td>A constrained LR/SC loop must eventually succeed</td><td>Reads that would evict the reserved line are served without allocating (chapter <a href="#mpverify">Verifying</a> shows the livelock this prevents)</td></tr>
+</table></div>
+
+<h3 id="locks--spinning-politely">Spinning politely</h3>
+<div class="codewrap"><div class="cap"><span></span><button class="copy" type="button">Copy</button></div><pre class="code"><span class="c"># test-and-test-and-set lock: a0 = address of the lock word</span>
+<span class="l">acquire:</span>
+  <span class="k">lw</span>      t0, 0(a0)          <span class="c"># test: spins in the local cache, no bus traffic</span>
+  <span class="k">bnez</span>    t0, acquire
+  <span class="k">li</span>      t1, 1
+  <span class="k">amoswap.w.aq</span> t0, t1, (a0)  <span class="c"># test-and-set: one bus transaction</span>
+  <span class="k">bnez</span>    t0, acquire        <span class="c"># someone else won: back to reading</span>
+  <span class="k">ret</span>
+<span class="l">release:</span>
+  <span class="k">fence</span>   rw, w              <span class="c"># everything in the critical section first</span>
+  <span class="k">sw</span>      zero, 0(a0)        <span class="c"># one store invalidates the waiters&#x27; copies</span>
+  <span class="k">ret</span></pre></div>
+<div class="box why"><b>Why test before test-and-set</b><p>A bare <code>amoswap</code> loop issues a BusRdX on every iteration, so waiting harts steal the lock line from each other and from the holder. Reading first keeps every waiter in S until the release; the release's single upgrade invalidates them, and they race once.</p></div>
+
+<h3 id="locks--barriers">Barriers</h3>
+<p>The runtime (<code>sw/mp/mp.h</code>) uses a sense-reversing barrier: each hart flips a private sense, adds 1 to a shared count with <code>amoadd</code>, and the last arriver resets the count and publishes the new sense with a release store; the others spin on the sense (in their caches) and then <code>fence r, rw</code>. Resetting the count before releasing is what lets the same barrier be reused immediately.</p>
+
+<h3 id="locks--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why does the ticket lock still need <code>store_release</code> (fence rw,w) when it hands the lock on?
+<details class="ans"><summary>Answer</summary><div><p>The next holder must see every write made inside the critical section. Without the fence, on a RISC-V core with a store buffer, the store to <code>now_serving</code> could become visible before the counter update.</p></div></details></li>
+<li>An LR/SC loop runs forever on a 4-hart system with tiny caches, but works with large ones. Name a hardware cause.
+<details class="ans"><summary>Answer</summary><div><p>The loop's own instruction fetches or page-table reads map to the reserved line's set and evict it on every iteration, killing the reservation. The ISA's forward-progress guarantee obliges the hardware to prevent this.</p></div></details></li>
+</ol>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol14.html#rtos"><span class="vv">Vol 14</span>A preemptive real-time kernel</a></div></section>
+
+<section class="ch" id="ipi"><h2><span class="num">6</span>Inter-processor interrupts and the multi-hart platform</h2><div class="prereq"><span class="pk">Before you read</span><a href="vol3.html#interrupts">Interrupt controllers: CLINT, ACLINT, PLIC, AIA</a> <a href="#locks">Locks and barriers on real hardware</a><span class="pa">Assumes: CLINT, MSIP, SBI IPI.</span></div>
+<p class="lede">Shared memory lets harts exchange data; it does not wake a hart that is asleep in WFI. Inter-processor interrupts do. This chapter covers the per-hart layout of the CLINT, how an IPI travels, how supervisor software asks for one through SBI, and how a multi-hart system boots.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Send and acknowledge an IPI with the CLINT/ACLINT registers.</li>
+<li>Explain remote fences (TLB shootdown) and why they need IPIs.</li>
+<li>Describe how secondary harts are started (SBI HSM).</li>
+</ul></div>
+
+<h3 id="ipi--per-hart-registers">Per-hart registers</h3>
+<div class="tw"><table>
+<tr><th>Register</th><th>Address (CLINT, QEMU virt, this cluster)</th><th>Function</th></tr>
+<tr><td class="m">msip[h]</td><td class="m">0x0200_0000 + 4·h</td><td>Bit 0 drives hart h's <code>mip.MSIP</code>: write 1 to interrupt it, 0 to acknowledge</td></tr>
+<tr><td class="m">mtimecmp[h]</td><td class="m">0x0200_4000 + 8·h</td><td>Timer interrupt for hart h when <code>mtime &gt;= mtimecmp[h]</code></td></tr>
+<tr><td class="m">mtime</td><td class="m">0x0200_BFF8</td><td>One shared 64-bit time base</td></tr>
+</table></div>
+<p>The ACLINT specification splits these into separate devices (MTIMER, MSWI, and SSWI for supervisor-level IPIs) and stays backward compatible with the SiFive CLINT layout above. Volume 3 covers the controllers (<a href="vol3.html#interrupts">Interrupt controllers</a>); the AIA's per-hart IMSIC delivers IPIs and device interrupts as memory writes (message-signalled interrupts).</p>
+
+<h3 id="ipi--an-ipi-step-by-step-sw-mp-ipi-c">An IPI, step by step (sw/mp/ipi.c)</h3>
+<div class="tw"><table>
+<tr><th>Step</th><th>Hart</th><th>Action</th></tr>
+<tr><td class="n">1</td><td>receiver</td><td>Enables only <code>mie.MSIE</code> and <code>mstatus.MIE</code>, sleeps in <code>wfi</code></td></tr>
+<tr><td class="n">2</td><td>sender</td><td>Stores 1 to <code>msip[receiver]</code> (an uncached device write on the bus)</td></tr>
+<tr><td class="n">3</td><td>receiver</td><td>Wakes, traps with <code>mcause = 0x8000_0003</code> (machine software interrupt)</td></tr>
+<tr><td class="n">4</td><td>receiver</td><td>Handler stores 0 to its own <code>msip</code> (acknowledge), records the wake-up, returns</td></tr>
+<tr><td class="n">5</td><td>receiver</td><td>Finds its work (here: increments the token) and IPIs the next hart</td></tr>
+</table></div>
+<p>Measured: the token went round 4 harts 20 times, 80 IPIs, in 36,764 clocks with a 10-clock bus: about 460 clocks per hop including the trap, the handler, the shared-counter AMO and the next device write.</p>
+
+<h3 id="ipi--from-m-mode-to-the-operating-system-sbi">From M-mode to the operating system: SBI</h3>
+<div class="tw"><table>
+<tr><th>SBI extension</th><th>Function</th><th>Hardware underneath</th></tr>
+<tr><td>IPI (<code>sbi_send_ipi</code>)</td><td>S-mode asks firmware to interrupt a set of harts</td><td>Firmware writes their <code>msip</code> (or uses SSWI / IMSIC directly)</td></tr>
+<tr><td>RFENCE (<code>remote_sfence_vma</code>, <code>remote_fence_i</code>)</td><td>Make other harts drop stale TLB entries or instruction-cache contents</td><td>IPI each target; its handler executes <code>sfence.vma</code> or <code>fence.i</code> locally</td></tr>
+<tr><td>HSM (hart state management)</td><td><code>hart_start</code>, <code>hart_stop</code>, <code>hart_get_status</code></td><td>Firmware holds secondary harts in a loop (or in reset) and releases them at a given address</td></tr>
+</table></div>
+<div class="box why"><b>Why TLB shootdown needs IPIs</b><p>TLBs are not kept coherent by hardware. When the kernel changes a page-table entry that other harts may have cached, it must make each of them execute <code>sfence.vma</code>, and the only way to make another hart execute an instruction now is to interrupt it. On large systems this is one of the main costs of unmapping memory.</p></div>
+
+<h3 id="ipi--booting-many-harts">Booting many harts</h3>
+<p>All harts leave reset at the same address. <code>sw/mp/crt0.S</code> does what firmware does: each hart reads <code>mhartid</code>, sets its own stack (4 KiB per hart), installs the trap vector; hart 0 clears <code>.bss</code> and then publishes a flag with <code>fence w, w</code>; the other harts spin on the flag, <code>fence r, rw</code>, and only then touch shared data. Harts beyond the number the program was built for sleep in <code>wfi</code>.</p>
+
+<h3 id="ipi--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why must the receiver clear its own <code>msip</code> in the handler, and what happens if it forgets?
+<details class="ans"><summary>Answer</summary><div><p><code>msip</code> is level-sensitive: while it is 1 the interrupt stays pending, so after <code>mret</code> the hart traps again at once and never makes progress.</p></div></details></li>
+<li>Hart 0 changes a PTE and executes <code>sfence.vma</code>. Hart 1 still uses the old translation. Why, and how does Linux fix it?
+<details class="ans"><summary>Answer</summary><div><p><code>sfence.vma</code> affects only the executing hart's TLB. Linux sends a remote fence (SBI RFENCE or an IPI) so hart 1 executes its own <code>sfence.vma</code>.</p></div></details></li>
+</ol>
+</section>
+
+<div class="part navy-bg hud" id="v5-part-iv"><div class="pn">Part IV</div><h2>The coherent cluster</h2><p>The reference core of Volumes 1-4, multiplied: N harts, each with a private MESI cache, on one snooping bus. Small enough to read in an afternoon, verified with five checkers on every clock, and fast enough to measure what multi-core really buys.</p></div>
+
+<section class="ch" id="cluster"><h2><span class="num">7</span>The cluster: design</h2><div class="prereq"><span class="pk">Before you read</span><a href="#coherence">Cache coherence: invariants and protocols</a> <a href="#ipi">Inter-processor interrupts and the multi-hart platform</a><span class="pa">Assumes: Snooping MESI; the cluster interface.</span></div>
+<p class="lede">This chapter walks through <code>rtl/mp/</code>: the cluster top, the coherent L1 and the bus, and the three signals the core gained. Every design decision is listed with the reason for it and, where one exists, the production alternative.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Draw the cluster and name every signal between core, cache and bus.</li>
+<li>Follow any access through the MESI cache: hit, miss, upgrade, write-back, snoop.</li>
+<li>Explain each decision that keeps the protocol correct: atomic transactions, completing an access in its own transaction, the AMO lock, reservation tracking and pinning.</li>
+<li>Extend it: a different N, cache size or bus latency, by changing one parameter.</li>
+</ul></div>
+
+<h3 id="cluster--datasheet">Datasheet</h3>
+<div class="tw"><table>
+<tr><th>Parameter</th><th>Value</th></tr>
+<tr><td>Harts</td><td class="m">N = 1..4 tested (parameter; -DNHARTS in the testbench)</td></tr>
+<tr><td>Hart</td><td class="m">mc_core: RV32IMAFDC_Zicsr_Zifencei_Zba_Zbb_Zbc_Zbs_Zicond_Zve32f, M/S/U, Sv32, PMP; mhartid = h</td></tr>
+<tr><td>L1 per hart</td><td class="m">unified I+D, direct-mapped, 16-byte lines, write-back, write-allocate; SETS = 64 (1 KiB) default</td></tr>
+<tr><td>Protocol</td><td class="m">MESI, snooping, invalidate-based; dirty data supplied cache-to-cache and written to memory in the same transaction</td></tr>
+<tr><td>Bus</td><td class="m">atomic, one transaction at a time, round-robin; latency lat clocks per transaction (0..255, run-time)</td></tr>
+<tr><td>Bus commands</td><td class="m">BusRd, BusRdX, BusUpgr, IO (uncached device access); victim write-back folded into the miss</td></tr>
+<tr><td>Atomics</td><td class="m">AMOs: line held with b_lock from read to write; LR/SC: reservation killed by BusRdX/BusUpgr or eviction</td></tr>
+<tr><td>Memory model</td><td class="m">sequentially consistent (stronger than RVWMO); FENCE is a no-op</td></tr>
+<tr><td>Platform</td><td class="m">CLINT per hart (msip, mtimecmp), UART, QEMU-virt test device: the same binaries run on qemu-system-riscv32 -M virt -smp N</td></tr>
+<tr><td>Files</td><td class="m">rtl/mp/mp_cluster.sv (102 lines), mp_l1.sv (196), mp_bus.sv (134); tb/tb_mp.sv (236)</td></tr>
+</table></div>
+
+<figure><div class="figwrap"><svg class="fig" viewBox="0 0 780 360" role="img" aria-label="Cluster block diagram">
+  <rect class="fb st" x="30" y="20" width="160" height="60" rx="10"/><text x="110" y="46" text-anchor="middle" class="b">hart 0</text><text x="110" y="64" text-anchor="middle" class="t">mc_core, HARTID=0</text>
+  <rect class="fb st" x="220" y="20" width="160" height="60" rx="10"/><text x="300" y="46" text-anchor="middle" class="b">hart 1</text><text x="300" y="64" text-anchor="middle" class="t">mc_core, HARTID=1</text>
+  <rect class="fb st" x="410" y="20" width="160" height="60" rx="10"/><text x="490" y="46" text-anchor="middle" class="b">hart 2</text><text x="490" y="64" text-anchor="middle" class="t">mc_core, HARTID=2</text>
+  <rect class="fb st" x="600" y="20" width="160" height="60" rx="10"/><text x="680" y="46" text-anchor="middle" class="b">hart 3</text><text x="680" y="64" text-anchor="middle" class="t">mc_core, HARTID=3</text>
+  <g class="fw"><path d="M110 80 V120"/><path d="M300 80 V120"/><path d="M490 80 V120"/><path d="M680 80 V120"/></g>
+  <text x="118" y="104" class="t">mem_* lock resv</text>
+  <rect class="fb isa" x="30" y="120" width="160" height="60" rx="10"/><text x="110" y="146" text-anchor="middle" class="b">L1 (MESI)</text><text x="110" y="164" text-anchor="middle" class="t">mp_l1, 64 x 16 B</text>
+  <rect class="fb isa" x="220" y="120" width="160" height="60" rx="10"/><text x="300" y="146" text-anchor="middle" class="b">L1 (MESI)</text><text x="300" y="164" text-anchor="middle" class="t">mp_l1</text>
+  <rect class="fb isa" x="410" y="120" width="160" height="60" rx="10"/><text x="490" y="146" text-anchor="middle" class="b">L1 (MESI)</text><text x="490" y="164" text-anchor="middle" class="t">mp_l1</text>
+  <rect class="fb isa" x="600" y="120" width="160" height="60" rx="10"/><text x="680" y="146" text-anchor="middle" class="b">L1 (MESI)</text><text x="680" y="164" text-anchor="middle" class="t">mp_l1</text>
+  <g class="fw bus"><path d="M110 180 V230"/><path d="M300 180 V230"/><path d="M490 180 V230"/><path d="M680 180 V230"/></g>
+  <path class="fw gold" d="M30 236 H760"/><path class="fw gold" d="M30 244 H760"/>
+  <text x="395" y="224" text-anchor="middle" class="c">req / cmd / addr / wb  →  arbiter (round robin, lock, latency)  →  grant</text>
+  <text x="395" y="262" text-anchor="middle" class="r">snoop broadcast: s_valid, s_cmd, s_addr  ←  s_hit, s_dirty, s_data</text>
+  <g class="fw bus"><path d="M230 244 V290"/><path d="M560 244 V290"/></g>
+  <rect class="fb" x="120" y="290" width="220" height="54" rx="10"/><text x="230" y="314" text-anchor="middle" class="b">memory</text><text x="230" y="332" text-anchor="middle" class="t">line read + 2 line writes</text>
+  <rect class="fb" x="450" y="290" width="220" height="54" rx="10"/><text x="560" y="314" text-anchor="middle" class="b">devices</text><text x="560" y="332" text-anchor="middle" class="t">CLINT, UART, test exit</text>
+</svg></div><figcaption><b>The 4-hart cluster.</b> Each hart's single memory port goes to its own coherent L1; the L1s meet on one bus that orders every transaction and broadcasts it to the other L1s as a snoop.</figcaption></figure>
+
+<h3 id="cluster--the-three-signals-the-core-gained">The three signals the core gained</h3>
+<div class="tw"><table>
+<tr><th>Signal</th><th>Direction</th><th>Meaning</th><th>Why it is needed</th></tr>
+<tr><td class="m">mem_lock</td><td>core → L1</td><td>An AMO is between its read and its write (state ACCESS of an AMO, or AMOW)</td><td>The read and the write are two accesses; nothing may take the line in between</td></tr>
+<tr><td class="m">resv_valid_o, resv_addr_o</td><td>core → L1</td><td>The LR/SC reservation</td><td>Only the cache sees other harts' writes, so it must watch the reserved line</td></tr>
+<tr><td class="m">resv_kill</td><td>L1 → core</td><td>Drop the reservation</td><td>Another hart wrote (BusRdX/BusUpgr) the line, or it was evicted; checked first, even while an SC waits for the bus</td></tr>
+<tr><td class="m">mem_atomic</td><td>core → checkers</td><td>This access is the data access of an LR, SC or AMO</td><td>Verification only: lets the atomicity checker tell an LR from the instruction fetch after it</td></tr>
+</table></div>
+
+<h3 id="cluster--the-l1-one-access-at-a-time">The L1, one access at a time</h3>
+<div class="codewrap"><div class="cap"><span>rtl/mp/mp_l1.sv</span><button class="copy" type="button">Copy</button></div><pre class="code"><span class="c">// mp_l1.sv : private L1 cache of one hart in the multi-core cluster (Volume 5).</span>
+<span class="c">//</span>
+<span class="c">// Unified (instructions and data share it, as they share the core&#x27;s one memory port), direct-mapped,</span>
+<span class="c">// lines of 16 bytes, write-back and write-allocate, kept coherent with the other harts&#x27; caches by the</span>
+<span class="c">// MESI protocol on a snooping bus (mp_bus.sv).</span>
+<span class="c">//</span>
+<span class="c">// The bus is atomic: a granted transaction is completed in the clock it is granted, and every other</span>
+<span class="c">// cache snoops it in that same clock. So the protocol has the four stable states only, no transient</span>
+<span class="c">// states. (A split-transaction bus or a directory needs transient states; Volume 5 explains them.)</span>
+<span class="c">//</span>
+<span class="c">//   state  meaning                         can read   can write</span>
+<span class="c">//   I      invalid                         no         no</span>
+<span class="c">//   S      shared, clean, others may have  yes        after BusUpgr (others invalidate)</span>
+<span class="c">//   E      exclusive, clean                yes        yes, silently becomes M</span>
+<span class="c">//   M      modified, the only valid copy   yes        yes</span>
+<span class="c">//</span>
+<span class="c">//   own request           bus command   result</span>
+<span class="c">//   read miss             BusRd         E if no other cache has the line, S otherwise</span>
+<span class="c">//   write / AMO miss      BusRdX        M (others invalidate; a dirty owner supplies the data)</span>
+<span class="c">//   write / AMO hit in S  BusUpgr       M (others invalidate; no data moves)</span>
+<span class="c">//   miss on a dirty line  (same transaction) the victim is written back first</span>
+<span class="c">//   The access itself completes in its bus transaction (read data or store merged in that clock).</span>
+<span class="c">//</span>
+<span class="c">//   snooped command       M            E    S    I</span>
+<span class="c">//   BusRd                 supply, -&gt;S  -&gt;S  S    I</span>
+<span class="c">//   BusRdX, BusUpgr       supply, -&gt;I  -&gt;I  -&gt;I  I</span>
+<span class="c">//</span>
+<span class="c">// Atomics. An AMO (read, then write) asks for the line in E or M and, while the core holds mem_lock,</span>
+<span class="c">// asserts b_lock: the arbiter grants nobody else, so no one can take the line between the read and the</span>
+<span class="c">// write. LR/SC: the reservation is lost when another hart&#x27;s BusRdX/BusUpgr hits the reserved line, or</span>
+<span class="c">// when this cache evicts it; an SC whose reservation is gone does not write (the core sees mem_wstrb = 0).</span>
+<span class="c">//</span></pre></div>
+<div class="tw"><table>
+<tr><th>Case</th><th>Condition</th><th>This clock</th></tr>
+<tr><td>Device access</td><td>address &lt; 0x8000_0000</td><td>Request IO; complete when granted</td></tr>
+<tr><td>Read hit</td><td>valid, tags match</td><td>Data out, done (unless another hart's BusRdX/Upgr takes the line this clock)</td></tr>
+<tr><td>Write or AMO hit, line in E or M</td><td>own</td><td>Write bytes, state M, done (unless any snoop hits the line this clock)</td></tr>
+<tr><td>Write or AMO hit, line in S</td><td>hit, not own</td><td>Request BusUpgr; when granted, merge the store, M, done</td></tr>
+<tr><td>Miss</td><td>invalid or other tag</td><td>Request BusRd (read) or BusRdX (write/AMO), with the dirty victim; when granted, fill, merge the store, done</td></tr>
+<tr><td>Read miss that would evict the reserved line</td><td><code>pin</code></td><td>BusRd without allocating: the word goes straight to the core</td></tr>
+</table></div>
+<div class="codewrap"><div class="cap"><span>rtl/mp/mp_l1.sv</span><button class="copy" type="button">Copy</button></div><pre class="code">  <span class="c">// ---------------- snooping ----------------</span>
+  wire [IB-1:0] s_idx = s_addr[IB+3:4];
+  wire          s_match = s_valid &amp;&amp; st[s_idx] != I &amp;&amp; tag[s_idx] == s_addr[31:IB+4];
+  assign s_hit   = s_match;
+  assign s_dirty = s_match &amp;&amp; st[s_idx] == M;
+  assign s_data  = data[s_idx];
+  <span class="c">// An access may not complete from this cache in a clock in which another master&#x27;s transaction takes</span>
+  <span class="c">// the line: that transaction is ordered first. A write waits for any snoop of its line; a read waits</span>
+  <span class="c">// for an invalidating one (BusRdX, BusUpgr). Letting the read complete on its old copy would be</span>
+  <span class="c">// sequentially consistent, but an LR doing so would set its reservation on a value that is being</span>
+  <span class="c">// overwritten in that very clock, and its SC would then succeed: a lost update (found by sw/mp/sync.c).</span>
+  wire          s_conflict = s_match &amp;&amp; s_idx == idx &amp;&amp; (wr || s_cmd != RD);
+
+  <span class="c">// ---------------- what happens this clock ----------------</span>
+  wire [31:0] word = data[idx][32*w +: 32];
+  logic hit_done;                                    <span class="c">// completes from the cache this clock</span>
+  always_comb begin
+    b_req = 1&#x27;b0; b_cmd = RD; b_addr = {c_addr[31:4], 4&#x27;b0}; b_wb = 1&#x27;b0;
+    b_wb_addr = {tag[idx], idx, 4&#x27;b0}; b_wb_data = data[idx];
+    b_io_wdata = c_wdata; b_io_wstrb = c_wstrb;
+    c_rdata = word; c_ready = 1&#x27;b0; c_err = 1&#x27;b0; hit_done = 1&#x27;b0;
+    if (req) begin
+      if (!cacheable) begin
+        b_req = 1&#x27;b1; b_cmd = IO; b_addr = {c_addr[31:2], c_boff};
+        c_ready = b_gnt; c_rdata = b_io_rdata; c_err = b_gnt &amp;&amp; b_err;
+      end else if (hit &amp;&amp; (!excl || own)) begin
+        hit_done = !s_conflict;
+        c_ready  = hit_done;
+      end else begin
+        b_req = 1&#x27;b1;
+        b_cmd = (hit &amp;&amp; st[idx] == S) ? UPGR : excl ? RDX : RD;
+        b_wb  = !hit &amp;&amp; st[idx] == M &amp;&amp; !pin;
+        <span class="c">// The access completes in the transaction that brings the permission: if it waited for the</span>
+        <span class="c">// next clock, another hart&#x27;s transaction could take the line first, every time (a livelock).</span>
+        if (b_gnt &amp;&amp; b_err) begin c_ready = 1&#x27;b1; c_err = 1&#x27;b1; end   <span class="c">// no memory there: access fault</span>
+        else if (b_gnt) begin
+          c_ready = 1&#x27;b1;
+          c_rdata = (b_cmd == UPGR) ? word : b_fill[32*w +: 32];
+        end
+      end
+    end
+  end
+  <span class="c">// While an AMO holds the line, nobody else may use the bus (no one can snoop the line away).</span>
+  assign b_lock = c_lock &amp;&amp; cacheable &amp;&amp; own;</pre></div>
+
+<h3 id="cluster--the-bus">The bus</h3>
+<div class="codewrap"><div class="cap"><span>rtl/mp/mp_bus.sv</span><button class="copy" type="button">Copy</button></div><pre class="code">  <span class="c">// ---------------- round-robin arbiter, with latency ----------------</span>
+  logic [IW-1:0] last;                 <span class="c">// the master chosen last; the search starts after it</span>
+  logic [IW-1:0] w;                    <span class="c">// the master the arbiter would choose now</span>
+  logic          want;
+  logic          pend;                 <span class="c">// a chosen transaction is waiting out its latency</span>
+  logic [IW-1:0] pm;                   <span class="c">// ... for this master</span>
+  logic [7:0]    cnt;
+  wire           locked = |m_lock;
+  always_comb begin
+    want = 1&#x27;b0; w = &#x27;0;
+    for (int k = 1; k &lt;= N; k++) begin
+      automatic int c = (int&#x27;(last) + k) % N;
+      if (!want &amp;&amp; m_req[c]) begin want = 1&#x27;b1; w = IW&#x27;(c); end
+    end
+  end
+  <span class="c">// the transaction that takes effect this clock</span>
+  logic          any;
+  logic [IW-1:0] g;
+  always_comb begin
+    any = 1&#x27;b0; g = w;
+    if (pend) begin g = pm; any = !locked &amp;&amp; cnt == 0 &amp;&amp; m_req[pm]; end
+    else if (lat == 8&#x27;d0) any = !locked &amp;&amp; want;
+  end
+  always_ff @(posedge clk or negedge rst_n)
+    if (!rst_n) begin last &lt;= IW&#x27;(N - 1); pend &lt;= 1&#x27;b0; pm &lt;= &#x27;0; cnt &lt;= &#x27;0; end
+    else if (pend) begin
+      if (any || !m_req[pm]) pend &lt;= 1&#x27;b0;             <span class="c">// done (or the request went away)</span>
+      else if (!locked &amp;&amp; cnt != 0) cnt &lt;= cnt - 8&#x27;d1;
+    end else if (lat != 8&#x27;d0 &amp;&amp; want &amp;&amp; !locked) begin
+      pend &lt;= 1&#x27;b1; pm &lt;= w; cnt &lt;= lat - 8&#x27;d1; last &lt;= w;
+    end else if (any) last &lt;= g;
+  always_comb begin m_gnt = &#x27;0; if (any) m_gnt[g] = 1&#x27;b1; end</pre></div>
+
+<h3 id="cluster--design-decisions">Design decisions</h3>
+<div class="tw"><table>
+<tr><th>Decision</th><th>Reason</th><th>Production alternative</th></tr>
+<tr><td>Atomic bus, transaction takes effect in one clock</td><td>No transient states: the protocol is the four-state table and nothing else</td><td>Split transactions with transient states and per-line ordering at a home node (TileLink, CHI)</td></tr>
+<tr><td>An access completes in the transaction that brings its permission</td><td>Otherwise another hart's transaction in the next clock can take the line first, every time: a livelock (found, chapter <a href="#mpverify">Verifying</a>)</td><td>Hold the line for the requesting operation (a "lock-down" period) or complete the operation at the fill</td></tr>
+<tr><td>Local accesses wait when a snoop takes their line this clock</td><td>The transaction on the bus is ordered first; an LR completing on its old copy would set a reservation on a value being overwritten (found)</td><td>Same rule, with a replay queue</td></tr>
+<tr><td>AMO holds the whole bus</td><td>Simplest way to keep the line between read and write</td><td>Cache locking (delay the snoop for that line only) or far atomics at the L2</td></tr>
+<tr><td>Unified L1</td><td>The core has one port; instruction fetches are coherent too, so FENCE.I needs nothing</td><td>Split I/D L1s; the I-cache is usually not coherent and FENCE.I invalidates it</td></tr>
+<tr><td>Read pinning while a reservation is held</td><td>The ISA's LR/SC forward-progress guarantee (found as a livelock with 4-set caches)</td><td>Same idea: the reserved line is protected for a bounded time</td></tr>
+<tr><td>Fixed latency, bus held</td><td>Makes misses and cache-to-cache transfers cost time without new states</td><td>Pipelined requests, multiple outstanding misses (MSHRs), a NoC</td></tr>
+</table></div>
+
+<h3 id="cluster--run-it">Run it</h3>
+<div class="codewrap"><div class="cap"><span>build the 4-hart model and run a program on it and on QEMU</span><button class="copy" type="button">Copy</button></div><pre class="code">cd ~/riscv/riscv-atlas
+verilator --binary --timing -O3 -Wno-fatal -Wno-lint -Wno-style -Wno-MULTIDRIVEN -Wno-UNOPTFLAT \
+  -Irtl/mc -Irtl/fpu -Irtl/vec -Irtl/mp --top-module tb_mp -Mdir build/vmp_4_64 -o vsim \
+  -DNHARTS=4 -DL1_SETS=64 tb/tb_mp.sv rtl/mp/*.sv rtl/mc/*.sv rtl/fpu/*.sv rtl/vec/*.sv
+bash tests/run_mp_programs.sh 4            <span class="c"># builds sw/mp/*.c for 4 harts, runs each on the RTL and on QEMU</span>
+build/vmp_4_64/vsim +hex=build/mp_sw/sync_4.hex +stats +lat=10
+qemu-system-riscv32 -M virt -smp 4 -m 128M -bios none -nographic -kernel build/mp_sw/sync_4.elf</pre></div>
+
+<h3 id="cluster--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Hart 0 holds X in M. Hart 1 issues BusRd for X. Give both caches' states, the data source and memory's content after the transaction.
+<details class="ans"><summary>Answer</summary><div><p>Hart 0 snoops, asserts s_dirty and supplies the line; the bus writes it to memory (port 1) and fills hart 1. Hart 0 goes to S, hart 1 to S (shared asserted). Memory now holds the current line.</p></div></details></li>
+<li>Why is <code>b_lock</code> only asserted when the line is already own (E or M)?
+<details class="ans"><summary>Answer</summary><div><p>Before that the cache needs the bus itself to obtain the line; locking others out while it waits would be pointless, and it could deadlock if two harts held locks. Once the line is own, the lock keeps it there until the AMO's write.</p></div></details></li>
+</ol>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol6.html#socarch"><span class="vv">Vol 6</span>Anatomy of a RISC-V SoC</a></div></section>
+
+<section class="ch" id="mpverify"><h2><span class="num">8</span>Verifying a multi-core</h2><div class="prereq"><span class="pk">Before you read</span><a href="#cluster">The cluster: design</a> <a href="vol4.html#verify2">Verification at scale</a><span class="pa">Assumes: Golden memory; random programs.</span></div>
+<p class="lede">A single-core test checks results. A multi-core test must also check orders and permissions that leave no trace in the final result: two harts can compute a correct total while the protocol briefly gave both of them write permission. So the testbench checks the invariants themselves, on every clock, and the programs only have to create pressure.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Build a golden-memory scoreboard and invariant checkers for a coherent system.</li>
+<li>Generate random multi-hart programs that need no expected values.</li>
+<li>Use mutation testing to show that a checker can find the bug it is meant to find.</li>
+<li>Learn from the three real protocol bugs this flow found.</li>
+</ul></div>
+
+<h3 id="mpverify--the-five-checkers-tb-tb-mp-sv">The five checkers (tb/tb_mp.sv)</h3>
+<div class="tw"><table>
+<tr><th>#</th><th>Checker</th><th>Fails when</th></tr>
+<tr><td class="n">1</td><td>Golden memory</td><td>A hart reads a value different from the last value written to that byte in the order accesses completed (coherence and sequential consistency together)</td></tr>
+<tr><td class="n">2</td><td>One writer per clock</td><td>Two harts complete accesses to the same line in the same clock and one of them writes</td></tr>
+<tr><td class="n">3</td><td>Single writer / multiple readers</td><td>A line is valid in two caches and is not S in both</td></tr>
+<tr><td class="n">4</td><td>Data value</td><td>A line in S or E differs from memory</td></tr>
+<tr><td class="n">5</td><td>Atomicity</td><td>Another hart writes the line between an LR and its successful SC, or between an AMO's read and write</td></tr>
+</table></div>
+
+<h3 id="mpverify--stimulus">Stimulus</h3>
+<div class="tw"><table>
+<tr><th>Source</th><th>What it does</th><th>Runner</th></tr>
+<tr><td>riscv-tests (217) with hart 0 running the test</td><td>Other harts park (env p) or run riscv-tests' own <code>coherence_torture</code>: no-op AMOs (<code>amoadd.w zero, zero</code>) and loads on random lines (env v)</td><td class="m">tests/run_mp_tests.sh RT harts sets lat</td></tr>
+<tr><td>Random multi-hart programs</td><td>Every hart: random lw/lh/lb/sw/sh/sb, 7 AMO types with random .aq/.rl, LR/SC pairs with 0-3 instructions between, fences; all on one 256-byte region (16 lines)</td><td class="m">tools/mp_random.py, tests/run_mp_random.sh</td></tr>
+<tr><td>SMP programs</td><td>Counters, message passing, IPIs, litmus tests, false sharing, parallel speed-up; each self-checking and run on QEMU too</td><td class="m">sw/mp/*.c, tests/run_mp_programs.sh</td></tr>
+</table></div>
+
+<h3 id="mpverify--results">Results</h3>
+<div class="tw"><table class="tight">
+<tr><th>Campaign</th><th>Config (harts, L1, bus latency)</th><th>Result</th><th>Checked</th></tr>
+<tr><td>riscv-tests</td><td>2, 1 KiB, 0</td><td class="n">217 / 217</td><td>9.6 M reads</td></tr>
+<tr><td>riscv-tests</td><td>4, 64 B, 0</td><td class="n">217 / 217</td><td>18.9 M reads</td></tr>
+<tr><td>riscv-tests</td><td>4, 1 KiB, 6</td><td class="n">217 / 217</td><td>26.8 M reads</td></tr>
+<tr><td>Random programs, 4 x 400 ops</td><td>4, 64 B, 0</td><td class="n">400 / 400</td><td>1.54 M reads, 177 K atomics</td></tr>
+<tr><td>Random programs, 4 x 400 ops</td><td>4, 64 B, 7</td><td class="n">200 / 200</td><td>0.83 M reads, 90 K atomics</td></tr>
+<tr><td>Random programs, 2 x 600 ops</td><td>2, 1 KiB, 3</td><td class="n">200 / 200</td><td>0.57 M reads, 69 K atomics</td></tr>
+<tr><td>SMP programs, RTL and QEMU</td><td>1, 2, 4 harts, 1 KiB, 10</td><td class="n">17 / 17</td><td>results identical on both</td></tr>
+</table></div>
+
+<h3 id="mpverify--litmus-results-sw-mp-litmus-c-400-runs-each">Litmus results (sw/mp/litmus.c, 400 runs each)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Test</th><th>r0r1 = 00</th><th>01</th><th>10</th><th>11</th><th>Relaxed outcome seen</th></tr>
+<tr><td class="m">SB / SB+fences</td><td class="n">0</td><td class="n">246</td><td class="n">154</td><td class="n">0</td><td class="n">0 (00)</td></tr>
+<tr><td class="m">MP / MP+fences</td><td class="n">154</td><td class="n">0</td><td class="n">0</td><td class="n">246</td><td class="n">0 (10)</td></tr>
+<tr><td class="m">LB / LB+fences</td><td class="n">0</td><td class="n">246</td><td class="n">154</td><td class="n">0</td><td class="n">0 (11)</td></tr>
+</table></div>
+<p>Two of the four outcomes occur for each test, both sequentially consistent; the relaxed outcome never appears, as chapter <a href="#consistency">Consistency</a> predicts for this cluster.</p>
+
+<h3 id="mpverify--bugs-this-flow-found">Bugs this flow found</h3>
+<div class="tw"><table>
+<tr><th>#</th><th>Symptom</th><th>Found by</th><th>Cause</th><th>Fix</th></tr>
+<tr><td class="n">1</td><td>riscv-tests <code>lrsc</code> times out with 4 harts and 4-set caches</td><td>run_mp_tests.sh 4 4</td><td>The LR/SC loop's fetches and page-table reads evicted the reserved line every iteration; SC failed for ever</td><td>Read pinning while a reservation is held</td></tr>
+<tr><td class="n">2</td><td>Two harts storing to one line hang for ever</td><td>sw/mp/sync.c (deadlock: no accesses complete)</td><td>Permission arrived in one clock, the store completed in the next; in that clock the other hart's BusRdX took the line. Repeated alternately: livelock</td><td>Complete the access in its own bus transaction</td></tr>
+<tr><td class="n">3</td><td>LR/SC counter 300 of 600: updates lost, no checker failed</td><td>sw/mp/sync.c result</td><td>An LR hit its old copy in the clock another hart's BusUpgr invalidated it; the LR's hart had no reservation yet, so nothing was killed</td><td>Reads wait when a BusRdX/BusUpgr takes their line in that clock; checker 5 added</td></tr>
+</table></div>
+<div class="box rule"><b>Mutation testing</b><p>After bug 3, the fix was reverted on purpose and checker 2 disabled: checker 5 then failed at the exact SC that lost an update ("SC to 800013b4 completed, but another hart wrote the line after its LR"). With checker 2 enabled, the reverted design also fails within two seeds of the random programs. A checker is only trusted after it has caught the bug it was written for. (Writing checker 5 itself took two attempts: the first version processed a clock's writes before its reads and took the instruction fetch after an LR for the LR; the mutation test exposed both.)</p></div>
+<div class="box trap"><b>Pitfall</b><p>riscv-tests' <code>coherence_torture</code> writes 0 back to random words, <code>tohost</code> included. A testbench that treats any write to <code>tohost</code> as the end of the test reports failures that are not there; Spike's HTIF ignores a 0.</p></div>
+
+<h3 id="mpverify--run-it">Run it</h3>
+<div class="codewrap"><div class="cap"><span>the whole multi-core verification campaign</span><button class="copy" type="button">Copy</button></div><pre class="code">bash tests/run_mp_tests.sh ../riscv-tests 4 4 0      <span class="c"># riscv-tests, 4 harts, 64-byte L1s</span>
+bash tests/run_mp_tests.sh ../riscv-tests 4 64 6     <span class="c"># 1 KiB L1s, 6-clock bus</span>
+bash tests/run_mp_random.sh 400 4 4 400 0            <span class="c"># 400 random programs, 4 harts x 400 operations</span>
+bash tests/run_mp_programs.sh                        <span class="c"># SMP programs on 1, 2 and 4 harts, RTL and QEMU</span></pre></div>
+<h3 id="mpverify--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why can't a multi-core test simply check the final result?
+<details class="ans"><summary>Answer</summary><div><p>Two harts can produce a correct total while the protocol briefly gave both write permission or reordered accesses illegally; the final state hides it. The invariants must be checked every clock.</p></div></details></li>
+<li>How can random multi-hart programs be checked without expected values?
+<details class="ans"><summary>Answer</summary><div><p>The golden memory checks every read against the last write in completion order, and the invariant checkers check the protocol state; the program needs no answer key, only pressure.</p></div></details></li>
+<li>How do you know a checker can find the bug it is meant for?
+<details class="ans"><summary>Answer</summary><div><p>Mutation testing: inject the bug (for example, skip an invalidation) and confirm the checker fails.</p></div></details></li>
+</ol>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol6.html#socverify"><span class="vv">Vol 6</span>Verifying the SoC</a></div></section>
+
+<section class="ch" id="mpperf"><h2><span class="num">9</span>Performance: what four harts buy</h2><div class="prereq"><span class="pk">Before you read</span><a href="#mpverify">Verifying a multi-core</a><span class="pa">Assumes: Coherence misses; false sharing.</span></div>
+<p class="lede">Measured on the cluster with a 10-clock bus: a compute-bound program with good and bad work distribution, and the same counter loop with and without false sharing.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Measure speed-up and tell load imbalance from communication cost.</li>
+<li>Quantify false sharing in bus transactions and cycles.</li>
+<li>Say when a bus stops scaling and what replaces it.</li>
+</ul></div>
+
+<h3 id="mpperf--parallel-speed-up-and-load-balance-sw-mp-primes-">Parallel speed-up and load balance (sw/mp/primes.c)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Harts</th><th>Static round-robin: cycles</th><th>Speed-up</th><th>Dynamic chunks of 16: cycles</th><th>Speed-up</th></tr>
+<tr><td class="n">1</td><td class="n">1,235,676</td><td class="n">1.00</td><td class="n">1,240,046</td><td class="n">1.00</td></tr>
+<tr><td class="n">2</td><td class="n">1,136,836</td><td class="n">1.09</td><td class="n">622,719</td><td class="n">1.99</td></tr>
+<tr><td class="n">4</td><td class="n">569,902</td><td class="n">2.17</td><td class="n">313,493</td><td class="n">3.96</td></tr>
+</table></div>
+<p>Round-robin gives hart 0 every even number (rejected after one division) and hart 1 every odd number, nearly all the work: 2 harts are barely faster than one. Handing out chunks from a shared counter (one <code>amoadd</code> per 16 numbers) lets whichever hart is free take more, and the speed-up is almost linear. The algorithm, the cores and the caches are the same; only the distribution of work differs.</p>
+
+<h3 id="mpperf--false-sharing-sw-mp-sharing-c">False sharing (sw/mp/sharing.c)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Harts</th><th>Counters in one line: cycles</th><th>Counters in separate lines: cycles</th><th>Slow-down</th></tr>
+<tr><td class="n">1</td><td class="n">6,909</td><td class="n">6,912</td><td class="n">1.00</td></tr>
+<tr><td class="n">2</td><td class="n">10,978</td><td class="n">6,991</td><td class="n">1.57</td></tr>
+<tr><td class="n">4</td><td class="n">18,072</td><td class="n">7,213</td><td class="n">2.51</td></tr>
+</table></div>
+<p>Each hart only increments its own counter; no data is shared. With the counters in one 16-byte line the run made 1,630 cache-to-cache transfers on 4 harts, the line travelling between caches on almost every store. Padding each counter to its own line removes them: the code did not change, the layout did.</p>
+
+<h3 id="mpperf--when-the-bus-stops-scaling">When the bus stops scaling</h3>
+<div class="tw"><table>
+<tr><th>Limit</th><th>On this cluster</th><th>Remedy in larger systems</th></tr>
+<tr><td>One transaction at a time</td><td>Bus busy fraction rises with harts and miss rate</td><td>Split transactions, banked/sliced L2, multiple outstanding misses</td></tr>
+<tr><td>Every miss snooped by every cache</td><td>N-1 tag lookups per transaction</td><td>Snoop filter or directory (Andes 45-series CM, CHI HN-F, P-Mesh)</td></tr>
+<tr><td>Memory latency exposed</td><td>Each miss waits the full latency</td><td>Shared L2/L3, prefetching, non-blocking caches</td></tr>
+<tr><td>Sequential consistency</td><td>No store buffer, so every store waits for permission</td><td>RVWMO lets stores retire into a buffer; FENCE only where software needs order</td></tr>
+</table></div>
+
+<h3 id="mpperf--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>From the primes table, estimate the parallel fraction p of the dynamic version on 4 harts with Amdahl's law.
+<details class="ans"><summary>Answer</summary><div><p>S = 3.96 = 1 / ((1 - p) + p/4) gives p ≈ 0.997: the serial part (setup, barriers, the final amoadd) is about 0.3% of the run.</p></div></details></li>
+<li>Why is the false-sharing slow-down larger on 4 harts than on 2?
+<details class="ans"><summary>Answer</summary><div><p>More harts compete for the same line, so a larger share of stores find the line elsewhere and must wait for a BusRdX (10 clocks plus queueing behind the other harts' transactions on the one bus).</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="v5-sources"><h2><span class="num">A</span>Sources and further reading</h2>
+<div class="tw"><table>
+<tr><th>Source</th><th>Used for</th></tr>
+<tr><td>D. J. Sorin, M. D. Hill, D. A. Wood, <em>A Primer on Memory Consistency and Cache Coherence</em>, 2nd ed., Morgan &amp; Claypool</td><td>Invariants, MSI/MESI/MOESI, snooping and directory protocols, transient states</td></tr>
+<tr><td>J. L. Hennessy, D. A. Patterson, <em>Computer Architecture: A Quantitative Approach</em>, 6th ed., chapter 5</td><td>Thread-level parallelism, coherence, synchronisation</td></tr>
+<tr><td>RISC-V Unprivileged ISA, version 20260120: RVWMO, the A extension, Ztso</td><td>Memory model, LR/SC forward-progress rules</td></tr>
+<tr><td>SiFive TileLink Specification 1.8.1 (<a href="https://starfivetech.com/uploads/tilelink_spec_1.8.1.pdf">starfivetech.com</a>)</td><td>TL-C channels, messages and permissions</td></tr>
+<tr><td>Chipyard documentation: memory hierarchy, broadcast hub, SiFive L2 (<a href="https://chipyard.readthedocs.io">chipyard.readthedocs.io</a>)</td><td>Rocket Chip coherence options</td></tr>
+<tr><td>Andes Technology announcements and Linley Microprocessor Report, "Andes Scales Up Its RISC-V", February 2021</td><td>25-series snooping and 45-series directory Coherence Manager; AX45MPV up to 8 cores and 8 MB L2</td></tr>
+<tr><td>XiangShan pull request #2953 (CoupledL2 with CHI) and repository history (<a href="https://github.com/OpenXiangShan/XiangShan">github.com/OpenXiangShan/XiangShan</a>); Hot Chips 2024 XiangShan talk</td><td>Kunminghu CHI request node, OpenLLC, RVWMO</td></tr>
+<tr><td>J. Balkind et al., "OpenPiton: An Open Source Manycore Research Framework", and the P-Mesh talks (<a href="https://jbalkind.github.io/docs/balkind-op-cacmrh.pdf">jbalkind.github.io</a>)</td><td>P-Mesh directory MESI, L1.5, distributed L2, scaling</td></tr>
+<tr><td>PULP platform, "CVA6 multicore" (Culsans), RISC-V Summit Europe 2026 slides (<a href="https://pulp-platform.org/docs/riscvsummiteu2026/cva6multicore-riscv-summit-europe-slides.pdf">pulp-platform.org</a>)</td><td>Snoop-based MOESI on ACE with CVA6</td></tr>
+<tr><td>RISC-V ACLINT specification (<a href="https://github.com/riscv/riscv-aclint">github.com/riscv/riscv-aclint</a>); RISC-V SBI specification (IPI, RFENCE, HSM)</td><td>Per-hart timers and software interrupts; remote fences; hart start</td></tr>
+<tr><td>riscv-tests, <code>env/v/vm.c</code> (<code>coherence_torture</code>) (<a href="https://github.com/riscv-software-src/riscv-tests">github.com/riscv-software-src/riscv-tests</a>)</td><td>Multi-hart stress in the official tests</td></tr>
+<tr><td>QEMU 8.2 <code>virt</code> machine</td><td>Independent model for the SMP programs</td></tr>
+</table></div>
+</section>
+</main></div>
+<script>
+/* rv.js : a small RV32I assembler, disassembler, simulator and pipeline scheduler.
+   Runs in the browser (window.RV) and in Node (module.exports). */
+(function (root) {
+  "use strict";
+  var ABI = ["zero","ra","sp","gp","tp","t0","t1","t2","s0","s1","a0","a1","a2","a3","a4","a5","a6","a7",
+             "s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","t3","t4","t5","t6"];
+  var REG = {}; ABI.forEach(function (n, i) { REG[n] = i; REG["x" + i] = i; }); REG.fp = 8;
+
+  // name: [format, opcode, funct3, funct7]
+  var I = {
+    lui:["U",0x37], auipc:["U",0x17], jal:["J",0x6f], jalr:["I",0x67,0],
+    beq:["B",0x63,0], bne:["B",0x63,1], blt:["B",0x63,4], bge:["B",0x63,5], bltu:["B",0x63,6], bgeu:["B",0x63,7],
+    lb:["L",0x03,0], lh:["L",0x03,1], lw:["L",0x03,2], lbu:["L",0x03,4], lhu:["L",0x03,5],
+    sb:["S",0x23,0], sh:["S",0x23,1], sw:["S",0x23,2],
+    addi:["I",0x13,0], slti:["I",0x13,2], sltiu:["I",0x13,3], xori:["I",0x13,4], ori:["I",0x13,6], andi:["I",0x13,7],
+    slli:["SH",0x13,1,0x00], srli:["SH",0x13,5,0x00], srai:["SH",0x13,5,0x20],
+    add:["R",0x33,0,0x00], sub:["R",0x33,0,0x20], sll:["R",0x33,1,0x00], slt:["R",0x33,2,0x00], sltu:["R",0x33,3,0x00],
+    xor:["R",0x33,4,0x00], srl:["R",0x33,5,0x00], sra:["R",0x33,5,0x20], or:["R",0x33,6,0x00], and:["R",0x33,7,0x00],
+    ecall:["SYS",0x73,0,0], ebreak:["SYS",0x73,0,1], fence:["FENCE",0x0f]
+  };
+
+  function AsmError(msg, line) { this.message = msg; this.line = line; }
+  function reg(tok, ln) {
+    var r = REG[(tok || "").toLowerCase()];
+    if (r === undefined) throw new AsmError("'" + tok + "' is not a register (use x0-x31 or ABI names such as a0, sp, ra)", ln);
+    return r;
+  }
+  function num(tok, ln) {
+    var t = (tok || "").trim(), m;
+    if ((m = /^'(.)'$/.exec(t))) return m[1].charCodeAt(0);
+    if (/^[-+]?(0x[0-9a-f]+|0b[01]+|\d+)$/i.test(t)) {
+      var neg = t[0] === "-"; t = t.replace(/^[-+]/, "");
+      var v = /^0b/i.test(t) ? parseInt(t.slice(2), 2) : Number(t);
+      return neg ? -v : v;
+    }
+    throw new AsmError("'" + tok + "' is not a number", ln);
+  }
+  function isNum(tok) { try { num(tok, 0); return true; } catch (e) { return false; } }
+  function fits(v, bits, ln, what) {
+    var lo = -Math.pow(2, bits - 1), hi = Math.pow(2, bits - 1) - 1;
+    if (v < lo || v > hi) throw new AsmError(what + " " + v + " does not fit in " + bits + " signed bits (" + lo + " to " + hi + ")", ln);
+    return v;
+  }
+  function mem(tok, ln) {           // "imm(reg)"  ->  [imm, reg]
+    var m = /^(.*)\(\s*([\w]+)\s*\)$/.exec(tok || "");
+    if (!m) throw new AsmError("expected offset(register), for example 8(sp)", ln);
+    return [m[1].trim() === "" ? 0 : num(m[1], ln), reg(m[2], ln)];
+  }
+
+  function enc(name, a, ln, pc, labels) {
+    var d = I[name], f = d[0], op = d[1], f3 = d[2] || 0, f7 = d[3] || 0, w, imm, r;
+    function target(tok) {
+      if (labels && labels[tok] !== undefined) return labels[tok] - pc;
+      if (isNum(tok)) return num(tok, ln);
+      throw new AsmError("unknown label '" + tok + "'", ln);
+    }
+    function need(n) { if (a.length !== n) throw new AsmError(name + " takes " + n + " operand" + (n === 1 ? "" : "s"), ln); }
+    switch (f) {
+      case "R": need(3); w = (f7 << 25) | (reg(a[2], ln) << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "I":
+        if (name === "jalr" && a.length === 2 && /\(/.test(a[1])) { r = mem(a[1], ln); a = [a[0], "x" + r[1], String(r[0])]; }
+        need(3); imm = fits(num(a[2], ln), 12, ln, "immediate");
+        w = ((imm & 0xfff) << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "SH": need(3); imm = num(a[2], ln);
+        if (imm < 0 || imm > 31) throw new AsmError("shift amount must be 0 to 31", ln);
+        w = (f7 << 25) | (imm << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "L": need(2); r = mem(a[1], ln); imm = fits(r[0], 12, ln, "offset");
+        w = ((imm & 0xfff) << 20) | (r[1] << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "S": need(2); r = mem(a[1], ln); imm = fits(r[0], 12, ln, "offset") & 0xfff;
+        w = ((imm >> 5) << 25) | (reg(a[0], ln) << 20) | (r[1] << 15) | (f3 << 12) | ((imm & 31) << 7) | op; break;
+      case "B": need(3); imm = fits(target(a[2]), 13, ln, "branch offset");
+        if (imm & 1) throw new AsmError("branch offset must be even", ln);
+        w = (((imm >> 12) & 1) << 31) | (((imm >> 5) & 0x3f) << 25) | (reg(a[1], ln) << 20) | (reg(a[0], ln) << 15) |
+            (f3 << 12) | (((imm >> 1) & 0xf) << 8) | (((imm >> 11) & 1) << 7) | op; break;
+      case "U": need(2); imm = num(a[1], ln);
+        if (imm < 0 || imm > 0xfffff) throw new AsmError("upper immediate must be 0 to 0xfffff", ln);
+        w = (imm << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "J":
+        if (a.length === 1) a = ["ra", a[0]];
+        need(2); imm = fits(target(a[1]), 21, ln, "jump offset");
+        if (imm & 1) throw new AsmError("jump offset must be even", ln);
+        w = (((imm >> 20) & 1) << 31) | (((imm >> 1) & 0x3ff) << 21) | (((imm >> 11) & 1) << 20) |
+            (((imm >> 12) & 0xff) << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "SYS": need(0); w = (f7 << 20) | op; break;
+      case "FENCE": w = 0x0ff0000f; break;
+    }
+    return w >>> 0;
+  }
+
+  // Pseudo-instructions: return a list of [name, operands] real instructions.
+  function expand(name, a, ln) {
+    var z = "x0";
+    function hiLo(v) { v = v | 0; var lo = (v << 20) >> 20; return [((v - lo) >>> 12) & 0xfffff, lo]; }
+    switch (name) {
+      case "nop":  return [["addi", [z, z, "0"]]];
+      case "mv":   return [["addi", [a[0], a[1], "0"]]];
+      case "not":  return [["xori", [a[0], a[1], "-1"]]];
+      case "neg":  return [["sub",  [a[0], z, a[1]]]];
+      case "seqz": return [["sltiu",[a[0], a[1], "1"]]];
+      case "snez": return [["sltu", [a[0], z, a[1]]]];
+      case "sltz": return [["slt",  [a[0], a[1], z]]];
+      case "sgtz": return [["slt",  [a[0], z, a[1]]]];
+      case "beqz": return [["beq", [a[0], z, a[1]]]];
+      case "bnez": return [["bne", [a[0], z, a[1]]]];
+      case "bgez": return [["bge", [a[0], z, a[1]]]];
+      case "bltz": return [["blt", [a[0], z, a[1]]]];
+      case "blez": return [["bge", [z, a[0], a[1]]]];
+      case "bgtz": return [["blt", [z, a[0], a[1]]]];
+      case "bgt":  return [["blt", [a[1], a[0], a[2]]]];
+      case "ble":  return [["bge", [a[1], a[0], a[2]]]];
+      case "bgtu": return [["bltu",[a[1], a[0], a[2]]]];
+      case "bleu": return [["bgeu",[a[1], a[0], a[2]]]];
+      case "j":    return [["jal", [z, a[0]]]];
+      case "call": return [["jal", ["ra", a[0]]]];
+      case "jr":   return [["jalr",[z, a[0], "0"]]];
+      case "ret":  return [["jalr",[z, "ra", "0"]]];
+      case "li":
+        if (a.length !== 2) throw new AsmError("li takes a register and a number", ln);
+        var v = num(a[1], ln);
+        if (v < -2147483648 || v > 4294967295) throw new AsmError("li value does not fit in 32 bits", ln);
+        v = v | 0;
+        if (v >= -2048 && v <= 2047) return [["addi", [a[0], z, String(v)]]];
+        var p = hiLo(v), out = [["lui", [a[0], String(p[0])]]];
+        if (p[1] !== 0) out.push(["addi", [a[0], a[0], String(p[1])]]);
+        return out;
+      case "la":   return [["__la_hi", a], ["__la_lo", a]];
+    }
+    if (name === "jalr" && a.length === 1) return [["jalr", ["ra", a[0], "0"]]];
+    return null;
+  }
+
+  function assemble(src, base) {
+    base = base || 0;
+    var items = [], labels = {}, errors = [], pc = base;
+    src.split("\n").forEach(function (raw, idx) {
+      var ln = idx + 1, line = raw.replace(/(#|\/\/).*$/, "").trim(), m;
+      try {
+        while ((m = /^([A-Za-z_.][\w.]*):\s*/.exec(line))) {
+          if (labels[m[1]] !== undefined) throw new AsmError("label '" + m[1] + "' is defined twice", ln);
+          labels[m[1]] = pc; line = line.slice(m[0].length);
+        }
+        if (!line) return;
+        var sp = line.search(/\s/), name = (sp < 0 ? line : line.slice(0, sp)).toLowerCase();
+        var rest = sp < 0 ? "" : line.slice(sp).trim();
+        var args = rest === "" ? [] : rest.split(",").map(function (s) { return s.trim(); });
+        if (name === ".word") { args.forEach(function (t) { items.push({ pc: pc, ln: ln, src: raw.trim(), word: num(t, ln) >>> 0 }); pc += 4; }); return; }
+        if (name[0] === ".") return;                       // other directives are accepted and ignored
+        var list = expand(name, args, ln) || (I[name] ? [[name, args]] : null);
+        if (!list) throw new AsmError("unknown instruction '" + name + "'", ln);
+        list.forEach(function (it, k) { items.push({ pc: pc, ln: ln, src: k === 0 ? raw.trim() : "", name: it[0], args: it[1] }); pc += 4; });
+      } catch (e) { if (e instanceof AsmError) errors.push(e); else throw e; }
+    });
+    items.forEach(function (it) {
+      if (it.word !== undefined) return;
+      try {
+        if (it.name === "__la_hi" || it.name === "__la_lo") {
+          var t = labels[it.args[1]];
+          if (t === undefined) throw new AsmError("unknown label '" + it.args[1] + "'", it.ln);
+          var anchor = it.name === "__la_hi" ? it.pc : it.pc - 4, off = (t - anchor) | 0, lo = (off << 20) >> 20;
+          it.word = it.name === "__la_hi" ? enc("auipc", [it.args[0], String(((off - lo) >>> 12) & 0xfffff)], it.ln, it.pc, labels)
+                                          : enc("addi", [it.args[0], it.args[0], String(lo)], it.ln, it.pc, labels);
+        } else it.word = enc(it.name, it.args.slice(), it.ln, it.pc, labels);
+      } catch (e) { if (e instanceof AsmError) { errors.push(e); it.word = 0x13; } else throw e; }
+    });
+    return { items: items, labels: labels, errors: errors, base: base, end: pc };
+  }
+
+  // ---------- decode ----------
+  function sx(v, bits) { return (v << (32 - bits)) >> (32 - bits); }
+  function decode(w) {
+    w = w >>> 0;
+    var op = w & 0x7f, rd = (w >>> 7) & 31, f3 = (w >>> 12) & 7, rs1 = (w >>> 15) & 31, rs2 = (w >>> 20) & 31, f7 = w >>> 25;
+    var d = { word: w, opcode: op, rd: rd, funct3: f3, rs1: rs1, rs2: rs2, funct7: f7, fmt: "?", name: "illegal", imm: 0, uses: [], writes: 0 };
+    var x = function (r) { return ABI[r]; }, k;
+    function find(fmt, f7m) { for (k in I) if (I[k][0] === fmt && I[k][1] === op && I[k][2] === f3 && (f7m === undefined || I[k][3] === f7m)) return k; return null; }
+    switch (op) {
+      case 0x33: d.fmt = "R"; d.name = find("R", f7) || "illegal"; d.uses = [rs1, rs2]; d.writes = rd;
+        d.text = d.name + " " + x(rd) + ", " + x(rs1) + ", " + x(rs2); break;
+      case 0x13: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.uses = [rs1]; d.writes = rd;
+        if (f3 === 1 || f3 === 5) { d.name = find("SH", f7) || "illegal"; d.imm = rs2; }
+        else d.name = find("I");
+        d.text = d.name + " " + x(rd) + ", " + x(rs1) + ", " + d.imm; break;
+      case 0x03: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.name = find("L") || "illegal"; d.uses = [rs1]; d.writes = rd; d.load = true;
+        d.text = d.name + " " + x(rd) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x67: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.name = f3 === 0 ? "jalr" : "illegal"; d.uses = [rs1]; d.writes = rd;
+        d.text = "jalr " + x(rd) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x23: d.fmt = "S"; d.imm = sx((f7 << 5) | rd, 12); d.name = find("S") || "illegal"; d.uses = [rs1, rs2]; d.store = true;
+        d.text = d.name + " " + x(rs2) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x63: d.fmt = "B"; d.name = find("B") || "illegal"; d.uses = [rs1, rs2];
+        d.imm = sx(((w >>> 31) << 12) | (((w >>> 7) & 1) << 11) | (((w >>> 25) & 0x3f) << 5) | (((w >>> 8) & 0xf) << 1), 13);
+        d.text = d.name + " " + x(rs1) + ", " + x(rs2) + ", " + (d.imm >= 0 ? "+" : "") + d.imm; break;
+      case 0x37: case 0x17: d.fmt = "U"; d.name = op === 0x37 ? "lui" : "auipc"; d.imm = (w & 0xfffff000) | 0; d.writes = rd;
+        d.text = d.name + " " + x(rd) + ", 0x" + (w >>> 12).toString(16); break;
+      case 0x6f: d.fmt = "J"; d.name = "jal"; d.writes = rd;
+        d.imm = sx(((w >>> 31) << 20) | (((w >>> 12) & 0xff) << 12) | (((w >>> 20) & 1) << 11) | (((w >>> 21) & 0x3ff) << 1), 21);
+        d.text = "jal " + x(rd) + ", " + (d.imm >= 0 ? "+" : "") + d.imm; break;
+      case 0x73: d.fmt = "I"; if (w === 0x73) d.name = "ecall"; else if (w === 0x100073) d.name = "ebreak"; d.text = d.name; break;
+      case 0x0f: d.fmt = "I"; d.name = "fence"; d.text = "fence"; break;
+    }
+    if (d.name === "illegal") { d.text = "illegal"; d.uses = []; d.writes = 0; }
+    if (!d.name) { d.name = "illegal"; d.text = "illegal"; }
+    d.uses = d.uses.filter(function (r, i, arr) { return r !== 0 && arr.indexOf(r) === i; });
+    return d;
+  }
+
+  // ---------- simulate ----------
+  function Machine(prog, memBytes) {
+    this.size = memBytes || 65536;
+    this.mem = new Uint8Array(this.size);
+    this.x = new Int32Array(32);
+    this.base = prog.base; this.end = prog.end; this.pc = prog.base;
+    this.halted = false; this.reason = ""; this.steps = 0; this.trace = [];
+    this.lastReg = -1; this.lastMem = -1;
+    var m = this;
+    prog.items.forEach(function (it) { m.write(it.pc, it.word, 4); });
+    this.x[2] = this.size;                               // sp starts at the top of memory
+    this.lastMem = -1;
+  }
+  Machine.prototype.read = function (a, n) {
+    a = a >>> 0; if (a + n > this.size) throw new Error("load from address 0x" + a.toString(16) + " is outside the " + this.size + "-byte memory");
+    var v = 0; for (var i = 0; i < n; i++) v |= this.mem[a + i] << (8 * i); return v;
+  };
+  Machine.prototype.write = function (a, v, n) {
+    a = a >>> 0; if (a + n > this.size) throw new Error("store to address 0x" + a.toString(16) + " is outside the " + this.size + "-byte memory");
+    for (var i = 0; i < n; i++) this.mem[a + i] = (v >>> (8 * i)) & 0xff; this.lastMem = a;
+  };
+  Machine.prototype.step = function () {
+    if (this.halted) return false;
+    var pc = this.pc, x = this.x;
+    if (pc < this.base || pc >= this.end) { this.halted = true; this.reason = "pc left the program (0x" + (pc >>> 0).toString(16) + ")"; return false; }
+    var w = this.read(pc, 4) >>> 0, d = decode(w), a = x[d.rs1], b = x[d.rs2], imm = d.imm, next = pc + 4, res, wr = false, taken = false;
+    this.lastReg = -1; this.lastMem = -1;
+    try {
+      switch (d.name) {
+        case "add": res = a + b; wr = true; break;      case "sub": res = a - b; wr = true; break;
+        case "sll": res = a << (b & 31); wr = true; break; case "srl": res = a >>> (b & 31); wr = true; break;
+        case "sra": res = a >> (b & 31); wr = true; break; case "slt": res = a < b ? 1 : 0; wr = true; break;
+        case "sltu": res = (a >>> 0) < (b >>> 0) ? 1 : 0; wr = true; break;
+        case "xor": res = a ^ b; wr = true; break; case "or": res = a | b; wr = true; break; case "and": res = a & b; wr = true; break;
+        case "addi": res = a + imm; wr = true; break;   case "slti": res = a < imm ? 1 : 0; wr = true; break;
+        case "sltiu": res = (a >>> 0) < (imm >>> 0) ? 1 : 0; wr = true; break;
+        case "xori": res = a ^ imm; wr = true; break; case "ori": res = a | imm; wr = true; break; case "andi": res = a & imm; wr = true; break;
+        case "slli": res = a << imm; wr = true; break; case "srli": res = a >>> imm; wr = true; break; case "srai": res = a >> imm; wr = true; break;
+        case "lui": res = imm; wr = true; break;        case "auipc": res = pc + imm; wr = true; break;
+        case "jal": res = pc + 4; wr = true; next = pc + imm; taken = true; break;
+        case "jalr": res = pc + 4; wr = true; next = (a + imm) & ~1; taken = true; break;
+        case "beq": taken = a === b; break; case "bne": taken = a !== b; break;
+        case "blt": taken = a < b; break;   case "bge": taken = a >= b; break;
+        case "bltu": taken = (a >>> 0) < (b >>> 0); break; case "bgeu": taken = (a >>> 0) >= (b >>> 0); break;
+        case "lb": res = (this.read(a + imm, 1) << 24) >> 24; wr = true; break;
+        case "lh": res = (this.read(a + imm, 2) << 16) >> 16; wr = true; break;
+        case "lw": res = this.read(a + imm, 4); wr = true; break;
+        case "lbu": res = this.read(a + imm, 1); wr = true; break;
+        case "lhu": res = this.read(a + imm, 2); wr = true; break;
+        case "sb": this.write(a + imm, b, 1); break; case "sh": this.write(a + imm, b, 2); break; case "sw": this.write(a + imm, b, 4); break;
+        case "fence": break;
+        case "ecall": this.halted = true; this.reason = "ecall: program finished"; break;
+        case "ebreak": this.halted = true; this.reason = "ebreak: breakpoint"; break;
+        default: this.halted = true; this.reason = "illegal instruction 0x" + w.toString(16).padStart(8, "0") + " at pc 0x" + pc.toString(16); return false;
+      }
+    } catch (e) { this.halted = true; this.reason = e.message; return false; }
+    if (d.fmt === "B" && taken) next = pc + imm;
+    if (wr && d.rd !== 0) { x[d.rd] = res | 0; this.lastReg = d.rd; }
+    this.trace.push({ pc: pc, d: d, taken: taken });
+    this.pc = next | 0; this.steps++;
+    return !this.halted;
+  };
+  Machine.prototype.run = function (max) { var n = 0; while (n < (max || 100000) && this.step()) n++; return n; };
+
+  // ---------- pipeline timing ----------
+  // Given the executed instruction trace, place each instruction in the five stages.
+  // opts.forward: forwarding paths present. Branches and jumps resolve in EX.
+  function schedule(trace, opts, fetchAt) {
+    var fw = opts.forward, rows = [], lastWriter = {}, prev = null;
+    trace.forEach(function (t) {
+      var r = { text: t.d.text, pc: t.pc, notes: [], squashed: false };
+      r.IF = prev ? (prev.redirect ? prev.EX + 1 : prev.IDs) : 1;
+      r.IDs = Math.max(r.IF + 1, prev && !prev.redirect ? prev.IDe + 1 : 0);
+      var need = r.IDs;
+      t.d.uses.forEach(function (reg) {
+        var p = lastWriter[reg]; if (!p) return;
+        if (fw) { if (p.load && p.MEM > need) { need = p.MEM; r.notes.push("load-use stall on " + ABI[reg]); } }
+        else if (p.WB > need) { need = p.WB; r.notes.push("waits for " + ABI[reg] + " to be written"); }
+      });
+      r.IDe = need; r.EX = r.IDe + 1; r.MEM = r.EX + 1; r.WB = r.MEM + 1;
+      if (fw) t.d.uses.forEach(function (reg) {
+        var p = lastWriter[reg]; if (!p) return;
+        if (r.EX === p.MEM && !p.load) r.notes.push(ABI[reg] + " forwarded from EX/MEM");
+        else if (r.EX === p.WB) r.notes.push(ABI[reg] + " forwarded from MEM/WB");
+      });
+      r.load = !!t.d.load;
+      r.redirect = t.taken;
+      rows.push(r);
+      if (t.taken) {                                    // two wrong-path fetches get squashed
+        var a1 = { text: fetchAt ? fetchAt(t.pc + 4) : "", squashed: true, IF: r.IDs, IDs: r.EX, IDe: r.EX, kill: r.EX + 1, notes: ["flushed"] };
+        var a2 = { text: fetchAt ? fetchAt(t.pc + 8) : "", squashed: true, IF: r.EX, IDs: r.EX + 1, IDe: r.EX, kill: r.EX + 1, notes: ["flushed"] };
+        rows.push(a1, a2);
+      }
+      if (t.d.writes) lastWriter[t.d.writes] = r;
+      prev = r;
+    });
+    var total = 0; rows.forEach(function (r) { if (!r.squashed) total = Math.max(total, r.WB); });
+    return { rows: rows, cycles: total };
+  }
+  function stageAt(r, c) {
+    if (r.squashed) { if (c < r.IF || c >= r.kill) return ""; return c < r.IDs ? "IF" : "ID"; }
+    if (c < r.IF || c > r.WB) return "";
+    if (c < r.IDs) return "IF"; if (c <= r.IDe) return "ID";
+    return c === r.EX ? "EX" : c === r.MEM ? "MEM" : "WB";
+  }
+
+  var api = { ABI: ABI, REG: REG, assemble: assemble, decode: decode, Machine: Machine, schedule: schedule, stageAt: stageAt, INSTR: I };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.RV = api;
+})(typeof window !== "undefined" ? window : this);
+
+/* app.js : page behaviour. Everything degrades to a readable static page without it. */
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
+  function hex(v, n) { return (v >>> 0).toString(16).padStart(n || 8, "0"); }
+  function bin(v, n) { return (v >>> 0).toString(2).padStart(n || 32, "0"); }
+
+  // ----- contents rail: mark the chapter in view -----
+  var links = $$("nav.toc a[href^='#']"), secs = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
+  function mark() {
+    var cur = 0, y = window.scrollY + 120;
+    secs.forEach(function (s, i) { if (s && s.offsetTop <= y) cur = i; });
+    links.forEach(function (a, i) { a.classList.toggle("cur", i === cur); });
+  }
+  window.addEventListener("scroll", mark, { passive: true }); mark();
+
+  // ----- copy buttons -----
+  $$("button.copy").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var pre = b.closest(".codewrap").querySelector("pre");
+      try { navigator.clipboard.writeText(pre.textContent).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1400); }, function () { b.textContent = "Select and copy"; }); }
+      catch (e) { b.textContent = "Select and copy"; }
+    });
+  });
+
+  // ----- field layout per format, msb first: [name, hi, lo, css class] -----
+  var LAYOUT = {
+    R: [["funct7", 31, 25, "f7"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    I: [["imm[11:0]", 31, 20, "imm"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    S: [["imm[11:5]", 31, 25, "imm"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["imm[4:0]", 11, 7, "imm"], ["opcode", 6, 0, "op"]],
+    B: [["imm[12|10:5]", 31, 25, "imm"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["imm[4:1|11]", 11, 7, "imm"], ["opcode", 6, 0, "op"]],
+    U: [["imm[31:12]", 31, 12, "imm"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    J: [["imm[20|10:1|11|19:12]", 31, 12, "imm"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]]
+  };
+  function bitsHTML(w, fmt) {
+    var L = LAYOUT[fmt] || LAYOUT.I, h = '<div class="bits"><div class="grid" style="--n:32">';
+    L.forEach(function (f) { h += '<div class="pos" style="grid-column:span ' + (f[1] - f[2] + 1) + '"><span>' + f[1] + "</span><span>" + (f[1] === f[2] ? "" : f[2]) + "</span></div>"; });
+    L.forEach(function (f, i) { h += '<div class="fld ' + f[3] + (i === 0 ? " first" : "") + (i === L.length - 1 ? " last" : "") + '" style="grid-column:span ' + (f[1] - f[2] + 1) + '">' + f[0] + "</div>"; });
+    L.forEach(function (f) { h += '<div class="val" style="grid-column:span ' + (f[1] - f[2] + 1) + '">' + bin(w, 32).slice(31 - f[1], 32 - f[2]) + "</div>"; });
+    return h + "</div></div>";
+  }
+  function explain(d) {
+    var R = RV.ABI, p = [];
+    p.push("Format <b>" + d.fmt + "</b>, opcode <code>" + bin(d.opcode, 7) + "</code>.");
+    if (d.fmt === "R") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), rs2 = x" + d.rs2 + " (" + R[d.rs2] + "). funct3 and funct7 together select <b>" + d.name + "</b>.");
+    if (d.fmt === "I") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), immediate = " + d.imm + " (0x" + hex(d.imm & 0xfff, 3) + " before sign extension).");
+    if (d.fmt === "S") p.push("Base rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), data rs2 = x" + d.rs2 + " (" + R[d.rs2] + "), offset = " + d.imm + ", split across bits 31:25 and 11:7.");
+    if (d.fmt === "B") p.push("Compares x" + d.rs1 + " (" + R[d.rs1] + ") with x" + d.rs2 + " (" + R[d.rs2] + "). Offset = " + d.imm + " bytes from this instruction; bit 0 is not stored because it is always 0.");
+    if (d.fmt === "U") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), upper 20 bits = 0x" + hex(d.imm >>> 12, 5) + ", so the value is 0x" + hex(d.imm) + ".");
+    if (d.fmt === "J") p.push("rd = x" + d.rd + " (" + R[d.rd] + ") receives pc + 4. Offset = " + d.imm + " bytes from this instruction.");
+    return p.join(" ");
+  }
+
+  // ----- tool: encoder / decoder -----
+  (function () {
+    var box = $("#tool-enc"); if (!box) return;
+    var ia = $("#enc-asm"), ih = $("#enc-hex"), out = $("#enc-out");
+    function show(w, note) {
+      var d = RV.decode(w);
+      out.innerHTML = '<div class="out">' + (note || "") + "<b>0x" + hex(w) + "</b> &nbsp; " + esc(d.text) + "</div>" + bitsHTML(w, d.fmt) +
+        (d.name === "illegal" ? '<p class="err">These 32 bits are not an RV32I instruction.</p>' : "<p>" + explain(d) + "</p>");
+    }
+    function fromAsm() {
+      var p = RV.assemble(ia.value);
+      if (p.errors.length) { out.innerHTML = '<p class="err">' + esc(p.errors[0].message) + "</p>"; return; }
+      if (!p.items.length) { out.innerHTML = '<p class="err">Type one instruction, for example: addi a0, a0, 1</p>'; return; }
+      ih.value = "0x" + hex(p.items[0].word);
+      show(p.items[0].word, p.items.length > 1 ? "This pseudo-instruction expands to " + p.items.length + " instructions; showing the first. " : "");
+    }
+    function fromHex() {
+      var t = ih.value.trim().replace(/^0x/i, "").replace(/_/g, "");
+      if (!/^[0-9a-f]{1,8}$/i.test(t)) { out.innerHTML = '<p class="err">Enter up to 8 hex digits, for example 00b50533</p>'; return; }
+      var w = parseInt(t, 16) >>> 0; ia.value = RV.decode(w).text.replace(/, \+/, ", "); show(w);
+    }
+    $("#enc-go").addEventListener("click", fromAsm); $("#dec-go").addEventListener("click", fromHex);
+    ia.addEventListener("keydown", function (e) { if (e.key === "Enter") fromAsm(); });
+    ih.addEventListener("keydown", function (e) { if (e.key === "Enter") fromHex(); });
+    $$("[data-enc]", box).forEach(function (b) { b.addEventListener("click", function () { ia.value = b.getAttribute("data-enc"); fromAsm(); }); });
+    fromAsm();
+  })();
+
+  // ----- tool: number converter -----
+  (function () {
+    var i = $("#num-in"); if (!i) return; var out = $("#num-out");
+    function go() {
+      var t = i.value.trim().replace(/_/g, ""), v;
+      if (/^-?\d+$/.test(t)) v = Number(t); else if (/^0x[0-9a-f]+$/i.test(t)) v = parseInt(t.slice(2), 16); else if (/^0b[01]+$/i.test(t)) v = parseInt(t.slice(2), 2);
+      else { out.innerHTML = '<p class="err">Enter a decimal (-42), hex (0xFFD6) or binary (0b1010) number.</p>'; return; }
+      if (v < -2147483648 || v > 4294967295) { out.innerHTML = '<p class="err">That does not fit in 32 bits.</p>'; return; }
+      var w = v >>> 0, s = w | 0, b = bin(w).replace(/(.{4})(?=.)/g, "$1 ");
+      var fit = s >= -2048 && s <= 2047;
+      out.innerHTML = '<div class="tw"><table class="tight"><tr><th>32-bit pattern</th><td class="m">' + b + "</td></tr><tr><th>Hex</th><td class=\"m\">0x" + hex(w).toUpperCase() +
+        "</td></tr><tr><th>Read as unsigned</th><td class=\"m\">" + w + "</td></tr><tr><th>Read as signed (two's complement)</th><td class=\"m\">" + s +
+        "</td></tr><tr><th>Fits a 12-bit immediate?</th><td>" + (fit ? '<span class="ok">Yes</span>: one <code>addi</code> can produce it.' : '<span class="err">No</span>: needs <code>lui</code> + <code>addi</code> (upper = 0x' +
+        hex(((s - ((s << 20) >> 20)) >>> 12) & 0xfffff, 5) + ", lower = " + ((s << 20) >> 20) + ").") + "</td></tr></table></div>";
+    }
+    i.addEventListener("input", go); go();
+  })();
+
+  // ----- tool: playground -----
+  var EX = {
+    sum: "# Sum the integers 1..10. Result in a1 (expect 55).\n    li   a0, 10          # counter\n    li   a1, 0           # running total\nloop:\n    add  a1, a1, a0      # total += counter\n    addi a0, a0, -1      # counter--\n    bnez a0, loop        # repeat until counter is 0\n    ecall                # stop\n",
+    array: "# Find the largest element of an array. Result in a0 (expect 88).\n    la   t0, nums        # t0 = address of the array\n    li   t1, 6           # elements left\n    lw   a0, 0(t0)       # best so far = first element\nnext:\n    addi t1, t1, -1\n    beqz t1, done\n    addi t0, t0, 4       # each int is 4 bytes\n    lw   t2, 0(t0)\n    bge  a0, t2, next    # keep the old best\n    mv   a0, t2          # new best\n    j    next\ndone:\n    ecall\nnums: .word 17, 3, 88, -5, 42, 60\n",
+    call: "# A function call. square_plus_one(7): result in a0 (expect 50).\n    li   a0, 7           # first argument goes in a0\n    call f               # ra = address of the next line, pc = f\n    ecall\n\nf:                       # returns a0*a0 + 1 (multiply by repeated add: RV32I has no mul)\n    mv   t0, a0          # t0 = n (loop count)\n    mv   t1, a0          # t1 = n (addend)\n    li   a0, 1           # result starts at 1\nmul:\n    add  a0, a0, t1\n    addi t0, t0, -1\n    bnez t0, mul\n    ret                  # pc = ra\n",
+    fact: "# Recursive factorial: fact(5) in a0 (expect 120). Watch sp and ra.\n    li   a0, 5\n    call fact\n    ecall\n\nfact:\n    addi sp, sp, -8      # make a frame\n    sw   ra, 4(sp)       # this function calls another, so ra must be saved\n    sw   a0, 0(sp)       # n is needed after the call\n    li   t0, 2\n    bge  a0, t0, recurse\n    li   a0, 1           # fact(0) = fact(1) = 1\n    addi sp, sp, 8\n    ret\nrecurse:\n    addi a0, a0, -1\n    call fact            # a0 = fact(n-1)\n    lw   t1, 0(sp)       # t1 = n\n    lw   ra, 4(sp)\n    addi sp, sp, 8\n    mv   t2, a0          # multiply a0 = t2 * t1 by repeated addition\n    li   a0, 0\nm:  add  a0, a0, t2\n    addi t1, t1, -1\n    bnez t1, m\n    ret\n",
+    hazard: "# Pipeline demo: dependencies, a load-use pair and a taken branch.\n    li   t0, 64\n    sw   t0, 0(t0)\n    lw   t1, 0(t0)       # load ...\n    add  t2, t1, t1      # ... used immediately: one stall even with forwarding\n    sub  t3, t2, t0      # needs t2 from the instruction before: forwarded\n    beq  t3, t0, skip    # 64 == 64: taken\n    addi a0, a0, 1       # wrong path\n    addi a0, a0, 2       # wrong path\nskip:\n    or   a1, t3, t2\n    ecall\n"
+  };
+  (function () {
+    var box = $("#tool-pg"); if (!box) return;
+    var src = $("#pg-src"), lst = $("#pg-lst"), regs = $("#pg-regs"), msg = $("#pg-msg"), sel = $("#pg-ex"), M = null, P = null;
+    function drawRegs() {
+      var h = "";
+      for (var i = 0; i < 32; i++) h += '<div class="' + (M && M.lastReg === i ? "chg" : "") + '"><span>' + RV.ABI[i] + "</span>" + (M ? hex(M.x[i]) : "00000000") + "</div>";
+      regs.innerHTML = h;
+    }
+    function drawLst() {
+      if (!P) { lst.innerHTML = ""; return; }
+      lst.innerHTML = P.items.map(function (it) {
+        return '<div class="' + (M && !M.halted && it.pc === M.pc ? "pc" : "") + '" data-pc="' + it.pc + '"><span>' + hex(it.pc, 4) + "  " + hex(it.word) + "</span>  " + esc(it.src || "") + "</div>";
+      }).join("");
+      var cur = $(".pc", lst); if (cur) lst.scrollTop = Math.max(0, cur.offsetTop - lst.clientHeight / 2);
+    }
+    function status() {
+      if (!M) return;
+      var t = "pc = 0x" + hex(M.pc) + " &nbsp; instructions executed: " + M.steps;
+      if (M.halted) t = '<span class="ok">Stopped</span> (' + esc(M.reason) + "). a0 = " + M.x[10] + ", a1 = " + M.x[11] + ". " + t;
+      else if (M.lastMem >= 0) t += " &nbsp; last store: memory[0x" + hex(M.lastMem, 4) + "]";
+      msg.innerHTML = t;
+    }
+    function build() {
+      P = RV.assemble(src.value);
+      if (P.errors.length) { M = null; msg.innerHTML = '<span class="err">Line ' + P.errors[0].line + ": " + esc(P.errors[0].message) + "</span>"; lst.innerHTML = ""; drawRegs(); return false; }
+      M = new RV.Machine(P); drawLst(); drawRegs(); status(); return true;
+    }
+    $("#pg-asm").addEventListener("click", build);
+    $("#pg-step").addEventListener("click", function () { if (!M && !build()) return; M.step(); drawLst(); drawRegs(); status(); });
+    $("#pg-run").addEventListener("click", function () { if (!build()) return; var n = M.run(200000); if (!M.halted) { M.halted = true; M.reason = "stopped after " + n + " instructions: is there an ecall?"; } M.lastReg = -1; drawLst(); drawRegs(); status(); });
+    sel.addEventListener("change", function () { src.value = EX[sel.value]; build(); });
+    src.value = EX.sum; build();
+  })();
+
+  // ----- tool: pipeline chart -----
+  (function () {
+    var box = $("#tool-pipe"); if (!box) return;
+    var src = $("#pipe-src"), out = $("#pipe-out"), fw = true;
+    function draw() {
+      var P = RV.assemble(src.value);
+      if (P.errors.length) { out.innerHTML = '<p class="err">Line ' + P.errors[0].line + ": " + esc(P.errors[0].message) + "</p>"; return; }
+      var M = new RV.Machine(P); M.run(40);
+      var tr = M.trace.slice(0, 24), byPc = {}; P.items.forEach(function (it) { byPc[it.pc] = RV.decode(it.word).text; });
+      var S = RV.schedule(tr, { forward: fw }, function (pc) { return byPc[pc] || "(nothing)"; });
+      var n = Math.min(S.cycles, 60), h = '<div class="pipe"><table><tr><th style="text-align:left">instruction</th>';
+      for (var c = 1; c <= n; c++) h += "<th>" + c + "</th>";
+      h += "<th style=\"border:0;background:none\"></th></tr>";
+      S.rows.forEach(function (r) {
+        h += '<tr class="' + (r.squashed ? "sq" : "") + '"><td class="ins">' + esc(r.text) + "</td>";
+        for (var c = 1; c <= n; c++) { var s = RV.stageAt(r, c); h += '<td class="' + s + '">' + s + "</td>"; }
+        h += '<td class="note">' + esc(r.notes.join("; ")) + "</td></tr>";
+      });
+      h += "</table></div>";
+      var ideal = tr.length + 4;
+      out.innerHTML = '<div class="stat"><div><b>' + tr.length + "</b>instructions completed</div><div><b>" + S.cycles + "</b>cycles</div><div><b>" + (S.cycles - ideal) +
+        "</b>cycles lost to hazards</div><div><b>" + ((S.cycles - 4) / tr.length).toFixed(2) + "</b>cycles per instruction</div></div>" + h;
+    }
+    $("#pipe-go").addEventListener("click", draw);
+    $$("[data-fw]", box).forEach(function (b) { b.addEventListener("click", function () { fw = b.getAttribute("data-fw") === "1"; $$("[data-fw]", box).forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); draw(); }); });
+    src.value = EX.hazard; draw();
+  })();
+
+  // ----- datapath: highlight the wires one instruction class uses -----
+  (function () {
+    var svg = $("#fig-dp"), bar = $("#dp-bar"); if (!svg || !bar) return;
+    var info = $("#dp-info"), rows = $$("#dp-ctl tbody tr");
+    function pick(k) {
+      $$("button", bar).forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-k") === k ? "true" : "false"); });
+      svg.classList.toggle("sel", !!k);
+      $$("[data-on]", svg).forEach(function (el) { el.classList.toggle("on", !!k && (" " + el.getAttribute("data-on") + " ").indexOf(" " + k + " ") >= 0); });
+      rows.forEach(function (r) { r.style.background = r.getAttribute("data-k") === k ? "var(--accent-soft)" : ""; });
+      var b = $('button[data-k="' + k + '"]', bar); info.textContent = b ? b.getAttribute("data-info") : "";
+    }
+    $$("button", bar).forEach(function (b) { b.addEventListener("click", function () { pick(b.getAttribute("data-k")); }); });
+    pick("");
+  })();
+})();
+
+</script>
+</body>
+</html>

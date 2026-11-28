@@ -1,0 +1,19 @@
+{
+ "change": "uio[5] = running (not halted), output",
+ "added": [
+  "sky130_fd_sc_hd__inv_1 (spare)"
+ ],
+ "retied": [
+  "uio_oe[5]: LO -> HI tie"
+ ],
+ "good": {
+  "cells": 340,
+  "proven": 340,
+  "unproven": 0
+ },
+ "bad": {
+  "cells": 340,
+  "proven": 337,
+  "unproven": 3
+ }
+}

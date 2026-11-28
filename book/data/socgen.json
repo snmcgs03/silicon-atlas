@@ -1,0 +1,406 @@
+{
+ "pass": 67,
+ "fail": 0,
+ "rejected": [
+  {
+   "file": "bad_align.yaml",
+   "why": "uart: base 0x10000800 not aligned to its size 0x1000 (the decode is one mask compare)"
+  },
+  {
+   "file": "bad_irq.yaml",
+   "why": "interrupt 10: used by uart and gpio"
+  },
+  {
+   "file": "bad_missing.yaml",
+   "why": "harts: 1..8 (the boot ROM wakes harts 1..7; PLIC contexts 2 per hart)"
+  },
+  {
+   "file": "bad_overlap.yaml",
+   "why": "uart (0x10000000-0x10000FFF) overlaps gpio (0x10000000-0x10000FFF)"
+  },
+  {
+   "file": "bad_platform.yaml",
+   "why": "ram.base: fixed at 0x8000_0000 (reset path of the boot ROM and the DRAM model)"
+  }
+ ],
+ "proofs": 2,
+ "same_programs": 18,
+ "atlas": {
+  "harts": 2,
+  "l1": 1024,
+  "l2": 4096,
+  "sb": 4,
+  "ram_kib": 1024,
+  "boot": "flash (DMA)",
+  "devices": "dma, gpio, periph, spi, uart, wdt",
+  "uart": "0x10000000",
+  "irq_uart": 10,
+  "programs": 17,
+  "failed": 0,
+  "program_list": "hello, uart, uart_lb, hpm, irqlat, dbg, sync, primes, msgpass, ipi, litmus, sharing, gpio, dma, spi, wdt, periph",
+  "rom_bytes": 384,
+  "hello_cycles": 87966,
+  "area_mm2": 1.997,
+  "flops": 22232,
+  "cells": 336624,
+  "fmax": 120,
+  "crit": "plic",
+  "uncore": 1.997,
+  "l1_share": 90,
+  "missing": "l2, core",
+  "l2_mm2": "not synthesised",
+  "ppa_rows": [
+   {
+    "block": "sb",
+    "params": "DEPTH 4",
+    "count": 2,
+    "area": 41787.6,
+    "flops": 562,
+    "cells": 5944,
+    "period": 7.568
+   },
+   {
+    "block": "l1",
+    "params": "SETS 64",
+    "count": 2,
+    "area": 1791325.6,
+    "flops": 19456,
+    "cells": 306852,
+    "period": 7.26
+   },
+   {
+    "block": "apb",
+    "params": "NS 12 M 3",
+    "count": 1,
+    "area": 13604.3,
+    "flops": 119,
+    "cells": 2431,
+    "period": 7.441
+   },
+   {
+    "block": "plic",
+    "params": "N 2",
+    "count": 1,
+    "area": 44089.8,
+    "flops": 298,
+    "cells": 7334,
+    "period": 8.362
+   },
+   {
+    "block": "clint",
+    "params": "N 2",
+    "count": 1,
+    "area": 13778.2,
+    "flops": 194,
+    "cells": 1902,
+    "period": 5.012
+   },
+   {
+    "block": "coh_mux",
+    "params": "",
+    "count": 1,
+    "area": 987.2,
+    "flops": 3,
+    "cells": 102,
+    "period": 1.932
+   },
+   {
+    "block": "uart",
+    "params": "",
+    "count": 1,
+    "area": 21956.1,
+    "flops": 463,
+    "cells": 2745,
+    "period": 5.7
+   },
+   {
+    "block": "gpio",
+    "params": "",
+    "count": 1,
+    "area": 6951.7,
+    "flops": 160,
+    "cells": 581,
+    "period": 1.849
+   },
+   {
+    "block": "dma",
+    "params": "",
+    "count": 1,
+    "area": 12284.3,
+    "flops": 136,
+    "cells": 1948,
+    "period": 4.152
+   },
+   {
+    "block": "spi",
+    "params": "",
+    "count": 1,
+    "area": 11155.7,
+    "flops": 202,
+    "cells": 1439,
+    "period": 3.912
+   },
+   {
+    "block": "wdt",
+    "params": "",
+    "count": 1,
+    "area": 5490.3,
+    "flops": 69,
+    "cells": 826,
+    "period": 3.913
+   },
+   {
+    "block": "periph",
+    "params": "",
+    "count": 1,
+    "area": 33472.1,
+    "flops": 570,
+    "cells": 4520,
+    "period": 3.875
+   }
+  ]
+ },
+ "atlas_lite": {
+  "harts": 1,
+  "l1": 256,
+  "l2": 1024,
+  "sb": 2,
+  "ram_kib": 512,
+  "boot": "flash (CPU copy)",
+  "devices": "gpio, spi, uart",
+  "uart": "0x11000000",
+  "irq_uart": 1,
+  "programs": 10,
+  "failed": 0,
+  "program_list": "hello, uart, uart_lb, hpm, irqlat, dbg, sync, primes, gpio, spi",
+  "rom_bytes": 268,
+  "hello_cycles": 117611,
+  "area_mm2": 2.578,
+  "flops": 14736,
+  "cells": 522900,
+  "fmax": 115,
+  "crit": "l2",
+  "uncore": 0.333,
+  "l1_share": 70,
+  "missing": "core",
+  "l2_mm2": 2.244,
+  "ppa_rows": [
+   {
+    "block": "sb",
+    "params": "DEPTH 2",
+    "count": 1,
+    "area": 9466.6,
+    "flops": 146,
+    "cells": 1435,
+    "period": 5.123
+   },
+   {
+    "block": "l1",
+    "params": "SETS 16",
+    "count": 1,
+    "area": 232958.4,
+    "flops": 2464,
+    "cells": 39904,
+    "period": 7.143
+   },
+   {
+    "block": "l2",
+    "params": "N 1 SETS 64 LAT 2",
+    "count": 1,
+    "area": 2244256.2,
+    "flops": 10822,
+    "cells": 468645,
+    "period": 8.719
+   },
+   {
+    "block": "apb",
+    "params": "NS 12 M 3",
+    "count": 1,
+    "area": 13604.3,
+    "flops": 119,
+    "cells": 2431,
+    "period": 7.441
+   },
+   {
+    "block": "plic",
+    "params": "N 1",
+    "count": 1,
+    "area": 27189.8,
+    "flops": 228,
+    "cells": 4295,
+    "period": 7.995
+   },
+   {
+    "block": "clint",
+    "params": "N 1",
+    "count": 1,
+    "area": 9166.3,
+    "flops": 129,
+    "cells": 1323,
+    "period": 4.937
+   },
+   {
+    "block": "coh_mux",
+    "params": "",
+    "count": 1,
+    "area": 987.2,
+    "flops": 3,
+    "cells": 102,
+    "period": 1.932
+   },
+   {
+    "block": "uart",
+    "params": "",
+    "count": 1,
+    "area": 21956.1,
+    "flops": 463,
+    "cells": 2745,
+    "period": 5.7
+   },
+   {
+    "block": "gpio",
+    "params": "",
+    "count": 1,
+    "area": 6951.7,
+    "flops": 160,
+    "cells": 581,
+    "period": 1.849
+   },
+   {
+    "block": "spi",
+    "params": "",
+    "count": 1,
+    "area": 11155.7,
+    "flops": 202,
+    "cells": 1439,
+    "period": 3.912
+   }
+  ]
+ },
+ "atlas_meter": {
+  "harts": 2,
+  "l1": 512,
+  "l2": 2048,
+  "sb": 4,
+  "ram_kib": 1024,
+  "boot": "dram",
+  "devices": "dma, gpio, periph, uart, wdt",
+  "uart": "0x13000000",
+  "irq_uart": 20,
+  "programs": 16,
+  "failed": 0,
+  "program_list": "hello, uart, uart_lb, hpm, irqlat, dbg, sync, primes, msgpass, ipi, litmus, sharing, gpio, dma, wdt, periph",
+  "rom_bytes": 388,
+  "hello_cycles": 13379,
+  "area_mm2": 1.103,
+  "flops": 12366,
+  "cells": 184093,
+  "fmax": 120,
+  "crit": "plic",
+  "uncore": 1.103,
+  "l1_share": 82,
+  "missing": "l2, core",
+  "l2_mm2": "not synthesised",
+  "ppa_rows": [
+   {
+    "block": "sb",
+    "params": "DEPTH 4",
+    "count": 2,
+    "area": 41787.6,
+    "flops": 562,
+    "cells": 5944,
+    "period": 7.568
+   },
+   {
+    "block": "l1",
+    "params": "SETS 32",
+    "count": 2,
+    "area": 908586.4,
+    "flops": 9792,
+    "cells": 155760,
+    "period": 6.968
+   },
+   {
+    "block": "apb",
+    "params": "NS 12 M 3",
+    "count": 1,
+    "area": 13604.3,
+    "flops": 119,
+    "cells": 2431,
+    "period": 7.441
+   },
+   {
+    "block": "plic",
+    "params": "N 2",
+    "count": 1,
+    "area": 44089.8,
+    "flops": 298,
+    "cells": 7334,
+    "period": 8.362
+   },
+   {
+    "block": "clint",
+    "params": "N 2",
+    "count": 1,
+    "area": 13778.2,
+    "flops": 194,
+    "cells": 1902,
+    "period": 5.012
+   },
+   {
+    "block": "coh_mux",
+    "params": "",
+    "count": 1,
+    "area": 987.2,
+    "flops": 3,
+    "cells": 102,
+    "period": 1.932
+   },
+   {
+    "block": "uart",
+    "params": "",
+    "count": 1,
+    "area": 21956.1,
+    "flops": 463,
+    "cells": 2745,
+    "period": 5.7
+   },
+   {
+    "block": "gpio",
+    "params": "",
+    "count": 1,
+    "area": 6951.7,
+    "flops": 160,
+    "cells": 581,
+    "period": 1.849
+   },
+   {
+    "block": "dma",
+    "params": "",
+    "count": 1,
+    "area": 12284.3,
+    "flops": 136,
+    "cells": 1948,
+    "period": 4.152
+   },
+   {
+    "block": "wdt",
+    "params": "",
+    "count": 1,
+    "area": 5490.3,
+    "flops": 69,
+    "cells": 826,
+    "period": 3.913
+   },
+   {
+    "block": "periph",
+    "params": "",
+    "count": 1,
+    "area": 33472.1,
+    "flops": 570,
+    "cells": 4520,
+    "period": 3.875
+   }
+  ]
+ }
+}

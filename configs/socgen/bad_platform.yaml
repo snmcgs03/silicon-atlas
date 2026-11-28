@@ -1,0 +1,5 @@
+name: bad_platform
+ram: {base: 0x4000_0000, size: 0x10_0000}
+devices:
+  uart: {base: 0x0C00_0000, irq: 10}
+  spi:  {base: 0x1004_0000, irq: 6, xip: 0x8000_0000}

@@ -1,0 +1,334 @@
+<part n="I" title="Analog building blocks">
+The transistor as an amplifier, the op-amp, references and regulators. Every number is measured in ngspice with the Volume 0 device models (tools/analog/analog.py).
+</part>
+
+<chapter id="analogwhy" title="Analog in a digital world: the transistor as an amplifier">
+<p class="lede">Every SoC has analog on it: clocks, references, regulators, data converters, I/O, sensors. Digital design uses the transistor as a switch; analog design biases it in saturation and uses the small changes around that point. A handful of small-signal parameters, and the noise and matching limits of real devices, decide what is possible.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Use the small-signal model (gm, ro, intrinsic gain) and bias a transistor with a current mirror.</li>
+<li>Estimate thermal and kT/C noise, and mismatch from device area.</li>
+<li>Say which analog blocks a typical SoC contains and why they are hard to port between nodes.</li>
+</ul></div>
+
+<h3>Small-signal parameters (saturation)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Parameter</th><th>Formula (square law)</th><th>Meaning</th></tr>
+<tr><td>Transconductance gm</td><td class="m">gm = 2 I<sub>D</sub> / V<sub>ov</sub> = √(2 k I<sub>D</sub>)</td><td>output current per input volt</td></tr>
+<tr><td>Output resistance ro</td><td class="m">ro ≈ 1 / (λ I<sub>D</sub>)</td><td>channel-length modulation; longer L, higher ro</td></tr>
+<tr><td>Intrinsic gain</td><td class="m">gm · ro = 2 / (λ V<sub>ov</sub>)</td><td>the most one transistor can amplify: ~10-50 in modern nodes, falling with scaling</td></tr>
+<tr><td>Transit frequency fT</td><td class="m">gm / (2π C<sub>gs</sub>)</td><td>speed limit of the device</td></tr>
+<tr><td>gm/I<sub>D</sub></td><td>5-25 V⁻¹</td><td>the design variable: high = efficient (weak inversion), low = fast (strong inversion)</td></tr>
+</table></div>
+
+<h3>Current mirror: the bias network of every analog block</h3>
+<p>A diode-connected transistor turns a reference current into a gate voltage; every transistor sharing that gate copies the current, scaled by W/L. Measured (W/L = 2/0.5 µm, 20 µA reference): <data k="ana:mirror.iout_ua_at_0v9"/> µA out at 0.9 V, output resistance <data k="ana:mirror.rout_kohm"/> kΩ. Cascoding (stacking a second device) multiplies ro by roughly gm·ro.</p>
+
+<h3>Noise and matching</h3>
+<div class="tw"><table class="tight">
+<tr><th>Limit</th><th>Formula</th><th>Example</th></tr>
+<tr><td>Thermal noise of a resistor</td><td class="m">v<sub>n</sub>² = 4kTR · Δf</td><td>1 kΩ: 4 nV/√Hz</td></tr>
+<tr><td>MOSFET channel noise</td><td class="m">i<sub>n</sub>² = 4kTγ gm · Δf</td><td>more gm, less input-referred noise</td></tr>
+<tr><td>kT/C noise of a sampled capacitor</td><td class="m">v<sub>n,rms</sub> = √(kT/C)</td><td>1 pF: 64 µV rms. A 12-bit, 1 V ADC needs C of a few pF just for noise</td></tr>
+<tr><td>Flicker (1/f) noise</td><td>∝ 1/(W L C<sub>ox</sub> f)</td><td>dominates at low frequency; chopping removes it</td></tr>
+<tr><td>Mismatch (Pelgrom)</td><td class="m">σ(ΔV<sub>t</sub>) = A<sub>Vt</sub> / √(W L)</td><td>A<sub>Vt</sub> ≈ 2-5 mV·µm: four times the area halves the offset</td></tr>
+</table></div>
+
+<h3>Analog blocks on a typical SoC</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Purpose</th><th>Chapter</th></tr>
+<tr><td>Bandgap, bias generator</td><td>process- and temperature-stable voltage and currents</td><td>3</td></tr>
+<tr><td>LDOs, DC-DC converters, power-on reset, brown-out detector</td><td>supplies and safe start</td><td>3</td></tr>
+<tr><td>Crystal oscillator, RC oscillators, PLLs</td><td>clocks</td><td>5</td></tr>
+<tr><td>ADC, DAC, comparators, temperature sensor</td><td>sensing and control</td><td>4</td></tr>
+<tr><td>I/O pads, ESD, SerDes</td><td>connecting to the board</td><td>6; Volume 10</td></tr>
+</table></div>
+<p>Analog does not shrink like logic: matching and noise depend on area and capacitance, not lithography, and supply headroom falls with every node. A 28 nm bandgap is about as large as a 180 nm one, and every node change means redesign, which is why analog IP is bought and sold per process.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does intrinsic gain g<sub>m</sub>·r<sub>o</sub> fall with each new node, and what do designers do about it?
+<details class="ans"><summary>Answer</summary><div><p>Shorter channels have stronger channel-length modulation (larger λ), so r<sub>o</sub> drops. Designers use longer L where gain matters, cascodes, or more gain stages, and push accuracy into digital calibration.</p></div></details></li>
+<li>How large must a sampling capacitor be for kT/C noise of 30 µV rms at 300 K?
+<details class="ans"><summary>Answer</summary><div><p>C = kT / v² = 4.14e-21 / (30e-6)² ≈ 4.6 pF.</p></div></details></li>
+<li>Two transistors are drawn 1 µm² each with A<sub>Vt</sub> = 4 mV·µm. What is σ(ΔV<sub>t</sub>), and how much area halves it?
+<details class="ans"><summary>Answer</summary><div><p>4 mV; four times the area (4 µm² each) gives 2 mV.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="opamp" title="Amplifiers: from one transistor to the op-amp">
+<p class="lede">Three single-transistor stages, a differential pair and a current mirror are enough to build an operational transconductance amplifier (OTA). Its gain, bandwidth and stability follow from gm, ro and the capacitances around it, and are measured here.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Choose common-source, common-gate and source-follower stages by gain, impedance and swing.</li>
+<li>Analyse the five-transistor OTA and the two-stage Miller op-amp.</li>
+<li>Check stability with phase margin, and know slew rate, CMRR, PSRR and offset.</li>
+</ul></div>
+
+<h3>Single-stage amplifiers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Gain</th><th>Input / output impedance</th><th>Use</th></tr>
+<tr><td>Common source</td><td class="m">−gm (ro ∥ R<sub>L</sub>)</td><td>high / high</td><td>gain stage</td></tr>
+<tr><td>Common gate</td><td class="m">+gm (ro ∥ R<sub>L</sub>)</td><td>low (1/gm) / high</td><td>cascodes, wideband inputs</td></tr>
+<tr><td>Source follower</td><td class="m">≈ 1 (slightly less)</td><td>high / low (1/gm)</td><td>buffer, level shift</td></tr>
+<tr><td>Differential pair</td><td class="m">gm (ro ∥ ro)</td><td>rejects common-mode signals</td><td>every op-amp and comparator input</td></tr>
+</table></div>
+
+<h3>The five-transistor OTA, measured</h3>
+<fig name="otabode">Open-loop gain and the single dominant pole.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Parameter</th><th>Measured</th><th>Formula</th></tr>
+<tr><td>DC gain</td><td><data k="ana:ota.gain_db"/> dB</td><td class="m">gm1 (ro2 ∥ ro4)</td></tr>
+<tr><td>−3 dB bandwidth</td><td><data k="ana:ota.f3db_khz"/> kHz</td><td class="m">1 / (2π (ro2 ∥ ro4) C<sub>L</sub>)</td></tr>
+<tr><td>Unity-gain bandwidth</td><td><data k="ana:ota.ugb_mhz"/> MHz</td><td class="m">gm1 / (2π C<sub>L</sub>)</td></tr>
+<tr><td>Phase margin</td><td><data k="ana:ota.phase_margin_deg"/>°</td><td>one dominant pole: unconditionally stable with C<sub>L</sub></td></tr>
+</table></div>
+
+<h3>Two-stage op-amp and the specifications</h3>
+<div class="tw"><table class="tight">
+<tr><th>Specification</th><th>Meaning</th><th>Set by</th></tr>
+<tr><td>Gain</td><td>≥ 60-80 dB for precise feedback</td><td>two stages: (gm ro)²</td></tr>
+<tr><td>Phase margin</td><td>≥ 60° for little ringing</td><td>Miller compensation capacitor C<sub>c</sub> splits the poles; a nulling resistor moves the right-half-plane zero</td></tr>
+<tr><td>Slew rate</td><td>maximum dV/dt</td><td class="m">I<sub>tail</sub> / C<sub>c</sub></td></tr>
+<tr><td>Offset</td><td>input voltage for zero output</td><td>mismatch (Pelgrom); trimmed or auto-zeroed in precision parts</td></tr>
+<tr><td>CMRR, PSRR</td><td>rejection of common-mode and supply noise</td><td>tail current source impedance, symmetry</td></tr>
+<tr><td>Output swing</td><td>how close to the rails</td><td>number of stacked devices: a reason low-voltage designs avoid cascodes</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Comparator</th><th>Notes</th></tr>
+<tr><td>Open-loop op-amp</td><td>slow, simple</td></tr>
+<tr><td>Dynamic latch (StrongARM)</td><td>a clocked cross-coupled pair: decides in tens of ps with no static current; the comparator in every SAR ADC and SerDes receiver; offset and metastability matter (Volume 0)</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A single-stage OTA has 35.6 dB of gain and a 750 kHz bandwidth. Roughly what is its unity-gain bandwidth?
+<details class="ans"><summary>Answer</summary><div><p>Gain 35.6 dB ≈ 60×; GBW ≈ 60 × 0.75 MHz ≈ 45 MHz, close to the 47 MHz measured.</p></div></details></li>
+<li>Why does a bandgap reference add a PTAT voltage to a VBE?
+<details class="ans"><summary>Answer</summary><div><p>VBE falls about 2 mV/°C (CTAT); ΔVBE of two junctions at different current densities rises with T (PTAT). Weighted correctly the sum is flat, near the silicon bandgap, about 1.2 V.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="refs" title="References and regulators">
+<p class="lede">Every analog block and most digital ones need a voltage that does not depend on process, supply or temperature, and a clean supply derived from a noisy one. The bandgap provides the first; LDOs and switching converters provide the second.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain the bandgap principle (PTAT plus CTAT) and its trim.</li>
+<li>Analyse an LDO's dropout, load regulation and transient response.</li>
+<li>Compare LDOs with buck, boost and switched-capacitor converters.</li>
+</ul></div>
+
+<h3>Bandgap reference, measured</h3>
+<fig name="bandgapfig">Output voltage over the industrial-plus temperature range.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>CTAT term: diode voltage</td><td>about −2 mV/°C</td></tr>
+<tr><td>PTAT term: ΔV<sub>BE</sub> of an 8:1 diode pair</td><td class="m">V<sub>T</sub> ln 8 ≈ 54 mV at 300 K, +0.18 mV/°C, scaled by R2/R1</td></tr>
+<tr><td>Output (trimmed R2 = <data k="ana:bandgap.r2_kohm"/> kΩ)</td><td><data k="ana:bandgap.vref_v"/> V, close to silicon's bandgap of 1.12 V (hence the name)</td></tr>
+<tr><td>Temperature coefficient</td><td><data k="ana:bandgap.ppm_per_c"/> ppm/°C over −40 to 125 °C (<data k="ana:bandgap.span_mv"/> mV)</td></tr>
+<tr><td>Production trim</td><td>fuses or OTP adjust R2 per die at test, against process spread</td></tr>
+<tr><td>Sub-1 V variants</td><td>current-mode bandgaps sum currents instead of voltages</td></tr>
+</table></div>
+
+<h3>LDO, measured</h3>
+<fig name="ldofig">Load-step response.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Parameter</th><th>Value / meaning</th></tr>
+<tr><td>Output</td><td><data k="ana:ldo.vout_v"/> V from 1.8 V (reference 0.6 V × 2 via the divider)</td></tr>
+<tr><td>Droop on a 10 mA step</td><td><data k="ana:ldo.droop_mv"/> mV: output capacitor and loop bandwidth</td></tr>
+<tr><td>Load regulation</td><td><data k="ana:ldo.load_reg_mv"/> mV for 9.9 mA: finite loop gain</td></tr>
+<tr><td>Dropout</td><td>the minimum V<sub>in</sub> − V<sub>out</sub> with the pass device fully on</td></tr>
+<tr><td>Efficiency</td><td>≈ V<sub>out</sub> / V<sub>in</sub>: 67 % here; fine for small drops, wasteful for large ones</td></tr>
+</table></div>
+
+<h3>Switching converters and power management</h3>
+<div class="tw"><table class="tight">
+<tr><th>Converter</th><th>Ratio</th><th>Efficiency</th><th>Cost</th></tr>
+<tr><td>LDO</td><td>step down</td><td>V<sub>out</sub>/V<sub>in</sub></td><td>small, clean, no inductor</td></tr>
+<tr><td>Buck</td><td>step down, D = V<sub>out</sub>/V<sub>in</sub></td><td>85-95 %</td><td>an inductor; switching ripple and EMI</td></tr>
+<tr><td>Boost</td><td>step up, 1/(1 − D)</td><td>80-95 %</td><td>an inductor</td></tr>
+<tr><td>Switched capacitor</td><td>fixed ratios (2:1, 3:2)</td><td>high at the ratio</td><td>integrates fully on chip</td></tr>
+<tr><td>PMIC</td><td>several bucks and LDOs, sequencing, monitoring</td><td>—</td><td>the chip next to every phone SoC</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How does a bandgap cancel temperature dependence?
+<details class="ans"><summary>Answer</summary><div><p>It adds a CTAT voltage (a diode's V<sub>BE</sub>, about −2 mV/°C) to a scaled PTAT voltage (ΔV<sub>BE</sub> of two diodes at different current densities, proportional to absolute temperature) so the slopes cancel near 1.2 V.</p></div></details></li>
+<li>An LDO makes 1.2 V from 3.3 V at 50 mA. What is its efficiency and power loss?
+<details class="ans"><summary>Answer</summary><div><p>About 1.2/3.3 = 36 %; it dissipates (3.3 − 1.2) × 50 mA = 105 mW. A buck converter would be far more efficient at this ratio.</p></div></details></li>
+<li>Why is a bandgap trimmed at production test?
+<details class="ans"><summary>Answer</summary><div><p>Process spread shifts the output and its temperature slope from die to die; fuses or OTP adjust the PTAT scaling per die.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="II" title="Mixed signal and clocks">
+Data converters, oscillators and PLLs, and the I/O and ESD structures at the chip's edge.
+</part>
+
+<chapter id="adc" title="Data converters: ADCs and DACs">
+<p class="lede">An ADC is a comparator, a reference and a search strategy. The strategies trade speed, resolution and power, and the choice depends on the signal: flash for GHz, SAR for most on-chip sensing, pipelined for high-speed video and radio, sigma-delta for audio and precision.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Choose an ADC architecture for a bandwidth and resolution.</li>
+<li>Read DNL, INL, SNR, SFDR and ENOB, and the Walden and Schreier figures of merit.</li>
+<li>Explain how capacitor mismatch and noise shaping set real performance.</li>
+</ul></div>
+
+<h3>Architectures</h3>
+<div class="tw"><table class="tight">
+<tr><th>Architecture</th><th>Conversion</th><th>Typical</th><th>Strength / limit</th></tr>
+<tr><td>Flash</td><td>2<sup>N</sup> − 1 comparators in parallel</td><td>≤ 6-8 bits, GHz</td><td>fastest; area and power grow 2<sup>N</sup></td></tr>
+<tr><td>SAR</td><td>binary search with a capacitor DAC, N clocks</td><td>8-16 bits, kS/s to hundreds of MS/s</td><td>mostly digital, scales well, very efficient; the default on SoCs</td></tr>
+<tr><td>Pipelined</td><td>stages resolve a few bits each and pass on an amplified residue</td><td>10-16 bits, 100 MS/s-1 GS/s</td><td>needs accurate residue amplifiers</td></tr>
+<tr><td>Sigma-delta</td><td>oversampling plus noise shaping, then a digital decimation filter</td><td>16-24 bits, Hz to MHz</td><td>precision from a 1-bit quantiser</td></tr>
+<tr><td>Time-interleaved</td><td>M sub-ADCs in rotation</td><td>GS/s for SerDes and radio</td><td>offset, gain and timing mismatch between channels must be calibrated</td></tr>
+</table></div>
+
+<h3>SAR ADC with mismatch, simulated</h3>
+<fig name="sarfig">DNL and INL from a code-density test.</fig>
+<p>Measured: DNL <data k="ana:sar.dnl_max"/> LSB, INL <data k="ana:sar.inl_max"/> LSB, <data k="ana:sar.missing_codes"/> missing codes. The SAR digital control is a 10-step state machine (Volume 0, chapter 11) that keeps a bit if the comparator says the input is above the DAC.</p>
+
+<h3>Sigma-delta, simulated</h3>
+<fig name="sdfig">SNR against oversampling ratio for first- and second-order modulators.</fig>
+
+<h3>Metrics</h3>
+<div class="tw"><table class="tight">
+<tr><th>Metric</th><th>Definition</th></tr>
+<tr><td>DNL</td><td>each code step's width minus 1 LSB; &lt; −1 means a missing code</td></tr>
+<tr><td>INL</td><td>deviation of the transfer curve from a straight line</td></tr>
+<tr><td>SNR, SINAD, SFDR</td><td>signal against noise; against noise plus distortion; against the largest spur</td></tr>
+<tr><td>ENOB</td><td class="m">(SINAD − 1.76) / 6.02</td></tr>
+<tr><td>Walden FOM</td><td class="m">P / (2<sup>ENOB</sup> · f<sub>s</sub>)</td><td>J per conversion step; the best SARs reach about 1 fJ</td></tr>
+<tr><td>Schreier FOM</td><td class="m">SNDR + 10 log<sub>10</sub>(BW / P)</td><td>dB; the best reach about 185 dB</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>DAC</th><th>Structure</th><th>Use</th></tr>
+<tr><td>Resistor string</td><td>2<sup>N</sup> taps, monotonic</td><td>trims, references</td></tr>
+<tr><td>R-2R ladder</td><td>binary weights with two resistor values</td><td>moderate speed and resolution</td></tr>
+<tr><td>Current steering</td><td>unary MSBs, binary LSBs, switched current sources</td><td>GS/s transmitters</td></tr>
+<tr><td>Sigma-delta DAC</td><td>1-bit or few-bit with noise shaping</td><td>audio</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How many comparisons does a 12-bit SAR ADC make per sample?
+<details class="ans"><summary>Answer</summary><div><p>12: one binary-search step per bit.</p></div></details></li>
+<li>Doubling the oversampling ratio of a second-order sigma-delta modulator improves SNR by about how much?
+<details class="ans"><summary>Answer</summary><div><p>About 15 dB (2.5 bits): noise shaping pushes quantisation noise up in frequency, and the filter removes more of it.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="clocks" title="Clocks: oscillators, PLLs and jitter">
+<p class="lede">Every synchronous chip runs from a clock that started as a crystal oscillating at tens of MHz and was multiplied by a phase-locked loop. The PLL's jitter eats into every timing path (Volume 0, chapter 10), every data converter's SNR and every SerDes eye.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Compare ring and LC oscillators and crystal references.</li>
+<li>Explain the charge-pump PLL loop and its bandwidth trade-off.</li>
+<li>Convert phase noise into jitter, and say where fractional-N, DLLs and CDRs are used.</li>
+</ul></div>
+<fig name="pllfig">A charge-pump PLL locking, and its five blocks.</fig>
+
+<h3>Oscillators</h3>
+<div class="tw"><table class="tight">
+<tr><th>Oscillator</th><th>Frequency</th><th>Phase noise</th><th>Use</th></tr>
+<tr><td>Crystal (XO, TCXO)</td><td>10-50 MHz fixed</td><td>excellent</td><td>the reference of every system</td></tr>
+<tr><td>RC / relaxation</td><td>kHz-MHz</td><td>poor, drifts ±1-2 %</td><td>always-on wake-up timers, boot before the crystal starts</td></tr>
+<tr><td>Ring VCO</td><td>wide tuning, MHz-GHz</td><td>moderate</td><td>digital clocks, compact PLLs</td></tr>
+<tr><td>LC VCO</td><td>narrow tuning, GHz</td><td>good</td><td>RF synthesisers, SerDes</td></tr>
+</table></div>
+
+<h3>The PLL</h3>
+<div class="tw"><table class="tight">
+<tr><th>Design choice</th><th>Effect</th></tr>
+<tr><td>Loop bandwidth</td><td>wide: tracks and suppresses VCO noise, passes reference noise; narrow: the opposite. Typically ≤ f<sub>ref</sub>/10 for stability of the sampled loop</td></tr>
+<tr><td>Loop filter zero (R in series with C1)</td><td>makes the type-II loop stable; C2 filters the ripple from the charge pump</td></tr>
+<tr><td>Integer-N</td><td>f<sub>out</sub> = N · f<sub>ref</sub>; step = f<sub>ref</sub></td></tr>
+<tr><td>Fractional-N</td><td>N dithered by a sigma-delta modulator (chapter 4): fine steps with a high reference</td></tr>
+<tr><td>All-digital PLL</td><td>time-to-digital converter, digital filter, digitally controlled oscillator: synthesises and ports like logic</td></tr>
+<tr><td>Lock detect, spread spectrum</td><td>status for software; deliberate frequency modulation to spread EMI</td></tr>
+</table></div>
+
+<h3>Jitter</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Relation</th></tr>
+<tr><td>Phase noise L(f)</td><td>dBc/Hz at an offset from the carrier</td></tr>
+<tr><td>RMS jitter</td><td class="m">σ<sub>t</sub> = √(2 ∫ 10<sup>L(f)/10</sup> df) / (2π f<sub>0</sub>)</td></tr>
+<tr><td>Period / cycle-to-cycle / TIE jitter</td><td>what timing, PLL chaining and SerDes care about respectively</td></tr>
+<tr><td>Budget</td><td>STA uncertainty, ADC aperture jitter (Volume 7), SerDes eye width (Volume 10)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Related circuit</th><th>Function</th></tr>
+<tr><td>DLL</td><td>a voltage-controlled delay line locked to one period: deskew and multiphase clocks without an oscillator</td></tr>
+<tr><td>CDR</td><td>a PLL whose phase detector compares data edges with the clock: SerDes receivers</td></tr>
+<tr><td>Clock tree / mesh</td><td>distribution with low skew (Volume 0, chapter 16); clock gating for power (Volume 11)</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is a PLL's loop bandwidth kept below about f<sub>ref</sub>/10?
+<details class="ans"><summary>Answer</summary><div><p>The phase detector samples once per reference cycle; a loop that is too fast relative to the sampling becomes unstable (discrete-time effects), and wider bandwidth passes more reference noise and spurs.</p></div></details></li>
+<li>When would you use fractional-N instead of integer-N?
+<details class="ans"><summary>Answer</summary><div><p>When fine output steps are needed with a high reference frequency: integer-N steps equal f<sub>ref</sub>, fractional-N dithers N with a sigma-delta modulator for sub-reference resolution.</p></div></details></li>
+<li>Why does an ADC care about clock jitter?
+<details class="ans"><summary>Answer</summary><div><p>Sampling time error turns into amplitude error proportional to the signal slope: aperture jitter limits SNR at high input frequencies, SNR = −20·log<sub>10</sub>(2π·f<sub>in</sub>·σ<sub>t</sub>).</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="iodesd" title="I/O, ESD and the analog-digital boundary">
+<p class="lede">The chip's pins are where it meets a hostile world: static discharges of thousands of volts, other chips at other voltages, and signals that must cross between analog and digital models of reality. This chapter covers the pad ring and how mixed-signal designs are verified.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Describe a GPIO pad cell and the ESD network around it.</li>
+<li>Explain latch-up and level shifting.</li>
+<li>Choose a mixed-signal verification method: real-number models, AMS co-simulation, SPICE.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Pad-ring element</th><th>Function</th></tr>
+<tr><td>GPIO cell</td><td>output driver with programmable strength and slew, input receiver with Schmitt trigger, pull-up/down, level shifters to the core voltage</td></tr>
+<tr><td>ESD diodes</td><td>steer a discharge from the pin to the supply rails</td></tr>
+<tr><td>Rail clamp</td><td>a large nMOS triggered by an RC detector shunts the discharge between rails</td></tr>
+<tr><td>Power and ground pads</td><td>enough of them to limit IR drop and simultaneous switching noise</td></tr>
+<tr><td>Analog pads</td><td>lower capacitance, separate supplies for noise isolation</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Hazard</th><th>Mechanism</th><th>Protection</th></tr>
+<tr><td>ESD (HBM, CDM)</td><td>kV, ns pulses from people and machines</td><td>diodes, clamps, qualification to 2 kV HBM / 500 V CDM typical</td></tr>
+<tr><td>Latch-up</td><td>a parasitic pnpn (thyristor) between wells turns on and shorts the supply</td><td>guard rings, well taps, spacing rules, latch-up testing</td></tr>
+<tr><td>Different voltages</td><td>core 0.8 V, I/O 1.8/3.3 V</td><td>level shifters, thick-oxide I/O transistors</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Verification method</th><th>Speed</th><th>Use</th></tr>
+<tr><td>SPICE</td><td>slowest</td><td>block sign-off, corners and Monte Carlo</td></tr>
+<tr><td>Fast SPICE</td><td>10-100×</td><td>large mixed blocks, memories</td></tr>
+<tr><td>AMS co-simulation</td><td>mixed</td><td>Verilog-AMS / SystemVerilog with SPICE islands</td></tr>
+<tr><td>Real-number models (SV <span class="m">real</span>, <span class="m">nettype</span>, wreal)</td><td>near digital speed</td><td>SoC-level verification of analog behaviour: does the firmware start the PLL correctly, does the ADC path saturate</td></tr>
+</table></div>
+<h3>Worked example: what an ESD clamp must carry</h3>
+<div class="tw"><table class="tight">
+<tr><th>Human-body model (HBM)</th><th>Value</th></tr>
+<tr><td>Model</td><td>100 pF charged to V, discharged through 1.5 kΩ</td></tr>
+<tr><td>Peak current at 2 kV</td><td>2,000 / 1,500 ≈ 1.33 A, decaying in about 150 ns (RC)</td></tr>
+<tr><td>Design consequence</td><td>diodes and the rail clamp must carry 1.33 A while keeping the pad voltage below the gate-oxide breakdown of the core transistors: wide devices, short low-resistance paths to the rails</td></tr>
+<tr><td>Charged-device model (CDM)</td><td>the package itself discharges in about 1 ns with peaks of several amperes: the clamps must also be fast</td></tr>
+</table></div>
+<h3>Power-domain hazards at the pads</h3>
+<div class="tw"><table class="tight">
+<tr><th>Case</th><th>Problem</th><th>Answer</th></tr>
+<tr><td>Pin driven while the chip is unpowered</td><td>current flows through ESD diodes into the dead supply (back-powering)</td><td>fail-safe (over-voltage tolerant) pads without a diode to V<sub>DDIO</sub></td></tr>
+<tr><td>Core off, I/O on</td><td>inputs from a dead core float: pads drive garbage</td><td>isolation and pad hold states (Volume 11, UPF)</td></tr>
+<tr><td>Simultaneous switching outputs</td><td>many outputs switching at once bounce the I/O ground</td><td>enough supply pads per output group; slew-rate control</td></tr>
+</table></div>
+<h3>A real-number model, in one example</h3>
+<p>A PLL modelled for SoC simulation: <code>real freq; always @(posedge enable) freq = 0.0; always @(...) if (locked) freq = n_div * f_ref;</code> with lock asserted after the specified lock time. Firmware that programs the divider wrongly, or reads the lock bit too early, fails in an ordinary digital simulation at full speed; SPICE remains the sign-off for the PLL itself.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What peak current does a 4 kV HBM event drive into a pad?
+<details class="ans"><summary>Answer</summary><div><p>4,000 V / 1.5 kΩ ≈ 2.7 A.</p></div></details></li>
+<li>Why can a chip be damaged, or a board misbehave, when a pin is driven while the chip is unpowered?
+<details class="ans"><summary>Answer</summary><div><p>Current flows from the pin through the ESD diode into the unpowered supply rail, partly powering the chip and anything else on that rail. Fail-safe pads omit that diode path.</p></div></details></li>
+<li>When is a real-number model better than SPICE or AMS co-simulation?
+<details class="ans"><summary>Answer</summary><div><p>For SoC-level checks of how digital logic and firmware drive analog blocks (enables, dividers, calibration, ranges): it runs at near-digital speed. SPICE stays for the block's own performance.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v9-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Topic</th><th>Source</th></tr>
+<tr><td>Analog CMOS</td><td>B. Razavi, <i>Design of Analog CMOS Integrated Circuits</i>, 2nd ed., 2017; P. Gray, P. Hurst, S. Lewis, R. Meyer, <i>Analysis and Design of Analog Integrated Circuits</i>, 5th ed., 2009</td></tr>
+<tr><td>Matching</td><td>M. Pelgrom et al., "Matching properties of MOS transistors", IEEE JSSC, 1989</td></tr>
+<tr><td>Data converters</td><td>M. Pelgrom, <i>Analog-to-Digital Conversion</i>, 3rd ed., 2017; R. Schreier, G. Temes, <i>Understanding Delta-Sigma Data Converters</i>, 2nd ed., 2017; B. Murmann, "ADC Performance Survey"</td></tr>
+<tr><td>PLLs</td><td>F. Gardner, <i>Phaselock Techniques</i>, 3rd ed., 2005; B. Razavi, <i>Design of CMOS Phase-Locked Loops</i>, 2020</td></tr>
+<tr><td>Power management</td><td>G. Rincón-Mora, <i>Analog IC Design with Low-Dropout Regulators</i>, 2nd ed., 2014</td></tr>
+<tr><td>ESD</td><td>S. Voldman, <i>ESD: Circuits and Devices</i>, 2nd ed., 2015</td></tr>
+</table></div>
+</chapter>

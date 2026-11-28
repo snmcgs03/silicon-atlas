@@ -1,0 +1,131 @@
+<chapter id="start" n="0" title="Start here">
+<p class="lede">This book takes you from binary numbers to a RISC-V processor you can simulate, read line by line and extend. It assumes you know what a logic gate and a flip-flop are, and that you have written a little C. If gates and flip-flops are new, start with <a href="@v0start">Volume 0</a>, which builds them from a single transistor.</p>
+
+<h3>What you will be able to do at the end</h3>
+<ul>
+  <li>Read any RV32I instruction as 32 bits and say what it does, and encode any instruction by hand.</li>
+  <li>Write and debug RISC-V assembly, including functions that follow the standard calling convention.</li>
+  <li>Explain what the compiler, assembler, linker and startup code each contribute to a running program.</li>
+  <li>Draw the single-cycle datapath from memory and derive every control signal.</li>
+  <li>Build a five-stage pipeline and resolve its data and control hazards.</li>
+  <li>Handle exceptions and timer interrupts in machine mode using the CSRs.</li>
+  <li>Run the official RISC-V tests against your own core and know what a pass does and does not prove.</li>
+</ul>
+
+<h3>How the book is organised</h3>
+<div class="tw"><table>
+<tr><th>Part</th><th>Chapters</th><th>Question it answers</th></tr>
+<tr><td>I · Ground floor</td><td>1 to 2</td><td>What is a processor doing, and how are numbers stored?</td></tr>
+<tr><td>II · The instruction set</td><td>3 to 9</td><td>What exactly can software ask a RISC-V machine to do?</td></tr>
+<tr><td>III · Building the processor</td><td>10 to 14</td><td>What hardware makes those instructions happen, and how do you prove it is right?</td></tr>
+<tr><td>Reference</td><td>A to C</td><td>Every encoding on one page, the pseudo-instructions, and sources.</td></tr>
+</table></div>
+<p>Read Parts I and II in order. Each chapter uses only what earlier chapters introduced. If you already write assembly comfortably, skim chapters 3 to 7 using the "Check yourself" questions, and start reading properly at chapter 10.</p>
+
+<h3>Three things on every page</h3>
+<p><strong>One colour per instruction field.</strong> The same seven colours mark the same fields in every encoding diagram, table and tool in the book. After a few chapters you will recognise a field by its colour before you read its name.</p>
+<div class="legend">
+  <span class="chip op">opcode</span><span class="chip rd">rd · destination</span><span class="chip rs1">rs1 · source 1</span><span class="chip rs2">rs2 · source 2</span>
+  <span class="chip f3">funct3</span><span class="chip f7">funct7</span><span class="chip imm">immediate</span>
+</div>
+<p><strong>Three kinds of box.</strong></p>
+<div class="box why"><b>Why it is built this way</b><p>The reason behind a design decision. RISC-V has very few arbitrary choices; knowing the reason is what lets you reconstruct a detail you have forgotten.</p></div>
+<div class="box trap"><b>Common mistake</b><p>An error that almost everyone makes once. Read these twice.</p></div>
+<div class="box rule"><b>Rule</b><p>A fact you should be able to state without looking it up.</p></div>
+<p><strong>Tools you can use in the page.</strong> An instruction encoder and decoder (chapter 4), an assembly playground that runs your program one instruction at a time (chapter 6), a datapath that lights up the wires each instruction uses (chapter 11) and a pipeline chart that shows stalls and flushes for any short program (chapter 12).</p>
+
+<h3>What has been checked</h3>
+<p>A textbook that contains a wrong encoding teaches the wrong thing with confidence, so the claims in this volume are tied to tools wherever a tool can check them.</p>
+<div class="tw"><table>
+<tr><th>Claim</th><th>How it was checked</th></tr>
+<tr><td>Every assembly listing is valid</td><td>Each listing is assembled with LLVM 18 (<code>llvm-mc</code>, RV32I + Zicsr) when the book is built. A listing that fails stops the build.</td></tr>
+<tr><td>Every instruction word shown in hex</td><td>Inserted by the build from the assembler's output, never typed by hand.</td></tr>
+<tr><td>Every "expect a0 = ..." result</td><td>The listing is executed by the same simulator that powers the playground, and the register value compared.</td></tr>
+<tr><td>The in-page assembler</td><td>Compared with LLVM's encodings for 58 instructions covering every format and pseudo-instruction expansion.</td></tr>
+<tr><td>The single-cycle core (chapter 11)</td><td>Passes all 40 <code>rv32ui</code> tests it applies to from the official <code>riscv-tests</code> suite, and the 7 machine-mode tests <code>csr</code>, <code>mcsr</code>, <code>illegal</code>, <code>ma_addr</code>, <code>ma_fetch</code>, <code>sbreak</code>, <code>scall</code>, simulated with Icarus Verilog.</td></tr>
+<tr><td>The pipelined core (chapter 12)</td><td>Passes the same 40 <code>rv32ui</code> tests and runs the same C program to the same result.</td></tr>
+<tr><td>The RTL printed in the book</td><td>The listings are the tested source files, included verbatim by the build.</td></tr>
+</table></div>
+<p>Two tests in <code>rv32ui</code> are not run: <code>ma_data</code>, which needs misaligned loads and stores to succeed (these cores trap on them, which the specification allows), and <code>fence_i</code>, which needs the Zifencei extension. Passing these suites shows the cores execute the base instructions correctly in the situations the tests cover. Chapter 14 explains what else a production core needs.</p>
+
+<h3>Conventions</h3>
+<ul>
+  <li><code>0x</code> starts a hexadecimal number, <code>0b</code> a binary one. Underscores only group digits: <code>0x8000_0000</code>.</li>
+  <li>Bit 0 is the least significant bit. <code>x[11:7]</code> means bits 11 down to 7 of x, five bits.</li>
+  <li><code>sext(v)</code> sign-extends v to 32 bits. <code>M[a]</code> is the memory at address a.</li>
+  <li>XLEN is the width of a register: 32 in RV32, 64 in RV64. This volume is RV32 unless it says otherwise.</li>
+  <li>Section numbers such as "Unpriv. 2.3" point into the two volumes of the RISC-V Instruction Set Manual, version 20260120.</li>
+</ul>
+</chapter>
+
+<part n="I" title="Ground floor">Two short chapters. The first fixes the mental model that everything else hangs on. The second makes sure binary, hexadecimal and negative numbers will never slow you down again.</part>
+
+<chapter id="processor" title="What a processor does">
+<p class="lede">A processor does one small thing, billions of times a second: it reads a number from memory, treats that number as a command, carries it out, and moves to the next number.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the three pieces of state a program can see and describe the loop that changes them.</li>
+<li>Explain what an ISA is and what it deliberately leaves out.</li>
+<li>Say why RISC-V is organised as a small base plus optional extensions.</li>
+</ul></div>
+
+<h3>The stored-program idea</h3>
+<p>Memory is a long row of numbered boxes, each holding one byte. Some of those bytes are data: a pixel, a character, a sensor reading. Others are <strong>instructions</strong>: bit patterns the processor interprets as commands such as "add these two registers". Nothing in memory marks which is which. A byte is an instruction only because the processor fetched it as one.</p>
+<p>The processor keeps a register called the <strong>program counter</strong>, written <code>pc</code>, that holds the address of the instruction to run next. The whole machine is this loop:</p>
+<fig name="cycle"><b>Figure 1.1.</b> The loop every processor runs, and the state it changes. In RV32I an instruction is always 32 bits, so "next instruction" normally means pc + 4. Branches and jumps are the instructions that put something else into pc.</fig>
+<p>Everything a program can observe is in the bottom row of the figure: the pc, 32 registers and memory. Chapter 3 goes through them in detail. For now, hold on to one consequence: if you know the values of those three things and the rules for each instruction, you can predict exactly what the machine will do, forever. That set of rules is the instruction set architecture.</p>
+
+<h3>The ISA is a contract</h3>
+<p>An <strong>instruction set architecture</strong> (ISA) specifies what software may assume and what hardware must deliver:</p>
+<ul>
+<li>which registers exist and how wide they are,</li>
+<li>how memory is addressed,</li>
+<li>the exact bit pattern of every instruction,</li>
+<li>what each instruction does to the registers, memory and pc.</li>
+</ul>
+<p>It says nothing about how the hardware achieves this. Whether the processor takes one clock cycle per instruction or twelve, whether it has a cache, whether it runs instructions out of order: these are <strong>microarchitecture</strong> decisions. Two processors with completely different microarchitectures run the same program and produce the same results if they implement the same ISA.</p>
+<fig name="stack"><b>Figure 1.2.</b> The same statement at each level. Everything above the ISA line can be changed without touching the hardware; everything below it can be changed without recompiling the software.</fig>
+<div class="box rule"><b>Rule</b><p>If a statement mentions clock cycles, pipeline stages, caches or timing, it is about a microarchitecture. If it mentions only registers, memory, encodings and results, it is about the ISA.</p></div>
+<p>This separation is what makes Part II and Part III independent. In Part II you learn the contract and never need to think about hardware. In Part III you build hardware and the contract tells you precisely when you are finished: when every instruction has the effect Part II says it has.</p>
+
+<h3>RISC: a few simple instructions</h3>
+<p>There are two broad styles of instruction set. A complex-instruction-set (CISC) design, such as x86, offers many instructions of varying length, some of which do a lot of work each: read memory, compute and write memory in one instruction. A reduced-instruction-set (RISC) design offers a small number of simple, regular instructions and leaves it to the compiler to combine them.</p>
+<div class="tw"><table>
+<tr><th></th><th>RISC-V (RV32I)</th><th>Typical CISC (x86)</th></tr>
+<tr><td>Instruction length</td><td>Fixed, 32 bits</td><td>Variable, 1 to 15 bytes</td></tr>
+<tr><td>Who touches memory</td><td>Only load and store instructions</td><td>Most instructions can</td></tr>
+<tr><td>Operands of arithmetic</td><td>Always registers or a small constant</td><td>Registers, constants or memory</td></tr>
+<tr><td>Number of formats</td><td>6</td><td>Dozens of prefix and operand combinations</td></tr>
+<tr><td>Condition flags</td><td>None: a branch compares two registers itself</td><td>Flags register set by most arithmetic</td></tr>
+</table></div>
+<p>The rule that only loads and stores touch memory gives RISC machines their other name, <strong>load-store architectures</strong>. To add two variables that live in memory you load both into registers, add the registers, and store the result: three kinds of instruction with one job each.</p>
+<div class="box why"><b>Why it is built this way</b><p>Simple, regular instructions make the hardware simple and regular. When every instruction is 32 bits, the processor knows where the next one starts without decoding the current one. When register numbers always sit in the same bit positions, the register file can be read before the instruction is fully decoded. When only two instruction types touch memory, the datapath has exactly one place where memory is accessed. Chapters 11 and 12 cash in each of these.</p></div>
+
+<h3>What makes RISC-V different</h3>
+<p>RISC-V began at the University of California, Berkeley in 2010; the "V" marks the fifth RISC design from that group. Technically it is a clean, modern RISC. What sets it apart is how it is owned and organised.</p>
+<p><strong>It is an open standard.</strong> The specification is published under a Creative Commons licence and anyone may build a RISC-V processor without paying a licence fee or asking permission. The standard is maintained by RISC-V International, a non-profit membership organisation.</p>
+<p><strong>It is modular.</strong> There is a small mandatory <strong>base</strong> and a set of optional <strong>extensions</strong>, each named by a letter or a short word:</p>
+<div class="tw"><table>
+<tr><th>Name</th><th>Adds</th><th>Instructions</th></tr>
+<tr><td class="m">RV32I</td><td>Base integer instruction set, 32-bit registers</td><td class="n">40</td></tr>
+<tr><td class="m">M</td><td>Integer multiply and divide</td><td class="n">8</td></tr>
+<tr><td class="m">A</td><td>Atomic memory operations for multiprocessors</td><td class="n">11</td></tr>
+<tr><td class="m">F, D</td><td>Single and double precision floating point</td><td class="n">26 + 26</td></tr>
+<tr><td class="m">C</td><td>16-bit compressed forms of common instructions</td><td class="n">about 40</td></tr>
+<tr><td class="m">Zicsr</td><td>Access to control and status registers</td><td class="n">6</td></tr>
+</table></div>
+<p>A processor is described by its base followed by the extensions it implements. <code>RV32IMC</code> is the 32-bit base plus multiply/divide and compressed instructions, a common microcontroller configuration. <code>RV64GC</code> is the 64-bit base with <code>G</code> (shorthand for IMAFD plus Zicsr and Zifencei) and <code>C</code>, the classic configuration for running Linux. Chapter 9 covers the naming rules and the extensions themselves.</p>
+<div class="box why"><b>Why it is built this way</b><p>A sensor node that sells for a few rupees and a server processor have almost nothing in common except the need for a compiler. A small frozen base means one compiler back end, one set of tools and one set of teaching material serve both. The base, RV32I, was frozen in 2014 and ratified in 2019. Code written for it then still runs on every RISC-V processor that implements it.</p></div>
+<p>This volume covers RV32I completely, then Zicsr and machine-mode traps, with a short tour of M, C and RV64I. That is exactly the instruction set of a small real microcontroller core, and it is the set you will implement in Part III.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A program is copied to a machine with a different RISC-V microarchitecture but the same ISA string. What changes and what stays the same?
+<details class="ans"><summary>Answer</summary><div><p>The results stay the same: every register and memory value after each instruction is identical. The time taken, power used and number of clock cycles can all differ.</p></div></details></li>
+<li>Is "an add takes one cycle" a statement about the ISA?
+<details class="ans"><summary>Answer</summary><div><p>No. The ISA says only that after <code>add</code>, rd holds the sum. Cycles belong to the microarchitecture.</p></div></details></li>
+<li>What does <code>RV32IM</code> tell you about a processor?
+<details class="ans"><summary>Answer</summary><div><p>32-bit registers and address space, the base integer instructions, and the multiply/divide extension. No compressed instructions, no floating point, no atomics.</p></div></details></li>
+<li>How does the processor know whether the 4 bytes at address 0x100 are an instruction or data?
+<details class="ans"><summary>Answer</summary><div><p>It does not. If the pc reaches 0x100 they are fetched and decoded as an instruction. If a load reads 0x100 they are data. Keeping the two apart is the job of the programmer, compiler and linker.</p></div></details></li>
+</ol>
+</chapter>

@@ -1,0 +1,330 @@
+<chapter id="assembly" title="Writing assembly: from C to instructions">
+<p class="lede">A compiler turns each C construct into a small, recognisable pattern of instructions. Learn six patterns and you can read compiler output, and write assembly that works the first time.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read the structure of an assembly file: labels, directives, instructions, comments.</li>
+<li>Translate expressions, <code>if</code>/<code>else</code>, <code>while</code>, <code>for</code>, array and pointer code into RV32I.</li>
+<li>Step through a program in the playground and predict each register change before it happens.</li>
+</ul></div>
+
+<h3>Anatomy of an assembly file</h3>
+<asm nocheck cap="shape of a source file">
+        .data                   # directive: what follows goes in the data section
+count:  .word 5                 # a label, then 4 bytes holding the value 5
+msg:    .asciz "hi"             # the bytes 'h', 'i', 0
+
+        .text                   # what follows is code
+        .globl main             # make the label visible to the linker
+main:                           # a label is a name for the address of the next thing
+        la   t0, count          # pseudo-instruction: t0 = address of count
+        lw   a0, 0(t0)          # instruction: a0 = M[t0]
+        ret
+</asm>
+<ul>
+<li>A <strong>label</strong> ends in a colon and stands for an address. Labels cost nothing at run time; the assembler replaces each use with a number.</li>
+<li>A <strong>directive</strong> starts with a dot and instructs the assembler: which section to fill, what data to emit, which symbols to export.</li>
+<li>An <strong>instruction</strong> is a mnemonic and operands, destination first.</li>
+<li>Everything after <code>#</code> is a comment. Comment the intent ("counter--"), since the mnemonic already states the mechanism.</li>
+</ul>
+
+<h3>Pattern 1: expressions</h3>
+<p>Break the expression into steps with one operation each, keeping intermediate results in temporaries. With <code>a</code>, <code>b</code>, <code>c</code> in a0, a1, a2:</p>
+<div class="two">
+<code lang="c">
+x = (a + b) - (c + 4);
+y = a * 8 + (b & 0xFF);
+</code>
+<asm>
+    add  t0, a0, a1         # t0 = a + b
+    addi t1, a2, 4          # t1 = c + 4
+    sub  a3, t0, t1         # x
+    slli t2, a0, 3          # a * 8 is a shift by 3
+    andi t3, a1, 0xFF       # low byte of b
+    add  a4, t2, t3         # y
+</asm>
+</div>
+
+<h3>Pattern 2: if / else</h3>
+<p>The assembly tests the <em>opposite</em> condition and branches <em>over</em> the "then" block. Reading it aloud helps: "if a is not less than b, skip to the else part".</p>
+<div class="two">
+<code lang="c">
+if (a < b)
+    max = b;
+else
+    max = a;
+</code>
+<asm run expect="a2=12">
+    li   a0, 7              # a
+    li   a1, 12             # b
+    bge  a0, a1, else_part  # condition false -> else
+    mv   a2, a1             # then: max = b
+    j    done               # do not fall into the else
+else_part:
+    mv   a2, a0             # else: max = a
+done:
+    ecall
+</asm>
+</div>
+<div class="box trap"><b>Common mistake</b><p>Leaving out the <code>j done</code> at the end of the "then" block. Execution falls straight through into the "else" block and runs both. Labels are just addresses; nothing stops the pc from walking past one.</p></div>
+
+<h3>Pattern 3: while</h3>
+<p>A loop is a conditional branch that goes backwards. Test at the top, jump back at the bottom. Euclid's algorithm by subtraction:</p>
+<div class="two">
+<code lang="c">
+while (a != b) {
+    if (a > b) a = a - b;
+    else       b = b - a;
+}
+</code>
+<asm run expect="a0=6">
+    li   a0, 48
+    li   a1, 18
+loop:
+    beq  a0, a1, done       # exit when a == b
+    bge  a1, a0, b_bigger   # a > b is false -> else
+    sub  a0, a0, a1
+    j    loop
+b_bigger:
+    sub  a1, a1, a0
+    j    loop
+done:
+    ecall                   # gcd(48, 18) = 6 in a0
+</asm>
+</div>
+
+<h3>Pattern 4: for loops and arrays</h3>
+<p>There are two ways to walk an array. The <strong>index</strong> form recomputes the address every iteration: base + 4·i. The <strong>pointer</strong> form keeps a pointer and advances it by the element size. The pointer form saves two instructions per iteration, and it is what an optimising compiler produces from either version of the C.</p>
+<div class="two">
+<code lang="c">
+int sum = 0;
+for (int i = 0; i < n; i++)
+    sum += v[i];
+
+/* what the compiler actually builds: */
+int *p = v, *end = v + n;
+while (p != end)
+    sum += *p++;
+</code>
+<asm run expect="a0=150">
+    la   t0, v              # p = v
+    li   t1, 5              # n
+    slli t1, t1, 2          # n * 4 bytes
+    add  t1, t0, t1         # end = v + n
+    li   a0, 0              # sum
+loop:
+    beq  t0, t1, done
+    lw   t2, 0(t0)          # *p
+    add  a0, a0, t2
+    addi t0, t0, 4          # p++ moves 4 bytes
+    j    loop
+done:
+    ecall
+v:  .word 10, 20, 30, 40, 50
+</asm>
+</div>
+
+<h3>Pattern 5: bytes and strings</h3>
+<p>A C string is a run of bytes ending in a zero byte. Walk it with <code>lbu</code> and a pointer that advances by 1. This is <code>strlen</code>:</p>
+<asm run expect="a0=4">
+    la   a0, text           # argument: pointer to the string
+    mv   t0, a0             # t0 walks, a0 remembers the start
+next:
+    lbu  t1, 0(t0)          # fetch one character
+    beqz t1, end            # zero byte: stop
+    addi t0, t0, 1
+    j    next
+end:
+    sub  a0, t0, a0         # length = where we stopped - where we began
+    ecall
+text: .word 0x43534952, 0   # the bytes 'R' 'I' 'S' 'C', then zeros (.asciz "RISC" in a real assembler)
+</asm>
+<p>Use <code>lbu</code> for characters, since a character code is not a signed quantity. <code>lb</code> would turn byte 0xE9 into a negative number and break comparisons.</p>
+
+<h3>Pattern 6: comparisons that produce a value</h3>
+<p>When a comparison result is stored instead of branched on, use the set-less-than family and avoid a branch altogether.</p>
+<div class="tw"><table class="tight m">
+<tr><th>C</th><th>Assembly (a in a0, b in a1, result in a2)</th></tr>
+<tr><td>a &lt; b</td><td>slt a2, a0, a1</td></tr>
+<tr><td>a &gt; b</td><td>slt a2, a1, a0</td></tr>
+<tr><td>a &gt;= b</td><td>slt a2, a0, a1 ; xori a2, a2, 1</td></tr>
+<tr><td>a == b</td><td>sub a2, a0, a1 ; seqz a2, a2</td></tr>
+<tr><td>a != b</td><td>sub a2, a0, a1 ; snez a2, a2</td></tr>
+</table></div>
+
+<div class="tool" id="tool-pg">
+<h4>Playground: run RV32I one instruction at a time</h4>
+<p class="h">Edit the program, press Assemble, then Step. The highlighted line is the instruction about to run; the register that just changed turns green. The machine has 64 KiB of memory, the program starts at address 0, sp starts at the top, and <code>ecall</code> stops it. All 40 instructions and the common pseudo-instructions work; <code>.word</code> places data.</p>
+<div class="row">
+<label for="pg-ex">Example</label>
+<select id="pg-ex"><option value="sum">Sum 1 to 10 (loop)</option><option value="array">Largest array element</option><option value="call">A function call</option><option value="fact">Recursive factorial (stack)</option><option value="hazard">Pipeline demo program</option></select>
+<button type="button" id="pg-asm">Assemble / reset</button><button type="button" class="primary" id="pg-step">Step</button><button type="button" id="pg-run">Run to end</button>
+</div>
+<div class="pg">
+<div><label for="pg-src" style="display:block;margin-bottom:4px">Source</label><textarea id="pg-src" spellcheck="false" autocomplete="off"></textarea>
+<p class="out" id="pg-msg" style="margin-top:8px"></p></div>
+<div><label style="display:block;margin-bottom:4px">Address, machine code, source</label><div class="lst" id="pg-lst"></div>
+<label style="display:block;margin:10px 0 4px">Registers (hex)</label><div class="regs" id="pg-regs"></div></div>
+</div>
+</div>
+<p>A good exercise for each pattern above: paste it into the playground, cover the register panel, and before each Step say out loud which register will change and to what. When you are right every time for the factorial example, you understand the instruction set.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Translate <code>if (x == 0) y = 1;</code> with x in a0 and y in a1.
+<details class="ans"><summary>Answer</summary><div><p><code>bnez a0, skip</code> / <code>li a1, 1</code> / <code>skip:</code>. Branch over the body on the opposite condition.</p></div></details></li>
+<li>An array of 16-bit <code>short</code> starts at the address in a0. Load element i (in a1) into a2.
+<details class="ans"><summary>Answer</summary><div><p><code>slli t0, a1, 1</code> (elements are 2 bytes), <code>add t0, a0, t0</code>, <code>lh a2, 0(t0)</code>. Use <code>lhu</code> if the array is <code>unsigned short</code>.</p></div></details></li>
+<li>Why does the pointer version of the array loop compare with <code>beq</code> against an end pointer instead of counting down a separate counter?
+<details class="ans"><summary>Answer</summary><div><p>It needs one register update per iteration (the pointer) instead of two (pointer and counter). The end address is computed once before the loop.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="functions" title="Functions, the stack and the calling convention">
+<p class="lede">A function call is a jump that remembers where it came from. The difficulty is not the jump. It is that caller and callee share the same 32 registers and must agree on who may overwrite which.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Pass arguments and return values in the standard registers.</li>
+<li>Decide, for any function, which registers it must save and where.</li>
+<li>Write the prologue and epilogue of leaf, non-leaf and recursive functions.</li>
+<li>Read a stack dump and identify each function's frame.</li>
+</ul></div>
+
+<h3>Call and return</h3>
+<p><code>jal ra, f</code> does two things in one instruction: it writes the address of the next instruction into <code>ra</code>, and it sets pc to <code>f</code>. When <code>f</code> has finished it executes <code>ret</code>, which is <code>jalr zero, 0(ra)</code>: pc becomes the saved address and the caller continues. The same function can be called from a hundred places because each call leaves a different return address in <code>ra</code>.</p>
+
+<h3>The calling convention</h3>
+<p>The hardware gives no meaning to any register except x0. The <strong>calling convention</strong>, part of the RISC-V application binary interface (ABI), is the agreement that lets code from different compilers, languages and people call each other. Its core is short.</p>
+<div class="box rule"><b>Rule</b>
+<p><strong>Arguments</strong> go in a0 to a7, first argument in a0. <strong>The return value</strong> comes back in a0 (and a1 for a 64-bit value).</p>
+<p><strong>Caller-saved</strong> registers (ra, t0–t6, a0–a7): a function may overwrite them freely. If the caller wants a value in one of them after a call, the caller must save it first.</p>
+<p><strong>Callee-saved</strong> registers (sp, s0–s11): a function must return with them holding the same values they had on entry. If it wants to use one, it saves the old value first and restores it before returning.</p>
+<p><strong>The stack pointer</strong> is kept aligned to 16 bytes, and memory below sp is not yours.</p></div>
+<div class="box why"><b>Why it is built this way</b><p>If every register were caller-saved, a function with ten live values would store and reload all ten around every call it makes. If every register were callee-saved, the smallest helper would have to save everything it touched. Splitting the registers lets each function choose: values that must survive a call go in s-registers (saved once, in the prologue), short-lived values go in t-registers (never saved). The split is roughly half and half because measurements of real programs showed that works well.</p></div>
+
+<h3>The stack</h3>
+<p>Registers run out, and a recursive function needs a fresh copy of its variables for every active call. Both problems are solved by the <strong>stack</strong>: a region of memory used last-in, first-out, with <code>sp</code> holding the address of its lowest used byte.</p>
+<ul>
+<li>The stack <strong>grows downward</strong>, toward lower addresses.</li>
+<li>To reserve n bytes: <code>addi sp, sp, -n</code>. To release them: <code>addi sp, sp, n</code>.</li>
+<li>The block a function reserves is its <strong>stack frame</strong>. It holds saved registers, local variables that do not fit in registers, and arguments beyond the eighth for functions it calls.</li>
+</ul>
+<fig name="frame"><b>Figure 7.1.</b> A 16-byte frame holding the return address, two saved registers and one local. The offsets are the ones used in the listing below.</fig>
+<p>The code that builds the frame at the top of a function is the <strong>prologue</strong>; the code that tears it down before <code>ret</code> is the <strong>epilogue</strong>. They are mirror images.</p>
+
+<h3>Leaf functions: often no frame at all</h3>
+<p>A <strong>leaf</strong> function calls nothing. If it can do its work in a- and t-registers it needs no stack frame, no saves and no restores:</p>
+<div class="two">
+<code lang="c">
+int abs_diff(int a, int b) {
+    return a > b ? a - b : b - a;
+}
+</code>
+<asm>
+abs_diff:
+    sub  a0, a0, a1         # a - b, straight into the return register
+    bgez a0, ad_done
+    neg  a0, a0             # it was negative: flip the sign
+ad_done:
+    ret
+</asm>
+</div>
+
+<h3>Non-leaf functions: save ra, and anything that must survive a call</h3>
+<p>A function that calls another has an immediate problem: the inner <code>jal</code> overwrites <code>ra</code>, destroying the address this function itself needs to return to. So every non-leaf function saves <code>ra</code>. It also needs somewhere safe for values it uses after the call.</p>
+<code lang="c">
+int sum_abs_diff(int x, int y, int z) {
+    return abs_diff(x, y) + abs_diff(y, z);
+}
+</code>
+<p>Walk through what must survive. After the first call we still need <code>y</code> and <code>z</code> (they arrive in a1 and a2, which the callee may destroy) and after the second call we still need the first result. The listing keeps y and z in saved registers and the first result in a stack slot, to show both techniques.</p>
+<asm run expect="a0=13">
+    li   a0, 3
+    li   a1, 10
+    li   a2, 4
+    call sum_abs_diff       # |3-10| + |10-4| = 13
+    ecall
+
+sum_abs_diff:
+    addi sp, sp, -16        # prologue: reserve a 16-byte frame
+    sw   ra, 12(sp)         #   we make calls, so ra must be saved
+    sw   s0, 8(sp)          #   we want to use s0 and s1, so their old
+    sw   s1, 4(sp)          #   values are saved first (callee-saved)
+    mv   s0, a1             # y, safe across calls
+    mv   s1, a2             # z, safe across calls
+    call abs_diff           # a0 = |x - y|   (x and y are already in a0, a1)
+    sw   a0, 0(sp)          # keep the first result in a local slot
+    mv   a0, s0             # arguments for the second call: y, z
+    mv   a1, s1
+    call abs_diff           # a0 = |y - z|
+    lw   t0, 0(sp)
+    add  a0, a0, t0         # return value
+    lw   s1, 4(sp)          # epilogue: restore in the reverse order
+    lw   s0, 8(sp)
+    lw   ra, 12(sp)
+    addi sp, sp, 16         # release the frame
+    ret
+
+abs_diff:
+    sub  a0, a0, a1
+    bgez a0, ad_done
+    neg  a0, a0
+ad_done:
+    ret
+</asm>
+<div class="box trap"><b>Common mistake</b><p>Keeping a value in <code>t0</code> across a call "because the function I am calling does not use t0". Today it does not. After the next edit, or with a different compiler flag, it might. The convention says t-registers are dead after any call; code that relies on anything else breaks later and far away.</p></div>
+
+<h3>Recursion is nothing special</h3>
+<p>A recursive function is a non-leaf function that happens to call itself. Each active call has its own frame, so each has its own saved <code>ra</code> and its own copy of <code>n</code>. RV32I has no multiply, so the product is formed by repeated addition; with the M extension that inner loop would be a single <code>mul</code>.</p>
+<asm run expect="a0=120">
+    li   a0, 5
+    call fact
+    ecall
+
+fact:                       # int fact(int n) { return n < 2 ? 1 : n * fact(n - 1); }
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    sw   a0, 8(sp)          # n is needed after the recursive call
+    li   t0, 2
+    bge  a0, t0, recurse
+    li   a0, 1              # base case
+    addi sp, sp, 16
+    ret
+recurse:
+    addi a0, a0, -1
+    call fact               # a0 = fact(n - 1)
+    lw   t1, 8(sp)          # t1 = n
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    mv   t2, a0             # a0 = t2 * t1 by repeated addition
+    li   a0, 0
+mul_loop:
+    add  a0, a0, t2
+    addi t1, t1, -1
+    bnez t1, mul_loop
+    ret
+</asm>
+<p>At the deepest point of <code>fact(5)</code> there are five frames on the stack, 80 bytes, each holding a different <code>n</code> (5, 4, 3, 2, 1) and a return address. Four of those return addresses are identical: the instruction after <code>call fact</code> inside <code>fact</code>. The fifth points back into the main program. Load the "Recursive factorial" example in the playground and watch <code>sp</code> fall by 8 per call there (the playground version uses a smaller frame) and climb back as the calls return.</p>
+
+<h3>The rest of the convention, briefly</h3>
+<div class="tw"><table>
+<tr><th>Situation</th><th>Rule (ILP32 ABI)</th></tr>
+<tr><td>More than eight arguments</td><td>The ninth onward are stored by the caller on the stack, at 0(sp), 4(sp), … at the moment of the call.</td></tr>
+<tr><td>64-bit integer argument or result</td><td>Two registers, low half in the lower-numbered one.</td></tr>
+<tr><td>Small struct (up to 8 bytes)</td><td>Passed in one or two a-registers as if it were integers.</td></tr>
+<tr><td>Larger struct</td><td>The caller makes a copy in memory and passes its address.</td></tr>
+<tr><td><code>char</code>, <code>short</code> arguments</td><td>Widened to 32 bits by the caller according to their signedness.</td></tr>
+<tr><td>Frame pointer</td><td>Optional. When used it is s0, set to the value sp had on entry.</td></tr>
+<tr><td>gp and tp</td><td>Set once by startup code. Ordinary functions never modify them.</td></tr>
+</table></div>
+<p>Data sizes in the ILP32 ABI used by RV32: <code>char</code> 1 byte, <code>short</code> 2, <code>int</code>, <code>long</code> and pointers 4, <code>long long</code> 8. The name says it: <strong>I</strong>nt, <strong>L</strong>ong and <strong>P</strong>ointer are <strong>32</strong> bits.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A function uses t0, t1 and s2 and calls no other function. What must its prologue save?
+<details class="ans"><summary>Answer</summary><div><p>Only s2. It is a leaf, so ra is untouched, and t-registers never need saving by the callee.</p></div></details></li>
+<li>After <code>call g</code> returns, which of these still hold what you put in them before the call: a3, s4, t2, sp, ra?
+<details class="ans"><summary>Answer</summary><div><p>s4 and sp. The others are caller-saved and must be assumed destroyed. (ra in particular now holds the address after your <code>call</code>.)</p></div></details></li>
+<li>A function reserves 12 bytes of frame with <code>addi sp, sp, -12</code>. What is wrong?
+<details class="ans"><summary>Answer</summary><div><p>The standard ABI requires sp to stay a multiple of 16. Round the frame up to 16.</p></div></details></li>
+<li>In the recursive factorial, why is <code>n</code> saved on the stack and not in <code>s0</code>?
+<details class="ans"><summary>Answer</summary><div><p>Either works. Using s0 would itself require saving the caller's s0 on the stack, so nothing is gained: one store and one load either way.</p></div></details></li>
+</ol>
+</chapter>

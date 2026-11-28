@@ -1,0 +1,60 @@
+{
+ "policies": [
+  {
+   "policy": "rr",
+   "cpu_avg": 40.3,
+   "cpu_p99": 53,
+   "dma_gbps": 2.83,
+   "display_underflow_cycles": 0,
+   "util": 67.5
+  },
+  {
+   "policy": "fixed",
+   "cpu_avg": 38.3,
+   "cpu_p99": 48,
+   "dma_gbps": 3.15,
+   "display_underflow_cycles": 2237,
+   "util": 71.3
+  },
+  {
+   "policy": "qos",
+   "cpu_avg": 40.4,
+   "cpu_p99": 53,
+   "dma_gbps": 2.82,
+   "display_underflow_cycles": 0,
+   "util": 67.5
+  }
+ ],
+ "sweep": [
+  {
+   "rate": 2,
+   "rr": 0,
+   "fixed": 0,
+   "qos": 0
+  },
+  {
+   "rate": 3,
+   "rr": 0,
+   "fixed": 0,
+   "qos": 0
+  },
+  {
+   "rate": 4,
+   "rr": 0,
+   "fixed": 490,
+   "qos": 0
+  },
+  {
+   "rate": 5,
+   "rr": 0,
+   "fixed": 12875,
+   "qos": 0
+  },
+  {
+   "rate": 6,
+   "rr": 9506,
+   "fixed": 20994,
+   "qos": 0
+  }
+ ]
+}

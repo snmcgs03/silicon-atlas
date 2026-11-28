@@ -1,0 +1,545 @@
+{
+ "_doc": "Register description of the peripheral subsystem (rtl/periph). Field access: RW read/write; RO driven by hardware; W1C set by hardware, cleared by writing 1; WP write-1 pulse to hardware, reads 0. tools/regs/regs.py generates RTL, C header, register model and the book's tables from this file.",
+ "blocks": [
+  {
+   "name": "timer",
+   "base": "0x000",
+   "desc": "32-bit down counter with prescaler and interrupt; 4 PWM channels",
+   "regs": [
+    {
+     "name": "ctrl",
+     "off": "0x00",
+     "desc": "control",
+     "fields": [
+      {
+       "name": "en",
+       "bits": "0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "counter enable"
+      },
+      {
+       "name": "oneshot",
+       "bits": "1",
+       "access": "RW",
+       "reset": 0,
+       "desc": "stop at zero instead of reloading"
+      },
+      {
+       "name": "irq_en",
+       "bits": "2",
+       "access": "RW",
+       "reset": 0,
+       "desc": "interrupt enable"
+      }
+     ]
+    },
+    {
+     "name": "presc",
+     "off": "0x04",
+     "desc": "prescaler: counter ticks every presc+1 clocks",
+     "fields": [
+      {
+       "name": "div",
+       "bits": "15:0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "divide-by minus one"
+      }
+     ]
+    },
+    {
+     "name": "load",
+     "off": "0x08",
+     "desc": "reload value",
+     "fields": [
+      {
+       "name": "val",
+       "bits": "31:0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "count starts here"
+      }
+     ]
+    },
+    {
+     "name": "count",
+     "off": "0x0C",
+     "desc": "current count",
+     "fields": [
+      {
+       "name": "val",
+       "bits": "31:0",
+       "access": "RO",
+       "reset": 0,
+       "desc": "live value"
+      }
+     ]
+    },
+    {
+     "name": "status",
+     "off": "0x10",
+     "desc": "status",
+     "fields": [
+      {
+       "name": "expired",
+       "bits": "0",
+       "access": "W1C",
+       "reset": 0,
+       "desc": "count reached zero"
+      }
+     ]
+    },
+    {
+     "name": "pwm_period",
+     "off": "0x20",
+     "desc": "PWM period",
+     "fields": [
+      {
+       "name": "val",
+       "bits": "15:0",
+       "access": "RW",
+       "reset": 255,
+       "desc": "period in clocks minus one"
+      }
+     ]
+    },
+    {
+     "name": "pwm_duty0",
+     "off": "0x24",
+     "desc": "PWM channel 0 duty",
+     "fields": [
+      {
+       "name": "val",
+       "bits": "15:0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "high clocks"
+      }
+     ]
+    },
+    {
+     "name": "pwm_duty1",
+     "off": "0x28",
+     "desc": "PWM channel 1 duty",
+     "fields": [
+      {
+       "name": "val",
+       "bits": "15:0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "high clocks"
+      }
+     ]
+    },
+    {
+     "name": "pwm_duty2",
+     "off": "0x2C",
+     "desc": "PWM channel 2 duty",
+     "fields": [
+      {
+       "name": "val",
+       "bits": "15:0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "high clocks"
+      }
+     ]
+    },
+    {
+     "name": "pwm_duty3",
+     "off": "0x30",
+     "desc": "PWM channel 3 duty",
+     "fields": [
+      {
+       "name": "val",
+       "bits": "15:0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "high clocks"
+      }
+     ]
+    },
+    {
+     "name": "pwm_ctrl",
+     "off": "0x34",
+     "desc": "PWM control",
+     "fields": [
+      {
+       "name": "en",
+       "bits": "3:0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "channel enables"
+      },
+      {
+       "name": "pol",
+       "bits": "7:4",
+       "access": "RW",
+       "reset": 0,
+       "desc": "invert output"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "i2c",
+   "base": "0x100",
+   "desc": "I2C controller: byte commands, open-drain pins, clock stretching",
+   "regs": [
+    {
+     "name": "ctrl",
+     "off": "0x00",
+     "desc": "control",
+     "fields": [
+      {
+       "name": "en",
+       "bits": "0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "enable"
+      },
+      {
+       "name": "irq_en",
+       "bits": "1",
+       "access": "RW",
+       "reset": 0,
+       "desc": "interrupt on command done"
+      }
+     ]
+    },
+    {
+     "name": "presc",
+     "off": "0x04",
+     "desc": "SCL quarter period in clocks",
+     "fields": [
+      {
+       "name": "div",
+       "bits": "15:0",
+       "access": "RW",
+       "reset": 63,
+       "desc": "SCL = clk / (4*(div+1))"
+      }
+     ]
+    },
+    {
+     "name": "txdata",
+     "off": "0x08",
+     "desc": "byte to send",
+     "fields": [
+      {
+       "name": "val",
+       "bits": "7:0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "data or address+R/W"
+      }
+     ]
+    },
+    {
+     "name": "rxdata",
+     "off": "0x0C",
+     "desc": "byte received",
+     "fields": [
+      {
+       "name": "val",
+       "bits": "7:0",
+       "access": "RO",
+       "reset": 0,
+       "desc": "last byte read"
+      }
+     ]
+    },
+    {
+     "name": "cmd",
+     "off": "0x10",
+     "desc": "commands (one per write)",
+     "fields": [
+      {
+       "name": "start",
+       "bits": "0",
+       "access": "WP",
+       "reset": 0,
+       "desc": "(repeated) start"
+      },
+      {
+       "name": "stop",
+       "bits": "1",
+       "access": "WP",
+       "reset": 0,
+       "desc": "stop"
+      },
+      {
+       "name": "write",
+       "bits": "2",
+       "access": "WP",
+       "reset": 0,
+       "desc": "send txdata, receive ACK"
+      },
+      {
+       "name": "read",
+       "bits": "3",
+       "access": "WP",
+       "reset": 0,
+       "desc": "receive a byte"
+      },
+      {
+       "name": "nack",
+       "bits": "4",
+       "access": "WP",
+       "reset": 0,
+       "desc": "with read: answer NACK (last byte)"
+      }
+     ]
+    },
+    {
+     "name": "status",
+     "off": "0x14",
+     "desc": "status",
+     "fields": [
+      {
+       "name": "busy",
+       "bits": "0",
+       "access": "RO",
+       "reset": 0,
+       "desc": "command in progress"
+      },
+      {
+       "name": "rx_nack",
+       "bits": "1",
+       "access": "RO",
+       "reset": 0,
+       "desc": "last write was not acknowledged"
+      },
+      {
+       "name": "done",
+       "bits": "2",
+       "access": "W1C",
+       "reset": 0,
+       "desc": "command finished"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "rtc",
+   "base": "0x200",
+   "desc": "real-time clock in its own 32.768 kHz domain, behind the APB clock-domain bridge",
+   "regs": [
+    {
+     "name": "ctrl",
+     "off": "0x00",
+     "desc": "control",
+     "fields": [
+      {
+       "name": "en",
+       "bits": "0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "count seconds"
+      },
+      {
+       "name": "alarm_en",
+       "bits": "1",
+       "access": "RW",
+       "reset": 0,
+       "desc": "alarm interrupt enable"
+      }
+     ]
+    },
+    {
+     "name": "presc",
+     "off": "0x04",
+     "desc": "ticks per second minus one",
+     "fields": [
+      {
+       "name": "div",
+       "bits": "15:0",
+       "access": "RW",
+       "reset": 32767,
+       "desc": "32,768 Hz crystal: 32767"
+      }
+     ]
+    },
+    {
+     "name": "set",
+     "off": "0x08",
+     "desc": "value for load",
+     "fields": [
+      {
+       "name": "val",
+       "bits": "31:0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "seconds"
+      }
+     ]
+    },
+    {
+     "name": "cmd",
+     "off": "0x0C",
+     "desc": "commands",
+     "fields": [
+      {
+       "name": "load",
+       "bits": "0",
+       "access": "WP",
+       "reset": 0,
+       "desc": "time := set"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "off": "0x10",
+     "desc": "seconds",
+     "fields": [
+      {
+       "name": "val",
+       "bits": "31:0",
+       "access": "RO",
+       "reset": 0,
+       "desc": "live value"
+      }
+     ]
+    },
+    {
+     "name": "alarm",
+     "off": "0x14",
+     "desc": "alarm time",
+     "fields": [
+      {
+       "name": "val",
+       "bits": "31:0",
+       "access": "RW",
+       "reset": 4294967295,
+       "desc": "fires when time equals it"
+      }
+     ]
+    },
+    {
+     "name": "status",
+     "off": "0x18",
+     "desc": "status",
+     "fields": [
+      {
+       "name": "alarm",
+       "bits": "0",
+       "access": "W1C",
+       "reset": 0,
+       "desc": "alarm fired"
+      }
+     ]
+    }
+   ],
+   "power_domain": "RTC"
+  },
+  {
+   "name": "pinmux",
+   "base": "0x300",
+   "desc": "8 pads, each routed to one function",
+   "regs": [
+    {
+     "name": "func_lo",
+     "off": "0x00",
+     "desc": "function of pads 0-3",
+     "fields": [
+      {
+       "name": "pad0",
+       "bits": "3:0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "0 GPIO, 1 UART, 2 SPI, 3 I2C, 4 PWM"
+      },
+      {
+       "name": "pad1",
+       "bits": "7:4",
+       "access": "RW",
+       "reset": 0,
+       "desc": "as pad0"
+      },
+      {
+       "name": "pad2",
+       "bits": "11:8",
+       "access": "RW",
+       "reset": 0,
+       "desc": "as pad0"
+      },
+      {
+       "name": "pad3",
+       "bits": "15:12",
+       "access": "RW",
+       "reset": 0,
+       "desc": "as pad0"
+      }
+     ]
+    },
+    {
+     "name": "func_hi",
+     "off": "0x04",
+     "desc": "function of pads 4-7",
+     "fields": [
+      {
+       "name": "pad4",
+       "bits": "3:0",
+       "access": "RW",
+       "reset": 0,
+       "desc": "as pad0"
+      },
+      {
+       "name": "pad5",
+       "bits": "7:4",
+       "access": "RW",
+       "reset": 0,
+       "desc": "as pad0"
+      },
+      {
+       "name": "pad6",
+       "bits": "11:8",
+       "access": "RW",
+       "reset": 0,
+       "desc": "as pad0"
+      },
+      {
+       "name": "pad7",
+       "bits": "15:12",
+       "access": "RW",
+       "reset": 0,
+       "desc": "as pad0"
+      }
+     ]
+    },
+    {
+     "name": "pull",
+     "off": "0x08",
+     "desc": "pull-ups",
+     "fields": [
+      {
+       "name": "up",
+       "bits": "7:0",
+       "access": "RW",
+       "reset": 255,
+       "desc": "one bit per pad"
+      }
+     ]
+    },
+    {
+     "name": "pad_in",
+     "off": "0x0C",
+     "desc": "pad input levels",
+     "fields": [
+      {
+       "name": "val",
+       "bits": "7:0",
+       "access": "RO",
+       "reset": 0,
+       "desc": "synchronised pad levels"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,138 @@
+<part n="V" title="Security extensions">Cryptography instructions that make standard ciphers fast and constant-time, and control-flow integrity that stops the most common class of exploit.</part>
+
+<chapter id="crypto" title="Cryptography: Zk and Zvk">
+<p class="lede">AES, SHA-2 and their Chinese counterparts SM4 and SM3 run on every network packet and every disk block of a modern system. In plain RV32I an AES round is dozens of table lookups, slow and leaky through the cache. The scalar and vector cryptography extensions add the round functions as instructions, guarantee constant timing for the instructions that handle secrets, and provide a hardware entropy source.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the scalar crypto extensions and the groups Zkn, Zks and Zk.</li>
+<li>Explain how one aes32esmi instruction computes part of an AES round.</li>
+<li>Use the SHA-2 sigma and sum instructions and the bit-manipulation helpers of Zbkb and Zbkx.</li>
+<li>Say what Zkt guarantees and why table-based AES fails it.</li>
+<li>Read entropy from the seed CSR correctly.</li>
+<li>Describe what the vector crypto extensions add.</li>
+</ul></div>
+
+<h3>The scalar extensions</h3>
+<div class="tw"><table>
+<tr><th>Extension</th><th>Contents</th></tr>
+<tr><td><strong>Zbkb</strong></td><td>Bit manipulation for crypto: rotates, <code>andn</code>/<code>orn</code>/<code>xnor</code>, <code>pack</code>, <code>packh</code>, <code>brev8</code> (reverse the bits in each byte), <code>rev8</code>, and on RV32 <code>zip</code>/<code>unzip</code> (interleave the bits of the two halves)</td></tr>
+<tr><td><strong>Zbkc</strong></td><td><code>clmul</code>, <code>clmulh</code> (as in Zbc): GCM's GHASH</td></tr>
+<tr><td><strong>Zbkx</strong></td><td><code>xperm4</code>, <code>xperm8</code>: look up nibbles or bytes in a table held in a register, a constant-time S-box for small ciphers</td></tr>
+<tr><td><strong>Zkne</strong>, <strong>Zknd</strong></td><td>AES encryption and decryption rounds: on RV32 <code>aes32esi</code>, <code>aes32esmi</code>, <code>aes32dsi</code>, <code>aes32dsmi</code>; on RV64 <code>aes64es</code>, <code>aes64esm</code>, <code>aes64ks1i</code>, <code>aes64ks2</code> and decryption counterparts</td></tr>
+<tr><td><strong>Zknh</strong></td><td>SHA-256 <code>sha256sig0/1</code>, <code>sha256sum0/1</code>; SHA-512 <code>sha512sig0/1</code>, <code>sha512sum0/1</code> (on RV32 as high/low pairs)</td></tr>
+<tr><td><strong>Zksed</strong>, <strong>Zksh</strong></td><td>SM4 block cipher (<code>sm4ed</code>, <code>sm4ks</code>) and SM3 hash (<code>sm3p0</code>, <code>sm3p1</code>)</td></tr>
+<tr><td><strong>Zkr</strong></td><td>The <code>seed</code> CSR: a hardware entropy source</td></tr>
+<tr><td><strong>Zkt</strong></td><td>No new instructions: a promise that a listed set of instructions has data-independent timing</td></tr>
+</table></div>
+<p>Groups: <strong>Zkn</strong> (NIST algorithms) = Zbkb + Zbkc + Zbkx + Zkne + Zknd + Zknh; <strong>Zks</strong> (ShangMi algorithms) = Zbkb + Zbkc + Zbkx + Zksed + Zksh; <strong>Zk</strong> = Zkn + Zkr + Zkt.</p>
+
+<h3>AES in four instructions per column</h3>
+<p>One AES encryption round applies SubBytes (an S-box on each byte), ShiftRows, MixColumns and AddRoundKey to a 128-bit state. On RV32 the state is four 32-bit words, and <code>aes32esmi rd, rs1, rs2, bs</code> does the following for one byte: take byte <code>bs</code> of rs2, pass it through the S-box, multiply it by the MixColumns column (2, 1, 1, 3 in GF(2<sup>8</sup>)), rotate the 32-bit result into position for byte bs, and XOR it into rs1. Sixteen such instructions (four per output word, one per byte position) compute a whole round, with the round key XORed in as rs1. <code>aes32esi</code> is the same without MixColumns, for the last round.</p>
+<asm qemu march="rv32imc_zkn" expect="a2=0xed,a3=0x2cededc1">  li  t1, 0x53
+  aes32esi  a2, x0, t1, 0   # S-box(0x53) = 0xED (the FIPS-197 example byte)
+  aes32esmi a3, x0, t1, 0   # MixColumns of 0xED: bytes [2·ED, ED, ED, 3·ED] = C1 ED ED 2C</asm>
+<p>2·0xED in GF(2<sup>8</sup>): shift left to 0x1DA, reduce by the AES polynomial 0x11B to 0xC1; 3·0xED = 0xC1 ⊕ 0xED = 0x2C. The register holds the bytes little-endian: <code>0x2CED_EDC1</code>.</p>
+
+<h3>SHA-256 helpers</h3>
+<p>SHA-256's message schedule and compression function spend most of their time on four functions made of rotations and shifts; each is one instruction:</p>
+<asm qemu march="rv32imc_zkn" expect="a0=0xe7fce6ee,a1=0x66146474">  li  t0, 0x12345678
+  sha256sig0 a0, t0     # ror7 ^ ror18 ^ shr3      (message schedule)
+  sha256sum0 a1, t0     # ror2 ^ ror13 ^ ror22     (compression)</asm>
+<p>Without Zknh each is five instructions with Zbb (three rotates, two XORs) or eleven in RV32I. The expected values above were computed independently in Python.</p>
+
+<h3>Bit permutations: Zbkb and Zbkx</h3>
+<asm qemu march="rv32imc_zbkb" expect="a4=0x1234abcd,a5=0x482c6a1e,a6=0x131c1f60">  li   t2, 0xABCD
+  li   t3, 0x1234
+  pack  a4, t2, t3      # low halves of rs1 and rs2: 0x1234_ABCD
+  li   t0, 0x12345678
+  brev8 a5, t0          # reverse bits within each byte
+  zip   a6, t0          # interleave low and high halfword bits (RV32)</asm>
+<p><code>xperm8 rd, rs1, rs2</code> treats rs1 as a table of four bytes and replaces each byte of rs2 by the table entry it indexes (0 for an index out of range), a constant-time table lookup for small S-boxes.</p>
+
+<h3>Constant time: Zkt</h3>
+<p>Classic software AES uses 1-KiB lookup tables indexed by key-dependent bytes. Which cache lines are touched depends on the key, and an attacker sharing the cache can measure which ones (Bernstein 2005, and many attacks since). <strong>Zkt</strong> lists the instructions whose execution time must not depend on their data operands: the base arithmetic and logic, shifts, multiplies (not divides), the Zbkb/Zbkc/Zbkx operations and the scalar crypto instructions themselves. Branches, loads and stores whose <em>addresses</em> depend on secrets remain leaky by nature; constant-time code avoids them. With Zkt and Zkn, AES and SHA can be written with no secret-dependent addresses at all.</p>
+
+<h3>Entropy: the seed CSR</h3>
+<p>Keys need true randomness. <strong>Zkr</strong> defines the <code>seed</code> CSR (0x015). Reading it (always with a write, <code>csrrw rd, seed, x0</code>, so the read has a side effect and is never cached or speculated) returns a 2-bit status and 16 bits of entropy:</p>
+<div class="tw"><table class="tight">
+<tr><th>OPST (bits 31:30)</th><th>Meaning</th></tr>
+<tr><td>BIST (00)</td><td>Built-in self test running; try again later</td></tr>
+<tr><td>WAIT (01)</td><td>No entropy available yet; try again</td></tr>
+<tr><td>ES16 (10)</td><td>Bits 15:0 hold 16 bits of fresh entropy</td></tr>
+<tr><td>DEAD (11)</td><td>Unrecoverable failure of the entropy source</td></tr>
+</table></div>
+<p>The output is raw entropy for seeding a cryptographic random-number generator (the kernel's), not for direct use. Access from S and U mode is controlled by <code>mseccfg</code>; Linux does not expose it to user programs, which is why this book's examples, running as Linux processes under QEMU, cannot read it.</p>
+
+<h3>Vector cryptography</h3>
+<p>On cores with V, the vector crypto extensions process many blocks at once and operate on 128-bit element groups (four 32-bit elements):</p>
+<div class="tw"><table>
+<tr><th>Extension</th><th>Contents</th></tr>
+<tr><td><strong>Zvkned</strong></td><td>AES: <code>vaesef</code>/<code>vaesem</code> (final and middle encryption rounds), decryption counterparts, <code>vaeskf1</code>/<code>vaeskf2</code> key schedule, <code>vaesz</code></td></tr>
+<tr><td><strong>Zvknha</strong>, <strong>Zvknhb</strong></td><td>SHA-256 (and SHA-512 for -b): <code>vsha2ms</code> message schedule, <code>vsha2ch</code>/<code>vsha2cl</code> compression rounds</td></tr>
+<tr><td><strong>Zvkg</strong></td><td>GHASH for AES-GCM: <code>vghsh</code>, <code>vgmul</code></td></tr>
+<tr><td><strong>Zvksed</strong>, <strong>Zvksh</strong></td><td>SM4 and SM3</td></tr>
+<tr><td><strong>Zvkb</strong>, <strong>Zvbb</strong>, <strong>Zvbc</strong></td><td>Vector bit manipulation and carry-less multiply that the algorithms need</td></tr>
+<tr><td><strong>Zvkt</strong></td><td>Data-independent timing for vector instructions</td></tr>
+</table></div>
+<p>Shorthand groups: Zvkn (NIST), Zvknc (+ carry-less), Zvkng (+ GCM), Zvks, Zvksc, Zvksg. RVA23 lists Zvkng and Zvksg as options.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How many <code>aes32esmi</code> instructions does one middle AES round need on RV32?
+<details class="ans"><summary>Answer</summary><div><p>Sixteen: four output words, each the XOR of four contributions (one per input byte position after ShiftRows), each contribution one instruction.</p></div></details></li>
+<li>Why must the seed CSR be read with <code>csrrw</code> and not <code>csrrs rd, seed, x0</code>?
+<details class="ans"><summary>Answer</summary><div><p>A <code>csrrs</code> with x0 is defined as a pure read with no side effects, which hardware could repeat or speculate. Entropy must be consumed exactly once, so the specification requires an access that counts as a write.</p></div></details></li>
+<li>Is division covered by Zkt?
+<details class="ans"><summary>Answer</summary><div><p>No. Fast dividers finish early for small operands, so constant-time code must not divide by secret values.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="cfi" title="Control-flow integrity: Zicfilp and Zicfiss">
+<p class="lede">Most exploits of memory-safety bugs do not inject code any more; they redirect control to code that already exists, by overwriting a return address (return-oriented programming) or a function pointer (jump-oriented programming). The two CFI extensions make both much harder: landing pads restrict where indirect jumps may land, and a shadow stack checks every return address against a protected copy.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain forward-edge and backward-edge protection and which extension provides which.</li>
+<li>State when the hardware expects a landing pad, and what happens if it is missing.</li>
+<li>Describe the shadow stack instructions, the ssp CSR and how shadow-stack pages are marked.</li>
+<li>Explain why these instructions can be compiled into every binary without breaking old hardware.</li>
+</ul></div>
+
+<h3>Zicfilp: landing pads (forward edge)</h3>
+<p>With Zicfilp enabled, an indirect call or jump (<code>jalr</code>, <code>c.jr</code>, <code>c.jalr</code>) sets the hart's <strong>expected landing pad</strong> state, ELP. The next instruction must then be <code>lpad</code>, which is encoded as <code>auipc x0, label</code>: a hint, so it does nothing on hardware without the extension. If the target is not an <code>lpad</code>, not 4-byte aligned, or carries a non-zero 20-bit label that does not match bits 31:12 of x7, the hart raises a <strong>software-check exception</strong> (cause 18) with tval = 2, "landing pad fault".</p>
+<p>Three kinds of indirect jump are exempt: returns through the link registers x1 or x5, and jumps through x7, which the specification calls software-guarded branches (used, for example, by compiler-generated jump tables whose targets are known safe). Compilers put an <code>lpad</code> at the start of every function whose address is taken and at every indirect-jump target, and can use the label to restrict a call site to functions of the matching type signature.</p>
+<asm nocheck cap="a call through a function pointer with a labelled landing pad (Zicfilp; not assembled here: LLVM 18 treats Zicfilp as experimental)">  lui   t2, 0x1234        # x7 = t2: expected label 0x1234 in bits 31:12
+  jalr  ra, 0(a5)         # indirect call: the target must be "lpad 0x1234"
+  ...
+callee:
+  lpad  0x1234            # auipc x0, 0x1234: a no-op without Zicfilp
+  addi  sp, sp, -16</asm>
+
+<h3>Zicfiss: shadow stack (backward edge)</h3>
+<p>The shadow stack is a second stack that only holds return addresses, in memory that ordinary stores cannot write. A function's prologue pushes its return address there too, and the epilogue checks that the address on the normal stack matches before returning:</p>
+<div class="tw"><table>
+<tr><th>Instruction</th><th>Effect</th></tr>
+<tr><td class="m">sspush ra</td><td>ssp −= XLEN/8; store ra at ssp (also <code>c.sspush</code>)</td></tr>
+<tr><td class="m">sspopchk ra</td><td>Load from ssp, compare with ra, ssp += XLEN/8; a mismatch raises a software-check exception with tval = 3 ("shadow stack fault")</td></tr>
+<tr><td class="m">ssrdp rd</td><td>Read the shadow stack pointer</td></tr>
+<tr><td class="m">ssamoswap.w/.d</td><td>Atomic swap on shadow-stack memory, for switching shadow stacks (threads, signal handlers)</td></tr>
+</table></div>
+<p>The pointer lives in the user CSR <code>ssp</code> (0x011). Shadow-stack memory is identified in the page tables by the PTE permission combination R = 0, W = 1, X = 0, which was reserved before Zicfiss: ordinary stores to such a page fault, and shadow-stack instructions fault on any other page. An attacker who can overwrite the normal stack can still change the return address there, but the <code>sspopchk</code> catches it before the <code>ret</code> uses it.</p>
+<asm nocheck cap="a protected function (Zicfiss; not assembled here: LLVM 18 treats Zicfiss as experimental)">func:
+  sspush  ra              # copy the return address to the shadow stack
+  addi    sp, sp, -16
+  sw      ra, 12(sp)
+  ...                     # a buffer overflow here could change 12(sp)
+  lw      ra, 12(sp)
+  addi    sp, sp, 16
+  sspopchk ra             # trap if ra no longer matches
+  ret</asm>
+<div class="box why"><b>Why it is built this way</b><p>Both extensions are encoded in hint and may-be-operation space (<code>lpad</code> is an AUIPC hint, <code>sspush</code> and <code>sspopchk</code> are Zimop encodings). A Linux distribution can therefore compile every package with CFI once and ship it to all RVA23 hardware: cores with the extensions enforce it, cores without simply execute no-ops. Whether enforcement is on is controlled per privilege level (<code>menvcfg</code>, <code>senvcfg</code> and <code>mseccfg</code> fields), so an operating system can enable it per process.</p></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A program jumps through a corrupted function pointer into the middle of a function. What happens with Zicfilp enabled?
+<details class="ans"><summary>Answer</summary><div><p>The target instruction is not <code>lpad</code>, so a software-check exception (cause 18, tval 2) is raised before the first gadget instruction executes.</p></div></details></li>
+<li>Why does <code>ret</code> (jalr x0, 0(ra)) not need a landing pad at the return address?
+<details class="ans"><summary>Answer</summary><div><p>Jumps through x1 or x5 are exempt from the landing-pad check; returns are protected by the shadow stack instead.</p></div></details></li>
+<li>Can an attacker with an arbitrary-write bug simply overwrite the shadow stack too?
+<details class="ans"><summary>Answer</summary><div><p>Not with ordinary stores: shadow-stack pages fault on any store except the shadow-stack instructions. The attacker would need to control those instructions or the page tables.</p></div></details></li>
+</ol>
+</chapter>

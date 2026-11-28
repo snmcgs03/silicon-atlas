@@ -1,0 +1,231 @@
+<part n="IV" title="Vectors">Data parallelism without fixed-width SIMD: the vector extension's programming model, and the idioms that make vector code fast and portable across any vector length.</part>
+
+<chapter id="vext" title="V: the vector extension">
+<p class="lede">The V extension adds 32 vector registers and about 600 instructions, but its central idea fits in one sentence: the program asks for as many elements as it has left, and the hardware answers how many it will process this time. That one exchange, <code>vsetvli</code>, lets the same binary run on a core with 128-bit vectors and on one with 1024-bit vectors, at full speed on both.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain VLEN, SEW, LMUL, VLMAX and vl, and compute VLMAX for any setting.</li>
+<li>Use vsetvli and read vtype's fields, including the tail and mask policies.</li>
+<li>Choose among unit-stride, strided, indexed, segment and fault-only-first memory accesses.</li>
+<li>Use masks, widening and narrowing, reductions and permutations.</li>
+<li>Say what the Zve* subsets omit.</li>
+</ul></div>
+
+<h3>Why not fixed-width SIMD</h3>
+<p>x86 went from 64-bit MMX to 128-bit SSE to 256-bit AVX to 512-bit AVX-512, and each step added hundreds of instructions and required code to be rewritten (or compiled several times and selected at run time) to use the wider registers. RISC-V follows the older vector-machine tradition (Cray-1, 1976): the register width VLEN is an implementation parameter that software does not hard-code, and loops are written so that they adapt. ARM's SVE made the same choice.</p>
+
+<h3>The state</h3>
+<div class="tw"><table>
+<tr><th>Name</th><th>What it is</th></tr>
+<tr><td class="m">v0 … v31</td><td>32 vector registers of VLEN bits each. VLEN is a power of two, at least 128 for the full V extension. v0 doubles as the mask register.</td></tr>
+<tr><td class="m">vlenb</td><td>Read-only CSR: VLEN/8, so software can discover the size</td></tr>
+<tr><td class="m">vtype</td><td>The current element width (SEW), register grouping (LMUL) and tail/mask policies, set by vsetvli</td></tr>
+<tr><td class="m">vl</td><td>The number of elements the next vector instructions will process</td></tr>
+<tr><td class="m">vstart</td><td>Element index to resume at after a trap in the middle of a vector instruction (normally 0)</td></tr>
+<tr><td class="m">vxrm, vxsat, vcsr</td><td>Fixed-point rounding mode, saturation flag, and both together</td></tr>
+</table></div>
+<p>An element is SEW bits wide, 8, 16, 32 or 64. With LMUL = 1, one register holds VLEN/SEW elements. LMUL can group 2, 4 or 8 registers into one longer vector (or use a half, quarter or eighth of a register with fractional LMUL), trading the number of available vector registers for vector length:</p>
+<fig name="vregs">With VLEN = 128 and SEW = 32 a register holds 4 elements. With LMUL = 4, the name v8 means the group v8–v11, 16 elements, and only v0, v4, v8, … v28 are valid group names.</fig>
+<p><strong>VLMAX = LMUL × VLEN / SEW</strong> is the most elements one instruction can process. The application vector length (AVL) is how many the program still has; <code>vsetvli</code> sets <strong>vl = min(AVL, VLMAX)</strong> (with a little freedom when AVL is between VLMAX and 2·VLMAX, so that the last two passes can be balanced).</p>
+
+<h3>vsetvli</h3>
+<bits t="vsetvli rd, rs1, vtypei" f="0:1:0:zero|vtypei[10:0]:11::imm|rs1 (AVL):5::rs1|funct3:3:111:f3|rd (new vl):5::rd|opcode:7:1010111"/>
+<p><code>vsetvli t0, a0, e32, m1, ta, ma</code> means: I have a0 elements of 32 bits, group registers by 1, and I do not care what happens to tail or masked-off elements; set vl and tell me in t0 how many you will do. Three forms exist: <code>vsetvli</code> (AVL in a register, vtype immediate), <code>vsetivli</code> (both immediate) and <code>vsetvl</code> (both in registers, for code that saves and restores vtype). Passing x0 as rs1 with a non-x0 rd asks for VLMAX.</p>
+<div class="tw"><table class="tight">
+<tr><th>vtype field</th><th>Values</th></tr>
+<tr><td>vsew</td><td class="m">e8, e16, e32, e64</td></tr>
+<tr><td>vlmul</td><td class="m">mf8, mf4, mf2, m1, m2, m4, m8</td></tr>
+<tr><td>vta: tail policy</td><td><code>tu</code>, undisturbed (elements past vl keep their old values), or <code>ta</code>, agnostic (they may keep them or be set to all ones)</td></tr>
+<tr><td>vma: mask policy</td><td><code>mu</code>, undisturbed (masked-off elements keep their old values), or <code>ma</code>, agnostic</td></tr>
+<tr><td>vill</td><td>Set if the requested combination is not supported; every vector instruction then traps</td></tr>
+</table></div>
+<div class="box why"><b>Why it is built this way</b><p>"Agnostic" exists for renaming hardware. An out-of-order core writes each result to a fresh physical register; "undisturbed" would force it to read the old destination and merge, an extra register read for every instruction. With <code>ta, ma</code> it can just write. Compilers use agnostic unless they really need the old values, such as for the accumulator of a reduction.</p></div>
+
+<h3>Memory access</h3>
+<div class="tw"><table>
+<tr><th>Kind</th><th>Example</th><th>Accesses</th></tr>
+<tr><td>Unit stride</td><td class="m">vle32.v v1, (a0)</td><td>vl consecutive 32-bit elements</td></tr>
+<tr><td>Strided</td><td class="m">vlse32.v v1, (a0), t0</td><td>Elements t0 bytes apart: a column of a matrix</td></tr>
+<tr><td>Indexed</td><td class="m">vluxei32.v v1, (a0), v2</td><td>Gather: element i from a0 + v2[i]. <code>vloxei</code> is the ordered variant, <code>vsuxei</code>/<code>vsoxei</code> scatter.</td></tr>
+<tr><td>Segment</td><td class="m">vlseg3e8.v v4, (a0)</td><td>Array of structures: RGB pixels de-interleaved into v4 (R), v5 (G), v6 (B)</td></tr>
+<tr><td>Fault-only-first</td><td class="m">vle8ff.v v8, (a0)</td><td>A fault on element 0 traps; a fault on a later element just shortens vl. For loops whose length depends on the data, like strlen.</td></tr>
+<tr><td>Whole register</td><td class="m">vl1re32.v / vs1r.v</td><td>Load or store a whole register regardless of vl: spills and context switches</td></tr>
+<tr><td>Mask</td><td class="m">vlm.v / vsm.v</td><td>Load or store a mask, one bit per element</td></tr>
+</table></div>
+<p>The element width is part of the load and store instruction (<code>vle32</code>), independent of SEW; arithmetic instructions use SEW. This lets one loop load bytes and compute on 32-bit values with widening instructions.</p>
+
+<h3>Arithmetic, masks and the rest</h3>
+<p>Most arithmetic comes in three operand forms: vector-vector (<code>vadd.vv v3, v1, v2</code>), vector-scalar (<code>vadd.vx v3, v1, a0</code>, the scalar applied to every element) and vector-immediate (<code>vadd.vi v3, v1, 5</code>). Floating-point forms use an f register (<code>vfmacc.vf</code>). Any instruction can be masked by appending <code>v0.t</code>: only elements whose bit in v0 is 1 are written.</p>
+<div class="tw"><table>
+<tr><th>Group</th><th>Examples</th></tr>
+<tr><td>Integer</td><td class="m">vadd, vsub, vrsub, vand, vor, vxor, vsll, vsrl, vsra, vmul, vmulh, vdiv, vrem, vmin, vmax, vmacc, vmerge</td></tr>
+<tr><td>Widening / narrowing</td><td class="m">vwadd (SEW → 2·SEW), vwmul, vwmacc, vnsrl (2·SEW → SEW), vzext.vf4, vsext.vf2</td></tr>
+<tr><td>Fixed point</td><td class="m">vsadd, vssub (saturating), vaadd (averaging), vsmul, vssrl, vnclip (with rounding from vxrm)</td></tr>
+<tr><td>Floating point</td><td class="m">vfadd, vfmul, vfdiv, vfsqrt, vfmacc, vfmin, vfcvt, vfwcvt, vfncvt, vfclass</td></tr>
+<tr><td>Compare → mask</td><td class="m">vmseq, vmslt, vmsle, vmfeq, vmflt …</td></tr>
+<tr><td>Mask logic</td><td class="m">vmand, vmor, vmnot, vcpop.m (count), vfirst.m (first set), vmsbf/vmsif/vmsof, viota, vid</td></tr>
+<tr><td>Reductions</td><td class="m">vredsum, vredmax, vredand …, vfredusum (unordered), vfredosum (ordered, bit-reproducible), vwredsum</td></tr>
+<tr><td>Permutation</td><td class="m">vslideup, vslidedown, vslide1up, vrgather (table lookup), vcompress, vmv.x.s / vmv.s.x</td></tr>
+</table></div>
+<p>The encodings live in the OP-V major opcode; funct3 selects the operand category (OPIVV, OPIVX, OPIVI for integer with vector, scalar or immediate operand; OPMVV, OPMVX for multiply/mask/reduction-style operations; OPFVV, OPFVF for floating point; OPCFG for vsetvl*), funct6 the operation, and bit 25 (vm) whether the instruction is masked.</p>
+
+<h3>Embedded subsets: Zve*</h3>
+<p>Full V requires VLEN ≥ 128 and 64-bit elements including double-precision floating point. Microcontrollers use subsets: <strong>Zve32x</strong> (integer only, elements up to 32 bits, VLEN ≥ 32), <strong>Zve32f</strong> (+ single-precision floating point), <strong>Zve64x</strong>, <strong>Zve64f</strong> and <strong>Zve64d</strong>. The minimum VLEN is stated with <strong>Zvl</strong><em>N</em><strong>b</strong> extensions (Zvl128b, Zvl256b, …), so a binary can require "at least 256 bits" when it relies on it. The programming model is identical; only the supported SEW, the FP types and the minimum length differ. The reference core implements Zve32f with Zvl128b (<a href="@vecrtl">Building a vector unit</a>), the largest profile whose elements fit an RV32 datapath.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>VLEN = 256, <code>vsetvli t0, a0, e16, m2</code>, a0 = 100. What is t0?
+<details class="ans"><summary>Answer</summary><div><p>VLMAX = 2 × 256 / 16 = 32, so t0 = vl = 32 (100 is more than twice VLMAX, so no balancing applies).</p></div></details></li>
+<li>Which register names are legal destinations with LMUL = 8?
+<details class="ans"><summary>Answer</summary><div><p>v0, v8, v16 and v24 (multiples of 8). And v0 is usually avoided because it holds the mask.</p></div></details></li>
+<li>Why does strlen need fault-only-first loads?
+<details class="ans"><summary>Answer</summary><div><p>A vector load of VLMAX bytes can run past the end of the string into an unmapped page. With <code>vle8ff</code> a fault beyond element 0 just shortens vl instead of trapping, and the string's terminator is guaranteed to be found before the fault.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="vprog" title="Vector programming by example">
+<p class="lede">Every vector loop has the same skeleton: ask for vl, process vl elements, advance, repeat. This chapter writes the classic kernels that way and runs each of them on QEMU at three vector lengths, 128, 256 and 512 bits, with the same binary. The results must not change; only the number of passes does.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write a strip-mined loop with no scalar clean-up code.</li>
+<li>Write element-wise, reduction, fused multiply-add and data-dependent (strlen) loops.</li>
+<li>Explain why a loop written this way is portable across every VLEN.</li>
+<li>Name the vector extensions beyond V and what they add.</li>
+</ul></div>
+
+<h3>Strip-mining</h3>
+<fig name="stripmine">The loop asks vsetvli for up to a0 elements and gets VLMAX or fewer. The last pass is simply shorter; there is no separate scalar tail loop.</fig>
+<p>The first kernel adds two arrays of 11 integers and then sums the result with a reduction. <code>s0</code> counts the passes of the first loop: 3 at VLEN = 128 (4 + 4 + 3 elements), 2 at 256, 1 at 512. The checked values do not change.</p>
+<asm qemu march="rv32imafdcv_zicsr" vlen="128,256,512" expect="a5=6666,a6=1111">  li   a0, 11               # n
+  la   a1, A
+  la   a2, B
+  la   a3, C
+add_loop:
+  vsetvli t0, a0, e32, m1, ta, ma   # t0 = elements this pass
+  vle32.v v1, (a1)
+  vle32.v v2, (a2)
+  vadd.vv v3, v1, v2
+  vse32.v v3, (a3)
+  sub  a0, a0, t0           # elements left
+  slli t1, t0, 2            # bytes processed
+  add  a1, a1, t1
+  add  a2, a2, t1
+  add  a3, a3, t1
+  addi s0, s0, 1            # passes (3, 2 or 1 depending on VLEN)
+  bnez a0, add_loop
+  # reduction: sum of C
+  li   a0, 11
+  la   a3, C
+  vsetvli t0, x0, e32, m1, ta, ma
+  vmv.v.i v4, 0             # running sum in element 0 of v4
+sum_loop:
+  vsetvli t0, a0, e32, m1, tu, ma   # tu: keep v4 as the accumulator
+  vle32.v v5, (a3)
+  vredsum.vs v4, v5, v4     # v4[0] = v4[0] + sum(v5[0..vl-1])
+  sub  a0, a0, t0
+  slli t1, t0, 2
+  add  a3, a3, t1
+  bnez a0, sum_loop
+  vmv.x.s a5, v4            # 6666
+  la   t2, C
+  lw   a6, 40(t2)           # C[10] = 11 + 1100 = 1111
+.data
+A: .word 1,2,3,4,5,6,7,8,9,10,11
+B: .word 100,200,300,400,500,600,700,800,900,1000,1100
+C: .zero 44</asm>
+
+<h3>SAXPY: y = a·x + y</h3>
+<p>The BLAS level-1 kernel, one fused multiply-add per element with a scalar operand:</p>
+<asm qemu march="rv32imafdcv_zicsr" vlen="128,256,512" expect="a0=0x41500000,a1=0x41f80000">  li    a0, 7               # n
+  la    a1, X
+  la    a2, Y
+  la    t2, alpha
+  flw   fa0, 0(t2)          # a = 2.0
+saxpy:
+  vsetvli t0, a0, e32, m1, ta, ma
+  vle32.v v1, (a1)          # x
+  vle32.v v2, (a2)          # y
+  vfmacc.vf v2, fa0, v1     # y += a * x
+  vse32.v v2, (a2)
+  sub   a0, a0, t0
+  slli  t1, t0, 2
+  add   a1, a1, t1
+  add   a2, a2, t1
+  bnez  a0, saxpy
+  la    t2, Y
+  lw    a0, 0(t2)           # y[0] = 2*1 + 11 = 13.0 = 0x4150_0000
+  lw    a1, 24(t2)          # y[6] = 2*7 + 17 = 31.0 = 0x41F8_0000
+.data
+alpha: .float 2.0
+X: .float 1, 2, 3, 4, 5, 6, 7
+Y: .float 11, 12, 13, 14, 15, 16, 17</asm>
+
+<h3>strlen: a loop whose length is unknown</h3>
+<p>With no count to give vsetvli, ask for VLMAX bytes, load with fault-only-first (vl may come back smaller if a later byte would fault), compare every byte with zero, and find the first match:</p>
+<asm qemu march="rv32imafdcv_zicsr" vlen="128,256,512" expect="a0=71">  la   a0, str
+  mv   a1, a0
+1:
+  vsetvli t0, x0, e8, m8, ta, ma    # VLMAX bytes, 8 registers grouped
+  vle8ff.v v8, (a1)                 # may shorten vl instead of faulting
+  csrr t1, vl                       # bytes actually loaded
+  vmseq.vi v0, v8, 0                # mask: which bytes are zero
+  vfirst.m t2, v0                   # index of the first, or -1
+  add  a1, a1, t1
+  bltz t2, 1b                       # no zero yet: continue
+  sub  a1, a1, t1                   # back to the start of this chunk
+  add  a1, a1, t2                   # address of the terminator
+  sub  a0, a1, a0                   # length
+.data
+str: .asciz "The quick brown fox jumps over the lazy dog, again and again and again!"</asm>
+
+<h3>memcpy</h3>
+<p>The simplest kernel is also the most used. With SEW = 8 and LMUL = 8 one instruction moves 8 × VLEN / 8 bytes: 128 bytes at VLEN = 128, 512 at VLEN = 512.</p>
+<asm qemu march="rv32imafdcv_zicsr" vlen="128,256,512" expect="a0=0x64636261,a1=0x0a7a7978">  la   a2, src
+  la   a3, dst
+  li   a4, 27               # bytes to copy
+copy:
+  vsetvli t0, a4, e8, m8, ta, ma
+  vle8.v  v8, (a2)
+  vse8.v  v8, (a3)
+  add  a2, a2, t0
+  add  a3, a3, t0
+  sub  a4, a4, t0
+  bnez a4, copy
+  la   t1, dst
+  lw   a0, 0(t1)            # "abcd"
+  lw   a1, 23(t1)           # "xyz\n" (misaligned load: QEMU allows it)
+.data
+src: .ascii "abcdefghijklmnopqrstuvwxyz\n"
+.balign 4
+dst: .zero 32</asm>
+
+<h3>What makes vector code fast</h3>
+<ul>
+<li><strong>Few vsetvli per loop.</strong> Changing vtype can stall a pipeline on some cores; keep SEW and LMUL constant inside hot loops.</li>
+<li><strong>The largest LMUL that does not spill.</strong> LMUL = 8 means fewer instructions per element but only 4 register groups; a kernel that needs 6 live vectors must use LMUL = 4 or less.</li>
+<li><strong>Unit stride over strided, strided over indexed.</strong> A unit-stride load moves whole cache lines; a gather may need one cache access per element.</li>
+<li><strong>Unordered reductions</strong> (<code>vfredusum</code>) when bit-exact reproducibility is not required: they can be computed as a tree.</li>
+<li><strong>Fewer instructions, not only more lanes.</strong> Even a unit that handles one element per clock wins: on the reference core a SAXPY loop is 3.0 times faster in vector form, because one instruction replaces a scalar loop body per element (<a href="@vecrtl">Building a vector unit</a>).</li>
+<li><strong>Let the compiler do it.</strong> Clang and GCC auto-vectorise loops like these for RVV, and the RVV C intrinsics (<code>__riscv_vadd_vv_i32m1</code> and so on) give the same control from C.</li>
+</ul>
+
+<h3>More vector extensions</h3>
+<div class="tw"><table>
+<tr><th>Extension</th><th>Adds</th></tr>
+<tr><td><strong>Zvfh</strong> / <strong>Zvfhmin</strong></td><td>Vector half-precision arithmetic / only conversions to and from single</td></tr>
+<tr><td><strong>Zvfbfmin</strong>, <strong>Zvfbfwma</strong></td><td>BFloat16 conversions and widening multiply-add into single (ML training)</td></tr>
+<tr><td><strong>Zvbb</strong></td><td>Vector bit manipulation: <code>vandn</code>, <code>vbrev</code>, <code>vclz</code>, <code>vctz</code>, <code>vcpop.v</code>, <code>vrol</code>, <code>vror</code>, <code>vwsll</code>, <code>vrev8</code></td></tr>
+<tr><td><strong>Zvbc</strong></td><td>Vector carry-less multiply, <code>vclmul</code> and <code>vclmulh</code> on 64-bit elements</td></tr>
+<tr><td><strong>Zvkb</strong>, <strong>Zvkg</strong>, <strong>Zvkned</strong>, <strong>Zvknh*</strong>, <strong>Zvksed</strong>, <strong>Zvksh</strong></td><td>Vector cryptography (<a href="@crypto">chapter 15</a>)</td></tr>
+<tr><td><strong>Zvkt</strong></td><td>Data-independent execution latency for the listed vector instructions</td></tr>
+</table></div>
+<p>Matrix extensions, to give RISC-V dedicated tile or outer-product hardware for AI, are under development in several task groups in 2026 and not yet ratified.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does the sum loop use <code>tu</code> but the add loop <code>ta</code>?
+<details class="ans"><summary>Answer</summary><div><p>The reduction writes only element 0 of v4 but relies on v4 keeping its value between passes; with tail-agnostic the hardware could overwrite it. The add loop overwrites its destination completely each pass, so it does not care.</p></div></details></li>
+<li>How many passes does the memcpy loop make at VLEN = 128 for 27 bytes?
+<details class="ans"><summary>Answer</summary><div><p>One: VLMAX = 8 × 128 / 8 = 128 bytes, which covers all 27.</p></div></details></li>
+<li>Could the strlen loop use <code>vle8.v</code> instead of <code>vle8ff.v</code>?
+<details class="ans"><summary>Answer</summary><div><p>Not safely: if the string ends near the end of a mapped page, a full-length load would fault on bytes the program has no right to read, even though the terminator was found before them.</p></div></details></li>
+</ol>
+</chapter>

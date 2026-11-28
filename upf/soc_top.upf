@@ -1,0 +1,85 @@
+# soc_top.upf : power intent for the Volume 6 SoC (rtl/soc/soc_top.sv), IEEE 1801-2018 (UPF 3.1).
+# Six domains: an always-on domain for the parts that must wake the chip, and four that can be switched off.
+#   PD_AON    top: CLINT, PLIC, watchdog, GPIO, boot ROM, debug module, APB fabric        VDD 0.9 V, never off
+#   PD_HART0  hart[0].core + hart[0].sb  (core 0 and its store buffer)                   VDD_H0, switchable
+#   PD_HART1  hart[1].core + hart[1].sb                                                  VDD_H1, switchable
+#   PD_L2     l2 (shared L2 cache), retention of its tags is the SRAM's own sleep mode   VDD_L2, switchable
+#   PD_PERI   uart, spi, dma                                                            VDD_PE, switchable
+#   PD_RTC    periph.rtc (RTC on clk_rtc; its APB enters through cr_apb_cdc)             VDD_RTC, switchable;
+#             the RTL implements this isolation itself (ps_top: rtc_iso), so RTL and UPF simulation agree
+# Checked by tools/sec/upf_check.py: every element below names an instance that exists in soc_top.sv.
+
+set_design_top soc_top
+
+# ---------------- supplies
+create_supply_port VDD
+create_supply_port VSS
+create_supply_net  VDD
+create_supply_net  VSS
+connect_supply_net VDD -ports VDD
+connect_supply_net VSS -ports VSS
+create_supply_net  VDD_H0
+create_supply_net  VDD_H1
+create_supply_net  VDD_L2
+create_supply_net  VDD_PE
+create_supply_net  VDD_RTC
+create_supply_set  SS_AON -function {power VDD}    -function {ground VSS}
+create_supply_set  SS_H0  -function {power VDD_H0} -function {ground VSS}
+create_supply_set  SS_H1  -function {power VDD_H1} -function {ground VSS}
+create_supply_set  SS_L2  -function {power VDD_L2} -function {ground VSS}
+create_supply_set  SS_PE  -function {power VDD_PE} -function {ground VSS}
+create_supply_set  SS_RTC -function {power VDD_RTC} -function {ground VSS}
+
+# ---------------- domains
+create_power_domain PD_AON   -include_scope           -supply {primary SS_AON}
+create_power_domain PD_HART0 -elements {hart[0].core hart[0].sb} -supply {primary SS_H0}
+create_power_domain PD_HART1 -elements {hart[1].core hart[1].sb} -supply {primary SS_H1}
+create_power_domain PD_L2    -elements {l2}                     -supply {primary SS_L2}
+create_power_domain PD_PERI  -elements {uart spi dma}           -supply {primary SS_PE}
+create_power_domain PD_RTC   -elements {periph.rtc}             -supply {primary SS_RTC}
+
+# ---------------- power switches (header PMOS, controlled from the always-on PMU; ack chains back)
+foreach {d net} {HART0 VDD_H0 HART1 VDD_H1 L2 VDD_L2 PERI VDD_PE RTC VDD_RTC} {
+  create_power_switch SW_$d -domain PD_$d \
+    -input_supply_port  {vin VDD} -output_supply_port {vout $net} \
+    -control_port       "en  pmu_${d}_pwr_en" \
+    -ack_port           "ack pmu_${d}_pwr_ack {en}" \
+    -on_state           {on_s vin {en}} -off_state {off_s {!en}}
+}
+
+# ---------------- isolation: clamp every output of a switchable domain to 0 while it is off
+foreach d {HART0 HART1 L2 PERI RTC} {
+  set_isolation ISO_$d -domain PD_$d -applies_to outputs -clamp_value 0 \
+    -isolation_signal pmu_${d}_iso_en -isolation_sense high -isolation_supply SS_AON -location parent
+}
+
+# the RTC's APB response is clamped to "ready, error" rather than 0, so an access while it is off completes at once
+# with PSLVERR instead of hanging the bus (ps_top: r_rdy = 1, r_err = 1 when rtc_iso)
+set_isolation ISO_RTC_RSP -domain PD_RTC -elements {periph.rtc/pready periph.rtc/pslverr} -clamp_value 1 \
+  -isolation_signal pmu_RTC_iso_en -isolation_sense high -isolation_supply SS_AON -location parent
+# soc_top ports: rtc_pwr_on drives pmu_RTC_pwr_en and holds the domain reset; rtc_iso drives pmu_RTC_iso_en
+
+# ---------------- retention: the architectural state of each hart survives power-down
+# (PC, register file, CSRs); caches are written back and invalidated by software before sleep instead.
+foreach h {0 1} {
+  set_retention RET_H$h -domain PD_HART$h -retention_supply SS_AON \
+    -save_signal    "pmu_HART${h}_save high" \
+    -restore_signal "pmu_HART${h}_restore high"
+}
+
+# ---------------- level shifters: none; all domains run at the same 0.9 V (add set_level_shifter for DVFS)
+
+# ---------------- power states and the legal combinations
+foreach {d ss} {HART0 SS_H0 HART1 SS_H1 L2 SS_L2 PERI SS_PE RTC SS_RTC} {
+  add_power_state $ss -state ON  {-supply_expr {power == {FULL_ON 0.9}}}
+  add_power_state $ss -state OFF {-supply_expr {power == OFF}}
+}
+add_power_state SS_AON -state ON {-supply_expr {power == {FULL_ON 0.9}}}
+create_pst soc_pst -supplies           {VDD   VDD_H0 VDD_H1 VDD_L2 VDD_PE VDD_RTC}
+add_pst_state RUN_ALL  -pst soc_pst -state {ON    ON     ON     ON     ON     ON}
+add_pst_state RUN_ONE  -pst soc_pst -state {ON    ON     OFF    ON     ON     ON}
+add_pst_state IDLE_IO  -pst soc_pst -state {ON    OFF    OFF    OFF    ON     ON}
+add_pst_state DEEP     -pst soc_pst -state {ON    OFF    OFF    OFF    OFF    ON}
+add_pst_state SHIP     -pst soc_pst -state {ON    OFF    OFF    OFF    OFF    OFF}
+# Illegal by omission: any hart ON with L2 OFF (the harts' miss path goes through l2).
+# DEEP keeps the RTC counting (wake on alarm); SHIP (factory to customer) turns it off too.

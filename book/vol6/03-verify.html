@@ -1,0 +1,193 @@
+<part n="IV" title="Proving it, and the road to silicon">A system is verified when every block has been exercised in the system, against invariants that do not depend on any one test. Then the questions change from "does it work" to "will it close timing, can it be tested on the tester, will it boot on the board".</part>
+
+<chapter id="socverify" title="Verifying the SoC">
+<p class="lede">The SoC testbench extends the five checkers of Volume 5 with three for the new structures: inclusion, directory coverage, and the L2 against DRAM. The DMA engine's reads and writes join the golden memory. The stimulus is the official riscv-tests, random multi-hart programs, and programs that boot from flash and use every device.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>List the invariants of an inclusive directory hierarchy with I/O-coherent DMA and check them each clock.</li>
+<li>Build a system-level regression: ISA tests, random programs, device programs, boot.</li>
+<li>Read the results and say what they prove and what they do not.</li>
+</ul></div>
+
+<h3>The eight checkers (tb/tb_soc.sv)</h3>
+<div class="tw"><table>
+<tr><th>#</th><th>Checker</th><th>Fails when</th></tr>
+<tr><td class="n">1</td><td>Golden memory (harts and DMA)</td><td>A read returns a value other than the last write in completion order</td></tr>
+<tr><td class="n">2</td><td>One writer per line per clock</td><td>Two agents (L1s or DMA) complete accesses to one line in a clock and one writes</td></tr>
+<tr><td class="n">3</td><td>SWMR</td><td>A line valid in two L1s is not S in both</td></tr>
+<tr><td class="n">4</td><td>Data value</td><td>A line clean in an L1 differs from the L2's copy</td></tr>
+<tr><td class="n">5</td><td>Atomicity</td><td>Another agent writes between an LR and its successful SC, or inside an AMO</td></tr>
+<tr><td class="n">6</td><td>Inclusion</td><td>A line in an L1 is not in the L2</td></tr>
+<tr><td class="n">7</td><td>Directory</td><td>An L1 holds a line and its presence bit is clear</td></tr>
+<tr><td class="n">8</td><td>L2 versus DRAM</td><td>A clean L2 line differs from DRAM</td></tr>
+</table></div>
+
+<h3>Results</h3>
+<div class="tw"><table class="tight">
+<tr><th>Campaign</th><th>Configuration</th><th>Result</th><th>Checked</th></tr>
+<tr><td>riscv-tests, 2 harts</td><td class="m">L1 1 KiB, L2 4 KiB, SB 4, DRAM boot, DRAM out of order</td><td class="n"><b>217 / 217</b></td><td class="m">15.6 M reads vs golden memory</td></tr>
+<tr><td>riscv-tests, 4 harts, tiny caches</td><td class="m">L1 64 B (4 sets), L2 256 B (16 sets), SB 4</td><td class="n"><b>217 / 217</b></td><td class="m">41.2 M reads</td></tr>
+<tr><td>random programs, 4 harts</td><td class="m">300 seeds x 400 ops, L1 64 B, L2 256 B, SB 4</td><td class="n"><b>300 / 300</b></td><td class="m">1.35 M reads, 134 k atomics</td></tr>
+<tr><td>random programs, 2 harts</td><td class="m">150 seeds x 600 ops, L1 1 KiB, L2 1 KiB, SB 8</td><td class="n"><b>150 / 150</b></td><td class="m">436 k reads, 51.7 k atomics</td></tr>
+<tr><td>programs, SPI flash boot</td><td class="m">hello, dma, uart, uart_lb, spi, wdt, gpio, periph (timer, PWM, I2C EEPROM, RTC), dbg (JTAG), hpm (counters), sync, msgpass, ipi, litmus, sharing, primes x 2 and 4 harts</td><td class="n"><b><data k="ig:socprog.passed"/> / <data k="ig:socprog.total"/></b></td><td class="m">8 checkers + bus protocol checkers every clock</td></tr>
+<tr><td>lock-step against Spike</td><td class="m">1 hart, every riscv-tests program, every instruction</td><td class="n"><b>216 / 216</b></td><td class="m">1.79 M instructions identical</td></tr>
+<tr><td>OpenSBI 1.5.1 + S-mode SBI payload</td><td class="m">2 harts, DRAM boot</td><td class="n"><b>pass</b></td><td class="m">BASE DBCN TIME IPI HSM SRST, 47.5 M clocks</td></tr>
+<tr><td>Arty A7 board top</td><td class="m">MMCM, BRAM, QSPI boot at 4 MiB via STARTUPE2, 115200 baud</td><td class="n"><b>pass</b></td><td class="m">hello.c, 375,779 clocks</td></tr>
+<tr><td>GDB / OpenOCD / JTAG</td><td class="m">1 hart, tests/run_soc_openocd.sh</td><td class="n"><b>pass</b></td><td class="m">software + hardware breakpoints, watchpoint, stepi, memory</td></tr>
+<tr><td>Volume 5 cluster after the core change</td><td class="m">mp-tests x3, mp-programs, mp-random x3</td><td class="n"><b>651 / 651, 17 / 17, 800 / 800</b></td><td class="m">re-run after debug mode, triggers and the CSR fixes; 2.94 M reads, 336 k atomics</td></tr>
+<tr><td>single core after the core change</td><td class="m">tb_mc, riscv-tests</td><td class="n"><b>217 / 217</b></td><td class="m">—</td></tr>
+</table></div>
+<div class="box trap"><b>Bug found by the campaign</b><p>First run: 216/217 on 4 harts with tiny caches; <code>v-rv32ua-lrsc</code> timed out. Cause: L2 back-invalidation of the reserved line (an inclusion-induced LR/SC livelock). Fix: the L2 pin (no-allocate read), Chapter 4. After the fix: 217/217 and the whole table above re-run.</p></div>
+<h3>Litmus on 4 harts (harts 0 and 1 run each test, harts 2 and 3 wait at the barriers; 400 runs)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Test</th><th>00</th><th>01</th><th>10</th><th>11</th><th>Relaxed</th></tr>
+<tr><td class="m">SB</td><td class="n"><b>196</b></td><td class="n">78</td><td class="n">126</td><td class="n">0</td><td class="n"><b>196</b></td></tr>
+<tr><td class="m">SB + fences</td><td class="n">0</td><td class="n">137</td><td class="n">263</td><td class="n">0</td><td class="n">0</td></tr>
+<tr><td class="m">MP</td><td class="n">302</td><td class="n">58</td><td class="n">0</td><td class="n">40</td><td class="n">0</td></tr>
+<tr><td class="m">MP + fences</td><td class="n">175</td><td class="n">127</td><td class="n">0</td><td class="n">98</td><td class="n">0</td></tr>
+<tr><td class="m">LB</td><td class="n">274</td><td class="n">126</td><td class="n">0</td><td class="n">0</td><td class="n">0</td></tr>
+<tr><td class="m">LB + fences</td><td class="n">274</td><td class="n">126</td><td class="n">0</td><td class="n">0</td><td class="n">0</td></tr>
+</table></div>
+<p>The only relaxed outcome on this SoC is store→load (SB): exactly TSO, a legal subset of RVWMO.</p>
+
+<h3>Run it</h3>
+<code lang="sh" cap="the SoC regression, and one program">cd ~/riscv/riscv-atlas
+bash tests/run_soc_all.sh ../riscv-tests                       # everything below; writes build/soc_tests.txt
+bash tests/run_soc.sh sw/soc/dma.c 2 flash +stats               # one program, booted from flash
+bash tests/run_soc.sh sw/soc/uart.c 2 flash +uart_rx=hello_atlas +rx_at=90000 +rx_gap=700
+L1_SETS=4 L2_SETS=16 bash tests/run_soc.sh build/mc/v-rv32ua-amoadd_w.hex 4 dram +tohost=80001000 +stats</code>
+
+<h3>What this does and does not prove</h3>
+<div class="tw"><table>
+<tr><th>Proven by the runs</th><th>Not covered</th></tr>
+<tr><td>Coherence and atomicity invariants on every clock of every run, with harts, DMA and tiny caches stressing evictions and back-invalidations</td><td>Exhaustive proof: a model checker over the protocol (Murphi, TLA+, or formal on the RTL)</td></tr>
+<tr><td>The ISA on every hart through the full hierarchy (riscv-tests, including paging and coherence_torture)</td><td>Asynchronous clock domains, resets during traffic, power domains</td></tr>
+<tr><td>Boot from flash, PLIC routing, UART and GPIO interrupts, DMA coherence</td><td>Linux: device tree, OpenSBI, drivers (Harris et al. boot Linux on Wally; this SoC has the pieces but not the RV64/MMU size)</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which three checkers did the SoC add to the five from Volume 5, and what does each catch?
+<details class="ans"><summary>Answer</summary><div><p>Inclusion (a line in an L1 but not in the L2), directory (an L1 holds a line whose presence bit is clear), and L2 versus DRAM (a clean L2 line that differs from DRAM).</p></div></details></li>
+<li>Why run riscv-tests with tiny caches (L1 64 B, L2 256 B) on 4 harts?
+<details class="ans"><summary>Answer</summary><div><p>Tiny caches force constant evictions, write-backs, invalidations and directory updates, so the coherence corner cases happen thousands of times in programs that would otherwise hit in cache.</p></div></details></li>
+<li>What does a passing lock-step comparison against Spike prove, and what not?
+<details class="ans"><summary>Answer</summary><div><p>That every retired instruction of one hart matches the golden model's architectural results on those programs. It says nothing about multi-hart ordering, devices or timing, which the other checkers cover.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="tosilicon" title="From RTL to a chip">
+<p class="lede">The SoC simulates and is verified. A chip needs more. This chapter is the checklist that turns the RTL into something a foundry can build and a lab can bring up, with where each topic lives in the industry flow.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>List what an SoC needs beyond functional RTL before tape-out.</li>
+<li>Map each item to its tool flow and owner.</li>
+</ul></div>
+<div class="tw"><table>
+<tr><th>Area</th><th>What is needed</th><th>In this book today</th></tr>
+<tr><td>Clocks and resets</td><td>PLL, clock dividers and gating; reset synchronisers; reset sequencing per domain</td><td>built: synchronisers, ICG, divider, glitch-free mux, reset sequencer (<a href="@clkrst">Clocks, resets and domain crossings</a>); PLL as an analog block (<a href="@clocks">Volume 9</a>)</td></tr>
+<tr><td>Clock-domain crossings</td><td>Synchronisers, async FIFOs, CDC sign-off (structural and formal)</td><td>APB clock-domain bridge for the RTC domain, structural CDC checker, bounded formal check of the bridge</td></tr>
+<tr><td>Power</td><td>Power intent (UPF): domains, isolation, retention, power switches; clock gating</td><td>upf/soc_top.upf with six domains (<a href="@upf">Volume 11</a>); power-aware simulation of the RTC domain; clock gating measured on SKY130 (<a href="@pwrsignoff">power sign-off</a>)</td></tr>
+<tr><td>Memories</td><td>Compiled SRAM macros for caches and directories, with BIST</td><td>caches still flip-flop arrays (the largest area item, <a href="@socgen">SoC generator</a> PPA); March C- BIST built (<a href="@mbistch">Volume 12</a>)</td></tr>
+<tr><td>DFT</td><td>Scan insertion, ATPG, memory BIST, boundary scan (JTAG)</td><td>scan and ATPG on Volume 12's design (<a href="@scanatpg">Design for test</a>); not inserted into this SoC</td></tr>
+<tr><td>Debug</td><td>RISC-V Debug Module over JTAG: halt, resume, abstract commands, system bus access; trace</td><td>built and tested with OpenOCD and GDB (<a href="@jtagdebug">Debug</a>); no trace</td></tr>
+<tr><td>Timing</td><td>Synthesis with constraints (SDC), static timing analysis</td><td>constraints/soc_top.sdc with lint; block-level SKY130 synthesis and STA (<a href="@synthasic">Volume 12</a>, <a href="@socgen">PPA per configuration</a>)</td></tr>
+<tr><td>Physical design</td><td>Floorplan, place, CTS, route, sign-off (DRC/LVS, IR drop, EM)</td><td>full flow on Atlas-8 for Tiny Tapeout (<a href="@tapeout">Volume 12</a>); the SoC itself not placed and routed</td></tr>
+<tr><td>Software</td><td>Device tree, OpenSBI platform, Linux drivers, U-Boot</td><td>bare-metal drivers, generated device tree, OpenSBI on both harts (<a href="@opensbi">Firmware</a>); Linux drivers listed in <a href="@linuxpath">Volume 14</a></td></tr>
+<tr><td>Prototype</td><td>FPGA build before tape-out</td><td>Arty A7 top and its simulation (<a href="@fpgabuild">On a board</a>); Vivado implementation needs the vendor tool</td></tr>
+</table></div>
+<div class="box rule"><b>What remains for this SoC to tape out</b><p>SRAM macros for the caches, scan insertion and ATPG on the SoC netlist, place and route of the whole SoC with multi-corner sign-off, a PLL and pad ring, and a Linux boot on the FPGA. Each has a chapter that does it on a smaller design; doing them on this SoC is the next phase.</p></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which item in the table is the largest area problem for taping this SoC out, and what fixes it?
+<details class="ans"><summary>Answer</summary><div><p>The caches as flip-flop arrays (70-90 % of the uncore in the PPA); compiled SRAM macros fix it.</p></div></details></li>
+<li>Why is an FPGA prototype worth building even though the ASIC is the product?
+<details class="ans"><summary>Answer</summary><div><p>Software (firmware, OS, drivers) can run at real speed months before silicon; the boot takes seconds instead of hours of simulation, so whole-system bugs appear early.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="noc" title="Beyond one bus: crossbars, networks-on-chip and chiplets">
+<p class="lede">This SoC has one coherence home and one DRAM port, joined by point-to-point AXI. That is right for 1-4 harts. Server and AI chips have tens to hundreds of agents, several memory channels and often several dice. This chapter is the map of how they connect: crossbars, rings and meshes on one die, and chiplet links between dice.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Compare bus, crossbar, ring and mesh by cost, bandwidth and latency.</li>
+<li>Explain packets, flits, routers, virtual channels, credits and how routing avoids deadlock.</li>
+<li>Say how coherence protocols (CHI, TileLink) run over a NoC, and what this SoC would change to scale.</li>
+<li>Explain why chiplets exist and name the die-to-die standards.</li>
+</ul></div>
+
+<h3>Topologies</h3>
+<div class="tw"><table class="tight">
+<tr><th>Topology</th><th>Cost (N agents)</th><th>Bandwidth</th><th>Latency</th><th>Typical use</th></tr>
+<tr><td>Shared bus</td><td>N taps</td><td>one transfer at a time</td><td>low, constant</td><td>the Volume 5 cluster; small MCUs</td></tr>
+<tr><td>Point-to-point</td><td>one link per pair that talks</td><td>full per link</td><td>lowest</td><td>this SoC (L2 → DRAM, L2 → devices)</td></tr>
+<tr><td>Crossbar M × S</td><td>M·S paths; wiring grows quadratically</td><td>up to min(M, S) transfers per clock</td><td>low; arbitration per subordinate</td><td>up to ~16 ports: cluster interconnects, PULP axi_xbar</td></tr>
+<tr><td>Ring</td><td>N routers, 2 links each</td><td>several transfers in flight</td><td>grows with N/2 hops</td><td>client CPUs (core, cache-slice, GPU stops)</td></tr>
+<tr><td>2D mesh</td><td>N routers, ≤ 4 links each</td><td>scales with N (bisection ~√N links)</td><td>~√N hops</td><td>server CPUs and AI accelerators (Arm CMN-700, Intel Xeon since Skylake-SP)</td></tr>
+<tr><td>Torus, fat tree, hierarchies</td><td>more links</td><td>higher bisection</td><td>fewer hops</td><td>accelerators, multi-die systems</td></tr>
+</table></div>
+
+<h3>How a network-on-chip moves data</h3>
+<div class="tw"><table class="tight">
+<tr><th>Concept</th><th>Mechanism</th></tr>
+<tr><td>Packet, flit</td><td>A transaction becomes a packet (header with destination, then payload), split into flits: the unit one link carries per clock</td></tr>
+<tr><td>Router</td><td>input buffers, route computation, switch allocation, a crossbar, output links; 1-3 clocks per hop</td></tr>
+<tr><td>Switching</td><td>wormhole: a packet's flits follow its header through the network, holding links only as they pass</td></tr>
+<tr><td>Flow control</td><td>credits: a sender knows how many free buffer slots the next router has and never overruns them (no drops on chip)</td></tr>
+<tr><td>Deadlock avoidance</td><td>dimension-ordered (XY) routing has no cyclic link dependence; virtual channels separate message classes</td></tr>
+<tr><td>Protocol deadlock</td><td>requests, snoops and responses on separate virtual networks, so a response can always make progress (AXI's five channels and TileLink's five channels encode the same idea)</td></tr>
+<tr><td>Quality of service</td><td>priorities and bandwidth regulators, so a DMA stream cannot starve a CPU's cache misses</td></tr>
+</table></div>
+
+<h3>Coherence over a NoC</h3>
+<p>A bus gives free ordering: every cache sees every request in the same order. A NoC does not, so the home node orders requests to each line, exactly as this SoC's L2 does with per-set ownership (chapter 4). Large systems split the home into slices interleaved by address (each slice owns a fraction of the lines and its directory), and spread them over the mesh. AMBA CHI (Arm) and TileLink TL-C (SiFive, Chipyard) define the messages; Volume 5 chapter 4 compares them.</p>
+<div class="tw"><table class="tight">
+<tr><th>To scale this SoC</th><th>Change</th></tr>
+<tr><td>More DRAM bandwidth</td><td>several DRAM channels behind an AXI crossbar, addresses interleaved per line or per page</td></tr>
+<tr><td>More harts</td><td>L2 split into address-interleaved slices, each with its own MSHRs and directory; L1s talk to slices over a crossbar or mesh</td></tr>
+<tr><td>Non-blocking L1</td><td>several misses per hart: MSHRs in the L1, and responses matched by ID (the L2 already supports out-of-order completion)</td></tr>
+<tr><td>Devices</td><td>stay on a separate, slow AXI-Lite/APB tree so device traffic never blocks memory traffic</td></tr>
+</table></div>
+
+<h3>An AXI4 crossbar, built and tested (rtl/soc/soc_xbar.sv)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Parameter</th><th>Value</th></tr>
+<tr><td>Ports</td><td>NM managers × NS subordinates (tested 2 × 2), 32-bit data, AXI4 with bursts</td></tr>
+<tr><td>Decode</td><td>subordinate = addr[SEL_LSB +: log2 NS]: address-interleaved channels (4 KiB granules in the test)</td></tr>
+<tr><td>IDs</td><td>subordinate-side ID = {manager index, manager ID}; B and R route back by the top bits</td></tr>
+<tr><td>Arbitration</td><td>round robin per subordinate (AW, AR) and per manager (B, R); an offered request or response is held until accepted (AXI's stability rule)</td></tr>
+<tr><td>W routing</td><td>AXI4 W carries no ID: each AW grant records the manager in the subordinate's W-order FIFO and the subordinate in the manager's W-destination FIFO; a beat moves when both heads agree. Managers send W after AW (documented restriction)</td></tr>
+<tr><td>Ordering</td><td>a manager has reads (and writes) outstanding to one subordinate at a time, so same-ID responses can never overtake each other across subordinates; production crossbars (PULP axi_demux) track this per ID instead</td></tr>
+</table></div>
+<p>Measured (<span class="m">tests/run_xbar.sh</span>): 5 seeds × 8,000 random transactions (bursts of 1-4 beats, random IDs, random ready/valid stalls on every channel, subordinates that return read beats out of order and interleaved across IDs). Every read returned the last data written to its address, every response reached the right manager, and the AXI4 checkers on all four ports held: lint clean.</p>
+<div class="box trap"><b>Two bugs the checkers found before the test passed</b><p>(1) The AR arbiter could switch to another manager while its offered request was still waiting for ready, changing the payload under valid: AXI forbids it, and the checker stopped at clock 373. Fix: hold the selection until the handshake. (2) The same rule on the B and R return paths. Both are classic crossbar bugs that a directed test with an always-ready subordinate never shows.</p></div>
+<h3>Open-source NoCs to study</h3>
+<div class="tw"><table class="tight">
+<tr><th>Project</th><th>What</th></tr>
+<tr><td>PULP axi (axi_xbar, axi_demux, axi_mux)</td><td>silicon-proven AXI4 crossbar with ID remapping and ordering checks (the same repository family as the debug IP vendored here)</td></tr>
+<tr><td>PULP FlooNoC</td><td>a wide-link AXI-based mesh NoC for many-core accelerators</td></tr>
+<tr><td>Constellation (Chipyard)</td><td>a NoC generator that carries TileLink and AXI</td></tr>
+<tr><td>OpenPiton P-Mesh</td><td>a coherent tiled many-core with three physical networks</td></tr>
+</table></div>
+
+<h3>Chiplets</h3>
+<div class="tw"><table class="tight">
+<tr><th>Why</th><th>Detail</th></tr>
+<tr><td>Yield</td><td>Y ≈ e<sup>−D·A</sup> (Volume 0, chapter 5): four small tested dice waste far less silicon than one large die</td></tr>
+<tr><td>Reticle limit</td><td>one exposure covers at most about 26 × 33 mm (858 mm²); bigger systems must be several dice</td></tr>
+<tr><td>Mixed processes</td><td>logic on the newest node, I/O and analog on an older, cheaper one</td></tr>
+<tr><td>Reuse</td><td>one compute die in several products with different counts</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Die-to-die link or package</th><th>Notes</th></tr>
+<tr><td>UCIe (Universal Chiplet Interconnect Express)</td><td>open standard (1.0 in 2022, then 1.1 and 2.0): standard (organic substrate) and advanced (silicon bridge or interposer) packages; carries PCIe, CXL or a raw streaming protocol</td></tr>
+<tr><td>BoW, AIB</td><td>Open Compute Project's Bunch of Wires; Intel's Advanced Interface Bus (open-sourced)</td></tr>
+<tr><td>Proprietary</td><td>AMD Infinity Fabric, NVIDIA NVLink-C2C, Apple UltraFusion</td></tr>
+<tr><td>Packaging</td><td>TSMC CoWoS and InFO, Intel EMIB and Foveros (3D), hybrid bonding for stacked caches</td></tr>
+</table></div>
+<p>Ventana's Veyron V1 was announced as a chiplet-based RISC-V server processor, and several RISC-V accelerator vendors build multi-die products; the RISC-V ecosystem's interest in UCIe is one reason open chiplet standards exist at all.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does XY routing on a mesh never deadlock, while unrestricted shortest-path routing can?
+<details class="ans"><summary>Answer</summary><div><p>XY routing first moves along X, then along Y, never back. Dependences between links therefore never form a cycle (a turn from Y to X never happens). With free choice of turns, four packets can each hold a link and wait for the next one around a square: a cycle of waits.</p></div></details></li>
+<li>This SoC's L2 orders requests per set. What would it need to do the same if it were split into four slices?
+<details class="ans"><summary>Answer</summary><div><p>Nothing new per slice: each line belongs to exactly one slice (address interleaving), so each slice orders its own lines with its own MSHRs and directory. The new work is the interconnect between L1s and slices, and making sure a hart's requests to different slices that must be ordered (fences, I/O) are ordered by the core, not the network.</p></div></details></li>
+</ol>
+</chapter>

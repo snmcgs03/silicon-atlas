@@ -1,0 +1,209 @@
+<part n="I" title="Signal processing in hardware">
+Sampling and quantisation, the DFT and the FFT, the FFT as a pipelined circuit, and the fixed-point filters and oscillators every radio, audio and sensor chip contains. Every block is tested RTL; every curve is measured.
+</part>
+
+<chapter id="sampling" title="Signals, sampling and quantisation">
+<p class="lede">A digital system sees the analog world only through an ADC: samples at discrete times, each rounded to one of 2<sup>N</sup> levels. Two numbers decide what survives: the sample rate (which frequencies can be represented) and the resolution (how far the signal stands above the rounding noise).</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>State the sampling theorem and predict where an out-of-band tone aliases.</li>
+<li>Compute the SQNR of an N-bit converter, and explain ENOB, dither and oversampling.</li>
+<li>Choose sample rate, resolution and anti-alias filtering for a signal chain.</li>
+</ul></div>
+
+<h3>Sampling</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Rule</th><th>Consequence</th></tr>
+<tr><td>Nyquist rate</td><td class="m">f<sub>s</sub> &gt; 2 · f<sub>max</sub></td><td>a band-limited signal is fully determined by its samples</td></tr>
+<tr><td>Aliasing</td><td>a tone at f appears at |f − k·f<sub>s</sub>| folded into [0, f<sub>s</sub>/2]</td><td>out-of-band noise and tones land in band and cannot be removed afterwards</td></tr>
+<tr><td>Anti-alias filter</td><td>analog low-pass before the ADC</td><td>its transition band sets how much oversampling is needed</td></tr>
+<tr><td>Bandpass (under-)sampling</td><td>sample a narrow band at f<sub>s</sub> &lt; 2 f<sub>carrier</sub></td><td>a deliberate alias: direct IF sampling in radios</td></tr>
+<tr><td>Reconstruction</td><td>DAC + zero-order hold + low-pass (sinc droop)</td><td>images at k·f<sub>s</sub> ± f must be filtered</td></tr>
+</table></div>
+<fig name="sampling">Aliasing in one picture.</fig>
+
+<h3>Quantisation</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Formula</th><th>Note</th></tr>
+<tr><td>Quantisation step</td><td class="m">Δ = full scale / 2<sup>N</sup></td><td>error uniform in ±Δ/2 when the signal is busy</td></tr>
+<tr><td>Noise power</td><td class="m">Δ² / 12</td><td>spread evenly from 0 to f<sub>s</sub>/2</td></tr>
+<tr><td>SQNR, full-scale sine</td><td class="m">6.02 N + 1.76 dB</td><td>measured below to within 0.1 dB from 6 bits up</td></tr>
+<tr><td>Oversampling gain</td><td class="m">+10 log<sub>10</sub>(OSR) dB</td><td>filter and decimate: 4× oversampling buys one bit</td></tr>
+<tr><td>Noise shaping (ΣΔ)</td><td>feedback pushes noise out of band</td><td>a 1-bit modulator plus a digital decimator reaches 16-24 bits for audio and sensors</td></tr>
+<tr><td>ENOB</td><td class="m">(SINAD − 1.76) / 6.02</td><td>the honest resolution of a real ADC including distortion and jitter</td></tr>
+<tr><td>Aperture jitter limit</td><td class="m">SNR = −20 log<sub>10</sub>(2π f<sub>in</sub> σ<sub>j</sub>)</td><td>100 MHz input with 1 ps rms jitter: at most 64 dB</td></tr>
+</table></div>
+<fig name="sqnrbits">Measured SQNR against resolution (tools/dsp/comms.py).</fig>
+<p>At 4 bits the measured value falls 1 dB short of the formula: with so few levels the error is no longer uniform and uncorrelated with the signal. Adding a little random noise before quantising (dither) restores that, at a small noise cost, which is why audio converters dither.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A 100 MS/s ADC sees an unwanted tone at 130 MHz. Where does it appear?
+<details class="ans"><summary>Answer</summary><div><p>|130 − 100| = 30 MHz, inside the 0-50 MHz band. It is indistinguishable from a real 30 MHz signal, which is why the anti-alias filter must attenuate it before the ADC.</p></div></details></li>
+<li>A 12-bit ADC is oversampled 16× and digitally filtered. What SQNR can the output reach?
+<details class="ans"><summary>Answer</summary><div><p>74.0 + 10 log<sub>10</sub>(16) = 74.0 + 12.0 = 86 dB, about 14 bits.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dft" title="The DFT and the FFT">
+<p class="lede">The discrete Fourier transform turns N time samples into N frequency bins. Computed directly it costs N² complex multiplies; the FFT gets the same answer in (N/2)·log<sub>2</sub>N by splitting the problem in half recursively. That factor (4,096 versus 192 multiplies at N = 64; about a million versus 5,120 at N = 1,024) is why OFDM radios, radar and spectrum analysers exist.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write the DFT, its inverse and its key properties.</li>
+<li>Derive the radix-2 butterfly and explain bit-reversed ordering.</li>
+<li>Choose a window and explain leakage and resolution.</li>
+<li>Choose an FFT architecture for a throughput target.</li>
+</ul></div>
+
+<h3>Definition and properties</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Formula / property</th></tr>
+<tr><td>DFT</td><td class="m">X[k] = Σ<sub>n=0</sub><sup>N−1</sup> x[n] · W<sub>N</sub><sup>nk</sup>,  W<sub>N</sub> = e<sup>−j2π/N</sup></td></tr>
+<tr><td>Inverse</td><td class="m">x[n] = (1/N) Σ X[k] · W<sub>N</sub><sup>−nk</sup> (same algorithm, conjugated twiddles)</td></tr>
+<tr><td>Bin spacing (resolution)</td><td class="m">Δf = f<sub>s</sub> / N</td></tr>
+<tr><td>Linearity, shift</td><td>a delay of m samples multiplies X[k] by W<sub>N</sub><sup>mk</sup></td></tr>
+<tr><td>Circular convolution</td><td>multiplying spectra = circular convolution in time (the basis of OFDM and fast filtering)</td></tr>
+<tr><td>Parseval</td><td class="m">Σ|x|² = (1/N) Σ|X|²</td></tr>
+<tr><td>Real input</td><td>X[N−k] = X[k]*: half the bins are redundant (one N-point complex FFT does two real ones)</td></tr>
+</table></div>
+
+<h3>From N² to N log N</h3>
+<div class="tw"><table class="tight">
+<tr><th>Algorithm</th><th>Split</th><th>Complex multiplies (N = 1,024)</th><th>Note</th></tr>
+<tr><td>Direct DFT</td><td>none</td><td>1,048,576</td><td>reference only</td></tr>
+<tr><td>Radix-2 DIT</td><td>even / odd time samples</td><td>~5,120</td><td>input bit-reversed, output natural</td></tr>
+<tr><td>Radix-2 DIF</td><td>first / second half of time</td><td>~5,120</td><td>input natural, output bit-reversed (the RTL here)</td></tr>
+<tr><td>Radix-4, radix-2<sup>2</sup></td><td>4 ways</td><td>~25 % fewer non-trivial multiplies</td><td>±j are free (swap and negate); R2<sup>2</sup>SDF has radix-4 cost with radix-2 structure</td></tr>
+<tr><td>Split radix, mixed radix</td><td>2 and 4; any factors</td><td>fewest real operations</td><td>software libraries (FFTW); 5G uses non-power-of-two sizes (e.g. 12·2<sup>n</sup>)</td></tr>
+</table></div>
+<fig name="butterfly">The butterfly, and the pipelined FFT built from it.</fig>
+
+<h3>Windows and leakage</h3>
+<div class="tw"><table class="tight">
+<tr><th>Window</th><th>Main lobe width (bins)</th><th>Highest side lobe</th><th>Use</th></tr>
+<tr><td>Rectangular (none)</td><td>2</td><td>−13 dB</td><td>tones exactly on bins; OFDM</td></tr>
+<tr><td>Hann</td><td>4</td><td>−31 dB</td><td>general spectrum analysis; the radar example in chapter 9</td></tr>
+<tr><td>Hamming</td><td>4</td><td>−43 dB</td><td>speech, FIR design</td></tr>
+<tr><td>Blackman-Harris (4-term)</td><td>8</td><td>−92 dB</td><td>high dynamic range measurements</td></tr>
+</table></div>
+<p>A tone that does not fall exactly on a bin spreads into all bins (leakage), because the DFT treats the N samples as one period of a periodic signal and the ends do not join. A window tapers the ends: lower side lobes, wider main lobe.</p>
+
+<h3>FFT architectures</h3>
+<div class="tw"><table class="tight">
+<tr><th>Architecture</th><th>Throughput</th><th>Memory</th><th>Multipliers</th><th>Typical use</th></tr>
+<tr><td>Memory-based, one butterfly</td><td>N log N / 2 clocks per frame</td><td>N words, ping-pong</td><td>1</td><td>low-rate, area-critical (sensors, DSP coprocessors)</td></tr>
+<tr><td>Single-path delay feedback (SDF)</td><td>1 sample / clock</td><td>N − 1 words</td><td>log<sub>2</sub>N − 1 (R2SDF)</td><td>continuous streams: OFDM modems, radar</td></tr>
+<tr><td>Multi-path delay commutator (MDC)</td><td>P samples / clock</td><td>more</td><td>more</td><td>very high rates: parallel lanes</td></tr>
+<tr><td>Fully parallel</td><td>N samples / clock</td><td>pipeline registers</td><td>(N/2) log<sub>2</sub>N</td><td>optical coherent receivers, wideband channelisers</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>At f<sub>s</sub> = 30.72 MHz and N = 2,048, what is the bin spacing? Which standard uses these numbers?
+<details class="ans"><summary>Answer</summary><div><p>15 kHz: the LTE and 5G NR (numerology 0) subcarrier spacing for 20 MHz channels.</p></div></details></li>
+<li>Why is a DIF FFT's output bit-reversed?
+<details class="ans"><summary>Answer</summary><div><p>Each stage splits the outputs into even and odd frequency indices and processes them separately; after log<sub>2</sub>N splits, the index's least significant bit decided the first split, so it ends up as the most significant bit of the position.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fftrtl" title="The FFT in hardware: a tested R2SDF pipeline">
+<p class="lede">The streaming FFT of this chapter takes one complex sample per clock and produces one per clock, forever, with a delay line and a butterfly per stage. It is 70 lines of SystemVerilog, and it is tested against numpy on 40 frames.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read and modify the R2SDF pipeline: delay lines, butterfly control, twiddle addressing.</li>
+<li>Choose a fixed-point scaling strategy and predict its SQNR.</li>
+<li>Scale the design up: radix-2², more points, higher clock rates.</li>
+</ul></div>
+
+<h3>Datasheet (rtl/dsp/dsp_fft_sdf.sv)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Parameter</th><th>Value</th></tr>
+<tr><td>Points N</td><td>64 (any power of two)</td></tr>
+<tr><td>Data</td><td>16-bit I and Q, two's complement; twiddles Q1.15 from a ROM (<span class="m">tools/dsp/gen.py</span>)</td></tr>
+<tr><td>Throughput, latency</td><td>1 sample per clock; N − 1 samples</td></tr>
+<tr><td>Scaling</td><td>÷2 with rounding in every butterfly: output = FFT / N; overflow impossible</td></tr>
+<tr><td>Storage</td><td>N − 1 complex words of delay (32 + 16 + ... + 1)</td></tr>
+<tr><td>Multipliers</td><td>one complex multiplier per stage (the last stage's twiddle is always 1)</td></tr>
+<tr><td>Output order</td><td>bit-reversed; <span class="m">out_idx</span> gives the natural bin</td></tr>
+</table></div>
+<include src="rtl/dsp/dsp_fft_sdf.sv" lines="21-68"/>
+
+<h3>Measured (tests/run_dsp.sh)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>40 frames (random at −12 dBFS, a pure tone, two tones) against numpy FFT / N</td><td>SQNR <data k="dsp:fft.sqnr_db"/> dB; worst bin error <data k="dsp:fft.max_err_lsb"/> LSB</td></tr>
+<tr><td>Tone in bin 5</td><td>peak found in bin <data k="dsp:fft.tone_bin"/></td></tr>
+</table></div>
+<div class="box why"><b>Why 58.7 dB and not 98</b><p>Dividing by 2 in every stage protects against overflow but throws away one bit of the signal six times, while each rounding adds its own ½ LSB of noise. The output signal is the input's rms divided by √N, a few hundred LSB here, against roughly one LSB of accumulated rounding and twiddle-quantisation noise: about 59 dB. Production FFTs use block floating point (scale only when a stage would overflow, and keep a shared exponent) or grow the word width by one bit per stage; both gain back most of the lost dynamic range.</p></div>
+
+<h3>Making it faster and bigger</h3>
+<div class="tw"><table class="tight">
+<tr><th>Goal</th><th>Change</th></tr>
+<tr><td>Fewer multipliers</td><td>radix-2<sup>2</sup> SDF: every other stage's twiddles are ±1, ±j (free); log<sub>4</sub>N − 1 real multipliers</td></tr>
+<tr><td>Higher clock (500 MHz+)</td><td>pipeline the complex multiplier (3 or 4 stages), register the twiddle ROM, use DSP blocks or a Booth/Wallace multiplier (Volume 0)</td></tr>
+<tr><td>More samples per clock</td><td>parallel MDC paths, or several SDF pipelines on interleaved samples</td></tr>
+<tr><td>Large N</td><td>delay lines move to SRAM (they are FIFOs); twiddles by recursion or CORDIC to save ROM</td></tr>
+<tr><td>Natural output order</td><td>a reorder buffer of N words (ping-pong) at the output</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How many delay words does a 1,024-point R2SDF need, and how many complex multipliers?
+<details class="ans"><summary>Answer</summary><div><p>1,023 words (512 + 256 + ... + 1) and 9 multipliers (10 stages, the last needs none).</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fixedpt" title="Fixed point, filters, CORDIC and oscillators">
+<p class="lede">Most signal-processing silicon has no floating point: it uses integers with an agreed binary point, and the designer decides where every bit goes. This chapter covers the number formats, the filters (FIR, IIR, CIC), and the CORDIC algorithm that computes sines, cosines and angles with shifts and adds.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Pick Q formats, rounding and saturation, and size accumulators so they never overflow.</li>
+<li>Implement FIR filters (direct, transposed, symmetric, polyphase) and know when IIR or CIC is better.</li>
+<li>Use CORDIC for rotation, magnitude and phase, and build an NCO.</li>
+</ul></div>
+
+<h3>Fixed-point rules</h3>
+<div class="tw"><table class="tight">
+<tr><th>Operation</th><th>Width of the exact result</th><th>Note</th></tr>
+<tr><td>Qa.b + Qa.b</td><td>Q(a+1).b</td><td>one guard bit per addition level</td></tr>
+<tr><td>Qa.b × Qc.d</td><td>Q(a+c).(b+d)</td><td>Q1.15 × Q1.15 = Q2.30; −1 × −1 is the one case that needs the extra integer bit</td></tr>
+<tr><td>Sum of M products</td><td>+ ⌈log<sub>2</sub>M⌉ bits</td><td>the FIR here: 16 + 16 + 4 = 36 bits, exact</td></tr>
+<tr><td>Truncation</td><td>error in [−1, 0) LSB: a DC bias</td><td>cheap; biases accumulate</td></tr>
+<tr><td>Round half up</td><td>error ±½ LSB</td><td>add half an LSB, then shift (used in the FFT and CORDIC here)</td></tr>
+<tr><td>Saturation</td><td>clamp instead of wrap</td><td>essential on outputs; wrap-around turns a small overflow into a full-scale error</td></tr>
+</table></div>
+
+<h3>Filters</h3>
+<div class="tw"><table class="tight">
+<tr><th>Filter</th><th>Structure</th><th>Strength</th><th>Weakness</th></tr>
+<tr><td>FIR, direct form</td><td>delay line, multiply, adder tree</td><td>linear phase, always stable</td><td>long adder path</td></tr>
+<tr><td>FIR, transposed</td><td>every tap sees x; partial sums ripple through registers</td><td>critical path = 1 multiply + 1 add, any length</td><td>x has high fan-out</td></tr>
+<tr><td>Symmetric FIR</td><td>pre-add x[n−k] + x[n−N+1+k]</td><td>half the multipliers</td><td>needs linear-phase taps</td></tr>
+<tr><td>Polyphase FIR</td><td>split taps into M phases</td><td>decimate or interpolate by M at the low rate</td><td>control logic</td></tr>
+<tr><td>IIR biquad</td><td>2 poles, 2 zeros, feedback</td><td>sharp response with few multiplies</td><td>quantised coefficients can go unstable; no linear phase</td></tr>
+<tr><td>CIC</td><td>integrators and combs, no multipliers</td><td>huge decimation factors cheaply (ΣΔ ADCs, digital down-conversion)</td><td>sinc-shaped droop: needs a compensating FIR</td></tr>
+</table></div>
+<include src="rtl/dsp/dsp_blocks.sv" lines="9-26"/>
+<fig name="firresp">The FIR's frequency response.</fig>
+
+<h3>CORDIC</h3>
+<p>Rotating a vector by ±atan(2<sup>−i</sup>) needs only a shift and an add: x' = x ∓ y·2<sup>−i</sup>, y' = y ± x·2<sup>−i</sup>. Choosing the sign at each step to drive the remaining angle to zero rotates (1, 0) to (cos θ, sin θ) in one step per bit, with a fixed gain K ≈ 1.6468 folded into the start value.</p>
+<div class="tw"><table class="tight">
+<tr><th>Mode</th><th>Drive to zero</th><th>Gives</th><th>Used for</th></tr>
+<tr><td>Rotation</td><td>the angle</td><td>cos θ, sin θ (or a rotated vector)</td><td>NCOs, mixers, Givens rotations</td></tr>
+<tr><td>Vectoring</td><td>y</td><td>magnitude and atan2(y, x)</td><td>phase detectors, polar conversion, radar angle</td></tr>
+<tr><td>Hyperbolic, linear</td><td>—</td><td>exp, ln, sqrt; multiply, divide</td><td>when no multiplier is available</td></tr>
+</table></div>
+<include src="rtl/dsp/dsp_blocks.sv" lines="57-74"/>
+<p>Measured over all 65,536 input phases (amplitude <data k="dsp:cordic.amplitude"/>): worst error <data k="dsp:cordic.max_err_lsb"/> LSB, rms <data k="dsp:cordic.rms_err_lsb"/> LSB. Without the four guard bits the first version had 8.2 LSB worst-case error: truncation in the shifted terms accumulates over sixteen iterations.</p>
+
+<h3>Oscillators (NCO / DDS)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Part</th><th>Function</th></tr>
+<tr><td>Phase accumulator</td><td>adds a frequency word every clock: f<sub>out</sub> = FTW · f<sub>clk</sub> / 2<sup>M</sup> (32-bit: sub-Hz steps at GHz clocks)</td></tr>
+<tr><td>Phase to amplitude</td><td>a sine ROM (quarter-wave symmetry) or a CORDIC like the one above</td></tr>
+<tr><td>Spurs</td><td>phase truncation creates spurious tones about 6 dB per bit of phase kept down; dither or a longer phase word spreads them</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>An accumulator adds 256 products of two Q1.15 numbers. How wide must it be to never overflow?
+<details class="ans"><summary>Answer</summary><div><p>Each product is 32 bits (Q2.30); 256 = 2<sup>8</sup> products add 8 bits: 40 bits. DSP slices provide 48-bit accumulators for this reason.</p></div></details></li>
+</ol>
+</chapter>

@@ -1,0 +1,6 @@
+name: bad_missing
+harts: 9
+l1_sets: 48
+devices:
+  gpio: {base: 0x1006_0000, irq: 3}
+  nand: {base: 0x1007_0000, irq: 4}

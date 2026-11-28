@@ -1,0 +1,142 @@
+# Changelog
+
+Every release lists what changed in the book and in the RTL, and which regressions were re-run on the final RTL.
+Errata (mistakes found after a release) are listed with the release that fixes them.
+
+## 2026-11-28 · release 11.1: the book completed as a whole
+
+- Every teaching chapter (172) now ends with Check yourself questions; quiz bank 268 -> 459 questions.
+- No teaching chapter under 300 words: 28 chapters expanded with mechanisms, worked numbers and pitfalls
+  (Vol 15 all four device chapters; Vol 16 specifications, bring-up triage, errata lifecycle, schedule critical path
+  and risk register; Vol 12 physical sign-off corners and OCV by hand, after tape-out economics, memory BIST walkthrough,
+  ECO flow; Vol 11 Arrhenius and Black's equation; Vol 10 PCIe bandwidth/credits/ordering/LTSSM, DDR efficiency,
+  I2C pull-up sizing; Vol 13 cyclic QM cover, NLDM interpolation; Vol 14 start-up sequence, handler rules, boot
+  handoff and chain of trust, Linux drivers and config; Vol 8 decode vs prefill and KV-cache capacity; Vol 9 ESD).
+- Stale content corrected: "From RTL to a chip" status table (debug, CDC, UPF, MBIST, SDC were listed as missing),
+  PLIC sources 7-9 and the tree arbiter, boot ROM paths, verification plan (integration now closed), Linux driver
+  list, bare-metal interrupt table, Vol 0's wrong forward reference to Vol 7, Vol 7/8 "planned" references.
+- SoC program count in Vol 6 now read from the campaign result (was hard-coded 30).
+- "Where this leads" strip at the end of 82 chapters (forward links across volumes), homepage cleanup and
+  phone-folding topic map (release 11 follow-up).
+
+## 2026-11-27 · release 11: SoC generator
+
+- `tools/socgen/socgen.py`: one YAML (`configs/socgen/*.yaml`) generates the SoC top (template
+  `tools/socgen/soc_top_template.svt`: port list, core complex and debug copied verbatim; device fabric generated),
+  mask decode parameters, file list, `soc_map.h`, linker script, device tree, IP-XACT memory map, datasheet.
+  Validation reports every error (alignment, overlap, region, IRQ range/duplicates, required devices, ranges).
+- `rtl/soc/soc_top.sv` is now the generator's output for `configs/socgen/atlas.yaml` (checked in; the regression
+  fails if it is stale). The 32-program SoC campaign passes on it.
+- `rtl/soc/soc_apb_decode.sv`: decode in its own module; GEN=1 mask decode proved equal to the hand-written decode
+  for all 2^32 addresses (`tools/socgen/prove_decode.sh`, Yosys SAT), with a mutant that must fail.
+- Three SoCs generated, booted and tested: atlas (reference), atlas_lite (1 hart, no DMA: CPU-copy boot, moved map),
+  atlas_meter (2 harts, no flash: RAM boot, peripheral subsystem, new map). `tests/run_socgen_all.sh`: 65 checks.
+- Software made map-independent: `sw/soc/soc.h`, `sw/mp/mp.h`, `sw/soc/bootrom.S` use bases, IRQ numbers and HAS_*
+  flags with reference defaults (default builds byte-identical); `dbg.c` mailbox follows RAM size (`+mbox`);
+  `dma.c` and `hello.c` adapt to the device set.
+- `tools/socgen/ppa.py`: block-level SKY130 area/timing per configuration (cached per block and parameter set).
+- Found on the way: the configurable boot ROM had lost the PLIC-enable store (caught by byte comparison); the
+  debug test's mailbox lay outside a 512 KiB RAM; the generated device tree lacked the poweroff/reboot syscon.
+
+## 2026-11-24 · release 10.1: peripheral subsystem in the SoC; roadmap
+
+- `ps_top` is APB slot 11 of `soc_top` (0x100A_0000), PLIC sources 7/8/9, 8 muxed pads, RTC on `clk_rtc` with its
+  own power controls. `sw/soc/periph.c` (generated headers only) passes on 2 and 4 harts from flash boot; the SoC
+  program campaign is 32/32. `tb/i2c_eeprom.sv` is a reusable EEPROM model.
+- Sign-off views updated with it: SDC (clk_rtc group, pads), UPF (PD_RTC, response clamp to ready+error, DEEP/SHIP
+  states; `upf_check.py` now resolves nested instances), lint waivers, device tree (timer, I2C + EEPROM, RTC, pinmux).
+- Fixed in `sw/soc/irqlat.c`: the naked handler used t1 without saving it; the run hung until the cycle limit.
+- Lesson recorded: interrupt-to-software times are bounded from below only; hardware rates are checked by polling.
+- `PLAN.md`: roadmap in 7 waves (SoC generator, data-centre/AI, mobile/edge/camera, FPGA/EDA, silicon operations,
+  company building) and 6 capstone product case studies.
+
+## 2026-11-24 · release 10: integration and sign-off for design engineers and SoC leads
+
+- **Clocks, resets, crossings** (Vol 6): `rtl/soc/soc_clkrst.sv` reset synchroniser, ICG, divider, glitch-free clock
+  mux, reset sequencer with cause register, APB clock-domain bridge; `tools/cdc/cdc_check.py` structural CDC check.
+- **Peripheral subsystem v2** (Vol 6): registers generated from `regs/periph.json` by `tools/regs/regs.py` (RTL, C headers,
+  register model, book chapter); timer/PWM, I2C controller, RTC in its own clock and power domain, pin mux.
+- **Class-based verification** (Vol 4): `tb/tb_periph.sv` driver, monitor, generated register model, scoreboard,
+  coverage; functional coverage 100 %, code coverage 99.2 %.
+  - Bug found: I2C status showed "not busy, not done" for one clock after each command. Fixed.
+- **Formal** (Vol 4): `tools/formal/formal.py` (yosys-smtbmc + z3): FIFO, arbiter, register block proved by k-induction,
+  CDC bridge by BMC with two free clocks, a mutant per property set, ripple = Kogge-Stone; RTL assertions under
+  `ifdef FORMAL` also run in simulation.
+- **Power sign-off** (Vol 11): `tools/power/power.py` power from gate-level VCD with Liberty internal power; clock
+  gating saves 35 % idle on the timer; power-aware simulation of the RTC domain with corruption and isolation checks.
+- **Memory BIST** (Vol 12): `rtl/mbist/mbist.sv` March C- and MATS+, 1,400 injected faults.
+- **ECO** (Vol 12): `tools/pd/eco.py` spare-cell patch of the SKY130 netlist, proved equivalent.
+- **SoC lead** (Vol 6, 16): `constraints/soc_top.sdc` + `tools/sdc/sdc_check.py`; `tools/perf/soc_perf.py` QoS model;
+  area budget; interrupt latency on the RTL SoC (`sw/soc/irqlat.c`); spec templates, bring-up checklist, errata,
+  schedule and IP checklist, interview bank.
+- Liberty reader: internal power tables, scalar tables, power templates.
+
+## 2026-11-24 · release 9: Volumes 9-16, the full roadmap
+
+- **Volume 9, Analog, Mixed-Signal, Clocks**: ngspice OTA (35.6 dB, 47 MHz UGB), bandgap (22.7 ppm/°C), LDO; SAR ADC
+  DNL/INL, sigma-delta SNR against OSR, charge-pump PLL lock (`tools/analog/analog.py`).
+- **Volume 10, High-Speed Interfaces**: `rtl/serdes/serdes_pcs.sv` 8b/10b encoder and decoder (exhaustive, both
+  disparities, published vectors) and PRBS31 checker; 56 Gb/s NRZ vs PAM4 link with FFE and DFE (`tools/serdes/`).
+- **Volume 11, Low Power, Security, Safety**: `rtl/sec/sec_blocks.sv` SHA-256 (equals hashlib on 259 messages),
+  power-domain sequencer, Atlas-8 lock-step pair (2,000 injected faults), SECDED (39,32) (all single and double
+  errors); `upf/soc_top.upf` checked against the RTL; full AES-128 key recovered by CPA, masking defeats it.
+- **Volume 12, Physical Design and Tape-out**: SKY130 HD library fetched by `tools/pd/fetch_pdk.sh`; Liberty reader,
+  static timing analyser, fanout repair, scan insertion and ATPG in `tools/pd/`; 13 blocks synthesised and timed;
+  `rtl/tt/` + `tt/info.yaml` Tiny Tapeout Atlas-8 passing RTL, gate-level and scan-chain simulation, 99.9 % test coverage.
+- **Volume 13, Inside the EDA Tools**: Quine-McCluskey, ROBDDs (adder netlists proved equal, a mutant caught),
+  quadratic placement with annealing, A* global routing with negotiated congestion (`tools/eda/`).
+- **Volume 14, Embedded Software**: `sw/rtos/atlas_rtos.c` preemptive RTOS with semaphores and priority-inheritance
+  mutexes, tested on the RTL SoC and QEMU (inversion 21 → 5 ticks); device tree compiled with dtc.
+  - Bug found on the RTL and not on QEMU: a 4,000-cycle tick was shorter than the per-tick work, so the timer
+    interrupt stayed pending and the lowest task starved. Fixed: 10,000-cycle tick and overrun handling.
+- **Volume 15, Emerging Hardware**: analog in-memory MVM with device variation, MZI mesh decomposition, transmon DRAG
+  pulses, LIF neuron (`tools/emg/`).
+- **Volume 16, Practice and Review**: engineering practice, die cost and chiplet model (`tools/prac/`), case-study
+  SoCs, cheat sheet, glossary, and a quiz bank generated from all 256 "Check yourself" questions.
+- New regression runners: `tests/run_{serdes,sec,pd,eda,emb,emg,prac}.sh`, added to `tests/run_all.sh`.
+
+## 2026-11-18 · release 8: Silicon Atlas, Volumes 7 and 8, crossbar, performance counters
+
+- Renamed **RISC-V Atlas → Silicon Atlas** ("From one transistor to a verified SoC, RISC-V inside").
+- Licences: text and figures CC BY-SA 4.0 (`LICENSE-TEXT.md`), code Apache-2.0 (`LICENSE`), `NOTICE`.
+- **Volume 7, DSP and Communications** (9 chapters): `rtl/dsp/` 64-point R2SDF FFT (SQNR 58.7 dB vs numpy),
+  FIR (bit-exact), CORDIC (1.71 LSB worst case over all 65,536 phases), CRC-32 (vs zlib); measured SQNR vs bits,
+  BER of BPSK/QPSK/16/64-QAM vs theory, Viterbi coding gain, OFDM with and without cyclic prefix, FMCW radar,
+  beamforming (`tools/dsp/`).
+  - Bugs found by the tests: CORDIC 8.2 LSB error without guard bits (fixed: 4 guard bits).
+- **Volume 8, Accelerators** (8 chapters): `rtl/acc/acc_systolic.sv` INT8 8x8 systolic array, 200 tiles bit-exact
+  vs numpy; roofline; quantisation study (FP32 0.972, INT8 0.970, INT4 0.972, INT2 0.118 accuracy).
+- **AXI4 crossbar** `rtl/soc/soc_xbar.sv`: 5 seeds x 8,000 random transactions, AXI checkers on all ports.
+  - Bugs found by the checkers: AR/AW and B/R selections changing while valid was waiting for ready.
+- **Hardware performance counters** mhpmcounter3-6 with 8 events; exact-count test `sw/soc/hpm.c`; CoreMark on the
+  SoC now reports fetch-wait and data-wait cycles. Re-run: core riscv-tests 217/217, SoC Spike lock-step 216/216,
+  SoC riscv-tests 2 harts.
+- Planned volumes 9-16 listed on the catalogue.
+
+## 2026-11-18 · release 7: Volume 0, prerequisites, figures
+
+- **Volume 0, Fundamentals** (17 chapters): electricity, MOSFET, CMOS inverter and gates, fabrication, Boolean logic,
+  combinational blocks, adders and multipliers, latches and flip-flops, static timing, FSMs, memories and ECC,
+  FIFOs and clock-domain crossing, SystemVerilog for synthesis, verification basics, the chip flow, Atlas-8.
+  - RTL: `rtl/vol0/` (15 modules), Verilator -Wall clean; `tb/vol0/tb_v0.sv`: 11 blocks, 1,946,700 checks, 0 failures.
+  - Measured: ngspice level-1 device and gate data (`tools/vol0/spice.py`), adder/multiplier gates and depth (`tools/vol0/adder_ppa.sh`).
+  - Bug found by the tests before release: `2*W'(a)` (doubles a) instead of `(2*W)'(a)` (sign-extends) in the Booth multiplier.
+- **Before you read** strip on every chapter (book/prereq.py); the build fails if a chapter depends on a later one.
+- **Reading paths** by reader (fresher, student, software, RTL/DV engineer, architect) on the catalogue.
+- **Figures** for Volumes 4-6: branch predictors, cache lookup, dual issue, out-of-order structures, MESI,
+  snooping vs directory, AXI channels, store buffer, L2 MSHR states, out-of-order DRAM beats, debug path, quad SPI.
+- Volume 6: new chapter "Beyond one bus: crossbars, networks-on-chip and chiplets"; CoreMark measured on the SoC.
+- README: volume table was listed out of order (1, 2, 3, 6, 5, 4); fixed.
+- CI: `.github/workflows/ci.yml` runs Volume 0 tests, SoC lint and the book build on every push.
+
+## 2026-11-18 · release 6: non-blocking L2, quad SPI, Arty A7
+
+- Non-blocking L2 home (MSHR per requester, AXI IDs, out-of-order and interleaved DRAM data, 4-line write-back buffer);
+  3.2-3.4x faster on 4-hart random programs. Quad SPI (6Bh). Arty A7-100T board top, XDC, Vivado script, board simulation.
+- Re-run on the final RTL: lint, riscv-tests 2 and 4 harts (217/217 each), random 300/300 and 150/150, programs 28/28,
+  Spike lock-step 216/216, OpenOCD/GDB, OpenSBI 2 harts, synthesis, board simulation, Volume 5 random 800/800.
+
+## Earlier releases
+
+Volumes 1-6 and the audit round (PULP riscv-dbg, OpenOCD, 16550 UART, SPI XIP, watchdog, bus checkers,
+Spike co-simulation, lint, synthesis, OpenSBI). See PLAN.md for the history.

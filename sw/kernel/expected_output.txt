@@ -1,0 +1,8 @@
+[kernel] hello from S mode
+[kernel] paging on, satp=0x80080015
+[kernel] entering user mode at 0x00400000
+[user] hello from U mode
+[user] primes below 2000: 303
+[user] wrote 4 heap pages, sum = 10
+[user] saw 3 timer interrupts, exiting
+[kernel] user exited with code 0; page faults handled: 4, timer interrupts: 3 or more

@@ -1,0 +1,241 @@
+<part n="I" title="Practice">
+How chips are actually built by teams: the process, the money, and four real systems that put every volume together.
+</part>
+
+<chapter id="practice" title="Engineering practice: from specification to production">
+<p class="lede">A chip is a project of tens to thousands of engineers over one to three years, with one irreversible step in the middle. The practice that makes it work is a sequence of documents, reviews and sign-offs, each one closing a class of risk.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the phases of a chip project, their outputs and their sign-off criteria.</li>
+<li>Read verification and timing closure metrics as a lead would.</li>
+<li>Explain ECOs, spins and why tape-out dates move.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Phase</th><th>Output</th><th>Sign-off criterion</th><th>Volumes</th></tr>
+<tr><td>Product definition</td><td>market requirements, PPA and cost targets</td><td>business case approved</td><td>16</td></tr>
+<tr><td>Architecture</td><td>architecture specification, performance model, block list, memory map</td><td>model meets targets; spec reviewed</td><td>4, 5, 6, 8</td></tr>
+<tr><td>Micro-architecture</td><td>block specifications: interfaces, pipelines, registers, timing budgets</td><td>review per block</td><td>1-8</td></tr>
+<tr><td>RTL design</td><td>synthesisable RTL, lint-clean, CDC-clean</td><td>RTL freeze: all features in, lint/CDC waivers reviewed</td><td>0-11</td></tr>
+<tr><td>Verification</td><td>test plan, testbenches, coverage, formal proofs</td><td>coverage closure, bug rate flat, no open critical bugs</td><td>0, 1, 4, 5, 6</td></tr>
+<tr><td>Physical design</td><td>floorplan, netlist, layout, timing and power closure</td><td>all corners met, DRC/LVS clean</td><td>12</td></tr>
+<tr><td>DFT</td><td>scan, MBIST, test patterns</td><td>coverage targets (stuck-at &gt; 99 %, transition &gt; 90 %)</td><td>12</td></tr>
+<tr><td>Tape-out</td><td>GDSII to the foundry, mask order</td><td>tape-out checklist signed by every lead</td><td>12</td></tr>
+<tr><td>Bring-up and validation</td><td>silicon working on boards, software running, characterisation</td><td>validation plan complete; errata list</td><td>12, 14</td></tr>
+<tr><td>Production</td><td>qualified part, test program, yield ramp</td><td>qualification passed (JEDEC / AEC-Q100)</td><td>11, 12</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Practice</th><th>What a good team does</th></tr>
+<tr><td>Specifications</td><td>one owner each; registers generated from one source (SystemRDL, IP-XACT) into RTL, headers and documents</td></tr>
+<tr><td>Reviews</td><td>architecture, micro-architecture, RTL, verification plan, each with a checklist and recorded actions</td></tr>
+<tr><td>Version control and CI</td><td>every commit runs lint and a smoke regression; nightly full regression; this repository's tests/run_all.sh is the pattern</td></tr>
+<tr><td>Metrics</td><td>bug find rate per week, code and functional coverage, timing slack trend (WNS, TNS), utilisation, open issues</td></tr>
+<tr><td>ECO</td><td>engineering change order: a late fix applied to the netlist and layout directly, verified by equivalence, to avoid re-running the flow</td></tr>
+<tr><td>Spins</td><td>A0 first silicon; metal-only fixes (A1) reuse the expensive base layers; a full respin (B0) costs a new mask set and months</td></tr>
+<tr><td>Errata</td><td>bugs found in silicon, documented with workarounds in software</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a project write the verification plan before most of the RTL exists?
+<details class="ans"><summary>Answer</summary><div><p>The plan turns the specification into the list of what must be proved and how. Written early, it shapes the RTL (hooks, assertions) and exposes untestable requirements while they can still change.</p></div></details></li>
+<li>A bug is found after tape-out. When is it an A1 stepping and when a B0, and why does the difference matter?
+<details class="ans"><summary>Answer</summary><div><p>A1: the fix needs only metal changes (often using spare cells), so the expensive base-layer masks and wafers held at those layers are reused. B0: the fix needs new transistors, so a full new mask set and months of fab time.</p></div></details></li>
+<li>Which metrics tell a lead that verification is converging?
+<details class="ans"><summary>Answer</summary><div><p>Bug find rate per week flattening, functional and code coverage approaching their targets, and no open critical bugs; together, not any one alone.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="economics" title="Chip economics: wafers, yield and chiplets">
+<p class="lede">The cost of a chip is the cost of a wafer divided by the number of good dies on it, plus test and packaging, plus the one-time cost of designing it and making the masks spread over every unit sold. Area and yield multiply, which is why large dies are expensive and why chiplets exist.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Compute dies per wafer, yield and cost per good die.</li>
+<li>Compare yield models and explain defect clustering.</li>
+<li>Decide when splitting a die into chiplets pays.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Formula (tools/prac/prac.py)</th><th>Expression</th></tr>
+<tr><td>Dies per wafer (300 mm)</td><td class="m">π (d/2)² / A − π d / √(2A)</td></tr>
+<tr><td>Poisson yield</td><td class="m">e<sup>−A·D₀</sup></td></tr>
+<tr><td>Murphy yield</td><td class="m">((1 − e<sup>−A·D₀</sup>) / (A·D₀))²</td></tr>
+<tr><td>Negative binomial (clustered defects)</td><td class="m">(1 + A·D₀ / α)<sup>−α</sup>, α ≈ 2-4</td></tr>
+<tr><td>Cost per good die</td><td class="m">wafer cost / (dies per wafer × yield)</td></tr>
+<tr><td>Unit cost</td><td class="m">die + test + package + (NRE / volume)</td></tr>
+</table></div>
+<fig name="costfig">Cost per good die against area and node.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Yield at D₀ = 0.1 /cm²</th><th>100 mm²</th><th>400 mm²</th><th>800 mm²</th></tr>
+<tr><td>Poisson</td><td><data k="prac:yield_models.2.poisson"/></td><td><data k="prac:yield_models.4.poisson"/></td><td><data k="prac:yield_models.6.poisson"/></td></tr>
+<tr><td>Murphy</td><td><data k="prac:yield_models.2.murphy"/></td><td><data k="prac:yield_models.4.murphy"/></td><td><data k="prac:yield_models.6.murphy"/></td></tr>
+<tr><td>Negative binomial</td><td><data k="prac:yield_models.2.negbin"/></td><td><data k="prac:yield_models.4.negbin"/></td><td><data k="prac:yield_models.6.negbin"/></td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Chiplets at 5 nm (illustrative)</th><th>Monolithic</th><th>4 chiplets</th></tr>
+<tr><td>Area per die</td><td><data k="prac:chiplet.mono_area"/> mm²</td><td><data k="prac:chiplet.chiplet_area"/> mm² (+10 % for die-to-die PHYs)</td></tr>
+<tr><td>Yield per die</td><td><data k="prac:chiplet.mono_yield"/></td><td><data k="prac:chiplet.chiplet_yield"/></td></tr>
+<tr><td>Silicon cost</td><td>$<data k="prac:chiplet.mono_cost"/></td><td>4 × $<data k="prac:chiplet.chiplet_cost"/></td></tr>
+<tr><td>Packaging (2.5D), its yield</td><td>standard</td><td>$<data k="prac:chiplet.pkg_cost"/>, <data k="prac:chiplet.pkg_yield"/></td></tr>
+<tr><td>Total per good part</td><td>$<data k="prac:chiplet.mono_cost"/></td><td>$<data k="prac:chiplet.total"/> (<data k="prac:chiplet.saving_pct"/> % less)</td></tr>
+<tr><td>Further gains not counted</td><td colspan="2">chiplets on different nodes (I/O on an older, cheaper node); reuse across products; binning per chiplet</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>One-time cost (order of magnitude)</th><th>Mature node (130-28 nm)</th><th>Leading edge (5-3 nm)</th></tr>
+<tr><td>Mask set</td><td>$0.1-3 M</td><td>$15-30 M+</td></tr>
+<tr><td>Design and verification team, IP, EDA licences</td><td>$5-50 M</td><td>$300 M+ for a large SoC</td></tr>
+<tr><td>Shared shuttle instead (Volume 12)</td><td colspan="2">Tiny Tapeout tile: tens to hundreds of dollars; MPW slot: $10 k-$1 M by node and area</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does cost per good die rise faster than die area?
+<details class="ans"><summary>Answer</summary><div><p>Fewer dies fit on the wafer (more edge loss) and yield falls roughly exponentially with area × defect density.</p></div></details></li>
+<li>When do chiplets beat one large die?
+<details class="ans"><summary>Answer</summary><div><p>When the yield gain of small dies outweighs the cost of die-to-die interfaces and advanced packaging, typically for large dies on new nodes.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="casestudies" title="Case studies: four SoCs through the lens of every volume">
+<p class="lede">Each system below uses almost every volume of this book; what differs is which constraint dominates. Reading a real chip as a set of these choices is the skill that turns the volumes into design judgement.</p>
+<div class="tw"><table class="tight">
+<tr><th></th><th>Phone SoC</th><th>Automotive ADAS SoC</th><th>Smart-meter SoC</th><th>Data-centre accelerator</th></tr>
+<tr><td>Dominant constraint</td><td>energy per task, thermal envelope (~5 W)</td><td>functional safety, temperature (−40 to 125 °C), lifetime (15 years)</td><td>cost (a few dollars), metrology accuracy, 15-20 year life on mains</td><td>performance per watt and per dollar at scale; memory bandwidth</td></tr>
+<tr><td>Example</td><td>Apple A17 Pro: TSMC N3, ~19 B transistors</td><td>NVIDIA DRIVE Orin: ~17 B transistors, 254 INT8 TOPS; Infineon AURIX for safety control</td><td>metering MCUs and AFEs such as Renesas RL78/I1C, ADI ADE9xxx</td><td>NVIDIA H100: TSMC 4N, 80 B transistors, 814 mm², HBM3</td></tr>
+<tr><td>CPU (Vols 1-5)</td><td>big.LITTLE / heterogeneous out-of-order cores</td><td>Arm Cortex-A clusters + lock-step real-time cores</td><td>one small MCU core (Arm Cortex-M or RISC-V)</td><td>host CPU separate; small management cores on die</td></tr>
+<tr><td>Accelerators (Vols 7, 8)</td><td>GPU, NPU, ISP, video codecs, DSPs</td><td>GPU, DLA, vision and radar DSP</td><td>metrology DSP: RMS, power, harmonics</td><td>tensor cores, transformer engines, FP8</td></tr>
+<tr><td>Analog (Vol 9)</td><td>PMIC, PLLs, audio codecs (often separate dies)</td><td>PLLs, ADCs for sensors, supervisors</td><td>24-bit sigma-delta ADCs per phase, bandgap with low drift</td><td>PLLs, voltage regulators, thermal sensors</td></tr>
+<tr><td>Interfaces (Vol 10)</td><td>LPDDR5X, UFS, MIPI CSI/DSI, USB, PCIe to modem</td><td>LPDDR, Ethernet TSN, CAN FD, MIPI CSI, PCIe</td><td>UART, SPI; RF mesh, PLC or cellular module</td><td>HBM3, NVLink, PCIe 5, SerDes at 100G+</td></tr>
+<tr><td>Power (Vol 11)</td><td>dozens of power domains, DVFS per cluster</td><td>safety-aware power management</td><td>µA standby, supply-failure detection, battery-backed RTC</td><td>~700 W board power; power capping</td></tr>
+<tr><td>Security (Vol 11)</td><td>secure enclave, secure boot, key storage</td><td>HSM per ISO 21434, secure boot</td><td>secure boot, keys for DLMS/COSEM encryption, tamper detection</td><td>confidential computing, attestation</td></tr>
+<tr><td>Safety (Vol 11)</td><td>none formal</td><td>ASIL B-D: lock-step, ECC, BIST, safety manager</td><td>metrology certified (IEC/IS standards); watchdogs</td><td>ECC everywhere, RAS features</td></tr>
+<tr><td>Physical (Vol 12)</td><td>leading node, aggressive density</td><td>automotive-qualified nodes, AEC-Q100 grade 1-2</td><td>mature node (90-40 nm) with embedded flash</td><td>leading node, reticle-size dies, 2.5D CoWoS packaging</td></tr>
+<tr><td>Software (Vol 14)</td><td>iOS / Android, firmware for every subsystem</td><td>hypervisor, Linux/QNX, AUTOSAR on safety cores</td><td>bare metal or RTOS, metrology firmware, OTA updates</td><td>drivers, CUDA / compilers, cluster software</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>For each of the four SoCs, name the dominant constraint.
+<details class="ans"><summary>Answer</summary><div><p>Phone: energy per task in a ~5 W thermal envelope. ADAS: functional safety, temperature range and 15-year life. Smart meter: cost, metrology accuracy and 15-20 year life. Data-centre accelerator: performance per watt and per dollar, memory bandwidth.</p></div></details></li>
+<li>Why does the smart-meter SoC use a mature node with embedded flash when the phone uses a leading node?
+<details class="ans"><summary>Answer</summary><div><p>Its constraint is cost and long life, not performance: a mature node is cheaper per wafer, qualifies for long lifetimes, and embedded flash holds firmware on die. The phone needs density and energy efficiency only a leading node gives.</p></div></details></li>
+<li>Which safety mechanisms does the ADAS SoC carry that the phone does not, and which volume covers them?
+<details class="ans"><summary>Answer</summary><div><p>Lock-step cores, ECC, BIST and a safety manager to meet ASIL B-D under ISO 26262; Volume 11 (functional safety) and Volume 12 (BIST).</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="cheatsheet" title="Cheat sheet: one table per volume">
+<p class="lede">The numbers and rules worth remembering from each volume, for review before an interview or a design review.</p>
+<div class="tw"><table class="tight">
+<tr><th>Vol</th><th>Remember</th></tr>
+<tr><td>0</td><td>E = CV² per cycle, P = αCV²f; inverter V<sub>M</sub> at V<sub>DD</sub>/2 when sized; setup: T ≥ t<sub>cq</sub> + t<sub>logic</sub> + t<sub>su</sub>; two-flop synchroniser for single bits, Gray-coded pointers for FIFOs; SECDED needs log₂(n) + 2 check bits</td></tr>
+<tr><td>1</td><td>RV32I: 6 formats, 37 base instructions + system; x0 is zero; 5-stage pipeline: forwarding removes most RAW stalls, load-use costs 1 cycle, branches resolved in EX cost 2</td></tr>
+<tr><td>2</td><td>M, A, F/D, C, B, V extensions; IEEE 754: 1 + 8 + 23 bits (single), round to nearest even; RVV: VLEN, SEW, LMUL, vl set by vsetvli</td></tr>
+<tr><td>3</td><td>M/S/U modes; mtvec, mepc, mcause, mstatus; Sv32: 2-level page table, 4 KiB pages, 4 MiB megapages; PMP: 16 regions, NAPOT/TOR</td></tr>
+<tr><td>4</td><td>Performance = instructions × CPI × period; branch predictors: bimodal, gshare, TAGE; caches: AMAT = hit + miss rate × penalty; OoO: rename, ROB, issue queues</td></tr>
+<tr><td>5</td><td>RVWMO; fences order accesses; MESI/MOESI; LR/SC and AMOs; false sharing on one cache line</td></tr>
+<tr><td>6</td><td>AXI: 5 channels, valid/ready; APB for peripherals; PLIC claim/complete; boot ROM → flash/DRAM; OpenSBI; timing sign-off corners</td></tr>
+<tr><td>7</td><td>Nyquist fs &gt; 2B; SQNR = 6.02N + 1.76 dB; FFT N log N; Q-format fixed point; OFDM: cyclic prefix turns the channel into one tap per subcarrier</td></tr>
+<tr><td>8</td><td>Roofline: performance = min(peak, bandwidth × intensity); systolic arrays reuse each operand N times; INT8 loses &lt; 1 % accuracy on typical networks</td></tr>
+<tr><td>9</td><td>Op-amp: GBW = gain × bandwidth, phase margin &gt; 60°; bandgap ≈ 1.2 V; SAR: N comparisons; sigma-delta: +9 dB per octave of OSR (2nd order: +15 dB); PLL: f<sub>out</sub> = N × f<sub>ref</sub></td></tr>
+<tr><td>10</td><td>PAM4 halves baud rate, costs 9.5 dB; FFE + CTLE + DFE; 8b/10b 25 %, 128b/130b 1.5 % overhead; PCIe 3 layers; DRAM PHY training at boot</td></tr>
+<tr><td>11</td><td>Clock gating for dynamic, power gating for leakage; UPF order: isolate, save, off, on, restore, release; CPA needs a leakage model and correlation; ASIL D: SPFM ≥ 99 %, PMHF &lt; 10 FIT</td></tr>
+<tr><td>12</td><td>PDK: Liberty, LEF, GDS, DRC/LVS decks; utilisation 40-60 %; CTS after placement; hold fixed after CTS; scan + ATPG &gt; 99 % stuck-at</td></tr>
+<tr><td>13</td><td>Most EDA problems are NP-hard; BDDs are canonical but order-sensitive; STA is linear time; placement minimises HPWL; routing negotiates congestion</td></tr>
+<tr><td>14</td><td>crt0 → main; interrupts: PLIC claim/complete; RTOS: priority scheduling, priority inheritance; boot: ROM → SBI → U-Boot → Linux; device tree describes hardware</td></tr>
+<tr><td>15</td><td>GAA, backside power, 3D stacking; in-memory MVM by Ohm and Kirchhoff, limited by ADCs and variation; any unitary = N(N−1)/2 MZIs; DRAG removes transmon leakage</td></tr>
+<tr><td>16</td><td>cost per good die = wafer cost / (dies × yield); yield falls exponentially with area × defect density; chiplets trade packaging cost for yield</td></tr>
+</table></div>
+</chapter>
+
+<chapter id="glossary" title="Glossary">
+<div class="tw"><table class="tight">
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>ABI</td><td>application binary interface: register use, calling convention, data layout</td></tr>
+<tr><td>AIG</td><td>and-inverter graph: logic as 2-input ANDs with inverted edges (ABC)</td></tr>
+<tr><td>AMO</td><td>atomic memory operation (RISC-V A extension)</td></tr>
+<tr><td>APB / AHB / AXI</td><td>Arm AMBA buses: peripheral, high-performance, advanced extensible</td></tr>
+<tr><td>ASIL</td><td>automotive safety integrity level, A (lowest) to D (ISO 26262)</td></tr>
+<tr><td>ATE</td><td>automatic test equipment: the tester in production</td></tr>
+<tr><td>ATPG</td><td>automatic test pattern generation</td></tr>
+<tr><td>BDD</td><td>binary decision diagram: canonical graph of a Boolean function</td></tr>
+<tr><td>BER</td><td>bit error rate</td></tr>
+<tr><td>BMC, k-induction</td><td>bounded model checking from reset; induction over k steps for a complete proof</td></tr>
+<tr><td>BIST, MBIST, LBIST</td><td>built-in self-test; for memories; for logic</td></tr>
+<tr><td>CDC</td><td>clock domain crossing</td></tr>
+<tr><td>CDR</td><td>clock and data recovery: a PLL locked to data transitions</td></tr>
+<tr><td>CLINT, ACLINT</td><td>RISC-V core-local interruptor: timer and software interrupts</td></tr>
+<tr><td>CMOS</td><td>complementary MOS: nMOS pull-down and pMOS pull-up networks</td></tr>
+<tr><td>CPA</td><td>correlation power analysis (side channel)</td></tr>
+<tr><td>CPI</td><td>cycles per instruction</td></tr>
+<tr><td>CSR</td><td>control and status register</td></tr>
+<tr><td>CTLE</td><td>continuous-time linear equaliser</td></tr>
+<tr><td>CTS</td><td>clock tree synthesis</td></tr>
+<tr><td>CXL</td><td>Compute Express Link: coherent protocols over the PCIe PHY</td></tr>
+<tr><td>DFE, FFE</td><td>decision-feedback and feed-forward equalisers</td></tr>
+<tr><td>DFT</td><td>design for test (also: discrete Fourier transform, Volume 7)</td></tr>
+<tr><td>DMA</td><td>direct memory access engine</td></tr>
+<tr><td>DRC, LVS</td><td>design rule check; layout versus schematic</td></tr>
+<tr><td>DTS, DTB</td><td>device tree source and blob</td></tr>
+<tr><td>DVFS</td><td>dynamic voltage and frequency scaling</td></tr>
+<tr><td>ECC, SECDED</td><td>error-correcting code; single-error-correct double-error-detect</td></tr>
+<tr><td>ECO</td><td>engineering change order: a late netlist/layout fix</td></tr>
+<tr><td>EM, IR drop</td><td>electromigration; voltage drop in the power grid</td></tr>
+<tr><td>ENOB</td><td>effective number of bits of a converter</td></tr>
+<tr><td>FIT</td><td>failures in 10⁹ device-hours</td></tr>
+<tr><td>FinFET, GAA</td><td>fin field-effect transistor; gate-all-around nanosheet</td></tr>
+<tr><td>FLIT</td><td>flow-control unit: fixed-size packet piece (PCIe 6, NoCs)</td></tr>
+<tr><td>GDSII, OASIS</td><td>layout file formats sent to the foundry</td></tr>
+<tr><td>HBM</td><td>high-bandwidth memory: stacked DRAM on an interposer</td></tr>
+<tr><td>HPWL</td><td>half-perimeter wirelength</td></tr>
+<tr><td>HLS</td><td>high-level synthesis: C/C++ to RTL</td></tr>
+<tr><td>ICG</td><td>integrated clock gating cell</td></tr>
+<tr><td>INL, DNL</td><td>integral and differential non-linearity of a converter</td></tr>
+<tr><td>ISA</td><td>instruction set architecture</td></tr>
+<tr><td>ISI</td><td>inter-symbol interference</td></tr>
+<tr><td>JTAG</td><td>IEEE 1149.1 test access port, also used for debug</td></tr>
+<tr><td>LDO</td><td>low-dropout linear regulator</td></tr>
+<tr><td>LEC</td><td>logic equivalence checking</td></tr>
+<tr><td>LEF, Liberty</td><td>abstract layout of cells; timing and power models of cells</td></tr>
+<tr><td>LFSR, PRBS</td><td>linear-feedback shift register; pseudo-random bit sequence</td></tr>
+<tr><td>LSU</td><td>load-store unit</td></tr>
+<tr><td>MAC</td><td>multiply-accumulate (also: media access controller in Ethernet)</td></tr>
+<tr><td>MCMM</td><td>multi-corner multi-mode analysis</td></tr>
+<tr><td>MESI, MOESI</td><td>cache coherence protocols</td></tr>
+<tr><td>MMU, TLB</td><td>memory management unit; translation lookaside buffer</td></tr>
+<tr><td>MPW</td><td>multi-project wafer (shuttle)</td></tr>
+<tr><td>MZI</td><td>Mach-Zehnder interferometer</td></tr>
+<tr><td>NLDM</td><td>non-linear delay model: delay tables in Liberty</td></tr>
+<tr><td>NoC</td><td>network-on-chip</td></tr>
+<tr><td>NRE</td><td>non-recurring engineering cost</td></tr>
+<tr><td>NRZ, PAM4</td><td>two-level and four-level signalling</td></tr>
+<tr><td>OCV</td><td>on-chip variation</td></tr>
+<tr><td>OFDM</td><td>orthogonal frequency-division multiplexing</td></tr>
+<tr><td>OoO</td><td>out-of-order execution</td></tr>
+<tr><td>PCS, PMA</td><td>physical coding sublayer; physical medium attachment</td></tr>
+<tr><td>PDK</td><td>process design kit</td></tr>
+<tr><td>PDN</td><td>power delivery network</td></tr>
+<tr><td>PLIC</td><td>RISC-V platform-level interrupt controller</td></tr>
+<tr><td>PLL</td><td>phase-locked loop</td></tr>
+<tr><td>PMP</td><td>physical memory protection</td></tr>
+<tr><td>PPA</td><td>power, performance, area</td></tr>
+<tr><td>PVT</td><td>process, voltage, temperature corner</td></tr>
+<tr><td>QoR</td><td>quality of results</td></tr>
+<tr><td>QoS</td><td>quality of service: priorities, urgency and bandwidth limits that keep masters within their latency/bandwidth needs</td></tr>
+<tr><td>RAL</td><td>register abstraction layer: the testbench's model of the register map (uvm_reg)</td></tr>
+<tr><td>RAS</td><td>reliability, availability, serviceability</td></tr>
+<tr><td>RDC</td><td>reset-domain crossing: a path between flops reset by independent resets</td></tr>
+<tr><td>ROB</td><td>re-order buffer</td></tr>
+<tr><td>RTL</td><td>register-transfer level</td></tr>
+<tr><td>RTOS</td><td>real-time operating system</td></tr>
+<tr><td>RVWMO</td><td>RISC-V weak memory ordering model</td></tr>
+<tr><td>SBI</td><td>RISC-V supervisor binary interface (OpenSBI)</td></tr>
+<tr><td>SDC</td><td>Synopsys design constraints (timing constraints format)</td></tr>
+<tr><td>SDF</td><td>standard delay format: back-annotated delays</td></tr>
+<tr><td>SerDes</td><td>serialiser/deserialiser</td></tr>
+<tr><td>SNR, SQNR</td><td>signal-to-noise ratio; signal-to-quantisation-noise ratio</td></tr>
+<tr><td>SoC</td><td>system on chip</td></tr>
+<tr><td>SPFM, LFM, PMHF</td><td>ISO 26262 hardware metrics</td></tr>
+<tr><td>STA</td><td>static timing analysis</td></tr>
+<tr><td>SVA, UVM</td><td>SystemVerilog assertions; universal verification methodology</td></tr>
+<tr><td>TOPS</td><td>tera operations per second</td></tr>
+<tr><td>TRNG, PUF</td><td>true random number generator; physically unclonable function</td></tr>
+<tr><td>UCIe</td><td>Universal Chiplet Interconnect Express</td></tr>
+<tr><td>UPF</td><td>Unified Power Format (IEEE 1801)</td></tr>
+<tr><td>VLEN, SEW, LMUL</td><td>RISC-V vector register length, element width, register grouping</td></tr>
+<tr><td>WNS, TNS</td><td>worst and total negative slack</td></tr>
+</table></div>
+</chapter>

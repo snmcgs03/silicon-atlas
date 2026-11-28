@@ -1,0 +1,131 @@
+<part n="II" title="Integer extensions">The extensions that every application processor has and most microcontrollers too: multiply and divide, atomics and the memory model that gives them meaning, compressed instructions, bit manipulation, the small Zi* extensions, and the 64-bit base.</part>
+
+<chapter id="mext" title="M: multiply and divide">
+<p class="lede">RV32I can add, shift and compare, so it can multiply and divide in software, one bit at a time. The M extension adds eight instructions that do it in hardware. On the reference core a small integer workload runs 40 times faster with them. The interesting parts are the corner cases, which RISC-V defines without a single trap.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Use all eight M instructions and say which half of the product each returns.</li>
+<li>Explain why one MUL serves signed and unsigned operands but the high half needs three variants.</li>
+<li>State the result of dividing by zero and of the one overflowing division, without looking it up.</li>
+<li>Replace a division by a constant with a multiply, the way compilers do.</li>
+<li>Build a multiplier and an iterative divider, and read the tested RTL.</li>
+</ul></div>
+
+<h3>The eight instructions</h3>
+<p>All eight are R-type in the <code>OP</code> major opcode (and <code>OP-32</code> for the RV64 word forms), marked by <code>funct7 = 0000001</code>; funct3 picks the operation.</p>
+<bits t="M extension: R-type, funct7 = 0000001" f="funct7:7:0000001|rs2:5|rs1:5|funct3:3|rd:5|opcode:7:0110011"/>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>funct3</th><th>Result in rd</th></tr>
+<tr><td class="m">mul rd, rs1, rs2</td><td class="m">000</td><td>Low 32 bits of rs1 × rs2</td></tr>
+<tr><td class="m">mulh</td><td class="m">001</td><td>High 32 bits, both operands signed</td></tr>
+<tr><td class="m">mulhsu</td><td class="m">010</td><td>High 32 bits, rs1 signed, rs2 unsigned</td></tr>
+<tr><td class="m">mulhu</td><td class="m">011</td><td>High 32 bits, both unsigned</td></tr>
+<tr><td class="m">div</td><td class="m">100</td><td>rs1 ÷ rs2, signed, rounded toward zero</td></tr>
+<tr><td class="m">divu</td><td class="m">101</td><td>rs1 ÷ rs2, unsigned</td></tr>
+<tr><td class="m">rem</td><td class="m">110</td><td>Remainder of <code>div</code>; same sign as the dividend</td></tr>
+<tr><td class="m">remu</td><td class="m">111</td><td>Remainder of <code>divu</code></td></tr>
+</table></div>
+<p>Encoded, <code>mul a0, a1, a2</code> is <code><enc i="mul a0, a1, a2" march="rv32im"/></code> and <code>divu a0, a1, a2</code> is <code><enc i="divu a0, a1, a2" march="rv32im"/></code>. RV64 adds <code>mulw</code>, <code>divw</code>, <code>divuw</code>, <code>remw</code> and <code>remuw</code>, which operate on the low 32 bits and sign-extend the 32-bit result (<a href="@rv64">chapter 9</a>).</p>
+
+<h3>Multiplication: one low half, three high halves</h3>
+<fig name="mulsplit">Two 32-bit operands give a 64-bit product. MUL returns the low half; the three MULH variants return the high half for the three combinations of signedness.</fig>
+<p>Why is one <code>mul</code> enough for the low half? Two's complement is arithmetic modulo 2<sup>32</sup>, and the low 32 bits of a product depend only on the low 32 bits of the operands. A negative number −a is stored as 2<sup>32</sup> − a, and (2<sup>32</sup> − a) × b = 2<sup>32</sup>·b − a·b, which is −a·b modulo 2<sup>32</sup>. So the low half is identical whether you read the operands as signed or unsigned.</p>
+<p>The high half is different. 0xFFFF_FFFF × 2 is 0x1_FFFF_FFFE if the first operand is unsigned (4,294,967,295) but 0xFFFF_FFFF_FFFF_FFFE if it is signed (−1): same low half, different high halves. Hence three high-half instructions: <code>mulh</code> for signed × signed, <code>mulhu</code> for unsigned × unsigned, and <code>mulhsu</code> for signed × unsigned, which is what multi-word arithmetic needs for the top word.</p>
+<asm qemu march="rv32im_zicsr" expect="a2=0xfffffffe,a3=0x1,a4=0xffffffff,a5=0xffffffff">  li   a0, -1            # 0xFFFF_FFFF
+  li   a1, 2
+  mul    a2, a0, a1      # low half: 0xFFFF_FFFE whatever the signedness
+  mulhu  a3, a0, a1      # unsigned: 4294967295 × 2 = 0x1_FFFF_FFFE  -> high = 1
+  mulh   a4, a0, a1      # signed:   -1 × 2 = -2 = 0xFFFF_FFFF_FFFF_FFFE -> high = -1
+  mulhsu a5, a0, a1      # rs1 signed (-1), rs2 unsigned (2): also -2</asm>
+<p>A full 64-bit product therefore takes two instructions. The specification recommends a fixed order, high half first, with the destination of the first not being a source:</p>
+<asm qemu march="rv32im_zicsr" expect="a1=0x002b51b5,a0=0x4ba9f3d8">  li     a2, 123456789   # 0x075B_CD15
+  li     a3, 98765432    # 0x05E3_0A78
+  mulhu  a1, a2, a3      # high word (rd must differ from a2 and a3)
+  mul    a0, a2, a3      # low word: a1:a0 = 0x002B_51B5_4BA9_F3D8 = 12,193,263,098,917,848</asm>
+<p>Hardware is allowed to notice this pair and <strong>fuse</strong> it into a single multiplier operation that produces both halves. The register values in the comment are not trusted: like every example marked <em>runs on QEMU</em>, this one was executed when the book was built, and the build fails if a1 and a0 differ from the values listed in the caption.</p>
+
+<h3>Division and its corner cases</h3>
+<p><code>div</code> rounds the quotient toward zero, and the remainder takes the sign of the dividend, so that dividend = quotient × divisor + remainder always holds. This matches C99 and later.</p>
+<div class="tw"><table class="tight m">
+<tr><th>rs1</th><th>rs2</th><th>div</th><th>rem</th></tr>
+<tr><td>7</td><td>2</td><td>3</td><td>1</td></tr>
+<tr><td>−7</td><td>2</td><td>−3</td><td>−1</td></tr>
+<tr><td>7</td><td>−2</td><td>−3</td><td>1</td></tr>
+<tr><td>−7</td><td>−2</td><td>3</td><td>−1</td></tr>
+</table></div>
+<p>Two inputs have no mathematically correct 32-bit answer. RISC-V gives each a defined result instead of a trap:</p>
+<div class="tw"><table>
+<tr><th>Case</th><th>Quotient (div / divu)</th><th>Remainder (rem / remu)</th></tr>
+<tr><td>Division by zero, x ÷ 0</td><td>All ones: −1 signed, 2<sup>32</sup>−1 unsigned</td><td>x (the dividend)</td></tr>
+<tr><td>Signed overflow, −2<sup>31</sup> ÷ −1</td><td>−2<sup>31</sup> (the dividend)</td><td>0</td></tr>
+</table></div>
+<asm qemu march="rv32im_zicsr" expect="a2=0xffffffff,a3=7,a4=0xffffffff,a6=0x80000000,a7=0">  li   a0, 7
+  li   a1, 0
+  div  a2, a0, a1        # 7 / 0  -> -1
+  rem  a3, a0, a1        # 7 % 0  -> 7
+  divu a4, a0, a1        # 7 / 0  -> 0xFFFF_FFFF
+  li   a0, 0x80000000    # -2^31
+  li   a1, -1
+  div  a6, a0, a1        # overflow -> -2^31
+  rem  a7, a0, a1        # -> 0</asm>
+<div class="box why"><b>Why it is built this way</b><p>A trap on divide-by-zero would force every divider to report an exception, and every pipeline to handle a trap from the execute stage of a long-latency unit. Instead, the quotient of all ones falls naturally out of the simplest unsigned divider (every trial subtraction of zero succeeds), and the language runtime can test for zero with one branch, <code>beqz a1, handler</code>, which costs nothing when the branch predictor learns it is never taken. Java and C# throw on division by zero; their compilers emit that branch.</p></div>
+<p>For the same reason as with multiply, the recommended sequence when you need both quotient and remainder is <code>div</code> then <code>rem</code> with the same sources and the quotient register not being a source; a core may fuse the pair into one division.</p>
+
+<h3>Division by a constant is a multiply</h3>
+<p>Division is slow in hardware (the reference core takes 33 clocks, fast server cores 10 to 20), so compilers never divide by a constant. They multiply by a precomputed reciprocal and shift. For unsigned division by 10, the magic number is ⌈2<sup>35</sup>/10⌉ = 0xCCCC_CCCD: x/10 = (x × 0xCCCC_CCCD) >> 35, which is the high word of the product shifted right by 3.</p>
+<asm qemu march="rv32im_zicsr" expect="a1=123456,a2=123456,a3=7">  li    a0, 1234567
+  li    t0, 0xCCCCCCCD   # ceil(2^35 / 10)
+  mulhu a1, a0, t0       # (x * magic) >> 32
+  srli  a1, a1, 3        # >> 3 more: total 35  -> 123456
+  li    t1, 10
+  divu  a2, a0, t1       # the slow way, same answer
+  mul   t2, a1, t1       # remainder = x - q*10
+  sub   a3, a0, t2       # -> 7</asm>
+<p>This works for every 32-bit x; the general method (Granlund and Montgomery, 1994) picks the magic number and shift so that the rounding error never reaches the integer part. The same trick handles signed division with a correction for negative dividends. Look at what clang emits for <code>x / 10</code> and you will see exactly these two instructions.</p>
+
+<h3>Zmmul: multiply without divide</h3>
+<p>A divider is several times larger than its usefulness in a small controller, so the <strong>Zmmul</strong> extension is M without the four division instructions. Software built for Zmmul calls a library routine for division. Any core with M also satisfies Zmmul.</p>
+
+<h3>What the hardware looks like</h3>
+<p>There are three common ways to build the multiplier:</p>
+<div class="tw"><table>
+<tr><th>Design</th><th>Latency</th><th>Area</th><th>Where you find it</th></tr>
+<tr><td>Iterative: one add per bit (or per two bits with radix-4 Booth)</td><td>16 to 32 clocks</td><td>One 33-bit adder</td><td>The smallest cores, e.g. SERV, PicoRV32's small option</td></tr>
+<tr><td>Single-cycle array or Wallace tree</td><td>1 clock, but a long combinational path</td><td>About 32×32 full adders</td><td>FPGA cores using DSP blocks; the reference core in simulation</td></tr>
+<tr><td>Pipelined tree</td><td>3 to 4 clocks, one result per clock</td><td>Tree plus pipeline registers</td><td>Every application-class core</td></tr>
+</table></div>
+<p>The reference core takes the second option: three 33×33-bit signed products, one per signedness, of which the decoder picks the right half. Extending each operand by one bit, with its sign for a signed operand or with zero for an unsigned one, turns all three cases into the same signed multiplication. A synthesis tool maps <code>*</code> onto DSP blocks on an FPGA, or onto a multiplier generator in an ASIC flow, and would share the three products as one.</p>
+<include src="rtl/mc/mc_alu.sv" from="// 33x33 signed products cover MULH (s x s), MULHSU (s x u) and MULHU (u x u)." to="wire signed [65:0] p_ss = as * bs, p_su = as * bu, p_uu = au * bu;"/>
+<p>Division cannot be done in one clock at a reasonable size. The reference core uses <strong>restoring division</strong>, the long division you learned at school in base 2: bring down the next bit of the dividend, try to subtract the divisor, and keep the result only if it did not go negative. Each step produces one quotient bit. Here is 13 ÷ 3 with 4-bit numbers:</p>
+<div class="tw"><table class="tight m">
+<tr><th>Step</th><th>Bring down</th><th>Partial remainder</th><th>≥ 3?</th><th>Quotient so far</th></tr>
+<tr><td>1</td><td>1</td><td>1</td><td>no</td><td>0</td></tr>
+<tr><td>2</td><td>1</td><td>11 = 3 → 3 − 3 = 0</td><td>yes</td><td>01</td></tr>
+<tr><td>3</td><td>0</td><td>0</td><td>no</td><td>010</td></tr>
+<tr><td>4</td><td>1</td><td>1</td><td>no</td><td>0100</td></tr>
+</table></div>
+<p>Quotient 0100 = 4, remainder 1. A signed division divides the magnitudes and fixes the signs at the end: the quotient is negative if exactly one operand was, the remainder takes the sign of the dividend. The complete divider, including the special cases, is short:</p>
+<include src="rtl/mc/mc_div.sv"/>
+<p>Notice that the special cases cost almost nothing. Division by zero: every trial subtraction of zero succeeds, so the quotient comes out as all ones by itself, and the remainder is the dividend; the code only overrides the result to make the signed case match too. The overflow case −2<sup>31</sup> ÷ −1: the magnitude of −2<sup>31</sup> is 2<sup>31</sup>, which still fits in 32 unsigned bits, the quotient is 2<sup>31</sup>, and the sign fix leaves it alone (both operands negative), giving exactly 0x8000_0000.</p>
+<div class="box rule"><b>Rule</b><p>Fast dividers use radix-4 or radix-16 SRT division (two or four quotient bits per clock, with a redundant remainder so that no full-width carry chain is needed each step) and an early exit when the dividend is small. Latency then depends on the data, which is a timing side channel: the Zkt extension (<a href="@crypto">chapter 15</a>) lists the instructions that must <em>not</em> have data-dependent latency, and division is deliberately not among them.</p></div>
+
+<h3>Measured: what M buys</h3>
+<p><code>sw/mdemo.c</code> computes a sum of cubes modulo 1009 and an FNV-1a hash over 300 iterations and prints the results in decimal, so it multiplies, divides and takes remainders. Built for RV32IM it uses the instructions directly; built for RV32I the compiler calls <code>__mulsi3</code>, <code>__udivsi3</code> and <code>__umodsi3</code>, given in <code>sw/soft_muldiv.c</code>. Both versions print the same result (checked against Python), on the reference core:</p>
+<div class="tw"><table class="tight">
+<tr><th>Build</th><th>Instructions retired</th><th>Clocks</th></tr>
+<tr><td class="m">-march=rv32im</td><td>4,836</td><td>14,593</td></tr>
+<tr><td class="m">-march=rv32i + soft_muldiv.c</td><td>198,089</td><td>594,366</td></tr>
+</table></div>
+<p>A factor of 41 in time, for what is in area mostly one multiplier and one 33-bit subtractor. That ratio is why M is in every profile except the bare minimum.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which instruction gives the high word of a signed 32-bit × unsigned 32-bit product, and where is it needed?
+<details class="ans"><summary>Answer</summary><div><p><code>mulhsu</code> (rs1 signed, rs2 unsigned). Multi-word multiplication: the most significant word of a signed bignum is signed, the lower words are unsigned, so the cross products are mixed.</p></div></details></li>
+<li>What do <code>div</code> and <code>rem</code> return for −9 ÷ 4?
+<details class="ans"><summary>Answer</summary><div><p>Quotient −2 (rounded toward zero, not −3), remainder −1, so that −2 × 4 + (−1) = −9.</p></div></details></li>
+<li>Your C runtime must raise an error on integer division by zero. What does it emit, and what does the hardware do if it forgets?
+<details class="ans"><summary>Answer</summary><div><p>A <code>beqz divisor, error</code> before the <code>div</code>. Without it the hardware silently returns −1 (all ones) as the quotient and the dividend as the remainder; there is no trap.</p></div></details></li>
+<li>How many clocks does a <code>divu</code> take on the reference core, from fetch to the next fetch?
+<details class="ans"><summary>Answer</summary><div><p>FETCH (1) + fetch ACCESS (1) + EXEC (1) + 32 iterations in DIV + the clock in which <code>done</code> is seen: about 36 clocks, against 3 for an add.</p></div></details></li>
+</ol>
+</chapter>

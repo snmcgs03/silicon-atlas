@@ -1,0 +1,42 @@
+{
+ "cycles_c": 1346,
+ "cycles_m": 642,
+ "words": 64,
+ "rows": [
+  {
+   "fault": "SA0",
+   "marchc": 200,
+   "mats": 200
+  },
+  {
+   "fault": "SA1",
+   "marchc": 200,
+   "mats": 200
+  },
+  {
+   "fault": "TF up",
+   "marchc": 200,
+   "mats": 200
+  },
+  {
+   "fault": "TF down",
+   "marchc": 200,
+   "mats": 0
+  },
+  {
+   "fault": "AF",
+   "marchc": 200,
+   "mats": 200
+  },
+  {
+   "fault": "CFin",
+   "marchc": 200,
+   "mats": 200
+  },
+  {
+   "fault": "CFid",
+   "marchc": 200,
+   "mats": 100
+  }
+ ]
+}

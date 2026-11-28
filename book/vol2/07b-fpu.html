@@ -1,0 +1,117 @@
+<chapter id="fpurtl" title="Building an FPU">
+<p class="lede">The reference core executes F and D in hardware. This chapter builds the unit: IEEE 754 single and double precision, one fused multiply-add datapath that also adds, subtracts and multiplies, an iterative divider and square root, every conversion, compare and sign-injection, and one rounder shared by all of them. It is about 460 lines of SystemVerilog in <code>rtl/fpu/</code>, and it is checked against Berkeley TestFloat (4,195,568 vectors, 0 mismatches), the official <code>rv32uf</code> and <code>rv32ud</code> tests in machine mode and under paging, and random programs run in lock-step with Spike.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Unpack, classify and normalise IEEE 754 operands, including NaN-boxed singles and subnormals.</li>
+<li>Build an FMA datapath that adds the exact product to an aligned addend and rounds once, and reuse it for add, subtract and multiply.</li>
+<li>Round to nearest-even, toward zero, down, up and to nearest-max-magnitude, with the five exception flags and RISC-V's tininess rule.</li>
+<li>Divide and take square roots one result bit per clock.</li>
+<li>Implement the RISC-V conversion, compare, min/max and classify rules exactly, and connect the unit to a core with <code>mstatus.FS</code> and <code>fcsr</code>.</li>
+<li>Verify a floating-point unit with TestFloat and co-simulation, and avoid the two harness mistakes that produce false failures.</li>
+</ul></div>
+
+<h3>The unit at a glance</h3>
+<include src="rtl/fpu/fpu.sv" from="module fpu (" to=");"/>
+<p><code>start</code> latches the operation and its operands; <code>done</code> pulses when the result and its flags are valid. The core resolves the dynamic rounding mode before it gets here, so <code>rm</code> is always one of the five real modes. Single-precision operands and results travel NaN-boxed in 64 bits (<a href="@fext">F and D</a>), and integer operands and results sit in the low bits. The vector unit (<a href="@vecrtl">Building a vector unit</a>) borrows the same instance for its single-precision elements.</p>
+<div class="tw"><table class="tight">
+<tr><th>Operation</th><th>Path</th><th>Clocks in the unit</th><th>Clocks per instruction on the core (measured)</th></tr>
+<tr><td>fadd, fsub, fmul, fmadd and the three other FMAs</td><td>FMA datapath + rounder</td><td>1</td><td>4 (an integer add is 3)</td></tr>
+<tr><td>fcvt (all), fmin, fmax, fsgnj*, feq/flt/fle, fclass, fmv</td><td>Combinational</td><td>1</td><td>4</td></tr>
+<tr><td>fdiv.s, fdiv.d</td><td>Restoring divider, 59 quotient bits</td><td>60</td><td>64</td></tr>
+<tr><td>fsqrt.s, fsqrt.d</td><td>Digit-by-digit square root, 57 bits</td><td>58</td><td>62</td></tr>
+</table></div>
+<p>The clock counts in the last column come from <code>sw/fpv_bench.S</code>, which times 64 copies of each instruction with <code>rdcycle</code>. A single-precision division costs as much as a double one because the iteration count does not depend on the format; the exercise at the end fixes that.</p>
+<p>Synthesised with Yosys for a Xilinx 7-series FPGA (<code>tools/synth.sh</code>), the unit takes 10,461 LUTs, 388 flip-flops and 12 DSP48 slices. The 53 × 53 multiplier maps onto the DSP slices; the LUTs go mostly to the wide alignment and normalisation shifters and adders of the single-clock FMA path, which is also what a pipelined FPU splits across stages.</p>
+
+<h3>Unpacking</h3>
+<p>Every operation starts by turning a register value into a sign, a classification and an unbounded-exponent significand. The unpacker does the NaN-box check for singles (an improperly boxed single reads as the canonical NaN, <code>0x7FC0_0000</code>), recognises zero, infinity, quiet and signalling NaN, and normalises subnormals by counting leading zeros, so that every finite non-zero operand afterwards has its leading one in bit 52 and a signed exponent: value = sig × 2<sup>e − 52</sup>, for both formats. From then on single and double differ only in the precision and exponent range the rounder is told to use.</p>
+<include src="rtl/fpu/fpu_unpack.sv"/>
+
+<h3>One datapath for add, subtract, multiply and FMA</h3>
+<p>A fused multiply-add computes a × b + c with a single rounding. If you have that datapath, you have the others for free: a + b is a × 1.0 + b, a × b is a × b + 0, and the negated forms flip the sign of the product or the addend. The unit has one FMA path and no separate adder.</p>
+<p>The product of two 53-bit significands is exact in 106 bits. The addend is placed against it inside a window of W = 116 bits: whichever of the two has the larger exponent sets the top of the window, the other is shifted right to its weight, and any bits shifted out past bit 0 are not lost but ORed into bit 0 (a <em>jamming</em> shift). That one sticky bit is enough for correct rounding, because once an operand is far enough below the other that its bits fall off the window, all the rounder needs to know is whether anything non-zero is there. The two values are then added or subtracted (subtracting the smaller magnitude from the larger), and the exact sum goes to the rounder with its exponent.</p>
+<include src="rtl/fpu/fpu.sv" from="// finite: align the exact product and the addend in a W-bit window, add, round once" to="special = 1'b0; r_s = sum_s; r_e = mtop - 16'sd114; r_sig = sum;"/>
+<div class="box why"><b>Why 116 bits</b><p>The window must hold the full product (106 bits) plus room for the carry of an addition and for the addend's significand when the addend is the larger operand, with guard bits below the product so that cancellation (a × b ≈ −c) still leaves a correctly rounded result. The positions <code>pos_p = 9 − (mtop − mp)</code> and <code>pos_c = 62 − (mtop − ec)</code> put the top of whichever operand is larger near bit 114, and everything else follows. TestFloat's <code>f64_mulAdd</code> cases, which concentrate on exactly these alignment and cancellation boundaries, all pass.</p></div>
+<p>Special values never reach the adder. A NaN operand gives the canonical NaN (RISC-V never propagates NaN payloads) and raises NV only if some operand was a <em>signalling</em> NaN; ∞ × 0 and ∞ − ∞ raise NV; an infinite product or addend gives the corresponding infinity. The one subtle case is an exact zero result: IEEE 754 says x + (−x) is +0 in every rounding mode except round-down, where it is −0, while the sum of two zeros of the same sign keeps that sign. The block named <code>exact_zero</code> implements exactly that rule.</p>
+
+<h3>Rounding once, for everyone</h3>
+<p>All arithmetic results, and the integer-to-float conversions, go through one rounder. Its input is a sign, an exponent and a W-bit exact significand with a sticky bit; its output is the packed result and the flags NX, UF and OF.</p>
+<include src="rtl/fpu/fpu_round.sv"/>
+<p>The steps, in order:</p>
+<ol>
+<li>Normalise: shift the leading one to the top and compute the true exponent <code>em</code>.</li>
+<li>Decide how many bits survive: p = 24 or 53, fewer if the result is subnormal (each step below the minimum exponent costs one bit).</li>
+<li>Split into the kept bits, the round bit (the first bit dropped) and sticky (OR of everything below it).</li>
+<li>Choose the increment from the mode, the sign, the round bit, sticky and the last kept bit.</li>
+<li>Add the increment to the packed {exponent, fraction}. A carry out of the fraction moves into the exponent, which handles three cases with one adder: 1.111…1 rounding up to the next binade, the largest subnormal rounding up to the smallest normal, and the largest finite number rounding up to the infinity encoding (detected as overflow).</li>
+</ol>
+<div class="tw"><table class="tight">
+<tr><th>Mode</th><th>rm</th><th>Increment when</th><th>On overflow</th></tr>
+<tr><td>RNE, to nearest, ties to even</td><td class="m">000</td><td>round bit and (sticky or last kept bit)</td><td>±∞</td></tr>
+<tr><td>RTZ, toward zero</td><td class="m">001</td><td>never</td><td>±largest finite</td></tr>
+<tr><td>RDN, down (toward −∞)</td><td class="m">010</td><td>negative and (round or sticky)</td><td>+largest finite / −∞</td></tr>
+<tr><td>RUP, up (toward +∞)</td><td class="m">011</td><td>positive and (round or sticky)</td><td>+∞ / −largest finite</td></tr>
+<tr><td>RMM, to nearest, ties away</td><td class="m">100</td><td>round bit</td><td>±∞</td></tr>
+</table></div>
+<div class="box rule"><b>Rule</b><p>RISC-V detects tininess <em>after</em> rounding: UF is raised for an inexact result that would still be below the smallest normal number if the exponent range were unbounded. A result whose exact value is just below 2<sup>emin</sup> but that rounds up to exactly 2<sup>emin</sup> is therefore not tiny. The rounder decides this by rounding a second time to full precision as if the exponent were unbounded (<code>full_precision</code>) and checking whether that carries into the next binade. Getting this wrong is the most common reason for TestFloat failures in hand-written FPUs, always on the UF flag and always in the binade just below the normal range.</p></div>
+
+<h3>Divide and square root, one bit per clock</h3>
+<p>Division of significands is the integer restoring division of <a href="@mext">the M chapter</a>, run for 59 quotient bits: 53 for the result, one in case the quotient of two normalised significands is below 1, plus round and guard positions; the final remainder supplies sticky. The exponent is the difference of the operand exponents. Square root uses the digit-by-digit method: it brings down two radicand bits per step and decides one result bit, after first making the exponent even (shifting the significand left by one if it was odd) so that it can be halved exactly. Both feed the same rounder, so their flags and rounding are right by construction.</p>
+<include src="rtl/fpu/fpu.sv" from="// ---------------- divide / square root iteration ----------------" to="wire div_done = iter_q &amp;&amp; !iter;              // the clock after the last iteration"/>
+<p>Special cases are decided before the iteration starts: x/0 is ±∞ with DZ (for finite non-zero x), 0/0 and ∞/∞ are NV, √(−x) is NV, and √(−0) is −0.</p>
+
+<h3>The operations that do not round</h3>
+<div class="tw"><table>
+<tr><th>Group</th><th>RISC-V rule the unit implements</th></tr>
+<tr><td>fmin, fmax</td><td>−0 is less than +0. If one operand is NaN the result is the other operand; if both are, the canonical NaN. NV only for a signalling NaN.</td></tr>
+<tr><td>feq</td><td>Quiet: NV only for a signalling NaN. Any NaN compares unequal.</td></tr>
+<tr><td>flt, fle</td><td>Signalling: NV for any NaN operand; the result is 0.</td></tr>
+<tr><td>fsgnj, fsgnjn, fsgnjx</td><td>Bit operations on the sign only, no NaN check, no flags.</td></tr>
+<tr><td>fclass</td><td>One-hot 10-bit mask: −∞, −normal, −subnormal, −0, +0, +subnormal, +normal, +∞, signalling NaN, quiet NaN.</td></tr>
+<tr><td>fcvt.w[u].{s,d}</td><td>Round to an integer in the given mode. Out of range or NaN: saturate (NaN and +∞ to the largest value, −∞ to the smallest) and raise NV, not NX. A negative value that rounds to a non-zero integer, converted to unsigned, gives 0 with NV.</td></tr>
+<tr><td>fcvt.{s,d}.w[u]</td><td>Integer to float: exact for doubles, rounded for singles (a 32-bit integer can need 32 bits of precision, a single has 24).</td></tr>
+<tr><td>fcvt.s.d, fcvt.d.s</td><td>Narrowing rounds and can overflow or underflow; widening is exact. A NaN becomes the canonical NaN of the destination format; a signalling NaN raises NV.</td></tr>
+<tr><td>fmv.x.w, fmv.w.x</td><td>Move raw bits, no NaN check. fmv.w.x NaN-boxes the single it writes.</td></tr>
+</table></div>
+
+<h3>Connecting it to the core</h3>
+<p>The core decodes the seven FP opcodes (LOAD-FP, STORE-FP, MADD, MSUB, NMSUB, NMADD, OP-FP) into one of 23 FPU operations, picks the format from <code>funct7[0]</code> (or bits 26:25 of the R4 forms), and moves to a new state, <code>FPU</code>, which waits for <code>done</code> and writes either an f register or, for compares, <code>fclass</code>, <code>fmv.x.w</code> and float-to-int conversions, an x register. Everything else the extension needs is around the unit, not in it:</p>
+<div class="tw"><table>
+<tr><th>Piece</th><th>Where</th><th>What it does</th></tr>
+<tr><td>32 × 64-bit f registers</td><td class="m">mc_core.sv</td><td>Three read ports (rs1, rs2, rs3 for the FMAs), one write port.</td></tr>
+<tr><td>FLW, FSW</td><td class="m">mc_core.sv</td><td>One 32-bit access; FLW NaN-boxes the value it loads.</td></tr>
+<tr><td>FLD, FSD</td><td class="m">mc_core.sv</td><td>Two 32-bit accesses on the core's single memory port (the second one translated and PMP-checked on its own). Misaligned addresses trap.</td></tr>
+<tr><td>C.FLD, C.FSD, C.FLDSP, C.FSDSP, C.FLW, C.FSW, C.FLWSP, C.FSWSP</td><td class="m">rvc_expand.sv</td><td>Expanded to the 32-bit forms in the fetch path.</td></tr>
+<tr><td>fcsr, frm, fflags</td><td class="m">mc_csr.sv</td><td>CSRs 0x003, 0x002, 0x001. An FP instruction ORs its flags into <code>fflags</code>.</td></tr>
+<tr><td>mstatus.FS</td><td class="m">mc_csr.sv</td><td>Off (00): every FP instruction and the FP CSRs are illegal. Any instruction that changes FP state sets it to Dirty (11), and SD = 1 then tells the OS to save the f registers on a context switch.</td></tr>
+<tr><td>Rounding mode</td><td class="m">mc_core.sv</td><td><code>rm = 111</code> (DYN) uses <code>frm</code>. A reserved mode, static or in <code>frm</code>, makes the instruction illegal.</td></tr>
+<tr><td>misa</td><td class="m">mc_csr.sv</td><td>Bits F and D are set.</td></tr>
+</table></div>
+
+<h3>Proving it</h3>
+<p>Three independent checks, each catching what the others miss.</p>
+<p><strong>TestFloat.</strong> John Hauser's TestFloat generates operands that hit every interesting boundary of each operation (all exponent extremes, significands near powers of two, near-halfway rounding cases, every NaN kind) and computes the correct result with SoftFloat built with the RISC-V specialisation, so the expected NaNs and flags are RISC-V's. <code>tests/run_fpu_testfloat.sh</code> runs <code>testfloat_gen</code> for 36 operations in all five rounding modes through a testbench that drives the unit directly. The last run checked 4,195,568 vectors (every level-1 case for the one- and two-operand operations, 200,000 per rounding mode for the FMAs) with no mismatch in result or flags.</p>
+<code lang="sh" cap="TestFloat against the FPU (Verilator: a few minutes; Icarus: hours)">git clone https://github.com/ucb-bar/berkeley-softfloat-3 && git clone https://github.com/ucb-bar/berkeley-testfloat-3
+make -C berkeley-softfloat-3/build/Linux-x86_64-GCC SPECIALIZE_TYPE=RISCV
+make -C berkeley-testfloat-3/build/Linux-x86_64-GCC SPECIALIZE_TYPE=RISCV
+bash tests/run_fpu_testfloat.sh berkeley-testfloat-3/build/Linux-x86_64-GCC/testfloat_gen</code>
+<p><strong>The official tests.</strong> <code>rv32uf</code> (11 tests) and <code>rv32ud</code> (10) run on the whole core, both in machine mode and in user mode under Sv32 paging (<code>v-rv32uf</code>, <code>v-rv32ud</code>). They test the decode, the register file, the CSRs, the loads and stores and NaN-boxing, which TestFloat cannot see.</p>
+<p><strong>Random co-simulation.</strong> <code>tools/fp_random.py</code> writes programs of thousands of random F and D instructions over operands drawn from the special values, with static and dynamic rounding modes, improperly boxed singles, and frequent reads of <code>fflags</code>; <code>tests/run_fp_random.sh</code> runs each on the RTL and on Spike and compares every register write (<a href="@verify2">Volume 4</a> explains the co-simulator). The last run: 50 programs, 111,796 instructions, all identical to Spike.</p>
+<div class="box trap"><b>Common mistake</b><p>Two harness bugs produced 2.7 million false failures during this chapter's development, with the FPU correct all along. First, TestFloat's float-to-integer vectors assume, by default, that rounding to an integer is <em>not</em> exact, so they never expect NX; RISC-V's <code>fcvt.w.s</code> does raise NX, so the generator needs <code>-exact</code>. Second, for <code>fcvt.d.s</code> the testbench boxed the source operand according to the <em>destination</em> format, so every single-precision source arrived unboxed and became the canonical NaN. When a verified unit suddenly fails in bulk, look at the testbench first: real FPU bugs fail a few thousand vectors on one boundary, not half of a function.</p></div>
+
+<h3>What a fast FPU does differently</h3>
+<p>This unit computes an FMA in one long combinational clock and divides one bit per clock. An application core's FPU does the same arithmetic with three changes. The FMA is pipelined over 3 to 5 stages: a multiplier tree (Booth recoding and compressors) in the first, alignment and the 3:2 add in the second, and normalisation with a <em>leading-zero anticipator</em> (which predicts the shift amount in parallel with the addition) and rounding in the last. Adds often get a separate, shorter <em>dual-path</em> adder: a "near" path for effective subtraction of operands whose exponents differ by at most one (massive cancellation, little alignment) and a "far" path for everything else (a big alignment, at most one bit of normalisation). And division and square root use radix-4 or radix-16 SRT, two or four bits per clock with a redundant remainder, or Newton-Raphson iteration on the FMA unit. None of this changes the rounding rules, which is why the rounder in this chapter, or one like it, ends every one of those pipelines.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does the unit not need a separate floating-point adder?
+<details class="ans"><summary>Answer</summary><div><p>Because a + b = a × 1.0 + b: the FMA datapath with the multiplier operand set to 1.0 (and the addend sign flipped for subtraction) computes the sum with one rounding, which is exactly what an adder does. Multiplication is a × b + 0.</p></div></details></li>
+<li>An operand is shifted 70 bits to the right during alignment. Why can its low bits be ORed into one bit without making the result wrong?
+<details class="ans"><summary>Answer</summary><div><p>Those bits are far below the result's last kept bit and its round bit; they can only affect rounding through "is anything non-zero below the round bit", which is what sticky records. Their exact values cannot change the rounded result, only that sticky is set (which also makes the result inexact).</p></div></details></li>
+<li>fcvt.wu.s is given −0.3 in RNE. What is the result and which flags are raised? And for −3.0?
+<details class="ans"><summary>Answer</summary><div><p>−0.3 rounds to −0, which is 0 as an unsigned integer: result 0, flag NX only (the value changed by rounding, but it is in range). −3.0 rounds to −3, out of range for an unsigned integer: result 0 with NV, and no NX.</p></div></details></li>
+<li>A colleague's FPU fails TestFloat only on the UF flag, only in round-to-nearest, and only for results just below the smallest normal number. What is the likely bug?
+<details class="ans"><summary>Answer</summary><div><p>Tininess detected before rounding. RISC-V detects it after rounding: a result that rounds up to the smallest normal is not tiny, so UF must not be raised for it.</p></div></details></li>
+<li>Make <code>fdiv.s</code> take about half the clocks of <code>fdiv.d</code>. What changes?
+<details class="ans"><summary>Answer</summary><div><p>Start the iteration counter at 30 instead of 59 when the format is single (24 result bits, plus the extra bit, round and guard positions), and align the partial quotient so that the rounder still finds the leading one where it expects it. Square root likewise, with 28 steps instead of 57.</p></div></details></li>
+</ol>
+</chapter>

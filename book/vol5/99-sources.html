@@ -1,0 +1,17 @@
+<chapter id="v5-sources" n="A" title="Sources and further reading">
+<div class="tw"><table>
+<tr><th>Source</th><th>Used for</th></tr>
+<tr><td>D. J. Sorin, M. D. Hill, D. A. Wood, <em>A Primer on Memory Consistency and Cache Coherence</em>, 2nd ed., Morgan &amp; Claypool</td><td>Invariants, MSI/MESI/MOESI, snooping and directory protocols, transient states</td></tr>
+<tr><td>J. L. Hennessy, D. A. Patterson, <em>Computer Architecture: A Quantitative Approach</em>, 6th ed., chapter 5</td><td>Thread-level parallelism, coherence, synchronisation</td></tr>
+<tr><td>RISC-V Unprivileged ISA, version 20260120: RVWMO, the A extension, Ztso</td><td>Memory model, LR/SC forward-progress rules</td></tr>
+<tr><td>SiFive TileLink Specification 1.8.1 (<a href="https://starfivetech.com/uploads/tilelink_spec_1.8.1.pdf">starfivetech.com</a>)</td><td>TL-C channels, messages and permissions</td></tr>
+<tr><td>Chipyard documentation: memory hierarchy, broadcast hub, SiFive L2 (<a href="https://chipyard.readthedocs.io">chipyard.readthedocs.io</a>)</td><td>Rocket Chip coherence options</td></tr>
+<tr><td>Andes Technology announcements and Linley Microprocessor Report, "Andes Scales Up Its RISC-V", February 2021</td><td>25-series snooping and 45-series directory Coherence Manager; AX45MPV up to 8 cores and 8 MB L2</td></tr>
+<tr><td>XiangShan pull request #2953 (CoupledL2 with CHI) and repository history (<a href="https://github.com/OpenXiangShan/XiangShan">github.com/OpenXiangShan/XiangShan</a>); Hot Chips 2024 XiangShan talk</td><td>Kunminghu CHI request node, OpenLLC, RVWMO</td></tr>
+<tr><td>J. Balkind et al., "OpenPiton: An Open Source Manycore Research Framework", and the P-Mesh talks (<a href="https://jbalkind.github.io/docs/balkind-op-cacmrh.pdf">jbalkind.github.io</a>)</td><td>P-Mesh directory MESI, L1.5, distributed L2, scaling</td></tr>
+<tr><td>PULP platform, "CVA6 multicore" (Culsans), RISC-V Summit Europe 2026 slides (<a href="https://pulp-platform.org/docs/riscvsummiteu2026/cva6multicore-riscv-summit-europe-slides.pdf">pulp-platform.org</a>)</td><td>Snoop-based MOESI on ACE with CVA6</td></tr>
+<tr><td>RISC-V ACLINT specification (<a href="https://github.com/riscv/riscv-aclint">github.com/riscv/riscv-aclint</a>); RISC-V SBI specification (IPI, RFENCE, HSM)</td><td>Per-hart timers and software interrupts; remote fences; hart start</td></tr>
+<tr><td>riscv-tests, <code>env/v/vm.c</code> (<code>coherence_torture</code>) (<a href="https://github.com/riscv-software-src/riscv-tests">github.com/riscv-software-src/riscv-tests</a>)</td><td>Multi-hart stress in the official tests</td></tr>
+<tr><td>QEMU 8.2 <code>virt</code> machine</td><td>Independent model for the SMP programs</td></tr>
+</table></div>
+</chapter>

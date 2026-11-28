@@ -1,0 +1,161 @@
+<part n="III" title="The platform">A hart alone is not a computer. Timers, interrupt controllers and firmware turn it into a platform that an operating system can boot on, and the last chapter of this part puts everything together in a working kernel.</part>
+
+<chapter id="interrupts" title="Interrupt controllers: CLINT, ACLINT, PLIC, AIA">
+<p class="lede">The hart has three interrupt inputs per privilege level: software, timer and external. Everything else, dozens of devices and many harts, is the job of interrupt controllers outside the core. This chapter describes the standard ones, from the simple timer block that every RISC-V system has to the message-signalled architecture of large servers.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Program the machine timer and send an inter-processor interrupt through the CLINT/ACLINT registers.</li>
+<li>Give S mode its own timer with Sstc and say why it matters.</li>
+<li>Follow a device interrupt through the PLIC: priority, enable, threshold, claim, complete.</li>
+<li>Explain what the AIA's IMSIC and APLIC add for many harts and for virtualisation.</li>
+<li>Choose between direct and vectored trap entry.</li>
+</ul></div>
+
+<h3>Timers and software interrupts: CLINT and ACLINT</h3>
+<p>The <strong>CLINT</strong> (core-local interruptor), introduced by SiFive and copied by almost every platform including QEMU's <code>virt</code>, is a memory-mapped block with three kinds of register:</p>
+<div class="tw"><table class="tight">
+<tr><th>Register</th><th>Offset (QEMU virt, base 0x0200_0000)</th><th>Effect</th></tr>
+<tr><td class="m">msip[hart]</td><td class="m">0x0000 + 4·hart</td><td>Writing 1 raises the machine software interrupt (MSIP) on that hart: an inter-processor interrupt</td></tr>
+<tr><td class="m">mtimecmp[hart]</td><td class="m">0x4000 + 8·hart</td><td>64-bit compare value; MTIP is high while mtime ≥ mtimecmp</td></tr>
+<tr><td class="m">mtime</td><td class="m">0xBFF8</td><td>64-bit counter at a fixed frequency (10 MHz on QEMU virt), shared by all harts</td></tr>
+</table></div>
+<p>The <strong>ACLINT</strong> specification splits this into separate MTIMER, MSWI and SSWI (supervisor software interrupt) devices with the same register layout, so that large systems can place them independently. The reference core's testbench implements the CLINT layout, which is why the mini kernel's firmware runs unchanged on QEMU and on the RTL. A timer interrupt is cleared by writing a new mtimecmp; on RV32, write the high word to all ones first, then the low word, then the real high word, so that the comparison never sees a half-written value that is accidentally in the past.</p>
+
+<h3>Sstc: a timer for S mode</h3>
+<p>Without Sstc, a kernel's timer goes through firmware: set_timer is an SBI call, the machine timer interrupt traps into M mode, firmware sets STIP, and the kernel takes a second trap. <strong>Sstc</strong> adds <code>stimecmp</code> (and <code>vstimecmp</code> for guests): STIP is then simply mtime ≥ stimecmp, and the kernel writes its own deadline. Two traps and an ecall per tick become zero firmware involvement, which matters on a system with tickless kernels and frequent high-resolution timers. RVA23 requires Sstc; OpenSBI's banner in the next chapter shows that QEMU's hart has it.</p>
+
+<h3>Device interrupts: the PLIC</h3>
+<fig name="plic">For each hart context, the PLIC signals an external interrupt when an enabled, pending source has a priority above the context's threshold. The handler claims the highest one, services the device, and writes the id back to complete.</fig>
+<p>The <strong>platform-level interrupt controller</strong> routes up to 1023 device interrupt sources to <em>contexts</em> (a hart in a given mode, typically M and S for each hart). For each source there is a priority (0 = disabled); for each context an enable bit per source and a threshold. Registers on QEMU virt (base 0x0C00_0000): priorities at offset 4·id, pending bits at 0x1000, enables at 0x2000 + 0x80·context, threshold at 0x20_0000 + 0x1000·context, claim/complete at the same + 4. A handler for SEIP:</p>
+<asm cap="servicing one PLIC interrupt in S mode (context 1 on QEMU virt)">  li   t0, 0x0C201004       # claim/complete register of context 1
+  lw   a0, 0(t0)            # claim: id of the highest pending source, 0 if none
+  beqz a0, done
+  call handle_device        # service the device with id a0 (e.g. read the UART)
+  li   t0, 0x0C201004
+  sw   a0, 0(t0)            # complete: the gateway may forward the next request
+done:</asm>
+<p>Claiming clears the source's pending bit atomically, so two harts racing for the same interrupt cannot both get it. Level-triggered sources raise a new request after completion if the device still needs service.</p>
+
+<h3>AIA: the advanced interrupt architecture</h3>
+<p>The PLIC's wired model scales poorly: every interrupt involves a memory-mapped claim read across the system, and there is no way to deliver a device interrupt directly to a virtual machine. The ratified <strong>AIA</strong> specification adds:</p>
+<ul>
+<li><strong>IMSIC</strong> (incoming message-signalled interrupt controller), one per hart: devices (or PCIe MSIs) write an interrupt identity to the hart's IMSIC page, which sets a pending bit in a per-hart interrupt file. With the H extension, a hart has extra guest interrupt files so a device assigned to a virtual machine can interrupt the guest without the hypervisor.</li>
+<li><strong>APLIC</strong>, a modern PLIC for wired interrupts, which can either deliver directly or convert wires into MSIs for the IMSICs.</li>
+<li>New CSRs: <code>mtopi</code>/<code>stopi</code> (top pending interrupt and its priority), <code>mtopei</code>/<code>stopei</code> (claim from the IMSIC by CSR access instead of memory), and indirect access to the interrupt files through <code>miselect</code>/<code>mireg</code> (the Smcsrind extension). Smaia and Ssaia are the extension names.</li>
+</ul>
+
+<h3>Direct or vectored</h3>
+<p><code>mtvec</code>/<code>stvec</code> mode 0 sends every trap to one address; mode 1 (vectored) sends interrupts to base + 4 × cause, so each interrupt reaches its own handler without decoding mcause. Vectored mode saves a few instructions of latency, which matters for microcontrollers. The <strong>CLIC</strong> (core-local interrupt controller), still being specified by the fast-interrupts task group, goes much further for real-time systems: per-interrupt priorities and preemption levels, hardware vectoring through a table in memory, and tail-chaining.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Hart 0 wants hart 2 to run its scheduler. What does M-mode firmware write, where?
+<details class="ans"><summary>Answer</summary><div><p>1 to msip[2], at CLINT base + 0x8. Hart 2 takes a machine software interrupt; with an SBI-based system the kernel asks for this with the IPI extension and firmware turns it into an SSIP for the kernel.</p></div></details></li>
+<li>A source has priority 3 and the context's threshold is 3. Is the interrupt delivered?
+<details class="ans"><summary>Answer</summary><div><p>No: it must be strictly greater than the threshold.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="boot" title="Booting: firmware, SBI and OpenSBI">
+<p class="lede">Between reset and an operating system's first instruction, several programs run, each preparing a little more of the machine. On RISC-V one of them stays: the SBI implementation in M mode, which the kernel calls for everything that is platform-specific. This chapter follows a real boot on QEMU, with real output, and lists the SBI calls a kernel uses.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the boot stages and what each initialises.</li>
+<li>State the boot protocol a RISC-V kernel expects (mode, a0, a1, MMU off).</li>
+<li>Make SBI calls: the calling convention, extension and function ids, error codes.</li>
+<li>List the standard SBI extensions and what each provides.</li>
+<li>Build and boot an S-mode program with OpenSBI.</li>
+</ul></div>
+
+<h3>The stages</h3>
+<fig name="bootflow">A typical boot chain. Small systems collapse it: the mini kernel in the next chapter has its own six-line firmware.</fig>
+<p>At reset, a hart starts at an implementation-defined address in M mode with most state undefined. The <strong>zero-stage</strong> boot loader in ROM selects a boot source; a <strong>first-stage</strong> loader (U-Boot SPL on many boards) brings up DRAM and loads the rest; <strong>OpenSBI</strong> initialises the harts, PMP, delegation and the console, and jumps to the next stage in S mode; <strong>U-Boot</strong> (or a UEFI implementation) loads the kernel and the device tree from disk or network; the <strong>kernel</strong> starts. The boot protocol at each hand-over is: S mode, MMU off (satp = 0), interrupts disabled, a0 = hart id, a1 = physical address of the device tree.</p>
+
+<h3>The SBI calling convention</h3>
+<p>An SBI call is an <code>ecall</code> from S mode with the extension id (EID) in a7, the function id (FID) in a6 and arguments in a0–a5. It returns a pair: an error code in a0 and a value in a1. All registers except a0 and a1 are preserved.</p>
+<div class="tw"><table class="tight">
+<tr><th>Error</th><th>Value</th></tr>
+<tr><td>SBI_SUCCESS</td><td class="m">0</td></tr>
+<tr><td>SBI_ERR_FAILED / NOT_SUPPORTED / INVALID_PARAM / DENIED / INVALID_ADDRESS</td><td class="m">−1 / −2 / −3 / −4 / −5</td></tr>
+<tr><td>ALREADY_AVAILABLE / ALREADY_STARTED / ALREADY_STOPPED / NO_SHMEM …</td><td class="m">−6 / −7 / −8 / −9 …</td></tr>
+</table></div>
+<div class="tw"><table>
+<tr><th>Extension</th><th>EID</th><th>Provides</th></tr>
+<tr><td>Base</td><td class="m">0x10</td><td>Spec version, implementation id and version, probe for other extensions, machine ids</td></tr>
+<tr><td>Timer (TIME)</td><td class="m">0x54494D45</td><td>set_timer(absolute time): one supervisor timer interrupt at that time</td></tr>
+<tr><td>IPI (sPI)</td><td class="m">0x735049</td><td>Send supervisor software interrupts to a set of harts</td></tr>
+<tr><td>RFENCE (RFNC)</td><td class="m">0x52464E43</td><td>Remote FENCE.I and SFENCE.VMA on other harts</td></tr>
+<tr><td>Hart state management (HSM)</td><td class="m">0x48534D</td><td>Start, stop, suspend harts; how Linux brings up secondary CPUs</td></tr>
+<tr><td>System reset (SRST)</td><td class="m">0x53525354</td><td>Shutdown, cold or warm reboot</td></tr>
+<tr><td>Debug console (DBCN)</td><td class="m">0x4442434E</td><td>Write a string to the console (early boot messages)</td></tr>
+<tr><td>PMU, CPPC, SUSP, NACL, STA, SSE, FWFT, MPXY …</td><td></td><td>Performance counters, CPU frequency, system suspend, nested acceleration, steal time, events, feature toggles, message proxy</td></tr>
+<tr><td>Legacy (EIDs 0x00–0x0F)</td><td class="m">e.g. 0x01</td><td>The original one-function-per-EID calls such as console_putchar; deprecated but still widely implemented</td></tr>
+</table></div>
+
+<h3>Booting a payload with OpenSBI</h3>
+<p><code>sw/sbi/payload.c</code> is an S-mode program that OpenSBI starts. It prints its boot arguments, asks for the SBI version and implementation, probes six extensions, and shuts the machine down, all through SBI calls:</p>
+<include src="sw/sbi/payload.c" from="/* payload.c : an S-mode program booted by OpenSBI (Volume 3, &quot;Booting&quot;)." to="#define EXT_SRST 0x53525354   /* &quot;SRST&quot;: system reset */"/>
+<code lang="sh" cap="build and boot (QEMU ships OpenSBI as its default firmware)">cd sw/sbi && make run
+# = qemu-system-riscv64 -M virt -nographic -bios default -kernel payload.elf</code>
+<p>The output, captured from a real run (OpenSBI's banner shortened):</p>
+<include src="sw/sbi/expected_output.txt"/>
+<p>Read it top to bottom and the whole chapter so far is there: the timer is an ACLINT MTIMER at 10 MHz; the PMP regions OpenSBI programmed (its own firmware locked away from S/U, everything else open); the hand-over to S mode at <code>0x8020_0000</code> with the device tree at <code>0x87E0_0000</code> in a1; the delegation masks; and the ISA, which includes Sstc. The payload confirms SBI version 1.0 (0x0100_0000 encodes major 1, minor 0) from OpenSBI (implementation id 1).</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What does OpenSBI's <code>MIDELEG 0x1666</code> mean?
+<details class="ans"><summary>Answer</summary><div><p>Bits 1, 2, 5, 6, 9, 10 and 12 are set: the supervisor software, timer and external interrupts (1, 5, 9), their virtual-supervisor counterparts for the H extension (2, 6, 10), and the supervisor guest external interrupt (12) are handled by the kernel directly.</p></div></details></li>
+<li>Why does Linux use SBI RFENCE rather than an IPI it handles itself when it changes a page table?
+<details class="ans"><summary>Answer</summary><div><p>It can do either; RFENCE lets firmware use a faster platform mechanism (or the hypervisor avoid a VM exit per hart). With Svinval and broadcast TLB maintenance, future platforms may not need IPIs at all.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="minikernel" title="A mini kernel, on QEMU and on the RTL">
+<p class="lede">Everything in this volume, in about 400 lines: machine-mode firmware with a tiny SBI, a supervisor kernel that builds Sv32 page tables and handles system calls, timer interrupts and page faults, and a user program in its own address space. The same binary image runs on QEMU's <code>virt</code> machine and on the reference core in simulation, and the two must print exactly the same thing. They do.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Trace the life of the system from reset to the user program's exit.</li>
+<li>Write trap entry code that switches stacks safely between U and S mode.</li>
+<li>Build page tables in C and turn on paging.</li>
+<li>Implement system calls, a timer tick and demand paging.</li>
+<li>Use QEMU as a reference model for RTL, at the level of a whole system.</li>
+</ul></div>
+
+<h3>The result first</h3>
+<code lang="sh" cap="tests/run_kernel.sh: build once, run on both, compare">bash tests/run_kernel.sh
+# builds sw/kernel, runs qemu-system-riscv32 -M virt -bios none, runs the RTL in Icarus Verilog,
+# and fails unless both consoles match line for line</code>
+<include src="sw/kernel/expected_output.txt"/>
+<p>On the reference core this takes 1,823,345 clocks for 242,308 retired instructions (CPI 7.5, much higher than the 3.4 of Volume 1's test program, because every access in S and U mode now walks the page table: there is no TLB). On QEMU it takes milliseconds. The output does not depend on the timer frequency: the user program waits until it has seen three ticks, however long that takes.</p>
+
+<h3>Life of the system</h3>
+<div class="tw"><table>
+<tr><th>Step</th><th>Mode</th><th>Where</th><th>What happens</th></tr>
+<tr><td>1</td><td>M</td><td class="m">m_firmware.S _start</td><td>Stack, mtvec, PMP entry 0 = everything, delegate exceptions 0,2,3,4,6,8,12,13,15 and interrupts 1,5,9 to S, mcounteren, mtimecmp = never, MPP = S, mret</td></tr>
+<tr><td>2</td><td>S</td><td class="m">s_entry.S kentry</td><td>Zero .bss, set stvec, call kmain</td></tr>
+<tr><td>3</td><td>S</td><td class="m">kernel.c kmain</td><td>Build page tables, write satp, enable STIE, set the first timer (SBI), enter_user</td></tr>
+<tr><td>4</td><td>U</td><td class="m">user.c _ustart</td><td>Print (system call 64), count primes, touch 4 heap pages (4 page faults), wait for 3 ticks (system call 1000), exit (93)</td></tr>
+<tr><td>5</td><td>S</td><td class="m">strap</td><td>For each trap: system call, timer (re-arm through SBI), or demand-paging fault</td></tr>
+<tr><td>6</td><td>M</td><td class="m">m_trap</td><td>SBI console_putchar, set_timer, shutdown; machine timer → STIP</td></tr>
+</table></div>
+
+<h3>Firmware: entering S mode</h3>
+<include src="sw/kernel/m_firmware.S" from=".section .text.m, &quot;ax&quot;" to="mret"/>
+
+<h3>Trap entry: switching stacks</h3>
+<p>The first thing a trap handler needs is a stack it can trust. When the trap comes from U mode, sp is the user's and could point anywhere. The standard trick uses <code>sscratch</code>: while user code runs it holds the kernel stack pointer; while the kernel runs it holds 0. One <code>csrrw</code> swaps sp and sscratch, and the result tells the handler where it came from:</p>
+<include src="sw/kernel/s_entry.S" from="# Every trap delegated to S arrives here, from U mode (system call, page fault, timer)" to="sw    x1,  4(sp)"/>
+
+<h3>The kernel: page tables and the trap handler</h3>
+<include src="sw/kernel/kernel.c" from="void kmain(void) {" to="}"/>
+<p>Demand paging is five lines in the trap handler: if a load or store faulted inside the heap range, take a page from the pool, zero it, write the PTE, fence that address, and return without advancing sepc, so the faulting instruction runs again and now succeeds:</p>
+<include src="sw/kernel/kernel.c" lines="79-107"/>
+
+<h3>What this exercised in the hardware</h3>
+<p>On the RTL, this run used: M, S and U modes; MRET and SRET; delegation of synchronous exceptions and of the supervisor timer interrupt; the machine timer interrupt, MTIE masking and a software-set STIP; ecalls from U and from S; Sv32 with megapages and 4 KiB pages; SUM for the kernel's copy from user memory; load and store page faults with restart; SFENCE.VMA; rdtime through mcounteren; PMP with a NAPOT entry; and the 16550 status register. Any bug in those paths would have made the two consoles differ.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does the trap entry save x2 (sp) last on exit and not on entry with the other registers?
+<details class="ans"><summary>Answer</summary><div><p>On entry sp already points at the kernel stack; the interrupted sp is in sscratch (from U) or computable (from S), and is stored separately in slot 2. On exit, sp is the frame pointer until the very end, so it must be restored last.</p></div></details></li>
+<li>The user program writes heap[0] and the PTE was just installed, but the kernel forgets the <code>sfence.vma</code>. Does it still work on the reference core? On a real core?
+<details class="ans"><summary>Answer</summary><div><p>On the reference core yes: it has no TLB and walks the table on every access. On a core with a TLB that cached the invalid entry, the store could fault again forever. Code that works on the reference core is not automatically correct.</p></div></details></li>
+</ol>
+</chapter>

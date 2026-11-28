@@ -1,0 +1,193 @@
+<part n="III" title="Time: registers, clocks and state">
+How circuits remember, how fast they can be clocked, and how state machines sequence them. This part is where the "digital" abstraction meets physics again: setup, hold and metastability.
+</part>
+
+<chapter id="seq" title="Latches, flip-flops and registers">
+<p class="lede">Feed an inverter's output back to its input through a second inverter and the loop holds a value forever: that is memory. Add a way to write it and you have a latch; put two latches back to back on opposite clock phases and you have the edge-triggered flip-flop that every synchronous design is built from.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain how a bistable loop stores a bit, and how SR and D latches write it.</li>
+<li>Explain the master-slave flip-flop and where setup, hold and clock-to-Q come from.</li>
+<li>Choose synchronous or asynchronous reset, and synchronise a reset release.</li>
+<li>Estimate metastability MTBF and explain the two-flop synchronizer.</li>
+<li>Build shift registers, counters and LFSRs.</li>
+</ul></div>
+
+<h3>From a loop to a flip-flop</h3>
+<div class="tw"><table class="tight">
+<tr><th>Element</th><th>Structure</th><th>Behaviour</th></tr>
+<tr><td>Bistable</td><td>two inverters in a ring</td><td>two stable states (Q = 0 or 1), one unstable balance point in between</td></tr>
+<tr><td>SR latch</td><td>two cross-coupled NORs</td><td>S sets, R resets; S = R = 1 is forbidden (both outputs 0, then a race)</td></tr>
+<tr><td>D latch</td><td>a mux (or transmission gates) in front of the loop</td><td>transparent while CLK = 1 (Q follows D); holds while CLK = 0. Level-sensitive</td></tr>
+<tr><td>D flip-flop</td><td>master latch (transparent on CLK = 0) + slave latch (transparent on CLK = 1)</td><td>at the rising edge the master closes and the slave shows what the master held: Q changes only at the edge</td></tr>
+</table></div>
+<fig name="latchff">The same D waveform through a latch and through a flip-flop.</fig>
+
+<h3>The flip-flop's timing parameters</h3>
+<div class="tw"><table class="tight">
+<tr><th>Parameter</th><th>Physical origin</th><th>Typical (relative)</th></tr>
+<tr><td>Setup time t<sub>su</sub></td><td>D must propagate through the master latch before it closes</td><td>~1-2 FO4</td></tr>
+<tr><td>Hold time t<sub>h</sub></td><td>D must not change until the master has fully closed (clock arrives late inside the cell)</td><td>~0-1 FO4, can be negative</td></tr>
+<tr><td>Clock-to-Q t<sub>cq</sub></td><td>the slave latch's delay from the clock edge to the output</td><td>~2-3 FO4</td></tr>
+</table></div>
+<fig name="setuphold">The setup/hold window, and what happens inside it.</fig>
+
+<h3>Metastability</h3>
+<p>If D changes inside the window, the master latch can be left near the unstable balance point of its loop. It eventually falls to 0 or 1, but how long that takes has no upper bound: the probability that it is still undecided after a time t falls as e<sup>−t/τ</sup>, where τ is the loop's regeneration time constant (a few FO4 or less). Inside a synchronous design this never happens, because static timing guarantees D is stable. It happens whenever a signal comes from another clock domain or from outside the chip. Chapter 13 handles it.</p>
+<div class="box rule"><b>Worked MTBF</b><p>τ = 20 ps, T0 = 50 ps, f<sub>clk</sub> = 1 GHz, f<sub>data</sub> = 100 MHz. With one flop and 0.5 ns to resolve: MTBF = e<sup>25</sup> / (50 ps × 10⁹ × 10⁸) ≈ 7.2 × 10¹⁰ / 5 × 10⁶ ≈ 4 hours. Add a second flop (one more full period, 1.5 ns total): e<sup>75</sup>/5 × 10⁶ ≈ 10²⁶ s. One flop costs nothing; omitting it costs a field failure every few hours.</p></div>
+
+<h3>Reset</h3>
+<div class="tw"><table class="tight">
+<tr><th>Style</th><th>RTL</th><th>Pros</th><th>Cons</th></tr>
+<tr><td>Synchronous</td><td class="m">always_ff @(posedge clk) if (!rst_n) q &lt;= 0;</td><td>reset is just data; timing-checked; no special cells</td><td>needs a running clock; reset adds logic in the data path</td></tr>
+<tr><td>Asynchronous</td><td class="m">always_ff @(posedge clk or negedge rst_n)</td><td>works without a clock; reset path out of the data path</td><td>de-assertion must be synchronised, or flops leave reset on different cycles</td></tr>
+<tr><td>Async assert, sync de-assert</td><td>reset synchronizer (chapter 13)</td><td>the industry default for ASICs</td><td>one more small block per clock domain</td></tr>
+</table></div>
+<p>This book's RTL uses asynchronous, active-low resets throughout (the common ASIC convention, also used by PULP and OpenTitan). Data-path registers that are always written before they are read (pipeline data, memories) often have no reset at all: fewer wires, smaller flops.</p>
+
+<h3>Registers built from flip-flops</h3>
+<div class="tw"><table class="tight">
+<tr><th>Register</th><th>Use</th></tr>
+<tr><td>Register with enable</td><td>holds unless en = 1. Implemented as a mux before D, or (to save power) by gating the clock with an integrated clock-gating (ICG) cell</td></tr>
+<tr><td>Shift register</td><td>serial-to-parallel (UART, SPI), delay lines, scan chains for test</td></tr>
+<tr><td>Counter</td><td>register + adder; ripple counters (each flop clocking the next) are avoided in synchronous design</td></tr>
+<tr><td>LFSR</td><td>shift register with XOR feedback: a pseudo-random sequence of period 2<sup>n</sup> − 1 with the right taps; test patterns, scramblers, CRC</td></tr>
+</table></div>
+<include src="rtl/vol0/v0_blocks.sv" from="// ---------------------------------------------------------------- LFSR" to="endmodule"/>
+<p>Tested: starting from 1, the sequence returns to 1 after exactly 65,535 = 2<sup>16</sup> − 1 clocks and never hits 0, which proves the polynomial is primitive (maximal length).</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A latch-based design and a flop-based design both use the same logic. Which tolerates more clock skew, and why do most designs still use flops?
+<details class="ans"><summary>Answer</summary><div><p>Latch designs can borrow time across phases and tolerate skew better, which is why some high-speed custom datapaths use them. Flops are used almost everywhere because timing analysis is simpler, there is no transparency to reason about, and tools and test (scan) are built around them.</p></div></details></li>
+<li>Why does an LFSR with all-zero state never leave it?
+<details class="ans"><summary>Answer</summary><div><p>The feedback is an XOR of state bits; XOR of zeros is zero, so the shifted-in bit is 0 forever. That is why the seed must be non-zero and why the period is 2<sup>n</sup> − 1, not 2<sup>n</sup>.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="timing" title="Static timing: how fast can it clock">
+<p class="lede">Simulation shows a design works for the inputs you tried. Static timing analysis (STA) proves every path meets its deadline, for every input, at every process corner, without simulating anything. It is the second gate every chip must pass after functional verification, and the SDC file that drives it is something every RTL designer writes.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write the setup and hold inequalities and compute slack.</li>
+<li>Explain skew, jitter, uncertainty, corners and on-chip variation.</li>
+<li>Write the core SDC commands for a block.</li>
+<li>Fix setup and hold violations, and say why hold violations are worse.</li>
+</ul></div>
+<fig name="stapath">The register-to-register path every timing check is built on.</fig>
+
+<h3>The two checks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Inequality</th><th>Fails when</th><th>Fix</th></tr>
+<tr><td>Setup (max delay)</td><td class="m">t<sub>cq</sub> + t<sub>logic,max</sub> + t<sub>su</sub> ≤ T + t<sub>skew</sub> − t<sub>unc</sub></td><td>logic too slow for the clock</td><td>slower clock, faster cells, restructure, pipeline (add a register stage), retime, useful skew</td></tr>
+<tr><td>Hold (min delay)</td><td class="m">t<sub>cq</sub> + t<sub>logic,min</sub> ≥ t<sub>h</sub> + t<sub>skew</sub> + t<sub>unc</sub></td><td>data races through too fast</td><td>insert delay buffers on the short path</td></tr>
+</table></div>
+<p>Slack = required time − arrival time. Positive slack is margin; negative slack (a violation) is a failure. Here t<sub>skew</sub> = capture clock arrival − launch clock arrival; a late capture clock helps setup and hurts hold.</p>
+<div class="box trap"><b>Hold violations cannot be fixed by slowing the clock</b><p>The clock period does not appear in the hold inequality. A chip with a setup violation still works at a lower frequency; a chip with a hold violation does not work at any frequency. That is why hold is fixed in place-and-route with real clock skew, and checked at the fast corner.</p></div>
+<div class="box rule"><b>Worked example</b><p>t<sub>cq</sub> = 80 ps, t<sub>su</sub> = 40 ps, t<sub>h</sub> = 20 ps, logic 600-750 ps, skew +30 ps, uncertainty 50 ps, T = 1 ns. Setup: arrival 80 + 750 + 40 = 870 ps; required 1000 + 30 − 50 = 980 ps: slack +110 ps. Hold: arrival 80 + 600 = 680 ps; required 20 + 30 + 50 = 100 ps: slack +580 ps. Smallest period: 870 − 30 + 50 = 890 ps, so f<sub>max</sub> ≈ 1.12 GHz. The late capture clock bought 30 ps of setup margin and cost 30 ps of hold margin.</p></div>
+
+<h3>Paths and clocks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Path type</th><th>Starts at</th><th>Ends at</th><th>Constrained by</th></tr>
+<tr><td>reg → reg</td><td>flop clock pin</td><td>flop D</td><td>clock period</td></tr>
+<tr><td>in → reg</td><td>input port</td><td>flop D</td><td class="m">set_input_delay</td></tr>
+<tr><td>reg → out</td><td>flop clock pin</td><td>output port</td><td class="m">set_output_delay</td></tr>
+<tr><td>in → out</td><td>input port</td><td>output port</td><td>both, or <span class="m">set_max_delay</span></td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Clock effect</th><th>Meaning</th></tr>
+<tr><td>Skew</td><td>different arrival times of one clock at different flops (unequal clock-tree paths)</td></tr>
+<tr><td>Jitter</td><td>cycle-to-cycle variation of the clock edge (PLL noise, supply noise)</td></tr>
+<tr><td>Uncertainty</td><td>a margin for jitter (and, before CTS, for expected skew): <span class="m">set_clock_uncertainty</span></td></tr>
+<tr><td>Latency</td><td>delay from the clock source to the flops; ideal before clock-tree synthesis, propagated after</td></tr>
+</table></div>
+
+<h3>Corners and variation</h3>
+<div class="tw"><table class="tight">
+<tr><th>Corner</th><th>Process</th><th>Voltage</th><th>Temperature</th><th>Checks</th></tr>
+<tr><td>Slow (SS)</td><td>slow nMOS and pMOS</td><td>VDD − 10 %</td><td>125 °C (or −40 °C with temperature inversion)</td><td>setup</td></tr>
+<tr><td>Typical (TT)</td><td>typical</td><td>nominal</td><td>25 °C</td><td>power estimates</td></tr>
+<tr><td>Fast (FF)</td><td>fast</td><td>VDD + 10 %</td><td>−40 °C (or 125 °C)</td><td>hold, max power</td></tr>
+<tr><td>Skewed (SF, FS)</td><td>one type fast, one slow</td><td></td><td></td><td>ratioed circuits, memories</td></tr>
+</table></div>
+<p>On top of corners, on-chip variation (OCV) makes the launch and capture paths differ even on one die. STA applies derates (flat OCV), depth-dependent derates (AOCV) or a statistical sigma per cell (POCV/SOCV). Analysing many corners and modes together is MCMM (multi-corner multi-mode).</p>
+
+<h3>SDC: the constraints you write</h3>
+<pre class="code">create_clock -name clk -period 2.0 [get_ports clk]              ;# 500 MHz
+set_clock_uncertainty 0.10 [get_clocks clk]                     ;# jitter + pre-CTS skew margin
+set_input_delay  0.6 -clock clk [remove_from_collection [all_inputs] [get_ports clk]]
+set_output_delay 0.6 -clock clk [all_outputs]
+set_clock_groups -asynchronous -group clk -group jtag_tck       ;# never time between unrelated clocks
+set_false_path -from [get_ports rst_n]                          ;# reset synchronised inside
+set_multicycle_path 2 -setup -from [get_cells div_*] -to [get_cells quo_*]
+set_multicycle_path 1 -hold  -from [get_cells div_*] -to [get_cells quo_*]
+set_max_transition 0.15 [current_design]                        ;# limit slow edges (short-circuit power, noise)</pre>
+<div class="box trap"><b>Every false path or multicycle path is a claim you must prove</b><p>A wrong exception hides a real violation, and the tool will never tell you. Exceptions belong in review; the async clock group above is only correct because every crossing between the two clocks goes through a synchronizer (chapter 13), which a CDC tool checks.</p></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A design fails setup by 50 ps at 1 GHz. Give three fixes and their costs.
+<details class="ans"><summary>Answer</summary><div><p>(1) Lower the clock to ~950 MHz: lost performance. (2) Upsize or swap to low-Vt cells on the path: area and leakage. (3) Pipeline or retime the path: one more cycle of latency and more flops. Restructuring logic or useful skew are also options.</p></div></details></li>
+<li>Two flops are adjacent with no logic between them, and the capture clock arrives 60 ps late. t<sub>cq</sub> = 50 ps, t<sub>h</sub> = 20 ps. Does it pass hold?
+<details class="ans"><summary>Answer</summary><div><p>Arrival 50 ps, requirement 20 + 60 = 80 ps: slack −30 ps, a violation. The fix is a delay buffer between the flops (shift registers and scan chains often need this).</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fsm" title="Finite state machines">
+<p class="lede">A finite state machine is a register holding the state plus combinational logic computing the next state and the outputs. Every controller in this book (a cache, a bus bridge, a UART, a processor's control unit) is one, or a datapath steered by one.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Distinguish Moore and Mealy machines and pick one.</li>
+<li>Design an FSM from a specification: states, transitions, outputs, encoding.</li>
+<li>Write it in synthesizable SystemVerilog and make it safe against illegal states.</li>
+<li>Apply the valid/ready handshake rules that all on-chip buses use.</li>
+</ul></div>
+
+<h3>Moore versus Mealy</h3>
+<div class="tw"><table class="tight">
+<tr><th></th><th>Moore</th><th>Mealy</th></tr>
+<tr><td>Outputs depend on</td><td>state only</td><td>state and current inputs</td></tr>
+<tr><td>Output timing</td><td>one clock after the input that caused it; glitch-free if registered</td><td>same clock: combinational path from input to output</td></tr>
+<tr><td>States</td><td>often one more</td><td>fewer</td></tr>
+<tr><td>Risk</td><td>latency</td><td>long combinational paths across modules; loops if two Mealy FSMs talk to each other</td></tr>
+</table></div>
+
+<h3>Design steps, on a real example</h3>
+<ol>
+<li><b>Specify:</b> output 1 for one clock after the serial input has shown 1, 0, 1, 1 (overlaps allowed).</li>
+<li><b>Name states by what they remember:</b> the longest suffix of the input that is a prefix of 1011: S0, S1, S10, S101, S1011.</li>
+<li><b>Transitions:</b> for each state and input, the new longest matching suffix. From S1011 a 1 leaves "1" (S1), a 0 leaves "10" (S10): that is the overlap.</li>
+<li><b>Outputs:</b> Moore: y = 1 in S1011 only.</li>
+<li><b>Encode and code it.</b></li>
+</ol>
+<fig name="fsm1011">State diagram of the sequence detector.</fig>
+<include src="rtl/vol0/v0_blocks.sv" from="// ---------------------------------------------------------------- Moore sequence detector (1011)" to="endmodule"/>
+<p>Tested on 20,000 random input bits against a 4-bit history register (the simplest possible reference model).</p>
+
+<h3>Encoding choices</h3>
+<div class="tw"><table class="tight">
+<tr><th>Encoding</th><th>Flops for N states</th><th>Next-state logic</th><th>Typical choice for</th></tr>
+<tr><td>Binary</td><td class="m">⌈log2 N⌉</td><td>more decoding</td><td>ASICs with many states</td></tr>
+<tr><td>One-hot</td><td>N</td><td>simplest: each flop's input is an OR of its incoming arcs</td><td>FPGAs (flops are free); fast control paths</td></tr>
+<tr><td>Gray</td><td class="m">⌈log2 N⌉</td><td>moderate</td><td>linear sequences; low switching power</td></tr>
+</table></div>
+<p>Synthesis tools re-encode FSMs automatically when they recognise them (enum type, one case statement). Write for clarity; let the tool optimise unless the encoding is an interface.</p>
+
+<h3>Safe FSMs</h3>
+<p>3 flops can hold 8 values; the detector uses 5. A radiation upset or a glitch could put it in an unused code. The <span class="m">default: n = S0;</span> arm sends any illegal state back to reset. For safety-critical designs (ISO 26262), state registers are also protected with parity or triple modular redundancy.</p>
+
+<h3>The valid/ready handshake</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>A transfer happens on a clock edge where valid and ready are both 1</td><td>one simple definition for every channel</td></tr>
+<tr><td>Once valid is raised, the source holds valid and data stable until the transfer</td><td>the sink may take its time</td></tr>
+<tr><td>The source must not wait for ready before raising valid</td><td>otherwise two blocks can each wait for the other: deadlock</td></tr>
+<tr><td>Ready may depend on valid; valid must not depend on ready combinationally</td><td>prevents combinational loops across interfaces</td></tr>
+</table></div>
+<p>These are AXI's rules (Volume 6, chapter 2), and the bus checkers in this repository enforce them every clock.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Convert the detector to Mealy. How many states does it need?
+<details class="ans"><summary>Answer</summary><div><p>Four (S0, S1, S10, S101). The output is 1 on the transition from S101 with input 1, which goes to S1. The output appears in the same cycle as the last input bit instead of one cycle later.</p></div></details></li>
+<li>Why is "source waits for ready before asserting valid" a deadlock risk?
+<details class="ans"><summary>Answer</summary><div><p>If the sink is allowed to wait for valid before raising ready (which is legal), each side waits for the other forever.</p></div></details></li>
+</ol>
+</chapter>

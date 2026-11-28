@@ -1,0 +1,293 @@
+// soc_top_template.svt : TEMPLATE of the SoC generator (tools/socgen/socgen.py), not compiled on its own.
+// The generator copies three sections verbatim - the port list, the core complex (harts, store buffers, L1s, L2,
+// coherence) and the debug section - and replaces everything between "device fabric" and "debug" with the device
+// set of the YAML configuration. rtl/soc/soc_top.sv is this template generated with configs/socgen/atlas.yaml.
+// soc_top.sv : the Silicon Atlas SoC (Volume 6).
+//
+//   hart h:  mc_core (HARTID h) -> soc_sb (store buffer) -> mp_l1 (MESI L1)  ---+
+//                                                                              |  L1 requests, directed probes
+//   DMA engine (soc_dma) -- coherent port ---------------------------------->  soc_l2: shared inclusive L2,
+//                                                                              |  directory, coherence home
+//                                       AXI4 (bursts) <------------------------+--> DRAM (outside the SoC)
+//                                       AXI4-Lite (uncached) ---+
+//   DMA engine -- AXI4-Lite (flash, devices) -------------------+--> soc_apb (2 -> 1 bridge, decode) --> APB:
+//        boot ROM 0x0000_1000 | test 0x0010_0000 | CLINT 0x0200_0000 | PLIC 0x0C00_0000 | UART 0x1000_0000
+//        SPI 0x1004_0000 | GPIO 0x1006_0000 | DMA 0x1008_0000 | WDT 0x1009_0000 | PERIPH 0x100A_0000 | flash XIP 0x2000_0000
+//        PERIPH (rtl/periph, registers from regs/periph.json): timer/PWM +0x000, I2C +0x100, RTC +0x200, pin mux +0x300
+//
+// Every hart leaves reset at the boot ROM (0x0000_1000). Interrupts: CLINT -> MSIP, MTIP of each hart;
+// PLIC context 2h -> MEIP, 2h+1 -> SEIP of hart h; PLIC sources: 3 GPIO, 4 DMA, 5 watchdog, 6 SPI,
+// 7 timer, 8 I2C, 9 RTC, 10 UART (QEMU virt numbering for the UART).
+module soc_top #(parameter int N = 2, parameter int L1_SETS = 64, parameter int L2_SETS = 256, parameter int L2_LAT = 3,
+                 parameter int SB_DEPTH = 4, parameter string ROM_INIT = "",
+                 parameter logic [31:0] RAM_BASE = 32'h8000_0000, parameter logic [31:0] RAM_SIZE = 32'h0010_0000,
+                 parameter logic [23:0] XIP_OFFSET = 24'h0) (
+  input  logic          clk, rst_n,
+  // AXI4 master to DRAM
+  output logic          aw_valid, w_valid, b_ready, ar_valid, r_ready,
+  input  logic          aw_ready, w_ready, b_valid, ar_ready, r_valid,
+  output logic [31:0]   aw_addr, ar_addr, w_data,
+  output logic [7:0]    aw_len, ar_len,
+  output logic [3:0]    aw_id, ar_id,          // AXI IDs: reads carry the requester (several refills in flight)
+  input  logic [3:0]    b_id, r_id,
+  output logic [2:0]    aw_size, ar_size,
+  output logic [1:0]    aw_burst, ar_burst,
+  output logic [3:0]    w_strb,
+  output logic          w_last,
+  input  logic [1:0]    b_resp, r_resp,
+  input  logic [31:0]   r_data,
+  input  logic          r_last,
+  // pins: SPI NOR flash, UART, GPIO; the watchdog's reset request; the test exit device
+  output logic          spi_sck, spi_cs_n, spi_mosi, spi_mosi_oe,   // IO0 out (released in quad data phases)
+  input  logic [3:0]    spi_dq,                                  // IO3..IO0 in
+  output logic          uart_tx,
+  input  logic          uart_rx,
+  output logic          wdt_reset,
+  // JTAG (RISC-V debug transport, IDCODE 0x249511C3) and the debugger's system reset (dmcontrol.ndmreset)
+  input  logic          jtag_tck, jtag_tms, jtag_tdi, jtag_trst_n,
+  output logic          jtag_tdo,
+  output logic          ndmreset,
+  output logic [N-1:0]  debug_mode,
+  input  logic [31:0]   gpio_in,
+  output logic [31:0]   gpio_out, gpio_oe,
+  // peripheral subsystem: 8 muxed pads (UART copy, I2C, PWM, GPIO[7:0]); the RTC's clock and power domain
+  input  logic [7:0]    pad_i,
+  output logic [7:0]    pad_o, pad_oe, pad_pu,
+  input  logic          clk_rtc,                     // 32,768 Hz crystal on a chip; any clock in simulation
+  input  logic          rtc_pwr_on, rtc_iso,         // from the power controller; tie 1, 0 when always on
+  output logic          exit_valid,
+  output logic [31:0]   exit_data,
+  // verification view
+  output logic [N-1:0]  retire,
+  output logic [31:0]   retire_pc [N], retire_insn [N],
+  output logic [N-1:0]  cm_valid, cm_write, cm_atomic,
+  output logic [31:0]   cm_addr [N], cm_wdata [N], cm_rdata [N], cm_insn [N],
+  output logic [3:0]    cm_wstrb [N],
+  output logic [1:0]    d_st   [N][L1_SETS],
+  output logic [27:0]   d_line [N][L1_SETS],
+  output logic [127:0]  d_data [N][L1_SETS],
+  output logic          d_l2_valid [L2_SETS], d_l2_dirty [L2_SETS],
+  output logic [27:0]   d_l2_line  [L2_SETS],
+  output logic [127:0]  d_l2_data  [L2_SETS],
+  output logic [N-1:0]  d_l2_dir   [L2_SETS],
+  output logic          dma_ack, dma_we,
+  output logic [31:0]   dma_addr, dma_wdata, dma_rdata,
+  output logic [5:0]    ev_l1 [N],
+  output logic [2:0]    ev_sb [N],
+  output logic [6:0]    ev_l2
+);
+  // ---------------- resets ----------------
+  // rst_n is the power-on reset: it resets everything, the Debug Module included. The system reset sys_rst_n
+  // also follows the debugger's ndmreset: asserted asynchronously, released synchronously (two flops), so a
+  // debugger can reset the harts and devices without losing its own connection.
+  logic [1:0] rsync;
+  logic       sys_rst_n;
+  always_ff @(posedge clk or negedge rst_n)
+    if (!rst_n) rsync <= 2'b00;
+    else if (ndmreset) rsync <= 2'b00;
+    else rsync <= {rsync[0], 1'b1};
+  assign sys_rst_n = rsync[1] && !ndmreset;
+  logic [N-1:0] debug_req;
+
+  // ---------------- harts, store buffers, L1s ----------------
+  logic [31:0]  c_addr [N], c_wdata [N], c_rdata [N], resv_addr [N];
+  logic [3:0]   c_wstrb [N];
+  logic [1:0]   c_boff [N];
+  logic [N-1:0] c_read, c_ready, c_err, c_lock, c_atomic, c_fence, fence_ready, resv_valid, resv_kill;
+  logic [31:0]  l_addr [N], l_wdata [N], l_rdata [N];
+  logic [3:0]   l_wstrb [N];
+  logic [N-1:0] l_read, l_ready, l_err, l_lock, l_atomic;
+  logic [N-1:0] b_req, b_lock, b_wb, b_gnt, s_valid, s_hit, s_dirty;
+  logic [1:0]   b_cmd [N], s_cmd;
+  logic [31:0]  b_addr [N], b_wb_addr [N], b_io_wdata [N], s_addr, io_rdata;
+  logic [3:0]   b_io_wstrb [N];
+  logic [127:0] b_wb_data [N], s_data [N], fill;
+  logic         shared, err, noalloc;
+  logic [N-1:0] msip, mtip, meip, seip;
+  logic [63:0]  mtime;
+
+  logic [31:0] c_insn [N];
+  for (genvar h = 0; h < N; h++) begin : hart
+    mc_core #(.RESET_PC(32'h0000_1000), .HARTID(h)) core (
+      .clk, .rst_n(sys_rst_n),
+      .mem_addr(c_addr[h]), .mem_wdata(c_wdata[h]), .mem_wstrb(c_wstrb[h]), .mem_read(c_read[h]),
+      .mem_rdata(c_rdata[h]), .mem_err(c_err[h]), .mem_ready(c_ready[h]),
+      .mem_lock(c_lock[h]), .mem_atomic(c_atomic[h]), .mem_boff(c_boff[h]), .resv_valid_o(resv_valid[h]),
+      .resv_addr_o(resv_addr[h]), .resv_kill(resv_kill[h]), .mem_fence(c_fence[h]), .fence_ready(fence_ready[h]),
+      .mtip(mtip[h]), .msip(msip[h]), .meip(meip[h]), .seip(seip[h]), .ssip_set(1'b0), .ssip_clr(1'b0),
+      .mtime, .debug_req(debug_req[h]), .debug_mode(debug_mode[h]), .insn(c_insn[h]), .retire(retire[h]), .retire_pc(retire_pc[h]), .retire_insn(retire_insn[h]));
+    soc_sb #(.DEPTH(SB_DEPTH), .RAM_BASE(RAM_BASE), .RAM_SIZE(RAM_SIZE)) sb (
+      .clk, .rst_n(sys_rst_n),
+      .c_addr(c_addr[h]), .c_wdata(c_wdata[h]), .c_read(c_read[h]), .c_wstrb(c_wstrb[h]), .c_lock(c_lock[h]),
+      .c_atomic(c_atomic[h]), .c_fence(c_fence[h]), .c_rdata(c_rdata[h]), .c_ready(c_ready[h]), .c_err(c_err[h]),
+      .fence_ready(fence_ready[h]),
+      .m_addr(l_addr[h]), .m_wdata(l_wdata[h]), .m_read(l_read[h]), .m_wstrb(l_wstrb[h]), .m_lock(l_lock[h]),
+      .m_atomic(l_atomic[h]), .m_rdata(l_rdata[h]), .m_ready(l_ready[h]), .m_err(l_err[h]),
+      .ev_fwd(ev_sb[h][0]), .ev_full(ev_sb[h][1]), .ev_drain(ev_sb[h][2]));
+    mp_l1 #(.SETS(L1_SETS)) l1 (
+      .clk, .rst_n(sys_rst_n),
+      .c_addr(l_addr[h]), .c_wdata(l_wdata[h]), .c_read(l_read[h]), .c_wstrb(l_wstrb[h]), .c_lock(l_lock[h]),
+      .c_boff(c_boff[h]), .c_resv_valid(resv_valid[h]), .c_resv_addr(resv_addr[h]),
+      .c_rdata(l_rdata[h]), .c_ready(l_ready[h]), .c_err(l_err[h]), .resv_kill(resv_kill[h]),
+      .b_req(b_req[h]), .b_lock(b_lock[h]), .b_cmd(b_cmd[h]), .b_addr(b_addr[h]), .b_wb(b_wb[h]),
+      .b_wb_addr(b_wb_addr[h]), .b_wb_data(b_wb_data[h]), .b_io_wdata(b_io_wdata[h]), .b_io_wstrb(b_io_wstrb[h]),
+      .b_gnt(b_gnt[h]), .b_noalloc(noalloc), .b_fill(fill), .b_shared(shared), .b_io_rdata(io_rdata), .b_err(err),
+      .s_valid(s_valid[h]), .s_cmd, .s_addr, .s_hit(s_hit[h]), .s_dirty(s_dirty[h]), .s_data(s_data[h]),
+      .ev_hit(ev_l1[h][0]), .ev_miss(ev_l1[h][1]), .ev_upgr(ev_l1[h][2]), .ev_wb(ev_l1[h][3]), .ev_inval(ev_l1[h][4]),
+      .ev_supply(ev_l1[h][5]), .d_st(d_st[h]), .d_line(d_line[h]), .d_data(d_data[h]));
+    // verification: the accesses the L1 completes (after the store buffer: the order others see)
+    assign cm_valid[h]  = l_ready[h] && !l_err[h] && (l_read[h] || |l_wstrb[h]);
+    assign cm_write[h]  = |l_wstrb[h];
+    assign cm_atomic[h] = l_atomic[h];
+    assign cm_addr[h] = l_addr[h]; assign cm_wdata[h] = l_wdata[h]; assign cm_rdata[h] = l_rdata[h];
+    assign cm_wstrb[h] = l_wstrb[h]; assign cm_insn[h] = c_insn[h];
+  end
+
+  // ---------------- L2 home ----------------
+  logic        d_req, d_we, d_ack, d_err;
+  logic [31:0] d_addr, d_wdata, d_rdata;
+  logic [3:0]  d_wstrb;
+  // device fabric AXI4-Lite ports: 0 = L2 home (harts' uncached accesses), 1 = DMA engine, 2 = debug SBA
+  logic [2:0]  io_awv, io_wv, io_bv, io_arv, io_rv, io_awr, io_wr, io_br, io_arr, io_rr;
+  logic [31:0] io_awa [3], io_wd [3], io_ara [3], io_rd [3];
+  logic [3:0]  io_ws [3];
+  logic [1:0]  io_bresp [3], io_rresp [3];
+  soc_l2 #(.N(N), .SETS(L2_SETS), .LAT(L2_LAT), .RAM_BASE(RAM_BASE), .RAM_SIZE(RAM_SIZE)) l2 (
+    .clk, .rst_n(sys_rst_n),
+    .m_req(b_req), .m_lock(b_lock), .m_cmd(b_cmd), .m_addr(b_addr), .m_wb(b_wb), .m_wb_addr(b_wb_addr),
+    .m_wb_data(b_wb_data), .m_io_wdata(b_io_wdata), .m_io_wstrb(b_io_wstrb), .m_gnt(b_gnt), .fill, .shared,
+    .io_rdata, .err, .noalloc, .resv_valid, .resv_addr, .s_valid, .s_cmd, .s_addr, .s_hit, .s_dirty, .s_data,
+    .d_req, .d_we, .d_addr, .d_wdata, .d_wstrb, .d_ack, .d_err, .d_rdata,
+    .aw_valid, .w_valid, .b_ready, .ar_valid, .r_ready, .aw_ready, .w_ready, .b_valid, .ar_ready, .r_valid,
+    .aw_addr, .ar_addr, .w_data, .aw_id, .ar_id, .b_id, .r_id, .aw_len, .ar_len, .aw_size, .ar_size, .aw_burst, .ar_burst, .w_strb, .w_last,
+    .b_resp, .r_resp, .r_data, .r_last,
+    .io_aw_valid(io_awv[0]), .io_w_valid(io_wv[0]), .io_b_ready(io_br[0]), .io_ar_valid(io_arv[0]), .io_r_ready(io_rr[0]),
+    .io_aw_ready(io_awr[0]), .io_w_ready(io_wr[0]), .io_b_valid(io_bv[0]), .io_ar_ready(io_arr[0]), .io_r_valid(io_rv[0]),
+    .io_aw_addr(io_awa[0]), .io_ar_addr(io_ara[0]), .io_w_data(io_wd[0]), .io_w_strb(io_ws[0]),
+    .io_b_resp(io_bresp[0]), .io_r_resp(io_rresp[0]), .io_r_data(io_rd[0]),
+    .d_l2_valid, .d_l2_dirty, .d_l2_line, .d_l2_data, .d_l2_dir,
+    .ev_hit(ev_l2[0]), .ev_miss(ev_l2[1]), .ev_wb(ev_l2[2]), .ev_backinv(ev_l2[3]), .ev_probe(ev_l2[4]), .ev_dma(ev_l2[5]), .ev_buserr(ev_l2[6]), .ev_inflight(), .ev_wbb_fwd());
+  // the agents on the L2's coherent port: 0 = DMA engine, 1 = the Debug Module's system bus access
+  logic [1:0]  x_req, x_we, x_ack;
+  logic [31:0] x_addr [2], x_wdata [2], x_rdata;
+  logic [3:0]  x_wstrb [2];
+  logic        x_err;
+  soc_coh_mux cmux (.clk, .rst_n(sys_rst_n), .req(x_req), .we(x_we), .addr(x_addr), .wdata(x_wdata), .wstrb(x_wstrb),
+                    .ack(x_ack), .err(x_err), .rdata(x_rdata),
+                    .d_req, .d_we, .d_addr, .d_wdata, .d_wstrb, .d_ack, .d_err, .d_rdata);
+  assign dma_ack = d_ack && !d_err; assign dma_we = d_we; assign dma_addr = d_addr; assign dma_wdata = d_wdata; assign dma_rdata = d_rdata;
+
+  // ---------------- device fabric ----------------
+  localparam int NS = 12;
+  logic [NS-1:0] psel, pready, pslverr;
+  logic          penable, pwrite;
+  logic [31:0]   paddr, pwdata, prdata [NS];
+  logic [3:0]    pstrb;
+  soc_apb #(.NS(NS), .M(3)) apb (
+    .clk, .rst_n(sys_rst_n), .aw_valid(io_awv), .w_valid(io_wv), .b_ready(io_br), .ar_valid(io_arv), .r_ready(io_rr),
+    .aw_ready(io_awr), .w_ready(io_wr), .b_valid(io_bv), .ar_ready(io_arr), .r_valid(io_rv),
+    .aw_addr(io_awa), .w_data(io_wd), .ar_addr(io_ara), .w_strb(io_ws), .b_resp(io_bresp), .r_resp(io_rresp), .r_data(io_rd),
+    .psel, .penable, .pwrite, .paddr, .pwdata, .pstrb, .prdata, .pready, .pslverr);
+
+  logic irq_uart, irq_gpio, irq_dma, irq_wdt, irq_spi, irq_timer, irq_i2c, irq_rtc, pm_uart_rx;
+  logic [31:0] plic_src;
+  soc_rom #(.INIT(ROM_INIT)) rom (.clk, .psel(psel[0]), .penable, .pwrite, .paddr, .prdata(prdata[0]), .pslverr(pslverr[0]));
+  assign pready[0] = 1'b1;
+  soc_testdev tdev (.psel(psel[1]), .penable, .pwrite, .pwdata, .exit_valid, .exit_data);
+  assign prdata[1] = '0; assign pslverr[1] = 1'b0; assign pready[1] = 1'b1;
+  soc_clint #(.N(N)) clint (.clk, .rst_n(sys_rst_n), .psel(psel[2]), .penable, .pwrite, .paddr, .pwdata, .pstrb, .prdata(prdata[2]),
+                            .msip, .mtip, .mtime);
+  assign pslverr[2] = 1'b0; assign pready[2] = 1'b1;
+  always_comb begin
+    plic_src = '0; plic_src[3] = irq_gpio; plic_src[4] = irq_dma; plic_src[5] = irq_wdt; plic_src[6] = irq_spi;
+    plic_src[7] = irq_timer; plic_src[8] = irq_i2c; plic_src[9] = irq_rtc; plic_src[10] = irq_uart;
+  end
+  soc_plic #(.N(N)) plic (.clk, .rst_n(sys_rst_n), .psel(psel[3]), .penable, .pwrite, .paddr, .pwdata, .prdata(prdata[3]),
+                          .src(plic_src), .meip, .seip);
+  assign pslverr[3] = 1'b0; assign pready[3] = 1'b1;
+  soc_uart uart (.clk, .rst_n(sys_rst_n), .psel(psel[4]), .penable, .pwrite, .paddr, .pwdata, .pstrb, .prdata(prdata[4]),
+                 .pready(pready[4]), .pslverr(pslverr[4]), .irq(irq_uart), .tx(uart_tx), .rx(uart_rx & pm_uart_rx));  // dedicated pin or pad 1
+  soc_gpio gpio (.clk, .rst_n(sys_rst_n), .psel(psel[5]), .penable, .pwrite, .paddr, .pwdata, .prdata(prdata[5]), .irq(irq_gpio),
+                 .gpio_in, .gpio_out, .gpio_oe);
+  assign pslverr[5] = 1'b0; assign pready[5] = 1'b1;
+  soc_dma #(.RAM_BASE(RAM_BASE), .RAM_SIZE(RAM_SIZE)) dma (
+    .clk, .rst_n(sys_rst_n), .psel(psel[6]), .penable, .pwrite, .paddr, .pwdata, .prdata(prdata[6]), .irq(irq_dma),
+    .d_req(x_req[0]), .d_we(x_we[0]), .d_addr(x_addr[0]), .d_wdata(x_wdata[0]), .d_wstrb(x_wstrb[0]),
+    .d_ack(x_ack[0]), .d_err(x_err), .d_rdata(x_rdata),
+    .aw_valid(io_awv[1]), .w_valid(io_wv[1]), .b_ready(io_br[1]), .ar_valid(io_arv[1]), .r_ready(io_rr[1]),
+    .aw_ready(io_awr[1]), .w_ready(io_wr[1]), .b_valid(io_bv[1]), .ar_ready(io_arr[1]), .r_valid(io_rv[1]),
+    .aw_addr(io_awa[1]), .ar_addr(io_ara[1]), .w_data(io_wd[1]), .w_strb(io_ws[1]),
+    .b_resp(io_bresp[1]), .r_resp(io_rresp[1]), .r_data(io_rd[1]));
+  assign pslverr[6] = 1'b0; assign pready[6] = 1'b1;
+  // SPI NOR controller: slot 7 = the XIP window, slot 8 = its registers
+  soc_spi #(.XIP_OFFSET(XIP_OFFSET)) spi (.clk, .rst_n(sys_rst_n), .r_psel(psel[8]), .penable, .pwrite, .paddr, .pwdata,
+               .r_prdata(prdata[8]), .r_pready(pready[8]), .r_pslverr(pslverr[8]),
+               .x_psel(psel[7]), .x_prdata(prdata[7]), .x_pready(pready[7]), .x_pslverr(pslverr[7]),
+               .irq(irq_spi), .sck(spi_sck), .cs_n(spi_cs_n), .mosi(spi_mosi), .mosi_oe(spi_mosi_oe), .dq_i(spi_dq));
+  soc_wdt wdt (.clk, .rst_n(sys_rst_n), .psel(psel[9]), .penable, .pwrite, .paddr, .pwdata, .prdata(prdata[9]),
+               .pready(pready[9]), .pslverr(pslverr[9]), .irq(irq_wdt), .wdt_reset);
+  // peripheral subsystem (Volume 6, chapter "A second peripheral subsystem"). Pad functions: GPIO = SoC GPIO[7:0];
+  // UART = a second copy of the UART's pins (tx on pad 0, rx on pad 1, ANDed with the dedicated rx pin);
+  // SPI = not connected here (the SPI controller owns the boot flash, whose pins are never muxed);
+  // I2C and PWM come from the subsystem. The RTC domain reset is synchronised to clk_rtc and held while off.
+  logic rtc_rst_n, ps_spi_miso_unused;
+  logic [7:0] ps_gpio_i_unused;
+  cr_rst_sync rtc_rs (.clk(clk_rtc), .arst_n(sys_rst_n && rtc_pwr_on), .rst_n(rtc_rst_n));
+  ps_top periph (.clk, .rst_n(sys_rst_n), .clk_rtc, .rtc_rst_n, .rtc_pwr_on, .rtc_iso,
+                 .psel(psel[11]), .penable, .pwrite, .paddr(paddr[11:0]), .pwdata, .pstrb,
+                 .prdata(prdata[11]), .pready(pready[11]), .pslverr(pslverr[11]),
+                 .pad_i, .pad_o, .pad_oe, .pad_pu, .gpio_o(gpio_out[7:0]), .gpio_oe(gpio_oe[7:0]), .gpio_i(ps_gpio_i_unused),
+                 .uart_tx, .uart_rx(pm_uart_rx), .spi_sck(1'b0), .spi_mosi(1'b0), .spi_cs_n(1'b1), .spi_miso(ps_spi_miso_unused),
+                 .irq_timer, .irq_i2c, .irq_rtc);
+
+  // ---------------- debug: PULP riscv-dbg (Debug Spec 0.13) over JTAG ----------------
+  // dmi_jtag: the JTAG TAP (IR 5 bits: IDCODE 0x01, DTMCS 0x10, DMI 0x11, BYPASS 0x1F) and the DMI clock
+  // crossing; dm_top: the Debug Module (abstract commands through a 8-word program buffer, system bus
+  // access, halt/resume/step of each hart, ndmreset). The DM's memory (debug ROM with the park loop at 0x800,
+  // flags, program buffer, data registers) is APB slot 10 at 0x0000_0000: the harts fetch it uncached.
+  dm::dmi_req_t  dmi_req;
+  dm::dmi_resp_t dmi_resp;
+  logic dmi_rst_n, dmi_req_valid, dmi_req_ready, dmi_resp_valid, dmi_resp_ready;
+  dmi_jtag #(.IdcodeValue(32'h2495_11C3)) i_dmi_jtag (
+    .clk_i(clk), .rst_ni(rst_n), .testmode_i(1'b0), .dmi_rst_no(dmi_rst_n),
+    .dmi_req_o(dmi_req), .dmi_req_valid_o(dmi_req_valid), .dmi_req_ready_i(dmi_req_ready),
+    .dmi_resp_i(dmi_resp), .dmi_resp_ready_o(dmi_resp_ready), .dmi_resp_valid_i(dmi_resp_valid),
+    .tck_i(jtag_tck), .tms_i(jtag_tms), .trst_ni(jtag_trst_n), .td_i(jtag_tdi), .td_o(jtag_tdo), .tdo_oe_o());
+
+  // hart information: 2 scratch registers, data registers memory-mapped in the DM (riscv-dbg's layout)
+  dm::hartinfo_t [N-1:0] hartinfo;
+  for (genvar h = 0; h < N; h++) begin : g_hinfo
+    assign hartinfo[h] = '{zero1: '0, nscratch: 4'd2, zero0: '0, dataaccess: 1'b1,
+                           datasize: dm::DataCount, dataaddr: dm::DataAddr};
+  end
+  logic        dm_sreq, dm_mreq, dm_mwe, dm_mgnt, dm_mrv, dm_mrerr;
+  logic [31:0] dm_srdata, dm_maddr, dm_mwdata, dm_mrdata;
+  logic [3:0]  dm_mbe;
+  logic        ndm_ack_q;
+  always_ff @(posedge clk or negedge rst_n) if (!rst_n) ndm_ack_q <= 1'b0; else ndm_ack_q <= sys_rst_n;
+  dm_top #(.NrHarts(N), .BusWidth(32), .DmBaseAddress(32'h0)) i_dm (
+    .clk_i(clk), .rst_ni(rst_n), .next_dm_addr_i(32'h0), .testmode_i(1'b0),
+    .ndmreset_o(ndmreset), .ndmreset_ack_i(sys_rst_n && !ndm_ack_q), .dmactive_o(),
+    .debug_req_o(debug_req), .unavailable_i('0), .hartinfo_i(hartinfo),
+    // the harts' view of the DM memory: an APB slave (request in the setup phase, data in the access phase)
+    .slave_req_i(dm_sreq), .slave_we_i(pwrite), .slave_addr_i({paddr[31:2], 2'b00}),
+    .slave_be_i(pwrite ? pstrb : 4'hF), .slave_wdata_i(pwdata), .slave_rdata_o(dm_srdata),
+    // system bus access
+    .master_req_o(dm_mreq), .master_add_o(dm_maddr), .master_we_o(dm_mwe), .master_wdata_o(dm_mwdata),
+    .master_be_o(dm_mbe), .master_gnt_i(dm_mgnt), .master_r_valid_i(dm_mrv), .master_r_err_i(dm_mrerr),
+    .master_r_other_err_i(1'b0), .master_r_rdata_i(dm_mrdata),
+    .dmi_rst_ni(dmi_rst_n), .dmi_req_valid_i(dmi_req_valid), .dmi_req_ready_o(dmi_req_ready), .dmi_req_i(dmi_req),
+    .dmi_resp_valid_o(dmi_resp_valid), .dmi_resp_ready_i(dmi_resp_ready), .dmi_resp_o(dmi_resp));
+  assign dm_sreq = psel[10] && !penable;
+  assign prdata[10] = dm_srdata; assign pready[10] = 1'b1; assign pslverr[10] = 1'b0;
+  soc_sba #(.RAM_BASE(RAM_BASE), .RAM_SIZE(RAM_SIZE)) sba (
+    .clk, .rst_n(sys_rst_n),
+    .m_req(dm_mreq), .m_we(dm_mwe), .m_addr(dm_maddr), .m_wdata(dm_mwdata), .m_be(dm_mbe),
+    .m_gnt(dm_mgnt), .m_r_valid(dm_mrv), .m_r_err(dm_mrerr), .m_r_rdata(dm_mrdata),
+    .c_req(x_req[1]), .c_we(x_we[1]), .c_addr(x_addr[1]), .c_wdata(x_wdata[1]), .c_wstrb(x_wstrb[1]),
+    .c_ack(x_ack[1]), .c_err(x_err), .c_rdata(x_rdata),
+    .aw_valid(io_awv[2]), .w_valid(io_wv[2]), .b_ready(io_br[2]), .ar_valid(io_arv[2]), .r_ready(io_rr[2]),
+    .aw_ready(io_awr[2]), .w_ready(io_wr[2]), .b_valid(io_bv[2]), .ar_ready(io_arr[2]), .r_valid(io_rv[2]),
+    .aw_addr(io_awa[2]), .ar_addr(io_ara[2]), .w_data(io_wd[2]), .w_strb(io_ws[2]),
+    .b_resp(io_bresp[2]), .r_resp(io_rresp[2]), .r_data(io_rd[2]));
+endmodule

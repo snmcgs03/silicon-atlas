@@ -1,0 +1,131 @@
+{
+ "rtl": {
+  "n": 8,
+  "tiles": 200,
+  "errors": 0,
+  "clocks": 10234,
+  "macs": 450176,
+  "utilisation": 0.687,
+  "worst_case": 147456
+ },
+ "quant": {
+  "accuracy": {
+   "fp32": 0.9722921914357683,
+   "int8": 0.9697732997481109,
+   "int6": 0.9722921914357683,
+   "int4": 0.9722921914357683,
+   "int3": 0.906801007556675,
+   "int2": 0.11838790931989925
+  },
+  "matmul_rel_err": {
+   "int8": 0.014230287282624722,
+   "int4": 0.25999989308128385
+  },
+  "test_images": 397,
+  "hidden": 64
+ },
+ "roofline": {
+  "points": [
+   {
+    "n": 8,
+    "k": 64,
+    "intensity": 6.4
+   },
+   {
+    "n": 8,
+    "k": 256,
+    "intensity": 7.53
+   },
+   {
+    "n": 8,
+    "k": 1024,
+    "intensity": 7.88
+   },
+   {
+    "n": 8,
+    "k": 4096,
+    "intensity": 7.97
+   },
+   {
+    "n": 16,
+    "k": 64,
+    "intensity": 10.67
+   },
+   {
+    "n": 16,
+    "k": 256,
+    "intensity": 14.22
+   },
+   {
+    "n": 16,
+    "k": 1024,
+    "intensity": 15.52
+   },
+   {
+    "n": 16,
+    "k": 4096,
+    "intensity": 15.88
+   },
+   {
+    "n": 128,
+    "k": 64,
+    "intensity": 25.6
+   },
+   {
+    "n": 128,
+    "k": 256,
+    "intensity": 64.0
+   },
+   {
+    "n": 128,
+    "k": 1024,
+    "intensity": 102.4
+   },
+   {
+    "n": 128,
+    "k": 4096,
+    "intensity": 120.47
+   },
+   {
+    "n": 256,
+    "k": 64,
+    "intensity": 28.44
+   },
+   {
+    "n": 256,
+    "k": 256,
+    "intensity": 85.33
+   },
+   {
+    "n": 256,
+    "k": 1024,
+    "intensity": 170.67
+   },
+   {
+    "n": 256,
+    "k": 4096,
+    "intensity": 227.56
+   }
+  ],
+  "machines": [
+   {
+    "name": "8x8 array, 1 GHz, one DDR4-3200 channel",
+    "peak_gops": 128.0,
+    "bw_gbs": 25.6,
+    "ridge": 5.0
+   },
+   {
+    "name": "128x128 array, 1 GHz, one DDR4-3200 channel",
+    "peak_gops": 32768.0,
+    "bw_gbs": 25.6,
+    "ridge": 1280.0
+   },
+   {
+    "name": "128x128 array, 1 GHz, one HBM3 stack",
+    "peak_gops": 32768.0,
+    "bw_gbs": 819.0,
+    "ridge": 40.01
+   }
+  ]
+ }
+}

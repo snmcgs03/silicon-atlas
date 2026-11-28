@@ -1,0 +1,25 @@
+<chapter id="v6-sources" n="A" title="Sources and further reading">
+<div class="tw"><table>
+<tr><th>Source</th><th>Used for</th></tr>
+<tr><td>D. Harris, J. Stine, S. Harris, R. Thompson, <em>RISC-V System-on-Chip Design</em>, Morgan Kaufmann/Elsevier, 2026 (chapters 9 Bus Interface, 10 Caches, 12 Load/Store Unit, 17 Atomics, 20 Peripherals, 22 Linux, 23 FPGA); code at <a href="https://github.com/openhwgroup/cvw">github.com/openhwgroup/cvw</a></td><td>SoC structure, bus interface, peripherals (CLINT, PLIC, UART, GPIO), boot and FPGA practice, CORE-V Wally comparison</td></tr>
+<tr><td>R. Thompson, D. Harris, J. Stine, S. Harris, "RISC-V System-on-Chip Design Textbook and Course", ASEE 2025</td><td>Scope and tools of the Wally course</td></tr>
+<tr><td>Arm, <em>AMBA AXI and ACE Protocol Specification</em>; <em>AMBA APB Protocol Specification</em>; <em>AMBA AHB-Lite Protocol Specification</em></td><td>AXI4, AXI4-Lite, APB, AHB-Lite channels and handshakes</td></tr>
+<tr><td>SiFive, <em>TileLink Specification</em> 1.8.1</td><td>TL-UL, TL-UH, TL-C</td></tr>
+<tr><td>RISC-V Platform-Level Interrupt Controller Specification; RISC-V ACLINT specification</td><td>PLIC register layout, claim/complete, contexts; CLINT/ACLINT</td></tr>
+<tr><td>OpenHW CVA6 user manual: APU memory map and PLIC (<a href="https://cva6.readthedocs.io/en/latest/05_cva6_apu/index.html">cva6.readthedocs.io</a>)</td><td>Reference SoC memory map</td></tr>
+<tr><td>PULP Cheshire architecture (<a href="https://pulp-platform.github.io/cheshire/um/arch">pulp-platform.github.io/cheshire</a>)</td><td>Reference multi-core SoC: AXI, DMA, boot ROM sources</td></tr>
+<tr><td>QEMU <code>virt</code> machine (hw/riscv/virt.c)</td><td>Memory map, PLIC contexts, UART interrupt 10</td></tr>
+<tr><td>National Semiconductor PC16550D data sheet</td><td>UART register set</td></tr>
+<tr><td>RISC-V Unprivileged ISA 20260120: RVWMO, Ztso, Zicbom</td><td>Store buffer legality, cache-block management for non-coherent DMA</td></tr>
+<tr><td>Linux <code>drivers/cache/ax45mp_cache.c</code> commit (I/O coherence port)</td><td>Non-coherent DMA handled in software when IOCP is disabled</td></tr>
+<tr><td>D. J. Sorin, M. D. Hill, D. A. Wood, <em>A Primer on Memory Consistency and Cache Coherence</em></td><td>Directories, inclusion, TSO, store buffers</td></tr>
+<tr><td>RISC-V External Debug Support, version 0.13.2; Sdtrig (trigger module)</td><td>Debug mode, dcsr/dpc, DRET, DM registers, abstract commands, SBA, mcontrol triggers</td></tr>
+<tr><td>PULP riscv-dbg (<a href="https://github.com/pulp-platform/riscv-dbg">github.com/pulp-platform/riscv-dbg</a>), common_cells v1.24.0, tech_cells_generic; Solderpad 0.51</td><td>The Debug Module, JTAG DTM and remote_bitbang bridge used in the SoC (ip/pulp)</td></tr>
+<tr><td>OpenOCD 0.12 user guide: RISC-V and remote_bitbang</td><td>tools/openocd/soc.cfg, the GDB session</td></tr>
+<tr><td>RISC-V Supervisor Binary Interface specification 2.0; OpenSBI v1.5.1 (<a href="https://github.com/riscv-software-src/opensbi">github.com/riscv-software-src/opensbi</a>)</td><td>BASE, DBCN, TIME, IPI, HSM, SRST; generic platform, fw_payload, device tree drivers</td></tr>
+<tr><td>Devicetree Specification 0.4; Linux bindings: riscv/cpus, sifive,plic-1.0.0, sifive,clint0, ns16550a, syscon-poweroff</td><td>tools/opensbi/gen_dts.py</td></tr>
+<tr><td>Winbond W25Q80DV/W25Q16JV SPI NOR flash data sheets; JEDEC JESD216 (SFDP)</td><td>SPI command set, page program and erase rules, BUSY/WEL, modes 0 and 3</td></tr>
+<tr><td>Arm PrimeCell Watchdog Module (SP805) technical reference</td><td>Two-stage watchdog behaviour (interrupt, then reset; clearing the interrupt services it)</td></tr>
+<tr><td>Spike (riscv-isa-sim); sv2v (github.com/zachjs/sv2v); Yosys 0.33</td><td>Lock-step golden model; synthesis flow</td></tr>
+</table></div>
+</chapter>

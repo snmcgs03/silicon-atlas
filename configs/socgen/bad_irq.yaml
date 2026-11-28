@@ -1,0 +1,5 @@
+name: bad_irq
+devices:
+  uart: {base: 0x1000_0000, irq: 10}
+  gpio: {base: 0x1006_0000, irq: 10}
+  dma:  {base: 0x1008_0000, irq: 32}

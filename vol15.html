@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silicon Atlas · Volume 15: Emerging Hardware</title>
+<meta name="description" content="Silicon Atlas, Volume 15: GAA, backside power and 3D integration; analog in-memory computing, photonic meshes, qubit control and neuromorphic chips, each with a model that runs. By Shashank Nadig M.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Lato:wght@700;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+/* Silicon Atlas : "navy & iris" theme.
+   Chrome (contents rail, heroes, dark bands) is deep navy with soft blue and iris (violet) glows, glass "HUD" cards
+   with corner brackets and iris gradient accents. The reading surface is a calm off-white page with white
+   cards. Colours keep one meaning everywhere:
+     iris   = structure and emphasis (kickers, numbers, active items)   blue/cyan = links, interaction
+     green  = verified, rules                                           coral     = pitfalls            */
+:root {
+  --bg: #f6f7fb; --surface: #ffffff; --ink: #14223d; --muted: #5a6680; --rule: #e3e7ef; --rule-2: #eef1f6;
+  --accent: #1f6fd1; --accent-soft: #e8f1fd; --cyan: #22b8cf;
+  --warn: #d2513a; --warn-soft: #fdeeea; --good: #12946a; --good-soft: #e3f5ee;
+  --gold-1: #dccfff; --gold-2: #a68bff; --gold-3: #6b4fd8; --gold: #8f6cf5; --gold-soft: #f3efff;
+  --gold-grad: linear-gradient(135deg, #cfc0ff 0%, #9a7cff 45%, #6a46e0 100%);
+  --code-bg: #eef1f6; --code-ink: #1b2a47;
+  /* navy chrome */
+  --n0: #070f1f; --n1: #0b1a33; --n2: #102446; --n3: #17305a; --n-ink: #e6ecf7; --n-muted: #93a3c0;
+  --n-line: rgba(140, 175, 230, .14); --glass: rgba(16, 36, 70, .55);
+  --shadow: 0 1px 2px rgba(16, 35, 66, .05), 0 8px 28px rgba(16, 35, 66, .08);
+  --shadow-lg: 0 2px 6px rgba(16, 35, 66, .06), 0 22px 50px rgba(16, 35, 66, .14);
+  /* instruction-field colours, used the same way in every figure and table */
+  --f-op: #e3e7ee; --f-rd: #cdeedd; --f-f3: #f8e6b8; --f-rs1: #d3e3fb; --f-rs2: #e5d9f9; --f-f7: #fad6ca; --f-imm: #c8ecef;
+  --display: "Lato", "Segoe UI", system-ui, sans-serif;
+  --body: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --r: 14px; --r-sm: 9px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #081226; --surface: #0e1d38; --ink: #e5ebf6; --muted: #9eadc8; --rule: #1f3358; --rule-2: #172a4b;
+    --accent: #74b3ff; --accent-soft: #13284a; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d27;
+    --gold-soft: #211a3a; --code-bg: #0a1730; --code-ink: #d9e3f3;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .35); --shadow-lg: 0 20px 50px rgba(0, 0, 0, .45);
+    --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #081226; --surface: #0e1d38; --ink: #e5ebf6; --muted: #9eadc8; --rule: #1f3358; --rule-2: #172a4b;
+  --accent: #74b3ff; --accent-soft: #13284a; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d27;
+  --gold-soft: #211a3a; --code-bg: #0a1730; --code-ink: #d9e3f3;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .35); --shadow-lg: 0 20px 50px rgba(0, 0, 0, .45);
+  --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 18px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16.5px/1.7 var(--body); -webkit-text-size-adjust: 100%;
+  font-feature-settings: "kern", "liga"; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; border-radius: 4px; }
+::selection { background: rgba(166, 139, 255, .35); }
+.gold-text { background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ---------- shared navy "chrome" background: grid + glows ---------- */
+.navy-bg {
+  background-color: var(--n1);
+  background-image:
+    radial-gradient(ellipse 60% 50% at 85% 0%, rgba(166, 139, 255, .16), transparent 70%),
+    radial-gradient(ellipse 55% 60% at 0% 100%, rgba(31, 111, 209, .30), transparent 70%),
+    radial-gradient(ellipse 40% 40% at 55% 55%, rgba(34, 184, 207, .08), transparent 70%),
+    linear-gradient(var(--n-line) 1px, transparent 1px), linear-gradient(90deg, var(--n-line) 1px, transparent 1px),
+    linear-gradient(180deg, var(--n1), var(--n2));
+  background-size: auto, auto, auto, 32px 32px, 32px 32px, auto;
+}
+/* HUD corner brackets: put .hud on a positioned element */
+.hud { position: relative; }
+.hud::before, .hud::after { content: ""; position: absolute; width: 18px; height: 18px; pointer-events: none; }
+.hud::before { left: 10px; top: 10px; border-left: 2px solid var(--gold-2); border-top: 2px solid var(--gold-2); border-top-left-radius: 4px; }
+.hud::after { right: 10px; bottom: 10px; border-right: 2px solid var(--gold-2); border-bottom: 2px solid var(--gold-2); border-bottom-right-radius: 4px; }
+/* pill kicker with a dot, and the diamond divider */
+.pillk { display: inline-flex; align-items: center; gap: 8px; font: 700 11px/1 var(--display); letter-spacing: .18em; text-transform: uppercase;
+  padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .55); color: var(--gold-3); background: var(--gold-soft); }
+.pillk::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold-2); box-shadow: 0 0 0 3px rgba(166, 139, 255, .25); }
+.on-navy .pillk { color: var(--gold-1); background: rgba(166, 139, 255, .1); }
+.diamond { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px auto 0; width: 120px; }
+.diamond::before, .diamond::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-2)); }
+.diamond::after { background: linear-gradient(90deg, var(--gold-2), transparent); }
+.diamond i { width: 7px; height: 7px; transform: rotate(45deg); background: var(--gold-2); flex: none; }
+.diamond.left { margin-left: 0; justify-content: flex-start; }
+
+/* ---------- shell: the contents rail ---------- */
+.shell { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100%; }
+nav.toc { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 22px 14px 40px 18px; color: var(--n-ink); font-size: 14px;
+  scrollbar-width: thin; scrollbar-color: var(--n3) transparent; border-right: 1px solid rgba(166, 139, 255, .18);
+  background-color: var(--n1);
+  background-image: radial-gradient(ellipse 120% 40% at 0% 0%, rgba(166, 139, 255, .12), transparent 60%),
+    radial-gradient(ellipse 120% 50% at 100% 100%, rgba(31, 111, 209, .22), transparent 60%),
+    linear-gradient(var(--n-line) 1px, transparent 1px), linear-gradient(90deg, var(--n-line) 1px, transparent 1px),
+    linear-gradient(180deg, var(--n1), var(--n2));
+  background-size: auto, auto, 28px 28px, 28px 28px, auto; background-attachment: local; }
+nav.toc .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 900 22px/1.1 var(--display); letter-spacing: .01em; color: #fff; text-decoration: none; }
+nav.toc .brand::before { content: ""; width: 30px; height: 30px; flex: none; border-radius: 8px; background: var(--gold-grad);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='6' y='6' width='12' height='12' rx='2'/%3E%3Cpath d='M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3'/%3E%3C/svg%3E") center / 24px no-repeat, linear-gradient(#000, #000);
+  -webkit-mask-composite: xor; mask-composite: exclude; box-shadow: 0 6px 18px rgba(166, 139, 255, .25); }
+nav.toc .brand small { flex-basis: 100%; font: 600 11px/1.4 var(--mono); color: var(--n-muted); margin-top: 4px; letter-spacing: .06em; text-transform: uppercase; }
+nav.toc h4 { font: 800 10.5px/1.3 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1); margin: 24px 0 8px 10px; opacity: .9; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; }
+nav.toc li a { display: flex; gap: 10px; padding: 6px 10px; border-radius: 9px; color: var(--n-ink); text-decoration: none; line-height: 1.38; transition: background .15s; }
+nav.toc li a .n { color: var(--n-muted); font: 600 11.5px/1.5 var(--mono); min-width: 20px; }
+nav.toc li a:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+nav.toc li a.cur { background: linear-gradient(90deg, rgba(166, 139, 255, .2), rgba(166, 139, 255, .04)); color: #fff; font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--gold-2); }
+nav.toc li a.cur .n { color: var(--gold-1); }
+nav.toc .vols { display: flex; gap: 5px; margin: 16px 0 6px; }
+nav.toc .vols a { flex: 1; text-align: center; font: 700 13px/1 var(--display); padding: 9px 0; border: 1px solid rgba(147, 163, 192, .25); border-radius: 999px;
+  color: var(--n-ink); text-decoration: none; background: rgba(255, 255, 255, .03); transition: all .15s; }
+nav.toc .vols a:hover { border-color: var(--gold-2); color: #fff; }
+nav.toc .vols a.cur { background: var(--gold-grad); border-color: transparent; color: #ffffff; box-shadow: 0 4px 14px rgba(166, 139, 255, .35); }
+main { min-width: 0; padding: 0 clamp(16px, 4vw, 64px) 120px; }
+main > section, main > header, main > .part, main > footer { max-width: 1010px; margin-left: auto; margin-right: auto; }
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 1fr; }
+  nav.toc { position: static; height: auto; max-height: 48vh; border-right: 0; border-bottom: 2px solid var(--gold-2); }
+}
+
+/* ---------- volume hero (top of every volume page) ---------- */
+.vhero { max-width: none !important; margin: 0 calc(-1 * clamp(16px, 4vw, 64px)) !important; padding: 54px clamp(16px, 4vw, 64px) 46px; color: var(--n-ink); border-bottom: 1px solid rgba(166, 139, 255, .3); }
+.vhero-in { max-width: 1010px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 34px; align-items: center; }
+.vhero h1 { font: 900 clamp(40px, 5.6vw, 66px)/1.02 var(--display); margin: 18px 0 12px; letter-spacing: -.01em; color: #fff; }
+.vhero h1 span { display: block; }
+.vhero .sub { font-size: 19px; color: #c9d5ea; max-width: 46ch; margin: 0; }
+.vhero .card { border-radius: var(--r); padding: 26px 26px 22px; background: var(--glass); border: 1px solid rgba(147, 163, 192, .25);
+  backdrop-filter: blur(6px); box-shadow: 0 20px 50px rgba(0, 0, 0, .35); }
+.vhero dl { margin: 0; display: grid; gap: 12px; }
+.vhero dt { font: 700 10.5px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--n-muted); margin-bottom: 4px; }
+.vhero dd { margin: 0; font-size: 15px; color: #fff; font-weight: 600; }
+.vhero dd.big { font: 900 30px/1 var(--display); }
+@media (max-width: 900px) { .vhero-in { grid-template-columns: 1fr; } }
+
+/* ---------- type ---------- */
+h1, h2, h3, h4 { font-family: var(--display); text-wrap: balance; line-height: 1.18; letter-spacing: -.005em; color: var(--ink); }
+.part { margin-top: 90px; padding: 34px 34px 30px; border-radius: 20px; color: var(--n-ink); box-shadow: var(--shadow-lg); overflow: hidden; }
+.part .pn { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--gold-1);
+  padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .5); background: rgba(166, 139, 255, .1); }
+.part h2 { font: 900 clamp(28px, 3.4vw, 38px)/1.12 var(--display); margin: 16px 0 10px; color: #fff; }
+.part p { color: #c6d2e8; max-width: 70ch; margin: 0; }
+section.ch { padding-top: 70px; }
+section.ch > h2 { font: 900 clamp(28px, 3.2vw, 36px)/1.15 var(--display); margin: 0 0 8px; display: flex; gap: 16px; align-items: center; }
+section.ch > h2 .num { flex: none; display: inline-grid; place-items: center; min-width: 46px; height: 46px; padding: 0 8px; border-radius: 12px;
+  font: 800 16px/1 var(--display); color: #ffffff; background: var(--gold-grad); box-shadow: 0 6px 16px rgba(106, 70, 224, .3); }
+section.ch > .lede { font-size: 18.5px; color: var(--muted); max-width: 68ch; margin: 10px 0 26px; line-height: 1.65; }
+h3 { font-size: 24px; font-weight: 800; margin: 50px 0 12px; padding-left: 16px; position: relative; }
+h3::before { content: ""; position: absolute; left: 0; top: .18em; bottom: .18em; width: 4px; border-radius: 4px; background: var(--gold-grad); }
+h4 { font-size: 17.5px; font-weight: 800; margin: 28px 0 6px; }
+p, ul, ol, dl { max-width: 72ch; }
+p { margin: 0 0 14px; }
+li { margin-bottom: 5px; }
+li::marker { color: var(--gold-3); }
+strong { font-weight: 700; }
+code, kbd { font: 500 .86em var(--mono); background: var(--code-bg); color: var(--code-ink); padding: 1px 6px; border-radius: 6px; }
+.goals { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 20px 22px 12px; margin: 0 0 28px; max-width: 72ch;
+  box-shadow: var(--shadow); overflow: hidden; }
+.goals::before { content: ""; position: absolute; left: 22%; right: 22%; top: 0; height: 3px; border-radius: 0 0 4px 4px; background: var(--gold-grad); }
+.goals b { display: inline-flex; font: 800 11px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--gold-3); margin-bottom: 8px; }
+.goals ul { margin: 0; padding: 0; list-style: none; }
+.goals li { position: relative; padding-left: 30px; margin-bottom: 8px; }
+.goals li::before { content: ""; position: absolute; left: 0; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--good-soft);
+  box-shadow: inset 0 0 0 1.5px var(--good); }
+.goals li::after { content: ""; position: absolute; left: 6px; top: 8px; width: 5px; height: 8px; border: solid var(--good); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+/* ---------- callouts ---------- */
+.box { position: relative; border-radius: var(--r); padding: 16px 20px 6px; margin: 22px 0; max-width: 72ch; border: 1px solid var(--rule); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+.box::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; }
+.box > b:first-child { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .16em; text-transform: uppercase;
+  padding: 7px 12px; border-radius: 999px; margin-bottom: 10px; }
+.box.why::before { background: linear-gradient(90deg, var(--accent), var(--cyan)); }
+.box.why > b:first-child { color: var(--accent); background: var(--accent-soft); }
+.box.trap::before { background: linear-gradient(90deg, var(--warn), #f0a35a); }
+.box.trap > b:first-child { color: var(--warn); background: var(--warn-soft); }
+.box.rule::before { background: linear-gradient(90deg, var(--good), #3fc6a0); }
+.box.rule > b:first-child { color: var(--good); background: var(--good-soft); }
+.box.wide { max-width: none; }
+
+/* ---------- code ---------- */
+pre.code { background: linear-gradient(180deg, #0c1a33, #0a1529); color: #dbe5f5; border: 1px solid #0a1428; border-radius: var(--r); padding: 16px 18px; overflow-x: auto;
+  font: 400 13.5px/1.65 var(--mono); margin: 14px 0 22px; position: relative; tab-size: 4; box-shadow: var(--shadow); }
+pre.code .c { color: #7d8eab; font-style: italic; }
+pre.code .k { color: #7cc4ff; font-weight: 600; }
+pre.code .r { color: #7ee2b6; }
+pre.code .l { color: #f3c879; }
+.codewrap { position: relative; }
+.codewrap .cap { font: 600 12px/1 var(--mono); color: #c9d5ea; margin: 18px 0 -14px; display: flex; justify-content: space-between; gap: 10px; align-items: center;
+  background: #12254a; padding: 9px 10px 9px 16px; border-radius: var(--r) var(--r) 0 0; border: 1px solid #0a1428; border-bottom: 1px solid rgba(166, 139, 255, .35); }
+.codewrap .cap::before { content: ""; width: 34px; height: 8px; flex: none; margin-right: 4px;
+  background: radial-gradient(circle at 4px 4px, #f07a6a 3.5px, transparent 4px), radial-gradient(circle at 17px 4px, #f3c879 3.5px, transparent 4px), radial-gradient(circle at 30px 4px, #6fd3a5 3.5px, transparent 4px); }
+.codewrap .cap > :first-child { flex: 1; }
+.codewrap .cap + pre.code, .codewrap .cap ~ pre.code { border-top-left-radius: 0; border-top-right-radius: 0; }
+.codewrap .cap button.copy { background: transparent; color: #c9d5ea; border-color: rgba(255, 255, 255, .2); }
+.codewrap .cap button.copy:hover { border-color: var(--gold-2); color: #fff; }
+button, .btn { font: 600 13.5px/1 var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 8px 14px; cursor: pointer; transition: all .15s; }
+button:hover { border-color: var(--accent); color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { color: #fff; filter: brightness(1.1); }
+button.copy { padding: 5px 10px; font-size: 12px; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 22px; align-items: start; }
+
+/* ---------- tables ---------- */
+.tw { overflow-x: auto; margin: 18px 0 24px; border-radius: var(--r); box-shadow: var(--shadow); }
+table { border-collapse: separate; border-spacing: 0; font-size: 14.5px; background: var(--surface); min-width: 420px; width: max-content; max-width: 100%;
+  border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; }
+.tw > table { width: 100%; }
+th, td { border-bottom: 1px solid var(--rule-2); padding: 9px 13px; text-align: left; vertical-align: top; }
+tr:last-child > td { border-bottom: 0; }
+th { font: 800 11px/1.3 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-1); white-space: nowrap;
+  background: linear-gradient(180deg, var(--n2), var(--n1)); border-bottom: 1px solid rgba(166, 139, 255, .35); }
+tbody tr:nth-child(even) td, table tr:nth-child(even) td { background: color-mix(in srgb, var(--bg) 60%, var(--surface)); }
+tr:hover td { background: var(--accent-soft) !important; }
+td.m, th.m, .m { font-family: var(--mono); font-size: 13px; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+table.tight td, table.tight th { padding: 6px 10px; }
+
+/* ---------- bit-field diagrams ---------- */
+.bits { margin: 16px 0 6px; overflow-x: auto; }
+.bits .grid { display: grid; grid-template-columns: repeat(var(--n, 32), minmax(17px, 1fr)); min-width: 640px; max-width: 900px; font-family: var(--mono); }
+.bits .pos { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; padding: 0 3px 2px; }
+.bits .fld { border: 1.5px solid var(--ink); border-left-width: 0; text-align: center; padding: 7px 2px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.bits .fld.first { border-left-width: 1.5px; border-radius: 8px 0 0 8px; } .bits .fld.last { border-radius: 0 8px 8px 0; }
+.bits .val { font-size: 12.5px; text-align: center; padding-top: 3px; color: var(--muted); letter-spacing: .04em; white-space: nowrap; overflow: hidden; }
+.bits .title { font: 700 12px/1 var(--mono); letter-spacing: .04em; margin-bottom: 7px; }
+.op { background: var(--f-op); } .rd { background: var(--f-rd); } .f3 { background: var(--f-f3); } .rs1 { background: var(--f-rs1); }
+.rs2 { background: var(--f-rs2); } .f7 { background: var(--f-f7); } .imm { background: var(--f-imm); } .zero { background: var(--surface); }
+.chip { font: 600 12.5px/1 var(--mono); padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+figure { margin: 26px 0 30px; }
+figcaption { font-size: 14px; color: var(--muted); max-width: 78ch; margin-top: 12px; padding-left: 14px; border-left: 3px solid var(--gold-2); }
+figcaption b { color: var(--ink); }
+.figwrap { overflow-x: auto; background-color: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 16px; box-shadow: var(--shadow);
+  background-image: radial-gradient(color-mix(in srgb, var(--rule) 90%, transparent) 1px, transparent 1.4px); background-size: 18px 18px; }
+
+/* ---------- SVG figures ---------- */
+svg.fig { display: block; width: 100%; height: auto; min-width: 640px; color: var(--ink); font-family: var(--body); }
+svg.fig .fb { fill: var(--surface); stroke: currentColor; stroke-width: 1.4; }
+svg.fig .fb.st { fill: var(--accent-soft); } svg.fig .fb.isa { fill: var(--good-soft); stroke: var(--good); }
+svg.fig .fb.ghost { stroke-dasharray: 4 3; fill: none; } svg.fig .fb.mux { fill: var(--f-f3); }
+svg.fig .fb.preg { fill: var(--f-rs2); } svg.fig .stage { fill: none; stroke: var(--rule); stroke-dasharray: 5 4; }
+svg.fig .fb.stg.if { fill: var(--f-op); } svg.fig .fb.stg.id { fill: var(--f-rs1); } svg.fig .fb.stg.ex { fill: var(--f-f3); }
+svg.fig .fb.stg.mem { fill: var(--f-f7); } svg.fig .fb.stg.wb { fill: var(--f-rd); }
+svg.fig .fw { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+svg.fig .fw.bus { stroke-width: 2.6; } svg.fig .fw.brace { stroke-width: 3; stroke: var(--rule); }
+svg.fig .fw.acc, svg.fig .fw.fwd { stroke: var(--accent); stroke-width: 2; } svg.fig .fw.fwd2 { stroke: var(--good); stroke-width: 2; }
+svg.fig .fw.red { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 6 3; }
+svg.fig .fw.gold { stroke: var(--gold-3); stroke-width: 2.4; }
+svg.fig .fd { fill: currentColor; }
+svg.fig text { fill: currentColor; font-size: 13px; }
+svg.fig text.b { font-weight: 700; } svg.fig text.s, svg.fig text.t { font-size: 11.5px; fill: var(--muted); }
+svg.fig text.t, svg.fig text.m { font-family: var(--mono); } svg.fig text.m { font-size: 12.5px; }
+svg.fig text.l { font-size: 12px; fill: var(--muted); font-style: italic; }
+svg.fig text.c { font-size: 12px; fill: var(--accent); font-weight: 700; } svg.fig text.c2 { font-size: 12px; fill: var(--good); font-weight: 700; }
+svg.fig text.r { font-size: 12px; fill: var(--warn); font-weight: 700; }
+svg.fig .bitc { fill: var(--bg); stroke: var(--rule); } svg.fig .bitc.hi { fill: var(--f-imm); } svg.fig .bitc.sg { fill: var(--f-f7); stroke: currentColor; }
+svg.fig.sel [data-on] { opacity: .16; transition: opacity .15s; }
+svg.fig.sel [data-on].on { opacity: 1; }
+svg.fig.sel .fw.on { stroke: var(--accent); stroke-width: 2.6; } svg.fig.sel .fd.on { fill: var(--accent); }
+svg.fig.sel .fb.on { stroke: var(--accent); stroke-width: 2.2; }
+
+/* ---------- interactive tools ---------- */
+.tool { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 0 20px 20px; margin: 26px 0 32px; overflow: hidden; box-shadow: var(--shadow); }
+.tool > h4 { margin: 0 -20px 12px; font: 800 12px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1); padding: 14px 20px;
+  background: linear-gradient(180deg, var(--n2), var(--n1)); border-bottom: 1px solid rgba(166, 139, 255, .35); display: flex; align-items: center; gap: 10px; }
+.tool > h4::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #5ee0a8; box-shadow: 0 0 0 3px rgba(94, 224, 168, .25), 0 0 12px #5ee0a8; }
+.tool > p.h { color: var(--muted); font-size: 14.5px; margin-bottom: 12px; max-width: 80ch; }
+.tool .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.tool label { font: 700 12px/1 var(--mono); letter-spacing: .03em; }
+.tool input[type="text"], .tool textarea, .tool select { font: 500 14px/1.5 var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 8px 10px; }
+.tool input[type="text"] { min-width: 0; flex: 1 1 240px; } .tool textarea { width: 100%; min-height: 250px; resize: vertical; tab-size: 4; white-space: pre; }
+.tool .out { font: 500 13.5px/1.6 var(--mono); } .tool .err { color: var(--warn); font-weight: 700; } .tool .ok { color: var(--good); font-weight: 700; }
+.pg { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; } @media (max-width: 1100px) { .pg { grid-template-columns: 1fr; } }
+.regs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font: 500 12px/1.3 var(--mono); }
+.regs div { background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 3px 6px; overflow: hidden; white-space: nowrap; }
+.regs div span { color: var(--muted); display: inline-block; min-width: 34px; } .regs div.chg { background: var(--good-soft); border-color: var(--good); }
+.lst { max-height: 300px; overflow: auto; border: 1px solid var(--rule); border-radius: var(--r-sm); font: 500 12.5px/1.55 var(--mono); background: var(--bg); }
+.lst div { padding: 0 8px; white-space: pre; } .lst div.pc { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.lst div span { color: var(--muted); }
+.pipe { overflow-x: auto; } .pipe table { font: 500 12px/1.2 var(--mono); min-width: 0; }
+.pipe td, .pipe th { padding: 4px 6px; text-align: center; min-width: 38px; } .pipe td.ins { text-align: left; white-space: nowrap; }
+.pipe td.note { text-align: left; white-space: nowrap; color: var(--muted); font-family: var(--body); border: 0; background: var(--bg); }
+.pipe .IF { background: var(--f-op) !important; } .pipe .ID { background: var(--f-rs1) !important; } .pipe .EX { background: var(--f-f3) !important; } .pipe .MEM { background: var(--f-f7) !important; } .pipe .WB { background: var(--f-rd) !important; }
+.pipe tr.sq td.ins { color: var(--muted); text-decoration: line-through; } .pipe tr.sq td.IF, .pipe tr.sq td.ID { background: repeating-linear-gradient(45deg, var(--warn-soft), var(--warn-soft) 4px, var(--surface) 4px, var(--surface) 8px) !important; color: var(--warn); }
+.stat { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 10px 0; font-size: 14px; } .stat b { font: 900 22px/1 var(--display); display: block; color: var(--gold-3); }
+details.ans { margin: 6px 0 10px; max-width: 72ch; } details.ans summary { cursor: pointer; color: var(--accent); font: 700 13px/1.4 var(--body); }
+details.ans > div { border-left: 3px solid var(--good); padding: 8px 0 4px 14px; margin-top: 6px; background: linear-gradient(90deg, var(--good-soft), transparent 70%); border-radius: 0 8px 8px 0; }
+ol.q > li { margin-bottom: 12px; } ol.q > li::marker { font-family: var(--display); font-weight: 800; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 10px 0 16px; }
+footer.end { margin: 90px auto 0; max-width: 1010px; padding-top: 20px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+
+/* ================= catalogue (index.html) ================= */
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 22px; padding: 12px clamp(16px, 4vw, 40px);
+  background: rgba(9, 22, 44, .82); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(166, 139, 255, .18); }
+.topbar .mark { display: flex; align-items: center; gap: 10px; font: 900 18px/1 var(--display); color: #fff; text-decoration: none; margin-right: auto; }
+.topbar .mark::before { content: ""; width: 26px; height: 26px; border-radius: 7px; background: var(--gold-grad); box-shadow: 0 4px 14px rgba(166, 139, 255, .3); }
+.topbar nav { display: flex; gap: 4px; }
+.topbar nav a { color: #d4deef; text-decoration: none; font: 600 14px/1 var(--body); padding: 9px 12px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--gold-1); background: rgba(255, 255, 255, .05); }
+.btn-gold { display: inline-flex; align-items: center; gap: 8px; font: 800 13px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: #ffffff !important;
+  text-decoration: none; padding: 13px 20px; border-radius: 999px; background: var(--gold-grad); box-shadow: 0 8px 22px rgba(166, 139, 255, .35); transition: transform .15s, box-shadow .15s; }
+.btn-gold:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(166, 139, 255, .45); }
+.btn-ghost { display: inline-flex; align-items: center; gap: 8px; font: 700 14px/1 var(--body); color: #e8eef9; text-decoration: none; padding: 12px 18px;
+  border-radius: 999px; border: 1px solid rgba(201, 213, 234, .35); background: rgba(255, 255, 255, .04); }
+.btn-ghost:hover { border-color: var(--gold-2); color: #fff; }
+.topbar .btn-gold { padding: 10px 16px; font-size: 12px; }
+@media (max-width: 760px) { .topbar nav { display: none; } }
+
+.hero { color: var(--n-ink); padding: 70px clamp(16px, 4vw, 40px) 64px; position: relative; overflow: hidden; }
+.hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-2), transparent); }
+.hero-in { position: relative; z-index: 1; max-width: 1220px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 44px; align-items: center; }
+.hero h1 { font: 900 clamp(54px, 8.2vw, 104px)/.95 var(--display); margin: 22px 0 6px; letter-spacing: -.02em; }
+.hero h1 .g1 { display: block; background: linear-gradient(180deg, #ffffff 30%, #a9c6ef); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero h1 .g2 { display: block; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .flow { display: grid; grid-template-columns: auto auto auto; gap: 10px 14px; align-items: center; justify-content: start; margin: 18px 0 18px;
+  font: 800 clamp(18px, 2vw, 23px)/1.1 var(--display); }
+.hero .flow .a { color: #fff; } .hero .flow .b { color: var(--gold-1); }
+.hero .flow i { display: inline-flex; align-items: center; gap: 0; color: var(--n-muted); font-style: normal; }
+.hero .flow i::before { content: ""; width: 34px; height: 1px; background: linear-gradient(90deg, transparent, var(--n-muted)); }
+.hero .flow i::after { content: "→"; font-size: 13px; width: 26px; height: 20px; display: grid; place-items: center; border: 1px solid rgba(147, 163, 192, .4); border-radius: 999px; margin-left: 4px; }
+.hero .tag { font-size: 18px; max-width: 54ch; color: #c9d5ea; margin: 0 0 24px; }
+.hero .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.search { position: relative; max-width: 640px; }
+.search input { width: 100%; font: 500 16px/1.3 var(--body); padding: 16px 18px 16px 48px; border-radius: 999px; border: 1px solid rgba(201, 213, 234, .3);
+  background: rgba(255, 255, 255, .97) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%235a6680' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m13 13 4 4'/%3E%3C/svg%3E") 19px 50% no-repeat;
+  color: #14223d; box-shadow: 0 14px 40px rgba(0, 0, 0, .35); }
+.search input:focus { outline: none; box-shadow: 0 0 0 3px rgba(166, 139, 255, .55), 0 14px 40px rgba(0, 0, 0, .35); }
+#qres { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 30; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--r); box-shadow: var(--shadow-lg); max-height: 60vh; overflow: auto; }
+#qres a { display: flex; gap: 12px; padding: 10px 16px; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule-2); }
+#qres a:last-child { border-bottom: 0; } #qres a.sel, #qres a:hover { background: var(--accent-soft); }
+#qres .v { font: 800 11px/2 var(--display); letter-spacing: .08em; color: var(--gold-3); white-space: nowrap; }
+#qres small { display: block; color: var(--muted); font-size: 12.5px; } #qres .none { padding: 12px 16px; color: var(--muted); }
+/* the HUD card on the right of the hero */
+.hcard { border-radius: 18px; padding: 30px 28px 24px; background: linear-gradient(160deg, rgba(23, 48, 90, .72), rgba(11, 26, 51, .78));
+  border: 1px solid rgba(147, 163, 192, .28); box-shadow: 0 30px 70px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06); backdrop-filter: blur(8px); }
+.hcard .top { text-align: center; font: 800 11px/1 var(--display); letter-spacing: .22em; text-transform: uppercase; color: var(--gold-1); }
+.hcard .top::before, .hcard .top::after { content: "★"; margin: 0 8px; color: var(--gold-2); }
+.hcard h2 { text-align: center; font: 900 25px/1.2 var(--display); color: #fff; margin: 14px 0 4px; }
+.hcard .core { text-align: center; font: 600 12.5px/1.5 var(--mono); color: #7fd9e8; margin: 0 0 16px; }
+.hcard .sep { text-align: center; font: 800 10px/1 var(--display); letter-spacing: .22em; text-transform: uppercase; color: var(--n-muted); margin: 6px 0 14px; display: flex; gap: 10px; align-items: center; }
+.hcard .sep::before, .hcard .sep::after { content: ""; flex: 1; height: 1px; background: rgba(147, 163, 192, .3); }
+.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.theme { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 16px 6px 12px; border-radius: 12px;
+  background: rgba(7, 15, 31, .65); border: 1px solid rgba(147, 163, 192, .2); color: #dbe5f5; text-decoration: none; font: 800 11px/1.25 var(--display);
+  letter-spacing: .04em; text-transform: uppercase; transition: transform .15s, border-color .15s; overflow: hidden; }
+.theme::before { content: ""; position: absolute; left: 22%; right: 22%; top: 0; height: 6px; border-radius: 0 0 8px 8px; background: var(--tc, var(--gold-2)); }
+.theme:hover { transform: translateY(-3px); border-color: var(--tc, var(--gold-2)); }
+.theme svg { width: 30px; height: 30px; stroke: var(--tc, var(--gold-2)); }
+.theme small { font: 700 10px/1 var(--mono); color: var(--n-muted); letter-spacing: .08em; }
+.hcard dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid rgba(147, 163, 192, .25); }
+.hcard dt { font: 800 10px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--n-muted); text-align: center; margin-bottom: 6px; }
+.hcard dd { margin: 0; text-align: center; font: 800 16px/1.2 var(--display); color: #fff; }
+@media (max-width: 1000px) { .hero-in { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .themes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* sections and their centred headers */
+.band { padding: 80px clamp(16px, 4vw, 40px); }
+.band-in { max-width: 1220px; margin: 0 auto; }
+.sechead { text-align: center; max-width: 760px; margin: 0 auto 40px; }
+.sechead h2 { font: 900 clamp(30px, 4vw, 44px)/1.1 var(--display); margin: 16px 0 0; }
+.sechead h2 em { font-style: normal; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sechead p { color: var(--muted); font-size: 17px; margin: 16px auto 0; max-width: 60ch; }
+.on-navy .sechead h2 { color: #fff; } .on-navy .sechead p { color: #b9c7de; }
+/* by the numbers */
+.ncards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+.ncard { position: relative; text-align: center; background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 30px 18px 24px; box-shadow: var(--shadow); }
+.ncard::before { content: ""; position: absolute; left: 25%; right: 25%; top: -1px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--nc, var(--gold-2)), transparent); }
+.ncard svg { width: 30px; height: 30px; stroke: var(--nc, var(--gold-2)); }
+.ncard b { display: block; font: 900 clamp(30px, 3.4vw, 40px)/1 var(--display); margin: 14px 0 12px; color: var(--ink); }
+.ncard span { display: block; font: 800 11px/1.4 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.ncard span::before { content: ""; display: block; width: 26px; height: 2px; margin: 0 auto 12px; background: var(--nc, var(--gold-2)); border-radius: 2px; }
+/* volumes on navy: glass phase cards */
+.vcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+.vcard { position: relative; border-radius: 18px; padding: 26px 26px 22px; color: var(--n-ink); background: linear-gradient(160deg, rgba(23, 48, 90, .65), rgba(9, 20, 40, .8));
+  border: 1px solid rgba(147, 163, 192, .25); box-shadow: 0 20px 50px rgba(0, 0, 0, .3); overflow: hidden; }
+.vcard::before { content: ""; position: absolute; left: 30%; right: 30%; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--vc, var(--gold-2)), transparent); }
+.vcard .vtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vcard .vn { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1);
+  padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .5); background: rgba(166, 139, 255, .08); text-decoration: none; }
+.vcard .vn::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold-2); }
+.vcard .ph { font: 800 12px/1 var(--mono); color: var(--gold-2); letter-spacing: .1em; }
+.vcard h3 { font: 900 25px/1.15 var(--display); margin: 18px 0 8px; padding: 0; color: #fff; } .vcard h3::before { display: none; }
+.vcard h3 a { color: #fff; text-decoration: none; } .vcard h3 a:hover { color: var(--gold-1); }
+.vcard p { color: #b9c7de; font-size: 15px; margin: 0 0 14px; }
+.vcard .tags { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 14px; border-top: 1px solid rgba(147, 163, 192, .2); }
+.vcard .tags span { font: 600 12px/1 var(--body); padding: 7px 11px; border-radius: 999px; border: 1px solid rgba(147, 163, 192, .3); color: #d5dfef; background: rgba(255, 255, 255, .03); }
+.vcard details { margin-top: 12px; } .vcard summary { cursor: pointer; font: 700 13px/1.4 var(--body); color: var(--gold-1); }
+.vcard ol { list-style: none; padding: 0; margin: 10px 0 0; font-size: 14px; columns: 2 200px; column-gap: 18px; }
+.vcard li a { display: flex; gap: 8px; padding: 3px 0; color: #dbe5f5; text-decoration: none; break-inside: avoid; }
+.vcard li a span { font: 600 11.5px/1.9 var(--mono); color: var(--n-muted); min-width: 18px; } .vcard li a:hover { color: var(--gold-1); }
+.vcard.soon { opacity: .7; }
+/* learning paths */
+.paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
+.path { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 24px 22px 16px; box-shadow: var(--shadow); overflow: hidden; }
+.path::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--pc, var(--gold-grad)); }
+.path h4 { margin: 0 0 12px; font: 900 18px/1.25 var(--display); }
+.path ol { margin: 0; padding: 0; list-style: none; counter-reset: s; font-size: 14.5px; }
+.path li { position: relative; padding: 5px 0 5px 34px; counter-increment: s; }
+.path li::before { content: counter(s); position: absolute; left: 0; top: 4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font: 800 11px/1 var(--display); color: var(--gold-3); background: var(--gold-soft); border: 1px solid rgba(166, 139, 255, .5); }
+.path li a { color: var(--ink); text-decoration: none; } .path li a:hover { color: var(--accent); }
+/* the map */
+.lead { color: var(--muted); max-width: 82ch; margin: 0 auto 18px; text-align: center; }
+.filters { position: sticky; top: 58px; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); padding: 12px 0; margin-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.filters .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; justify-content: center; }
+.filters .chip { font: 600 13px/1 var(--body); padding: 9px 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+.filters .chip:hover { border-color: var(--gold-2); } .filters .chip.on { background: var(--n1); color: #fff; border-color: var(--n1); }
+.filters .chip.clear { border-style: dashed; color: var(--muted); }
+.cgroup h3 { font: 800 12px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--gold-3); margin: 34px 0 12px; padding: 0; } .cgroup h3::before { display: none; }
+.cgroup h3 span { font-family: var(--mono); margin-left: 6px; color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.tile { position: relative; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; padding: 16px 16px 12px;
+  color: var(--ink); text-decoration: none; transition: transform .15s, box-shadow .15s, border-color .15s; box-shadow: 0 1px 2px rgba(16, 35, 66, .04); overflow: hidden; }
+.tile::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rule); }
+a.tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: rgba(166, 139, 255, .6); }
+.tile .tn { font: 900 18px/1.15 var(--display); } .tile .tf { font-size: 13.5px; font-weight: 700; margin: 4px 0 4px; color: var(--muted); }
+.tile .tl { font-size: 13.5px; color: var(--muted); flex: 1; line-height: 1.5; }
+.tile .tm { display: flex; flex-wrap: wrap; gap: 5px 8px; margin-top: 10px; font: 600 11px/1.7 var(--mono); color: var(--muted); }
+.tile .loc.soon { color: var(--warn); }
+.tile .ev { padding: 0 7px; border-radius: 999px; } .tile .ev.ok { background: var(--good-soft); color: var(--good); } .tile .ev.bad { background: var(--warn-soft); color: var(--warn); }
+.tile.d-built::before { background: var(--good); } .tile.d-run::before { background: var(--accent); }
+.tile.d-taught::before { background: var(--gold-2); } .tile.d-map::before { background: repeating-linear-gradient(180deg, var(--muted) 0 4px, transparent 4px 8px); }
+.dchip.d-built::before, .dchip.d-run::before, .dchip.d-taught::before, .dchip.d-map::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+.dchip.d-built::before { background: var(--good); } .dchip.d-run::before { background: var(--accent); } .dchip.d-taught::before { background: var(--gold-2); } .dchip.d-map::before { border: 1px dashed var(--muted); }
+.hide { display: none !important; }
+.foot { color: #b9c7de; padding: 40px clamp(16px, 4vw, 40px); text-align: center; font-size: 14px; }
+.foot p { max-width: 80ch; margin: 0 auto; }
+.foot b { color: #fff; }
+@media print {
+  nav.toc, button, .tool, .topbar { display: none !important; } .shell { display: block; } body { background: #fff; } section.ch { break-before: page; }
+  pre.code { background: #f4f4f4; color: #000; box-shadow: none; } th { background: #e8e8e8; color: #000; } .vhero, .part { background: #fff !important; color: #000; }
+}
+/* Before-you-read strip (book/prereq.py) */
+.prereq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0 18px; padding: 10px 14px; background: var(--gold-soft);
+  border: 1px solid var(--rule); border-left: 3px solid var(--gold-2); border-radius: var(--r-sm); font-size: 13.5px; }
+.prereq .pk { font: 800 11px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-3); margin-right: 4px; }
+.prereq a { padding: 3px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--rule); color: var(--accent); text-decoration: none; }
+.prereq a:hover { border-color: var(--gold-2); }
+.prereq .pa { flex-basis: 100%; color: var(--muted); }
+/* extra figure classes for Volumes 0, 4-6 */
+svg.fig .fb.hot { fill: var(--warn-soft); stroke: var(--warn); } svg.fig .fb.ok { fill: var(--good-soft); stroke: var(--good); }
+svg.fig .fb.iris { fill: var(--gold-soft); stroke: var(--gold-3); } svg.fig .fb.blue { fill: var(--accent-soft); stroke: var(--accent); }
+svg.fig .fb.n { fill: var(--f-rd); } svg.fig .fb.p { fill: var(--f-rs1); } svg.fig .fb.ox { fill: var(--f-f3); }
+svg.fig .fw.thin { stroke-width: 1; stroke: var(--muted); } svg.fig .fw.dash { stroke-dasharray: 5 4; }
+svg.fig .fw.wave { stroke: var(--accent); stroke-width: 2; } svg.fig .fw.wave2 { stroke: var(--good); stroke-width: 2; } svg.fig .fw.wave3 { stroke: var(--warn); stroke-width: 2; }
+svg.fig .fill { fill: var(--accent-soft); stroke: none; } svg.fig .fill2 { fill: var(--good-soft); stroke: none; } svg.fig .fill3 { fill: var(--warn-soft); stroke: none; }
+svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
+.paths-who { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: 14px 0 6px; }
+.paths-who div { padding: 14px 16px; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--rule); box-shadow: var(--shadow); }
+.paths-who b { display: block; font: 800 14px/1.3 var(--display); color: var(--ink); margin-bottom: 4px; }
+.paths-who i { display: block; font-style: normal; color: var(--accent); font-size: 13.5px; margin-bottom: 4px; }
+.paths-who span { display: block; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+/* ---------- mind map (index.html#mindmap) ---------- */
+.mm { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: 28px; align-items: start; margin-top: 10px; }
+#mmring { width: 100%; height: auto; overflow: visible; }
+#mmring .br { fill: none; stroke-width: 2.2; opacity: .45; transition: opacity .2s, stroke-width .2s; }
+#mmring .vn { cursor: pointer; outline: none; }
+#mmring .vn circle { fill: #0f1f3a; stroke-width: 2.6; transition: r .2s; }
+#mmring .vn text { fill: #e8eefc; font: 600 21px var(--sans, system-ui); text-anchor: middle; }
+#mmring .vn .num { font: 700 20px var(--sans, system-ui); }
+#mmring .vn:hover circle, #mmring .vn:focus circle { r: 31; }
+#mmring .vn.on circle { fill: var(--vc); r: 33; }
+#mmring .vn.on .num { fill: #0b1426; }
+#mmring .br.on { opacity: 1; stroke-width: 4; }
+#mmring .root circle { fill: url(#mmg); }
+#mmring .root text { fill: #0b1426; font: 800 24px var(--sans, system-ui); text-anchor: middle; }
+#mmring .root .sub { font: 700 10px var(--sans, system-ui); letter-spacing: .1em; }
+.mmtree { --vc: #e2b65a; border-left: 3px solid var(--vc); padding: 4px 0 4px 22px; min-height: 200px; }
+.mmtree h3 { margin: 0 0 4px; color: #fff; font-size: 22px; }
+.mmtree h3 a { color: inherit; text-decoration: none; }
+.mmtree .mmv { color: var(--vc); font: 700 12px var(--sans, system-ui); letter-spacing: .14em; text-transform: uppercase; }
+.mmtree .mmp { position: relative; margin: 16px 0 0 0; padding-left: 18px; }
+.mmtree .mmp::before { content: ""; position: absolute; left: -22px; top: 11px; width: 34px; border-top: 2px solid var(--vc); opacity: .7; }
+.mmtree .mmp > b { display: inline-block; color: var(--vc); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 2px 12px; }
+.mmtree ul { list-style: none; margin: 8px 0 0; padding: 0 0 0 16px; border-left: 1px dashed rgba(255,255,255,.22); }
+.mmtree li { position: relative; padding: 3px 0 3px 14px; }
+.mmtree li::before { content: ""; position: absolute; left: -16px; top: 14px; width: 24px; border-top: 1px dashed rgba(255,255,255,.3); }
+.mmtree li a { color: #dbe4f5; text-decoration: none; font-size: 15px; }
+.mmtree li a:hover { color: #fff; text-decoration: underline; text-decoration-color: var(--vc); }
+.mmtree li span { color: var(--vc); font: 600 12px var(--mono, monospace); margin-right: 8px; }
+.mmtree .mmall { margin-top: 18px; font-size: 13px; color: #9fb0cc; }
+@media (max-width: 820px) { .mm { grid-template-columns: 1fr; } #mmring { max-width: 440px; margin: 0 auto; } }
+@media print { #mmring { display: none; } .mm { display: block; } }
+
+.prereq.next { margin: 26px 0 6px; background: rgba(91,149,245,.08); }
+.prereq.next .pk { color: var(--accent); }
+.prereq .vv { font: 700 10px var(--display); letter-spacing: .08em; color: var(--muted); margin-right: 6px; text-transform: uppercase; }
+.mmtree .mmd { color: #a9b8d3; margin: 2px 0 6px; font-size: 15px; max-width: 60ch; }
+
+/* phone: topic groups folded into one line each (203 tiles would be ~36,000 px of scrolling) */
+@media (max-width: 820px) {
+  #map:not(.filtering) .cgroup:not(.open) .tiles { display: none; }
+  .cgroup h3 { cursor: pointer; display: flex; align-items: center; padding: 14px 0; margin: 0; border-bottom: 1px solid var(--rule); }
+  .cgroup h3::after { content: "+"; margin-left: auto; font: 700 18px var(--mono); color: var(--muted); }
+  .cgroup.open h3::after, #map.filtering .cgroup h3::after { content: "\2212"; }
+  .cgroup.open .tiles, #map.filtering .tiles { margin-top: 12px; }
+}
+
+</style>
+</head>
+<body>
+<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 15 · Emerging Hardware</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" title="The Extensions">2</a><a href="vol3.html" title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" class=cur title="Emerging Hardware">15</a><a href="vol16.html" title="Practice, Economics and Review">16</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><h4>Part I · Beyond the digital CMOS core</h4><ol><li><a href="#moreMoore"><span class="n">1</span><span>Transistors and integration after FinFET</span></a></li><li><a href="#aimc"><span class="n">2</span><span>Analog in-memory computing</span></a></li><li><a href="#photonic"><span class="n">3</span><span>Photonic computing</span></a></li><li><a href="#qubitctl"><span class="n">4</span><span>Quantum computers: the classical control hardware</span></a></li><li><a href="#neuromorphic"><span class="n">5</span><span>Neuromorphic and other paradigms</span></a></li><li><a href="#v15-sources"><span class="n">A</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 15 of 0-16</span><h1><span>Emerging</span><span class="gold-text">Hardware</span></h1><p class="sub">GAA, backside power and 3D integration; analog in-memory computing, photonic meshes, qubit control and neuromorphic chips, each with a model that runs.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">5 <small style="font-size:14px;color:#93a3c0">in 1 parts</small></dd></div><div><dt>Verified</dt><dd>Crossbar, MZI-mesh, transmon and LIF models run and check against closed forms</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Checked against</dt><dd>numpy, scikit-learn</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v15-part-i"><div class="pn">Part I</div><h2>Beyond the digital CMOS core</h2><p>Where computing hardware is heading: new transistors and integration, analog and in-memory computing, photonics, quantum control, and neuromorphic chips. Each device class comes with a model that runs.</p></div>
+
+<section class="ch" id="moreMoore"><h2><span class="num">1</span>Transistors and integration after FinFET</h2><div class="prereq"><span class="pk">Before you read</span><a href="vol0.html#fab">How a chip is made</a> <a href="vol12.html#pdkintro">The PDK and the standard-cell library</a><span class="pa">Assumes: Fabrication (Volume 0); PDKs (Volume 12).</span></div>
+<p class="lede">Scaling continues, but by structure rather than by shrinking one dimension. Gate-all-around transistors, backside power and 3D stacking are the levers of the 2020s; chiplets change how systems are partitioned.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain why each transistor generation wrapped the gate further around the channel.</li>
+<li>Read a node by its pitches, not its name, and estimate cell area from them.</li>
+<li>Estimate why a large die is split into chiplets, from defect density.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Technology</th><th>Mechanism</th><th>Status</th></tr>
+<tr><td>Gate-all-around nanosheet (GAA)</td><td>gate surrounds stacked channels: better electrostatics than FinFET; width tunable</td><td>Samsung 3 nm (2022), TSMC N2, Intel 18A (RibbonFET)</td></tr>
+<tr><td>Backside power delivery</td><td>power rails under the transistors, signals on top: less IR drop, denser routing</td><td>Intel PowerVia (18A), TSMC A16</td></tr>
+<tr><td>Complementary FET (CFET)</td><td>nMOS stacked on pMOS: about half the cell area</td><td>research; expected after 2030</td></tr>
+<tr><td>2D channel materials</td><td>MoS<sub>2</sub>, WSe<sub>2</sub> monolayers for sub-1 nm channels</td><td>research</td></tr>
+<tr><td>2.5D integration</td><td>chiplets side by side on a silicon interposer or bridge (CoWoS, EMIB)</td><td>GPUs with HBM, server CPUs</td></tr>
+<tr><td>3D stacking, hybrid bonding</td><td>die-on-die with µm-pitch copper bonds (SoIC, Foveros Direct)</td><td>stacked cache (AMD 3D V-Cache), image sensors</td></tr>
+<tr><td>Chiplet interfaces</td><td>UCIe, BoW: die-to-die links (Volume 10)</td><td>standardising</td></tr>
+<tr><td>Co-packaged optics</td><td>optical engines next to the switch die: pJ/bit off-package</td><td>early products in data-centre switches</td></tr>
+</table></div>
+<h3 id="moreMoore--why-the-gate-keeps-wrapping-around-the-channel">Why the gate keeps wrapping around the channel</h3>
+<div class="tw"><table class="tight">
+<tr><th>Structure</th><th>Gate control</th><th>What limited it</th></tr>
+<tr><td>Planar MOSFET</td><td>gate on one side</td><td>at short lengths the drain field reaches the source (drain-induced barrier lowering): the transistor no longer turns fully off, leakage explodes</td></tr>
+<tr><td>FinFET (22 nm to 3 nm class)</td><td>gate on three sides of a vertical fin</td><td>width comes in whole fins only (1, 2, 3...): drive strength is quantised; fins cannot get thinner without variation</td></tr>
+<tr><td>Gate-all-around nanosheet</td><td>gate on all four sides of stacked sheets</td><td>sheet width is drawn freely: strength tunable per cell; process complexity (inner spacers, release etch)</td></tr>
+<tr><td>CFET</td><td>nanosheets with nMOS stacked over pMOS</td><td>vertical contacts and thermal budget of building one device on another</td></tr>
+</table></div>
+<p>The physics underneath: an ideal switch at room temperature needs at least 60 mV of gate voltage per decade of current (kT/q·ln 10). Better electrostatics keep the real slope close to that limit at shorter lengths, which is what lets supply voltage and leakage stay in check.</p>
+<h3 id="moreMoore--a-node-is-a-set-of-pitches">A node is a set of pitches</h3>
+<div class="tw"><table class="tight">
+<tr><th>Metric</th><th>Meaning</th><th>Effect on a standard cell</th></tr>
+<tr><td>CPP (contacted poly pitch)</td><td>distance between adjacent gates</td><td>cell width = n × CPP</td></tr>
+<tr><td>MP (minimum metal pitch)</td><td>distance between adjacent wires in the tightest layer</td><td>cell height = tracks × MP</td></tr>
+<tr><td>Track height</td><td>routing tracks per cell row (5-7.5 in recent libraries)</td><td>fewer tracks: smaller cells, less internal routing room</td></tr>
+<tr><td>SRAM bitcell area</td><td>µm² per 6T bit</td><td>sets cache area; has nearly stopped shrinking (about 0.021 µm² both in TSMC N5 and N3E)</td></tr>
+</table></div>
+<p>Worked example with round numbers: CPP 50 nm, MP 28 nm, 6 tracks gives a 168 nm cell height; a NAND2 three gates wide is 150 nm × 168 nm = 0.025 µm². The marketing name ("3 nm") matches no dimension on the die.</p>
+<h3 id="moreMoore--why-big-dies-become-chiplets">Why big dies become chiplets</h3>
+<div class="tw"><table class="tight">
+<tr><th>Case (defect density D = 0.1 per cm², Poisson yield Y = e<sup>-D·A</sup>)</th><th>Yield per die</th></tr>
+<tr><td>One 800 mm² die (A = 8 cm²)</td><td>e<sup>-0.8</sup> = 45 %</td></tr>
+<tr><td>Four 200 mm² chiplets (A = 2 cm² each)</td><td>e<sup>-0.2</sup> = 82 % each; bad chiplets are discarded after test, before assembly (known-good die)</td></tr>
+<tr><td>Cost of splitting</td><td>die-to-die interfaces (area, power, latency: Volume 10), packaging, a test step per chiplet</td></tr>
+</table></div>
+<p>Volume 16 ("Chip economics") turns the same yield model into cost per good chip.</p>
+<h3 id="moreMoore--what-changes-for-a-digital-designer">What changes for a digital designer</h3>
+<div class="tw"><table class="tight">
+<tr><th>Trend</th><th>Consequence in RTL and implementation</th></tr>
+<tr><td>Wires scale worse than transistors (copper resistivity rises at narrow widths)</td><td>long wires dominate timing: pipeline across the die, keep related logic close, more repeaters</td></tr>
+<tr><td>Backside power</td><td>less IR drop and more signal tracks on the front; heat removal through a thinned wafer is harder</td></tr>
+<tr><td>3D stacking</td><td>memory on logic at µm-pitch bonds: bandwidth per mm² up, but heat from the lower die must pass through the upper one</td></tr>
+<tr><td>SRAM stops shrinking</td><td>caches cost relatively more each node: put them on an older-node die (stacked cache)</td></tr>
+</table></div>
+<h3 id="moreMoore--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why did FinFETs replace planar transistors, and why are nanosheets replacing FinFETs?
+<details class="ans"><summary>Answer</summary><div><p>Planar gates lost control of short channels (drain-induced barrier lowering, high leakage); a fin gives three-sided control. Fins come only in whole numbers and cannot thin further; nanosheets give four-sided control and a freely drawn width.</p></div></details></li>
+<li>A library has CPP 48 nm, metal pitch 24 nm and 6 tracks. How tall is a cell, and how wide is a 4-gate-wide cell?
+<details class="ans"><summary>Answer</summary><div><p>Height 6 × 24 = 144 nm; width 4 × 48 = 192 nm; area about 0.028 µm².</p></div></details></li>
+<li>At D = 0.2 defects/cm², compare the yield of one 600 mm² die with that of a 150 mm² chiplet.
+<details class="ans"><summary>Answer</summary><div><p>e<sup>-1.2</sup> = 30 % against e<sup>-0.3</sup> = 74 % per chiplet. Chiplets are tested before assembly, so bad ones never reach a package.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="aimc"><h2><span class="num">2</span>Analog in-memory computing</h2><div class="prereq"><span class="pk">Before you read</span><a href="#moreMoore">Transistors and integration after FinFET</a> <a href="vol8.html#quant">Numbers for AI: quantisation and formats</a> <a href="vol9.html#adc">Data converters: ADCs and DACs</a><span class="pa">Assumes: Quantisation (Volume 8); ADCs (Volume 9).</span></div>
+<p class="lede">Moving weights from memory costs more energy than the multiply. A crossbar of programmable resistors computes a matrix-vector product where the weights are stored: inputs are voltages on rows, each device adds current G·V by Ohm's law, and each column sums currents by Kirchhoff's law. The price is analog error.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Map a weight matrix onto differential conductance pairs.</li>
+<li>List the error sources and their effect on network accuracy.</li>
+<li>Compare device technologies for in-memory computing.</li>
+</ul></div>
+<figure><div class="figwrap"><svg class="fig" id="fig-v15aimc" viewBox="0 0 1000 300" role="img" aria-label="The Volume 8 digits network computed on simulated crossbars (digital accuracy 0.9723). Left: accuracy against device programming variation; it holds to about 20 % because ReLU networks tolerate small errors. Right: against conductance levels per device (blue) and ADC bits (red): two-level devices fail, 8 levels or a 5-bit ADC are enough here."><defs><marker id="v15aimc-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs><line class="grid" x1="70.0" y1="20" x2="70.0" y2="240"/><text class="ft t" x="70.0" y="256" text-anchor="middle">0</text><line class="grid" x1="146.0" y1="20" x2="146.0" y2="240"/><text class="ft t" x="146.0" y="256" text-anchor="middle">0.1</text><line class="grid" x1="222.0" y1="20" x2="222.0" y2="240"/><text class="ft t" x="222.0" y="256" text-anchor="middle">0.2</text><line class="grid" x1="298.0" y1="20" x2="298.0" y2="240"/><text class="ft t" x="298.0" y="256" text-anchor="middle">0.3</text><line class="grid" x1="374.0" y1="20" x2="374.0" y2="240"/><text class="ft t" x="374.0" y="256" text-anchor="middle">0.4</text><line class="grid" x1="450.0" y1="20" x2="450.0" y2="240"/><text class="ft t" x="450.0" y="256" text-anchor="middle">0.5</text><line class="grid" x1="70" y1="240.0" x2="450" y2="240.0"/><text class="ft t" x="62" y="244.0" text-anchor="end">0</text><line class="grid" x1="70" y1="185.0" x2="450" y2="185.0"/><text class="ft t" x="62" y="189.0" text-anchor="end">0.25</text><line class="grid" x1="70" y1="130.0" x2="450" y2="130.0"/><text class="ft t" x="62" y="134.0" text-anchor="end">0.5</text><line class="grid" x1="70" y1="75.0" x2="450" y2="75.0"/><text class="ft t" x="62" y="79.0" text-anchor="end">0.75</text><line class="grid" x1="70" y1="20.0" x2="450" y2="20.0"/><text class="ft t" x="62" y="24.0" text-anchor="end">1</text><rect x="70" y="20" width="380" height="220" fill="none" stroke="currentColor" stroke-width="1"/><text class="ft s" x="260.0" y="274" text-anchor="middle">device variation σ (fraction)</text><text class="ft s" x="30" y="130.0" text-anchor="middle" transform="rotate(-90 30 130.0)">test accuracy</text><polyline class="fw wave" points="70.0,26.1 85.2,26.0 108.0,25.8 146.0,25.8 222.0,26.6 298.0,32.1 450.0,46.9"/><circle class="fd" cx="70.0" cy="26.1" r="3.5"/><circle class="fd" cx="85.2" cy="26.0" r="3.5"/><circle class="fd" cx="108.0" cy="25.8" r="3.5"/><circle class="fd" cx="146.0" cy="25.8" r="3.5"/><circle class="fd" cx="222.0" cy="26.6" r="3.5"/><circle class="fd" cx="298.0" cy="32.1" r="3.5"/><circle class="fd" cx="450.0" cy="46.9" r="3.5"/><line class="grid" x1="570.0" y1="20" x2="570.0" y2="240"/><text class="ft t" x="570.0" y="256" text-anchor="middle">1</text><line class="grid" x1="624.3" y1="20" x2="624.3" y2="240"/><text class="ft t" x="624.2857142857143" y="256" text-anchor="middle">2</text><line class="grid" x1="678.6" y1="20" x2="678.6" y2="240"/><text class="ft t" x="678.5714285714286" y="256" text-anchor="middle">3</text><line class="grid" x1="732.9" y1="20" x2="732.9" y2="240"/><text class="ft t" x="732.8571428571429" y="256" text-anchor="middle">4</text><line class="grid" x1="787.1" y1="20" x2="787.1" y2="240"/><text class="ft t" x="787.1428571428571" y="256" text-anchor="middle">5</text><line class="grid" x1="841.4" y1="20" x2="841.4" y2="240"/><text class="ft t" x="841.4285714285714" y="256" text-anchor="middle">6</text><line class="grid" x1="895.7" y1="20" x2="895.7" y2="240"/><text class="ft t" x="895.7142857142858" y="256" text-anchor="middle">7</text><line class="grid" x1="950.0" y1="20" x2="950.0" y2="240"/><text class="ft t" x="950.0" y="256" text-anchor="middle">8</text><line class="grid" x1="570" y1="240.0" x2="950" y2="240.0"/><text class="ft t" x="562" y="244.0" text-anchor="end">0</text><line class="grid" x1="570" y1="185.0" x2="950" y2="185.0"/><text class="ft t" x="562" y="189.0" text-anchor="end">0.25</text><line class="grid" x1="570" y1="130.0" x2="950" y2="130.0"/><text class="ft t" x="562" y="134.0" text-anchor="end">0.5</text><line class="grid" x1="570" y1="75.0" x2="950" y2="75.0"/><text class="ft t" x="562" y="79.0" text-anchor="end">0.75</text><line class="grid" x1="570" y1="20.0" x2="950" y2="20.0"/><text class="ft t" x="562" y="24.0" text-anchor="end">1</text><rect x="570" y="20" width="380" height="220" fill="none" stroke="currentColor" stroke-width="1"/><text class="ft s" x="760.0" y="274" text-anchor="middle">levels per device (log₂) / ADC bits</text><polyline class="fw wave" points="570.0,214.0 624.3,32.2 678.6,25.5 732.9,25.5 787.1,26.1"/><polyline class="fw wave3" points="678.6,32.2 732.9,27.2 787.1,24.4 841.4,26.1 950.0,26.1"/><circle class="fd" cx="570.0" cy="214.0" r="3.5"/><circle class="fd" cx="624.3" cy="32.2" r="3.5"/><circle class="fd" cx="678.6" cy="25.5" r="3.5"/><circle class="fd" cx="732.9" cy="25.5" r="3.5"/><circle class="fd" cx="787.1" cy="26.1" r="3.5"/><circle class="fd" cx="678.6" cy="32.2" r="3.5"/><circle class="fd" cx="732.9" cy="27.2" r="3.5"/><circle class="fd" cx="787.1" cy="24.4" r="3.5"/><circle class="fd" cx="841.4" cy="26.1" r="3.5"/><circle class="fd" cx="950.0" cy="26.1" r="3.5"/></svg></div><figcaption>Network accuracy on simulated crossbars.</figcaption></figure>
+<div class="tw"><table class="tight">
+<tr><th>Model (tools/emg/emg.py)</th><th>Value</th></tr>
+<tr><td>Network</td><td>Volume 8 digits MLP, 64 → 64 → 10; digital accuracy 0.9723</td></tr>
+<tr><td>Mapping</td><td>W = (G<sup>+</sup> − G<sup>−</sup>)·s, G<sub>max</sub> 25 µS per device</td></tr>
+<tr><td>Realistic case: 5 % programming error, 16 levels, 2 % read noise, 6-bit ADC</td><td>accuracy 0.9733</td></tr>
+<tr><td>Two-level devices</td><td>accuracy 0.1184: weights need several bits per device, or bit-slicing over several devices</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Device</th><th>Levels</th><th>Notes</th></tr>
+<tr><td>SRAM (digital or charge-domain CIM)</td><td>1 bit per cell</td><td>standard CMOS; products in edge AI</td></tr>
+<tr><td>Flash (NOR)</td><td>4-8 bits</td><td>non-volatile; slow to program</td></tr>
+<tr><td>RRAM (ReRAM)</td><td>2-6 bits</td><td>filament switching; variation and drift</td></tr>
+<tr><td>PCM</td><td>3-5 bits</td><td>amorphous/crystalline; conductance drift with time</td></tr>
+<tr><td>MRAM</td><td>1 bit</td><td>low resistance ratio; better for digital CIM</td></tr>
+<tr><td>Ferroelectric (FeFET)</td><td>2-5 bits</td><td>CMOS-compatible HfO<sub>2</sub></td></tr>
+</table></div>
+<p>The ADCs at the column ends often dominate energy and area: architecture work trades ADC bits against accuracy, as in the right panel.</p>
+<h3 id="aimc--what-the-model-says-about-each-error-source">What the model says about each error source</h3>
+<div class="tw"><table class="tight">
+<tr><th>Device levels (no other error)</th><th>2</th><th>4</th><th>8</th><th>16</th></tr>
+<tr><td>Accuracy</td><td>0.1184</td><td>0.9446</td><td>0.9748</td><td>0.9748</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Column ADC bits</th><th>3</th><th>4</th><th>5</th><th>6</th></tr>
+<tr><td>Accuracy</td><td>0.9446</td><td>0.9673</td><td>0.9798</td><td>0.9723</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Programming error (σ, relative)</th><th>0</th><th>2 %</th><th>5 %</th><th>10 %</th></tr>
+<tr><td>Accuracy</td><td>0.9723</td><td>0.9728</td><td>0.9738</td><td>0.9738</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Reading the tables</th><th>Design consequence</th></tr>
+<tr><td>Binary devices destroy the network (near chance); 4 levels nearly recover it; 8 are as good as digital</td><td>a 1-bit device technology needs bit-slicing over several columns, multiplying ADC conversions</td></tr>
+<tr><td>Small differences around the digital accuracy are noise of a 10-class test set, not real gains</td><td>do not read a 0.2 % improvement from added error as a feature</td></tr>
+<tr><td>This small network tolerates 10 % random programming error</td><td>random error averages out over many weights; systematic drift (PCM, RRAM) does not and needs recalibration</td></tr>
+<tr><td>4-5 ADC bits suffice here</td><td>each extra ADC bit roughly doubles converter energy: the ADC, not the crossbar, sets the energy budget</td></tr>
+</table></div>
+<h3 id="aimc--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Which physical laws compute the matrix-vector product in a crossbar?
+<details class="ans"><summary>Answer</summary><div><p>Ohm's law multiplies (I = G·V per device) and Kirchhoff's current law adds currents along each column.</p></div></details></li>
+<li>Why are signed weights stored as two conductances?
+<details class="ans"><summary>Answer</summary><div><p>Conductance cannot be negative; W ∝ G+ − G− with a differential pair.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="photonic"><h2><span class="num">3</span>Photonic computing</h2><div class="prereq"><span class="pk">Before you read</span><a href="#aimc">Analog in-memory computing</a><span class="pa">Assumes: Complex numbers; unitary matrices.</span></div>
+<p class="lede">Light passing through a mesh of interferometers performs a unitary matrix multiplication at the speed of propagation. Any N × N unitary can be programmed into N(N−1)/2 Mach-Zehnder interferometers; the question is how precisely the phases can be set.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain why a passive optical mesh multiplies without spending energy per operation.</li>
+<li>Count the interferometers, depth and loss of a mesh for N modes.</li>
+<li>Name the costs that decide whether photonics wins: conversion, calibration and precision.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Element</th><th>Mechanism</th></tr>
+<tr><td>Mach-Zehnder interferometer (MZI)</td><td>two 50:50 couplers and phase shifters θ (internal) and φ (external): any 2 × 2 unitary up to phases</td></tr>
+<tr><td>Phase shifter</td><td>thermo-optic heater (mW, µs) or electro-optic (lithium niobate, plasma dispersion: GHz)</td></tr>
+<tr><td>Decomposition</td><td>null the matrix one element at a time with MZIs on adjacent modes (Reck); Clements' rectangular arrangement halves the depth</td></tr>
+<tr><td>General matrices</td><td>W = U Σ V<sup>†</sup>: two meshes and a row of attenuators</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Model (tools/emg/emg.py)</th><th>4 modes</th><th>8 modes</th><th>16 modes</th></tr>
+<tr><td>MZIs</td><td>6</td><td>28</td><td>120</td></tr>
+<tr><td>Rebuild error, random unitary</td><td>2.482534153247273e-16</td><td>3.2368285245694683e-16</td><td>4.344434768182728e-16</td></tr>
+<tr><td>Fidelity, 0.03 rad phase error</td><td>0.9957</td><td>0.99</td><td>0.9805</td></tr>
+</table></div>
+<figure><div class="figwrap"><svg class="fig" id="fig-v15mzi" viewBox="0 0 900 290" role="img" aria-label="Fidelity of a programmed MZI mesh against random phase error, for 4, 8 and 16 modes (n(n−1)/2 = 6, 28 and 120 interferometers). Errors accumulate with the number of interferometers on each path, so larger meshes need tighter phase control or calibration."><defs><marker id="v15mzi-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs><line class="grid" x1="80.0" y1="20" x2="80.0" y2="240"/><text class="ft t" x="80.0" y="256" text-anchor="middle">0</text><line class="grid" x1="210.0" y1="20" x2="210.0" y2="240"/><text class="ft t" x="210.0" y="256" text-anchor="middle">0.025</text><line class="grid" x1="340.0" y1="20" x2="340.0" y2="240"/><text class="ft t" x="340.0" y="256" text-anchor="middle">0.05</text><line class="grid" x1="470.0" y1="20" x2="470.0" y2="240"/><text class="ft t" x="469.99999999999994" y="256" text-anchor="middle">0.075</text><line class="grid" x1="600.0" y1="20" x2="600.0" y2="240"/><text class="ft t" x="600.0" y="256" text-anchor="middle">0.1</text><line class="grid" x1="80" y1="240.0" x2="600" y2="240.0"/><text class="ft t" x="72" y="244.0" text-anchor="end">0.75</text><line class="grid" x1="80" y1="196.0" x2="600" y2="196.0"/><text class="ft t" x="72" y="199.99999999999994" text-anchor="end">0.8</text><line class="grid" x1="80" y1="152.0" x2="600" y2="152.0"/><text class="ft t" x="72" y="156.0" text-anchor="end">0.85</text><line class="grid" x1="80" y1="108.0" x2="600" y2="108.0"/><text class="ft t" x="72" y="111.99999999999997" text-anchor="end">0.9</text><line class="grid" x1="80" y1="64.0" x2="600" y2="64.0"/><text class="ft t" x="72" y="68.00000000000003" text-anchor="end">0.95</text><line class="grid" x1="80" y1="20.0" x2="600" y2="20.0"/><text class="ft t" x="72" y="24.0" text-anchor="end">1</text><rect x="80" y="20" width="520" height="220" fill="none" stroke="currentColor" stroke-width="1"/><text class="ft s" x="340.0" y="274" text-anchor="middle">phase error σ (rad)</text><text class="ft s" x="40" y="130.0" text-anchor="middle" transform="rotate(-90 40 130.0)">fidelity</text><polyline class="fw wave" points="80.0,20.0 132.0,20.4 236.0,23.8 600.0,56.6"/><circle class="fd" cx="600.0" cy="56.6" r="3.5"/><text class="ft c" x="592.0" y="50.607999999999976" text-anchor="end">4 modes: 0.9584</text><polyline class="fw wave2" points="80.0,20.0 132.0,20.9 236.0,28.8 600.0,100.0"/><circle class="fd" cx="600.0" cy="100.0" r="3.5"/><text class="ft c" x="592.0" y="93.99199999999999" text-anchor="end">8 modes: 0.9091</text><polyline class="fw wave3" points="80.0,20.0 132.0,21.8 236.0,37.2 600.0,188.7"/><circle class="fd" cx="600.0" cy="188.7" r="3.5"/><text class="ft c" x="592.0" y="182.69599999999997" text-anchor="end">16 modes: 0.8083</text></svg></div><figcaption>Mesh fidelity against phase error.</figcaption></figure>
+<h3 id="photonic--where-the-energy-goes">Where the energy goes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Energy</th><th>Scaling with N (N × N matrix)</th></tr>
+<tr><td>Electrical input to light (DAC + modulator per input)</td><td>pJ per sample</td><td>N</td></tr>
+<tr><td>Propagation through the mesh: N² multiply-adds</td><td>none per operation; heaters hold their phase continuously (mW each if thermo-optic)</td><td>static power ∝ N(N−1)/2 phase shifters</td></tr>
+<tr><td>Light to electrical (photodiode + ADC per output)</td><td>pJ per sample</td><td>N</td></tr>
+</table></div>
+<p>The mesh does N² operations for O(N) conversions, so it wins only for large matrices reused many times per programming, and when converters are cheap. Nonlinear activations still happen electronically.</p>
+<h3 id="photonic--mesh-numbers">Mesh numbers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Modes N</th><th>MZIs N(N−1)/2</th><th>Clements depth</th><th>Loss at 0.2 dB per MZI along a path</th><th>Fidelity at 0.03 / 0.1 rad phase error (model)</th></tr>
+<tr><td>4</td><td>6</td><td>4</td><td>0.8 dB</td><td>0.9957 / 0.9584</td></tr>
+<tr><td>8</td><td>28</td><td>8</td><td>1.6 dB</td><td>0.99 / 0.9091</td></tr>
+<tr><td>16</td><td>120</td><td>16</td><td>3.2 dB</td><td>0.9805 / 0.8083</td></tr>
+</table></div>
+<p>Errors compound with depth: at 0.1 rad the 16-mode mesh keeps about 81 % fidelity, roughly 3-bit effective precision. That is why photonic accelerators target low-precision inference.</p>
+<h3 id="photonic--practical-problems">Practical problems</h3>
+<div class="tw"><table class="tight">
+<tr><th>Problem</th><th>Mechanism</th><th>Mitigation</th></tr>
+<tr><td>Thermal crosstalk</td><td>one heater warms its neighbours' waveguides</td><td>trenches, calibration of the whole mesh, electro-optic shifters</td></tr>
+<tr><td>Fabrication variation</td><td>coupler ratios differ from 50:50</td><td>per-chip calibration; error-tolerant mesh designs</td></tr>
+<tr><td>Drift</td><td>temperature changes the phases</td><td>closed-loop monitoring photodiodes</td></tr>
+<tr><td>Laser and packaging</td><td>off-chip light source, fibre coupling loss</td><td>co-packaged lasers; the same work as co-packaged optics</td></tr>
+</table></div>
+<h3 id="photonic--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>How many MZIs does a 32-mode universal mesh need, and why does that number matter beyond area?
+<details class="ans"><summary>Answer</summary><div><p>32 × 31 / 2 = 496. Each holds a phase continuously (static heater power) and each adds loss and phase error; fidelity falls as the mesh grows.</p></div></details></li>
+<li>Why does a photonic accelerator need large, reused matrices to win?
+<details class="ans"><summary>Answer</summary><div><p>The N² multiply-adds are free in the mesh, but every input and output needs a DAC/modulator or photodiode/ADC at pJ per sample, and reprogramming phases is slow. Only many operations per conversion and per programming amortise those costs.</p></div></details></li>
+<li>The model gives 0.996 fidelity for 4 modes but 0.98 for 16 at the same 0.03 rad error. Why?
+<details class="ans"><summary>Answer</summary><div><p>Light passes through more interferometers in a deeper mesh; each phase error rotates the state a little and the errors accumulate along the path.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="qubitctl"><h2><span class="num">4</span>Quantum computers: the classical control hardware</h2><div class="prereq"><span class="pk">Before you read</span><a href="#photonic">Photonic computing</a> <a href="vol7.html#modulation">Modulation and detection</a><span class="pa">Assumes: I/Q modulation (Volume 7).</span></div>
+<p class="lede">A superconducting quantum processor is a cryogenic chip driven by classical electronics: microwave pulses shaped by DACs, read out by ADCs, with feedback in nanoseconds. The pulse shape decides gate fidelity, which is a signal-processing problem.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain why a short pulse leaks a transmon out of the qubit subspace, and how DRAG prevents it.</li>
+<li>Size the data rate and latency budget of a control system.</li>
+<li>List what must sit at room temperature, at 4 K and at 10 mK.</li>
+</ul></div>
+<figure><div class="figwrap"><svg class="fig" id="fig-v15rabi" viewBox="0 0 900 290" role="img" aria-label="Rabi oscillation of a simulated transmon: population of |1⟩ after a 20 ns Gaussian pulse against its amplitude (1 = a π pulse). The third level makes the transmon imperfect: a plain 10 ns π pulse leaks 3e-04 of the population to |2⟩; adding the DRAG quadrature cuts that to 4e-06."><defs><marker id="v15rabi-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs><line class="grid" x1="80.0" y1="20" x2="80.0" y2="240"/><text class="ft t" x="80.0" y="256" text-anchor="middle">0</text><line class="grid" x1="210.0" y1="20" x2="210.0" y2="240"/><text class="ft t" x="210.0" y="256" text-anchor="middle">0.5</text><line class="grid" x1="340.0" y1="20" x2="340.0" y2="240"/><text class="ft t" x="340.0" y="256" text-anchor="middle">1</text><line class="grid" x1="470.0" y1="20" x2="470.0" y2="240"/><text class="ft t" x="470.0" y="256" text-anchor="middle">1.5</text><line class="grid" x1="600.0" y1="20" x2="600.0" y2="240"/><text class="ft t" x="600.0" y="256" text-anchor="middle">2</text><line class="grid" x1="80" y1="240.0" x2="600" y2="240.0"/><text class="ft t" x="72" y="244.0" text-anchor="end">0</text><line class="grid" x1="80" y1="130.0" x2="600" y2="130.0"/><text class="ft t" x="72" y="134.0" text-anchor="end">0.5</text><line class="grid" x1="80" y1="20.0" x2="600" y2="20.0"/><text class="ft t" x="72" y="24.0" text-anchor="end">1</text><rect x="80" y="20" width="520" height="220" fill="none" stroke="currentColor" stroke-width="1"/><text class="ft s" x="340.0" y="274" text-anchor="middle">pulse amplitude (π units)</text><text class="ft s" x="40" y="130.0" text-anchor="middle" transform="rotate(-90 40 130.0)">P(|1⟩)</text><polyline class="fw wave" points="80.0,240.0 106.0,234.6 132.0,219.0 158.0,194.7 184.0,164.1 210.0,130.3 236.0,96.5 262.0,66.1 288.0,42.1 314.0,26.7 340.0,21.4 366.0,26.8 392.0,42.1 418.0,66.0 444.0,96.0 470.0,129.2 496.0,162.5 522.0,192.8 548.0,217.1 574.0,233.3 600.0,239.9"/><circle class="fd" cx="80.0" cy="240.0" r="3.5"/><circle class="fd" cx="132.0" cy="219.0" r="3.5"/><circle class="fd" cx="184.0" cy="164.1" r="3.5"/><circle class="fd" cx="236.0" cy="96.5" r="3.5"/><circle class="fd" cx="288.0" cy="42.1" r="3.5"/><circle class="fd" cx="340.0" cy="21.4" r="3.5"/><circle class="fd" cx="392.0" cy="42.1" r="3.5"/><circle class="fd" cx="444.0" cy="96.0" r="3.5"/><circle class="fd" cx="496.0" cy="162.5" r="3.5"/><circle class="fd" cx="548.0" cy="217.1" r="3.5"/><circle class="fd" cx="600.0" cy="239.9" r="3.5"/></svg></div><figcaption>Rabi oscillation of a simulated transmon.</figcaption></figure>
+<div class="tw"><table class="tight">
+<tr><th>Model (tools/emg/emg.py)</th><th>10 ns π pulse</th><th>20 ns π pulse</th></tr>
+<tr><td>Plain Gaussian: P(|1⟩), leakage to |2⟩</td><td>0.97435, 0.0003</td><td>0.99351, 2.7e-05</td></tr>
+<tr><td>With DRAG: P(|1⟩), leakage</td><td>0.97185, 4.02e-06</td><td>0.99335, 1.18e-09</td></tr>
+<tr><td>Model</td><td colspan="2">three-level transmon, anharmonicity −250 MHz, rotating frame; DRAG adds the derivative of the pulse on the quadrature (Motzoi et al., 2009). The residual P(|1⟩) error is the AC Stark shift, corrected in practice by a small detuning</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Control chain block</th><th>Function</th><th>Design problem</th></tr>
+<tr><td>AWG / DAC (1-6 GS/s)</td><td>I/Q envelopes per qubit</td><td>channels × bits × rate: the data volume of Volume 7</td></tr>
+<tr><td>Up-conversion</td><td>mix to 4-8 GHz, or direct RF sampling DACs</td><td>phase noise, spurs (Volume 9 PLLs)</td></tr>
+<tr><td>Readout</td><td>resonator probe; ADC; demodulation; state discrimination</td><td>latency for mid-circuit measurement and error correction feedback</td></tr>
+<tr><td>Cryo-CMOS</td><td>controllers at 4 K next to the qubits</td><td>milliwatt budget per qubit at 4 K</td></tr>
+<tr><td>Decoder</td><td>surface-code error correction in real time</td><td>microsecond latency: FPGA or ASIC</td></tr>
+</table></div>
+<h3 id="qubitctl--the-transmon-as-a-signal-processing-problem">The transmon as a signal-processing problem</h3>
+<div class="tw"><table class="tight">
+<tr><th>Fact</th><th>Value</th><th>Consequence</th></tr>
+<tr><td>Qubit transition f<sub>01</sub></td><td>4-8 GHz</td><td>gates are microwave pulses at that frequency</td></tr>
+<tr><td>Next transition f<sub>12</sub></td><td>f<sub>01</sub> + α, α ≈ −200 to −300 MHz (model: −250 MHz)</td><td>the qubit is a weakly anharmonic oscillator: a pulse can also drive |1⟩ → |2⟩</td></tr>
+<tr><td>Pulse spectrum</td><td>width ≈ 1 / duration: a 10 ns pulse spreads over about 100 MHz</td><td>short pulses reach f<sub>12</sub>: leakage</td></tr>
+<tr><td>Coherence T<sub>1</sub>, T<sub>2</sub></td><td>tens to hundreds of µs</td><td>long pulses lose the state to decoherence: there is an optimum length</td></tr>
+</table></div>
+<p>DRAG (derivative removal by adiabatic gate) puts the time derivative of the envelope, scaled by 1/α, on the quadrature channel. That cancels the drive at f<sub>12</sub> to first order. In the model, leakage at 10 ns falls from 0.0003 to 4.02e-06, and at 20 ns from 2.7e-05 to 1.18e-09. For the DAC this means two channels (I and Q) per drive line and an envelope computed to 14-16 bits.</p>
+<h3 id="qubitctl--sizing-a-control-system">Sizing a control system</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Example: 1,000 qubits</th></tr>
+<tr><td>Drive samples</td><td>2 channels × 2 GS/s × 14 bit = 56 Gb/s per qubit; 56 Tb/s total if streamed. Real systems store waveforms next to the DAC and stream only a sequence (pulse IDs, phases)</td></tr>
+<tr><td>Error-correction cycle (surface code)</td><td>about 1 µs: measure, decode, apply corrections</td></tr>
+<tr><td>Decoder latency</td><td>must keep up with every cycle, or errors accumulate faster than they are corrected (the backlog problem): FPGA or ASIC next to the fridge</td></tr>
+<tr><td>Readout</td><td>frequency-multiplexed: several resonators on one line, one ADC, digital down-conversion per qubit (Volume 7)</td></tr>
+</table></div>
+<h3 id="qubitctl--temperature-stages">Temperature stages</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Cooling power (order of magnitude)</th><th>What goes there</th></tr>
+<tr><td>300 K</td><td>unlimited</td><td>AWGs, ADCs, FPGAs, decoders</td></tr>
+<tr><td>4 K</td><td>about 1 W</td><td>HEMT amplifiers for readout; cryo-CMOS controllers in research and early products</td></tr>
+<tr><td>10-20 mK</td><td>about 10-20 µW</td><td>the qubits; attenuators and filters; every cable adds heat</td></tr>
+</table></div>
+<p>Wiring is the scaling wall: thousands of coaxial lines bring heat into the coldest stage. Moving multiplexing and control into 4 K CMOS is the main hardware research direction.</p>
+<h3 id="qubitctl--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why does a shorter π pulse leak more into |2⟩, and why not simply use long pulses?
+<details class="ans"><summary>Answer</summary><div><p>Its spectrum is wider (about 1 / duration) and reaches the |1⟩→|2⟩ transition α ≈ −250 MHz away. Long pulses waste coherence time: T<sub>1</sub>/T<sub>2</sub> decay during the gate. DRAG allows short pulses with low leakage.</p></div></details></li>
+<li>What does DRAG require from the DAC hardware?
+<details class="ans"><summary>Answer</summary><div><p>Two channels (I and Q) per drive line: the envelope on one, its scaled derivative on the other, at the qubit's frequency after up-conversion.</p></div></details></li>
+<li>Why is decoder latency a hard limit, not just a performance target?
+<details class="ans"><summary>Answer</summary><div><p>Each error-correction cycle (about 1 µs) produces new syndromes. If decoding takes longer, the backlog grows without bound and corrections arrive too late.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="neuromorphic"><h2><span class="num">5</span>Neuromorphic and other paradigms</h2><div class="prereq"><span class="pk">Before you read</span><a href="#qubitctl">Quantum computers: the classical control hardware</a></div>
+<p class="lede">Neuromorphic chips compute with spikes: neurons integrate inputs, fire when a threshold is crossed, and spend energy only when they fire. They suit sparse, event-driven data such as audio keywords or event cameras.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write the leaky integrate-and-fire equation and compute a firing rate.</li>
+<li>Explain when spiking hardware saves energy and when it does not.</li>
+<li>Describe how spikes travel between cores (address-event representation).</li>
+</ul></div>
+<figure><div class="figwrap"><svg class="fig" id="fig-v15lif" viewBox="0 0 900 290" role="img" aria-label="A leaky integrate-and-fire neuron (τ = 20 ms, R = 10 MΩ, threshold 15 mV, 2 ms refractory): firing rate against input current, simulated (dots) and from the closed form 1 / (t_ref + τ ln(RI / (RI − V_th))) (line). Information is carried in spike timing and rate; energy is spent only on spikes."><defs><marker id="v15lif-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs><line class="grid" x1="80.0" y1="20" x2="80.0" y2="240"/><text class="ft t" x="80.0" y="256" text-anchor="middle">2</text><line class="grid" x1="184.0" y1="20" x2="184.0" y2="240"/><text class="ft t" x="184.0" y="256" text-anchor="middle">3</text><line class="grid" x1="288.0" y1="20" x2="288.0" y2="240"/><text class="ft t" x="288.0" y="256" text-anchor="middle">4</text><line class="grid" x1="392.0" y1="20" x2="392.0" y2="240"/><text class="ft t" x="392.0" y="256" text-anchor="middle">5</text><line class="grid" x1="496.0" y1="20" x2="496.0" y2="240"/><text class="ft t" x="496.0" y="256" text-anchor="middle">6</text><line class="grid" x1="600.0" y1="20" x2="600.0" y2="240"/><text class="ft t" x="600.0" y="256" text-anchor="middle">7</text><line class="grid" x1="80" y1="240.0" x2="600" y2="240.0"/><text class="ft t" x="72" y="244.0" text-anchor="end">0</text><line class="grid" x1="80" y1="166.7" x2="600" y2="166.7"/><text class="ft t" x="72" y="170.66666666666669" text-anchor="end">50</text><line class="grid" x1="80" y1="93.3" x2="600" y2="93.3"/><text class="ft t" x="72" y="97.33333333333334" text-anchor="end">100</text><line class="grid" x1="80" y1="20.0" x2="600" y2="20.0"/><text class="ft t" x="72" y="24.0" text-anchor="end">150</text><rect x="80" y="20" width="520" height="220" fill="none" stroke="currentColor" stroke-width="1"/><text class="ft s" x="340.0" y="274" text-anchor="middle">input current (nA)</text><text class="ft s" x="40" y="130.0" text-anchor="middle" transform="rotate(-90 40 130.0)">firing rate (Hz)</text><polyline class="fw wave" points="80.0,190.7 132.0,167.8 184.0,147.6 236.0,128.8 288.0,111.4 340.0,94.9 392.0,79.4 444.0,64.7 496.0,50.8 548.0,37.6 600.0,25.0"/><circle class="fd" cx="80.0" cy="190.9" r="3.5"/><circle class="fd" cx="132.0" cy="168.1" r="3.5"/><circle class="fd" cx="184.0" cy="147.6" r="3.5"/><circle class="fd" cx="236.0" cy="129.3" r="3.5"/><circle class="fd" cx="288.0" cy="111.7" r="3.5"/><circle class="fd" cx="340.0" cy="94.8" r="3.5"/><circle class="fd" cx="392.0" cy="79.4" r="3.5"/><circle class="fd" cx="444.0" cy="64.7" r="3.5"/><circle class="fd" cx="496.0" cy="50.8" r="3.5"/><circle class="fd" cx="548.0" cy="37.6" r="3.5"/><circle class="fd" cx="600.0" cy="25.1" r="3.5"/></svg></div><figcaption>Firing rate of a leaky integrate-and-fire neuron.</figcaption></figure>
+<div class="tw"><table class="tight">
+<tr><th>Paradigm</th><th>Mechanism</th><th>Examples</th></tr>
+<tr><td>Spiking neural networks</td><td>LIF neurons, synaptic weights, event routing on a network-on-chip</td><td>Intel Loihi 2, IBM TrueNorth, SpiNNaker 2, BrainChip Akida</td></tr>
+<tr><td>Event-based sensors</td><td>pixels report brightness changes asynchronously</td><td>Prophesee, Sony event sensors</td></tr>
+<tr><td>Stochastic / probabilistic computing</td><td>p-bits fluctuate; networks sample distributions</td><td>research (magnetic tunnel junctions)</td></tr>
+<tr><td>Reversible and adiabatic logic</td><td>recover switching energy instead of dissipating it</td><td>research</td></tr>
+<tr><td>Ising machines</td><td>physical systems relax to the minimum of an optimisation problem</td><td>coherent Ising machines, digital annealers</td></tr>
+</table></div>
+<h3 id="neuromorphic--the-leaky-integrate-and-fire-neuron">The leaky integrate-and-fire neuron</h3>
+<div class="tw"><table class="tight">
+<tr><th>Element</th><th>Equation or value (model, tools/emg/emg.py)</th></tr>
+<tr><td>Membrane</td><td>τ·dV/dt = −V + R·I, τ = 20 ms, R = 10 MΩ</td></tr>
+<tr><td>Fire</td><td>when V ≥ V<sub>th</sub> = 15 mV: emit a spike, V ← 0, ignore inputs for t<sub>ref</sub> = 2 ms</td></tr>
+<tr><td>Threshold current</td><td>R·I must exceed V<sub>th</sub>: I &gt; 1.5 nA, below that no spikes at all</td></tr>
+<tr><td>Rate</td><td>f = 1 / (t<sub>ref</sub> + τ·ln(R·I / (R·I − V<sub>th</sub>)))</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Input current</th><th>2.0 nA</th><th>2.5 nA</th><th>3.0 nA</th><th>3.5 nA</th></tr>
+<tr><td>Simulated rate, Hz</td><td>33.5</td><td>49.0</td><td>63.0</td><td>75.5</td></tr>
+<tr><td>Formula, Hz</td><td>33.6</td><td>49.2</td><td>63.0</td><td>75.8</td></tr>
+</table></div>
+<p>Worked example at 2 nA: R·I = 20 mV, ln(20/5) = 1.386, τ·1.386 = 27.7 ms, plus 2 ms refractory = 29.7 ms per spike: 33.6 Hz.</p>
+<h3 id="neuromorphic--inside-a-neuromorphic-chip">Inside a neuromorphic chip</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Implementation</th></tr>
+<tr><td>Neuron core</td><td>one datapath time-multiplexed over hundreds to thousands of neurons; membrane state in SRAM, updated each time step</td></tr>
+<tr><td>Synapses</td><td>weights in local SRAM (the largest area); often low precision (1-8 bit)</td></tr>
+<tr><td>Spike routing</td><td>address-event representation: a spike is a packet carrying the source neuron's address, routed on a mesh network-on-chip (Volume 6) to the cores holding its targets</td></tr>
+<tr><td>Learning</td><td>trained offline with surrogate gradients and converted, or on-chip local rules such as spike-timing-dependent plasticity</td></tr>
+</table></div>
+<h3 id="neuromorphic--when-it-saves-energy">When it saves energy</h3>
+<div class="tw"><table class="tight">
+<tr><th>Workload</th><th>Spiking hardware</th><th>Dense accelerator (Volume 8)</th></tr>
+<tr><td>Sparse, event-driven input (keyword spotting, event camera, always-on sensing)</td><td>energy ∝ spikes: idle neurons cost almost nothing</td><td>computes every multiply every frame</td></tr>
+<tr><td>Dense activity (large image or language models)</td><td>spike traffic and per-event overhead dominate</td><td>systolic arrays reuse each weight many times: better</td></tr>
+<tr><td>Accuracy and tooling</td><td>usually below the equivalent dense network; few mature compilers</td><td>mature frameworks</td></tr>
+</table></div>
+<h3 id="neuromorphic--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Using the model's parameters, what is the smallest input current that makes the neuron fire, and why?
+<details class="ans"><summary>Answer</summary><div><p>1.5 nA: the steady-state membrane voltage is R·I, which must exceed the 15 mV threshold (10 MΩ × 1.5 nA = 15 mV).</p></div></details></li>
+<li>Why does the firing rate saturate as current grows?
+<details class="ans"><summary>Answer</summary><div><p>The charging time τ·ln(R·I/(R·I − V<sub>th</sub>)) tends to zero, but the 2 ms refractory period remains: the rate approaches 1/t<sub>ref</sub> = 500 Hz.</p></div></details></li>
+<li>For which workloads does a spiking chip beat a systolic NPU on energy, and why?
+<details class="ans"><summary>Answer</summary><div><p>Sparse, event-driven inputs: energy scales with the number of spikes, so silent neurons cost almost nothing. With dense activity, per-event routing overhead exceeds the cost of dense multiply-accumulate with weight reuse.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="v15-sources"><h2><span class="num">A</span>Sources and further reading</h2>
+<div class="tw"><table class="tight">
+<tr><th>Topic</th><th>Source</th></tr>
+<tr><td>Devices and integration</td><td>IEEE IRDS (International Roadmap for Devices and Systems), latest edition; IEDM and VLSI Symposium papers</td></tr>
+<tr><td>In-memory computing</td><td>A. Sebastian et al., "Memory devices and applications for in-memory computing", Nature Nanotechnology, 2020</td></tr>
+<tr><td>Photonic meshes</td><td>M. Reck et al., PRL 1994; W. Clements et al., "Optimal design for universal multiport interferometers", Optica, 2016; Y. Shen et al., "Deep learning with coherent nanophotonic circuits", Nature Photonics, 2017</td></tr>
+<tr><td>Qubit control</td><td>P. Krantz et al., "A quantum engineer's guide to superconducting qubits", Applied Physics Reviews, 2019; F. Motzoi et al., "Simple pulses for elimination of leakage in weakly nonlinear qubits", PRL, 2009</td></tr>
+<tr><td>Neuromorphic</td><td>M. Davies et al., "Loihi", IEEE Micro, 2018; W. Gerstner et al., <i>Neuronal Dynamics</i>, Cambridge, 2014</td></tr>
+</table></div>
+</section>
+</main></div>
+<script>
+/* rv.js : a small RV32I assembler, disassembler, simulator and pipeline scheduler.
+   Runs in the browser (window.RV) and in Node (module.exports). */
+(function (root) {
+  "use strict";
+  var ABI = ["zero","ra","sp","gp","tp","t0","t1","t2","s0","s1","a0","a1","a2","a3","a4","a5","a6","a7",
+             "s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","t3","t4","t5","t6"];
+  var REG = {}; ABI.forEach(function (n, i) { REG[n] = i; REG["x" + i] = i; }); REG.fp = 8;
+
+  // name: [format, opcode, funct3, funct7]
+  var I = {
+    lui:["U",0x37], auipc:["U",0x17], jal:["J",0x6f], jalr:["I",0x67,0],
+    beq:["B",0x63,0], bne:["B",0x63,1], blt:["B",0x63,4], bge:["B",0x63,5], bltu:["B",0x63,6], bgeu:["B",0x63,7],
+    lb:["L",0x03,0], lh:["L",0x03,1], lw:["L",0x03,2], lbu:["L",0x03,4], lhu:["L",0x03,5],
+    sb:["S",0x23,0], sh:["S",0x23,1], sw:["S",0x23,2],
+    addi:["I",0x13,0], slti:["I",0x13,2], sltiu:["I",0x13,3], xori:["I",0x13,4], ori:["I",0x13,6], andi:["I",0x13,7],
+    slli:["SH",0x13,1,0x00], srli:["SH",0x13,5,0x00], srai:["SH",0x13,5,0x20],
+    add:["R",0x33,0,0x00], sub:["R",0x33,0,0x20], sll:["R",0x33,1,0x00], slt:["R",0x33,2,0x00], sltu:["R",0x33,3,0x00],
+    xor:["R",0x33,4,0x00], srl:["R",0x33,5,0x00], sra:["R",0x33,5,0x20], or:["R",0x33,6,0x00], and:["R",0x33,7,0x00],
+    ecall:["SYS",0x73,0,0], ebreak:["SYS",0x73,0,1], fence:["FENCE",0x0f]
+  };
+
+  function AsmError(msg, line) { this.message = msg; this.line = line; }
+  function reg(tok, ln) {
+    var r = REG[(tok || "").toLowerCase()];
+    if (r === undefined) throw new AsmError("'" + tok + "' is not a register (use x0-x31 or ABI names such as a0, sp, ra)", ln);
+    return r;
+  }
+  function num(tok, ln) {
+    var t = (tok || "").trim(), m;
+    if ((m = /^'(.)'$/.exec(t))) return m[1].charCodeAt(0);
+    if (/^[-+]?(0x[0-9a-f]+|0b[01]+|\d+)$/i.test(t)) {
+      var neg = t[0] === "-"; t = t.replace(/^[-+]/, "");
+      var v = /^0b/i.test(t) ? parseInt(t.slice(2), 2) : Number(t);
+      return neg ? -v : v;
+    }
+    throw new AsmError("'" + tok + "' is not a number", ln);
+  }
+  function isNum(tok) { try { num(tok, 0); return true; } catch (e) { return false; } }
+  function fits(v, bits, ln, what) {
+    var lo = -Math.pow(2, bits - 1), hi = Math.pow(2, bits - 1) - 1;
+    if (v < lo || v > hi) throw new AsmError(what + " " + v + " does not fit in " + bits + " signed bits (" + lo + " to " + hi + ")", ln);
+    return v;
+  }
+  function mem(tok, ln) {           // "imm(reg)"  ->  [imm, reg]
+    var m = /^(.*)\(\s*([\w]+)\s*\)$/.exec(tok || "");
+    if (!m) throw new AsmError("expected offset(register), for example 8(sp)", ln);
+    return [m[1].trim() === "" ? 0 : num(m[1], ln), reg(m[2], ln)];
+  }
+
+  function enc(name, a, ln, pc, labels) {
+    var d = I[name], f = d[0], op = d[1], f3 = d[2] || 0, f7 = d[3] || 0, w, imm, r;
+    function target(tok) {
+      if (labels && labels[tok] !== undefined) return labels[tok] - pc;
+      if (isNum(tok)) return num(tok, ln);
+      throw new AsmError("unknown label '" + tok + "'", ln);
+    }
+    function need(n) { if (a.length !== n) throw new AsmError(name + " takes " + n + " operand" + (n === 1 ? "" : "s"), ln); }
+    switch (f) {
+      case "R": need(3); w = (f7 << 25) | (reg(a[2], ln) << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "I":
+        if (name === "jalr" && a.length === 2 && /\(/.test(a[1])) { r = mem(a[1], ln); a = [a[0], "x" + r[1], String(r[0])]; }
+        need(3); imm = fits(num(a[2], ln), 12, ln, "immediate");
+        w = ((imm & 0xfff) << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "SH": need(3); imm = num(a[2], ln);
+        if (imm < 0 || imm > 31) throw new AsmError("shift amount must be 0 to 31", ln);
+        w = (f7 << 25) | (imm << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "L": need(2); r = mem(a[1], ln); imm = fits(r[0], 12, ln, "offset");
+        w = ((imm & 0xfff) << 20) | (r[1] << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "S": need(2); r = mem(a[1], ln); imm = fits(r[0], 12, ln, "offset") & 0xfff;
+        w = ((imm >> 5) << 25) | (reg(a[0], ln) << 20) | (r[1] << 15) | (f3 << 12) | ((imm & 31) << 7) | op; break;
+      case "B": need(3); imm = fits(target(a[2]), 13, ln, "branch offset");
+        if (imm & 1) throw new AsmError("branch offset must be even", ln);
+        w = (((imm >> 12) & 1) << 31) | (((imm >> 5) & 0x3f) << 25) | (reg(a[1], ln) << 20) | (reg(a[0], ln) << 15) |
+            (f3 << 12) | (((imm >> 1) & 0xf) << 8) | (((imm >> 11) & 1) << 7) | op; break;
+      case "U": need(2); imm = num(a[1], ln);
+        if (imm < 0 || imm > 0xfffff) throw new AsmError("upper immediate must be 0 to 0xfffff", ln);
+        w = (imm << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "J":
+        if (a.length === 1) a = ["ra", a[0]];
+        need(2); imm = fits(target(a[1]), 21, ln, "jump offset");
+        if (imm & 1) throw new AsmError("jump offset must be even", ln);
+        w = (((imm >> 20) & 1) << 31) | (((imm >> 1) & 0x3ff) << 21) | (((imm >> 11) & 1) << 20) |
+            (((imm >> 12) & 0xff) << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "SYS": need(0); w = (f7 << 20) | op; break;
+      case "FENCE": w = 0x0ff0000f; break;
+    }
+    return w >>> 0;
+  }
+
+  // Pseudo-instructions: return a list of [name, operands] real instructions.
+  function expand(name, a, ln) {
+    var z = "x0";
+    function hiLo(v) { v = v | 0; var lo = (v << 20) >> 20; return [((v - lo) >>> 12) & 0xfffff, lo]; }
+    switch (name) {
+      case "nop":  return [["addi", [z, z, "0"]]];
+      case "mv":   return [["addi", [a[0], a[1], "0"]]];
+      case "not":  return [["xori", [a[0], a[1], "-1"]]];
+      case "neg":  return [["sub",  [a[0], z, a[1]]]];
+      case "seqz": return [["sltiu",[a[0], a[1], "1"]]];
+      case "snez": return [["sltu", [a[0], z, a[1]]]];
+      case "sltz": return [["slt",  [a[0], a[1], z]]];
+      case "sgtz": return [["slt",  [a[0], z, a[1]]]];
+      case "beqz": return [["beq", [a[0], z, a[1]]]];
+      case "bnez": return [["bne", [a[0], z, a[1]]]];
+      case "bgez": return [["bge", [a[0], z, a[1]]]];
+      case "bltz": return [["blt", [a[0], z, a[1]]]];
+      case "blez": return [["bge", [z, a[0], a[1]]]];
+      case "bgtz": return [["blt", [z, a[0], a[1]]]];
+      case "bgt":  return [["blt", [a[1], a[0], a[2]]]];
+      case "ble":  return [["bge", [a[1], a[0], a[2]]]];
+      case "bgtu": return [["bltu",[a[1], a[0], a[2]]]];
+      case "bleu": return [["bgeu",[a[1], a[0], a[2]]]];
+      case "j":    return [["jal", [z, a[0]]]];
+      case "call": return [["jal", ["ra", a[0]]]];
+      case "jr":   return [["jalr",[z, a[0], "0"]]];
+      case "ret":  return [["jalr",[z, "ra", "0"]]];
+      case "li":
+        if (a.length !== 2) throw new AsmError("li takes a register and a number", ln);
+        var v = num(a[1], ln);
+        if (v < -2147483648 || v > 4294967295) throw new AsmError("li value does not fit in 32 bits", ln);
+        v = v | 0;
+        if (v >= -2048 && v <= 2047) return [["addi", [a[0], z, String(v)]]];
+        var p = hiLo(v), out = [["lui", [a[0], String(p[0])]]];
+        if (p[1] !== 0) out.push(["addi", [a[0], a[0], String(p[1])]]);
+        return out;
+      case "la":   return [["__la_hi", a], ["__la_lo", a]];
+    }
+    if (name === "jalr" && a.length === 1) return [["jalr", ["ra", a[0], "0"]]];
+    return null;
+  }
+
+  function assemble(src, base) {
+    base = base || 0;
+    var items = [], labels = {}, errors = [], pc = base;
+    src.split("\n").forEach(function (raw, idx) {
+      var ln = idx + 1, line = raw.replace(/(#|\/\/).*$/, "").trim(), m;
+      try {
+        while ((m = /^([A-Za-z_.][\w.]*):\s*/.exec(line))) {
+          if (labels[m[1]] !== undefined) throw new AsmError("label '" + m[1] + "' is defined twice", ln);
+          labels[m[1]] = pc; line = line.slice(m[0].length);
+        }
+        if (!line) return;
+        var sp = line.search(/\s/), name = (sp < 0 ? line : line.slice(0, sp)).toLowerCase();
+        var rest = sp < 0 ? "" : line.slice(sp).trim();
+        var args = rest === "" ? [] : rest.split(",").map(function (s) { return s.trim(); });
+        if (name === ".word") { args.forEach(function (t) { items.push({ pc: pc, ln: ln, src: raw.trim(), word: num(t, ln) >>> 0 }); pc += 4; }); return; }
+        if (name[0] === ".") return;                       // other directives are accepted and ignored
+        var list = expand(name, args, ln) || (I[name] ? [[name, args]] : null);
+        if (!list) throw new AsmError("unknown instruction '" + name + "'", ln);
+        list.forEach(function (it, k) { items.push({ pc: pc, ln: ln, src: k === 0 ? raw.trim() : "", name: it[0], args: it[1] }); pc += 4; });
+      } catch (e) { if (e instanceof AsmError) errors.push(e); else throw e; }
+    });
+    items.forEach(function (it) {
+      if (it.word !== undefined) return;
+      try {
+        if (it.name === "__la_hi" || it.name === "__la_lo") {
+          var t = labels[it.args[1]];
+          if (t === undefined) throw new AsmError("unknown label '" + it.args[1] + "'", it.ln);
+          var anchor = it.name === "__la_hi" ? it.pc : it.pc - 4, off = (t - anchor) | 0, lo = (off << 20) >> 20;
+          it.word = it.name === "__la_hi" ? enc("auipc", [it.args[0], String(((off - lo) >>> 12) & 0xfffff)], it.ln, it.pc, labels)
+                                          : enc("addi", [it.args[0], it.args[0], String(lo)], it.ln, it.pc, labels);
+        } else it.word = enc(it.name, it.args.slice(), it.ln, it.pc, labels);
+      } catch (e) { if (e instanceof AsmError) { errors.push(e); it.word = 0x13; } else throw e; }
+    });
+    return { items: items, labels: labels, errors: errors, base: base, end: pc };
+  }
+
+  // ---------- decode ----------
+  function sx(v, bits) { return (v << (32 - bits)) >> (32 - bits); }
+  function decode(w) {
+    w = w >>> 0;
+    var op = w & 0x7f, rd = (w >>> 7) & 31, f3 = (w >>> 12) & 7, rs1 = (w >>> 15) & 31, rs2 = (w >>> 20) & 31, f7 = w >>> 25;
+    var d = { word: w, opcode: op, rd: rd, funct3: f3, rs1: rs1, rs2: rs2, funct7: f7, fmt: "?", name: "illegal", imm: 0, uses: [], writes: 0 };
+    var x = function (r) { return ABI[r]; }, k;
+    function find(fmt, f7m) { for (k in I) if (I[k][0] === fmt && I[k][1] === op && I[k][2] === f3 && (f7m === undefined || I[k][3] === f7m)) return k; return null; }
+    switch (op) {
+      case 0x33: d.fmt = "R"; d.name = find("R", f7) || "illegal"; d.uses = [rs1, rs2]; d.writes = rd;
+        d.text = d.name + " " + x(rd) + ", " + x(rs1) + ", " + x(rs2); break;
+      case 0x13: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.uses = [rs1]; d.writes = rd;
+        if (f3 === 1 || f3 === 5) { d.name = find("SH", f7) || "illegal"; d.imm = rs2; }
+        else d.name = find("I");
+        d.text = d.name + " " + x(rd) + ", " + x(rs1) + ", " + d.imm; break;
+      case 0x03: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.name = find("L") || "illegal"; d.uses = [rs1]; d.writes = rd; d.load = true;
+        d.text = d.name + " " + x(rd) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x67: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.name = f3 === 0 ? "jalr" : "illegal"; d.uses = [rs1]; d.writes = rd;
+        d.text = "jalr " + x(rd) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x23: d.fmt = "S"; d.imm = sx((f7 << 5) | rd, 12); d.name = find("S") || "illegal"; d.uses = [rs1, rs2]; d.store = true;
+        d.text = d.name + " " + x(rs2) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x63: d.fmt = "B"; d.name = find("B") || "illegal"; d.uses = [rs1, rs2];
+        d.imm = sx(((w >>> 31) << 12) | (((w >>> 7) & 1) << 11) | (((w >>> 25) & 0x3f) << 5) | (((w >>> 8) & 0xf) << 1), 13);
+        d.text = d.name + " " + x(rs1) + ", " + x(rs2) + ", " + (d.imm >= 0 ? "+" : "") + d.imm; break;
+      case 0x37: case 0x17: d.fmt = "U"; d.name = op === 0x37 ? "lui" : "auipc"; d.imm = (w & 0xfffff000) | 0; d.writes = rd;
+        d.text = d.name + " " + x(rd) + ", 0x" + (w >>> 12).toString(16); break;
+      case 0x6f: d.fmt = "J"; d.name = "jal"; d.writes = rd;
+        d.imm = sx(((w >>> 31) << 20) | (((w >>> 12) & 0xff) << 12) | (((w >>> 20) & 1) << 11) | (((w >>> 21) & 0x3ff) << 1), 21);
+        d.text = "jal " + x(rd) + ", " + (d.imm >= 0 ? "+" : "") + d.imm; break;
+      case 0x73: d.fmt = "I"; if (w === 0x73) d.name = "ecall"; else if (w === 0x100073) d.name = "ebreak"; d.text = d.name; break;
+      case 0x0f: d.fmt = "I"; d.name = "fence"; d.text = "fence"; break;
+    }
+    if (d.name === "illegal") { d.text = "illegal"; d.uses = []; d.writes = 0; }
+    if (!d.name) { d.name = "illegal"; d.text = "illegal"; }
+    d.uses = d.uses.filter(function (r, i, arr) { return r !== 0 && arr.indexOf(r) === i; });
+    return d;
+  }
+
+  // ---------- simulate ----------
+  function Machine(prog, memBytes) {
+    this.size = memBytes || 65536;
+    this.mem = new Uint8Array(this.size);
+    this.x = new Int32Array(32);
+    this.base = prog.base; this.end = prog.end; this.pc = prog.base;
+    this.halted = false; this.reason = ""; this.steps = 0; this.trace = [];
+    this.lastReg = -1; this.lastMem = -1;
+    var m = this;
+    prog.items.forEach(function (it) { m.write(it.pc, it.word, 4); });
+    this.x[2] = this.size;                               // sp starts at the top of memory
+    this.lastMem = -1;
+  }
+  Machine.prototype.read = function (a, n) {
+    a = a >>> 0; if (a + n > this.size) throw new Error("load from address 0x" + a.toString(16) + " is outside the " + this.size + "-byte memory");
+    var v = 0; for (var i = 0; i < n; i++) v |= this.mem[a + i] << (8 * i); return v;
+  };
+  Machine.prototype.write = function (a, v, n) {
+    a = a >>> 0; if (a + n > this.size) throw new Error("store to address 0x" + a.toString(16) + " is outside the " + this.size + "-byte memory");
+    for (var i = 0; i < n; i++) this.mem[a + i] = (v >>> (8 * i)) & 0xff; this.lastMem = a;
+  };
+  Machine.prototype.step = function () {
+    if (this.halted) return false;
+    var pc = this.pc, x = this.x;
+    if (pc < this.base || pc >= this.end) { this.halted = true; this.reason = "pc left the program (0x" + (pc >>> 0).toString(16) + ")"; return false; }
+    var w = this.read(pc, 4) >>> 0, d = decode(w), a = x[d.rs1], b = x[d.rs2], imm = d.imm, next = pc + 4, res, wr = false, taken = false;
+    this.lastReg = -1; this.lastMem = -1;
+    try {
+      switch (d.name) {
+        case "add": res = a + b; wr = true; break;      case "sub": res = a - b; wr = true; break;
+        case "sll": res = a << (b & 31); wr = true; break; case "srl": res = a >>> (b & 31); wr = true; break;
+        case "sra": res = a >> (b & 31); wr = true; break; case "slt": res = a < b ? 1 : 0; wr = true; break;
+        case "sltu": res = (a >>> 0) < (b >>> 0) ? 1 : 0; wr = true; break;
+        case "xor": res = a ^ b; wr = true; break; case "or": res = a | b; wr = true; break; case "and": res = a & b; wr = true; break;
+        case "addi": res = a + imm; wr = true; break;   case "slti": res = a < imm ? 1 : 0; wr = true; break;
+        case "sltiu": res = (a >>> 0) < (imm >>> 0) ? 1 : 0; wr = true; break;
+        case "xori": res = a ^ imm; wr = true; break; case "ori": res = a | imm; wr = true; break; case "andi": res = a & imm; wr = true; break;
+        case "slli": res = a << imm; wr = true; break; case "srli": res = a >>> imm; wr = true; break; case "srai": res = a >> imm; wr = true; break;
+        case "lui": res = imm; wr = true; break;        case "auipc": res = pc + imm; wr = true; break;
+        case "jal": res = pc + 4; wr = true; next = pc + imm; taken = true; break;
+        case "jalr": res = pc + 4; wr = true; next = (a + imm) & ~1; taken = true; break;
+        case "beq": taken = a === b; break; case "bne": taken = a !== b; break;
+        case "blt": taken = a < b; break;   case "bge": taken = a >= b; break;
+        case "bltu": taken = (a >>> 0) < (b >>> 0); break; case "bgeu": taken = (a >>> 0) >= (b >>> 0); break;
+        case "lb": res = (this.read(a + imm, 1) << 24) >> 24; wr = true; break;
+        case "lh": res = (this.read(a + imm, 2) << 16) >> 16; wr = true; break;
+        case "lw": res = this.read(a + imm, 4); wr = true; break;
+        case "lbu": res = this.read(a + imm, 1); wr = true; break;
+        case "lhu": res = this.read(a + imm, 2); wr = true; break;
+        case "sb": this.write(a + imm, b, 1); break; case "sh": this.write(a + imm, b, 2); break; case "sw": this.write(a + imm, b, 4); break;
+        case "fence": break;
+        case "ecall": this.halted = true; this.reason = "ecall: program finished"; break;
+        case "ebreak": this.halted = true; this.reason = "ebreak: breakpoint"; break;
+        default: this.halted = true; this.reason = "illegal instruction 0x" + w.toString(16).padStart(8, "0") + " at pc 0x" + pc.toString(16); return false;
+      }
+    } catch (e) { this.halted = true; this.reason = e.message; return false; }
+    if (d.fmt === "B" && taken) next = pc + imm;
+    if (wr && d.rd !== 0) { x[d.rd] = res | 0; this.lastReg = d.rd; }
+    this.trace.push({ pc: pc, d: d, taken: taken });
+    this.pc = next | 0; this.steps++;
+    return !this.halted;
+  };
+  Machine.prototype.run = function (max) { var n = 0; while (n < (max || 100000) && this.step()) n++; return n; };
+
+  // ---------- pipeline timing ----------
+  // Given the executed instruction trace, place each instruction in the five stages.
+  // opts.forward: forwarding paths present. Branches and jumps resolve in EX.
+  function schedule(trace, opts, fetchAt) {
+    var fw = opts.forward, rows = [], lastWriter = {}, prev = null;
+    trace.forEach(function (t) {
+      var r = { text: t.d.text, pc: t.pc, notes: [], squashed: false };
+      r.IF = prev ? (prev.redirect ? prev.EX + 1 : prev.IDs) : 1;
+      r.IDs = Math.max(r.IF + 1, prev && !prev.redirect ? prev.IDe + 1 : 0);
+      var need = r.IDs;
+      t.d.uses.forEach(function (reg) {
+        var p = lastWriter[reg]; if (!p) return;
+        if (fw) { if (p.load && p.MEM > need) { need = p.MEM; r.notes.push("load-use stall on " + ABI[reg]); } }
+        else if (p.WB > need) { need = p.WB; r.notes.push("waits for " + ABI[reg] + " to be written"); }
+      });
+      r.IDe = need; r.EX = r.IDe + 1; r.MEM = r.EX + 1; r.WB = r.MEM + 1;
+      if (fw) t.d.uses.forEach(function (reg) {
+        var p = lastWriter[reg]; if (!p) return;
+        if (r.EX === p.MEM && !p.load) r.notes.push(ABI[reg] + " forwarded from EX/MEM");
+        else if (r.EX === p.WB) r.notes.push(ABI[reg] + " forwarded from MEM/WB");
+      });
+      r.load = !!t.d.load;
+      r.redirect = t.taken;
+      rows.push(r);
+      if (t.taken) {                                    // two wrong-path fetches get squashed
+        var a1 = { text: fetchAt ? fetchAt(t.pc + 4) : "", squashed: true, IF: r.IDs, IDs: r.EX, IDe: r.EX, kill: r.EX + 1, notes: ["flushed"] };
+        var a2 = { text: fetchAt ? fetchAt(t.pc + 8) : "", squashed: true, IF: r.EX, IDs: r.EX + 1, IDe: r.EX, kill: r.EX + 1, notes: ["flushed"] };
+        rows.push(a1, a2);
+      }
+      if (t.d.writes) lastWriter[t.d.writes] = r;
+      prev = r;
+    });
+    var total = 0; rows.forEach(function (r) { if (!r.squashed) total = Math.max(total, r.WB); });
+    return { rows: rows, cycles: total };
+  }
+  function stageAt(r, c) {
+    if (r.squashed) { if (c < r.IF || c >= r.kill) return ""; return c < r.IDs ? "IF" : "ID"; }
+    if (c < r.IF || c > r.WB) return "";
+    if (c < r.IDs) return "IF"; if (c <= r.IDe) return "ID";
+    return c === r.EX ? "EX" : c === r.MEM ? "MEM" : "WB";
+  }
+
+  var api = { ABI: ABI, REG: REG, assemble: assemble, decode: decode, Machine: Machine, schedule: schedule, stageAt: stageAt, INSTR: I };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.RV = api;
+})(typeof window !== "undefined" ? window : this);
+
+/* app.js : page behaviour. Everything degrades to a readable static page without it. */
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
+  function hex(v, n) { return (v >>> 0).toString(16).padStart(n || 8, "0"); }
+  function bin(v, n) { return (v >>> 0).toString(2).padStart(n || 32, "0"); }
+
+  // ----- contents rail: mark the chapter in view -----
+  var links = $$("nav.toc a[href^='#']"), secs = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
+  function mark() {
+    var cur = 0, y = window.scrollY + 120;
+    secs.forEach(function (s, i) { if (s && s.offsetTop <= y) cur = i; });
+    links.forEach(function (a, i) { a.classList.toggle("cur", i === cur); });
+  }
+  window.addEventListener("scroll", mark, { passive: true }); mark();
+
+  // ----- copy buttons -----
+  $$("button.copy").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var pre = b.closest(".codewrap").querySelector("pre");
+      try { navigator.clipboard.writeText(pre.textContent).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1400); }, function () { b.textContent = "Select and copy"; }); }
+      catch (e) { b.textContent = "Select and copy"; }
+    });
+  });
+
+  // ----- field layout per format, msb first: [name, hi, lo, css class] -----
+  var LAYOUT = {
+    R: [["funct7", 31, 25, "f7"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    I: [["imm[11:0]", 31, 20, "imm"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    S: [["imm[11:5]", 31, 25, "imm"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["imm[4:0]", 11, 7, "imm"], ["opcode", 6, 0, "op"]],
+    B: [["imm[12|10:5]", 31, 25, "imm"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["imm[4:1|11]", 11, 7, "imm"], ["opcode", 6, 0, "op"]],
+    U: [["imm[31:12]", 31, 12, "imm"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    J: [["imm[20|10:1|11|19:12]", 31, 12, "imm"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]]
+  };
+  function bitsHTML(w, fmt) {
+    var L = LAYOUT[fmt] || LAYOUT.I, h = '<div class="bits"><div class="grid" style="--n:32">';
+    L.forEach(function (f) { h += '<div class="pos" style="grid-column:span ' + (f[1] - f[2] + 1) + '"><span>' + f[1] + "</span><span>" + (f[1] === f[2] ? "" : f[2]) + "</span></div>"; });
+    L.forEach(function (f, i) { h += '<div class="fld ' + f[3] + (i === 0 ? " first" : "") + (i === L.length - 1 ? " last" : "") + '" style="grid-column:span ' + (f[1] - f[2] + 1) + '">' + f[0] + "</div>"; });
+    L.forEach(function (f) { h += '<div class="val" style="grid-column:span ' + (f[1] - f[2] + 1) + '">' + bin(w, 32).slice(31 - f[1], 32 - f[2]) + "</div>"; });
+    return h + "</div></div>";
+  }
+  function explain(d) {
+    var R = RV.ABI, p = [];
+    p.push("Format <b>" + d.fmt + "</b>, opcode <code>" + bin(d.opcode, 7) + "</code>.");
+    if (d.fmt === "R") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), rs2 = x" + d.rs2 + " (" + R[d.rs2] + "). funct3 and funct7 together select <b>" + d.name + "</b>.");
+    if (d.fmt === "I") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), immediate = " + d.imm + " (0x" + hex(d.imm & 0xfff, 3) + " before sign extension).");
+    if (d.fmt === "S") p.push("Base rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), data rs2 = x" + d.rs2 + " (" + R[d.rs2] + "), offset = " + d.imm + ", split across bits 31:25 and 11:7.");
+    if (d.fmt === "B") p.push("Compares x" + d.rs1 + " (" + R[d.rs1] + ") with x" + d.rs2 + " (" + R[d.rs2] + "). Offset = " + d.imm + " bytes from this instruction; bit 0 is not stored because it is always 0.");
+    if (d.fmt === "U") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), upper 20 bits = 0x" + hex(d.imm >>> 12, 5) + ", so the value is 0x" + hex(d.imm) + ".");
+    if (d.fmt === "J") p.push("rd = x" + d.rd + " (" + R[d.rd] + ") receives pc + 4. Offset = " + d.imm + " bytes from this instruction.");
+    return p.join(" ");
+  }
+
+  // ----- tool: encoder / decoder -----
+  (function () {
+    var box = $("#tool-enc"); if (!box) return;
+    var ia = $("#enc-asm"), ih = $("#enc-hex"), out = $("#enc-out");
+    function show(w, note) {
+      var d = RV.decode(w);
+      out.innerHTML = '<div class="out">' + (note || "") + "<b>0x" + hex(w) + "</b> &nbsp; " + esc(d.text) + "</div>" + bitsHTML(w, d.fmt) +
+        (d.name === "illegal" ? '<p class="err">These 32 bits are not an RV32I instruction.</p>' : "<p>" + explain(d) + "</p>");
+    }
+    function fromAsm() {
+      var p = RV.assemble(ia.value);
+      if (p.errors.length) { out.innerHTML = '<p class="err">' + esc(p.errors[0].message) + "</p>"; return; }
+      if (!p.items.length) { out.innerHTML = '<p class="err">Type one instruction, for example: addi a0, a0, 1</p>'; return; }
+      ih.value = "0x" + hex(p.items[0].word);
+      show(p.items[0].word, p.items.length > 1 ? "This pseudo-instruction expands to " + p.items.length + " instructions; showing the first. " : "");
+    }
+    function fromHex() {
+      var t = ih.value.trim().replace(/^0x/i, "").replace(/_/g, "");
+      if (!/^[0-9a-f]{1,8}$/i.test(t)) { out.innerHTML = '<p class="err">Enter up to 8 hex digits, for example 00b50533</p>'; return; }
+      var w = parseInt(t, 16) >>> 0; ia.value = RV.decode(w).text.replace(/, \+/, ", "); show(w);
+    }
+    $("#enc-go").addEventListener("click", fromAsm); $("#dec-go").addEventListener("click", fromHex);
+    ia.addEventListener("keydown", function (e) { if (e.key === "Enter") fromAsm(); });
+    ih.addEventListener("keydown", function (e) { if (e.key === "Enter") fromHex(); });
+    $$("[data-enc]", box).forEach(function (b) { b.addEventListener("click", function () { ia.value = b.getAttribute("data-enc"); fromAsm(); }); });
+    fromAsm();
+  })();
+
+  // ----- tool: number converter -----
+  (function () {
+    var i = $("#num-in"); if (!i) return; var out = $("#num-out");
+    function go() {
+      var t = i.value.trim().replace(/_/g, ""), v;
+      if (/^-?\d+$/.test(t)) v = Number(t); else if (/^0x[0-9a-f]+$/i.test(t)) v = parseInt(t.slice(2), 16); else if (/^0b[01]+$/i.test(t)) v = parseInt(t.slice(2), 2);
+      else { out.innerHTML = '<p class="err">Enter a decimal (-42), hex (0xFFD6) or binary (0b1010) number.</p>'; return; }
+      if (v < -2147483648 || v > 4294967295) { out.innerHTML = '<p class="err">That does not fit in 32 bits.</p>'; return; }
+      var w = v >>> 0, s = w | 0, b = bin(w).replace(/(.{4})(?=.)/g, "$1 ");
+      var fit = s >= -2048 && s <= 2047;
+      out.innerHTML = '<div class="tw"><table class="tight"><tr><th>32-bit pattern</th><td class="m">' + b + "</td></tr><tr><th>Hex</th><td class=\"m\">0x" + hex(w).toUpperCase() +
+        "</td></tr><tr><th>Read as unsigned</th><td class=\"m\">" + w + "</td></tr><tr><th>Read as signed (two's complement)</th><td class=\"m\">" + s +
+        "</td></tr><tr><th>Fits a 12-bit immediate?</th><td>" + (fit ? '<span class="ok">Yes</span>: one <code>addi</code> can produce it.' : '<span class="err">No</span>: needs <code>lui</code> + <code>addi</code> (upper = 0x' +
+        hex(((s - ((s << 20) >> 20)) >>> 12) & 0xfffff, 5) + ", lower = " + ((s << 20) >> 20) + ").") + "</td></tr></table></div>";
+    }
+    i.addEventListener("input", go); go();
+  })();
+
+  // ----- tool: playground -----
+  var EX = {
+    sum: "# Sum the integers 1..10. Result in a1 (expect 55).\n    li   a0, 10          # counter\n    li   a1, 0           # running total\nloop:\n    add  a1, a1, a0      # total += counter\n    addi a0, a0, -1      # counter--\n    bnez a0, loop        # repeat until counter is 0\n    ecall                # stop\n",
+    array: "# Find the largest element of an array. Result in a0 (expect 88).\n    la   t0, nums        # t0 = address of the array\n    li   t1, 6           # elements left\n    lw   a0, 0(t0)       # best so far = first element\nnext:\n    addi t1, t1, -1\n    beqz t1, done\n    addi t0, t0, 4       # each int is 4 bytes\n    lw   t2, 0(t0)\n    bge  a0, t2, next    # keep the old best\n    mv   a0, t2          # new best\n    j    next\ndone:\n    ecall\nnums: .word 17, 3, 88, -5, 42, 60\n",
+    call: "# A function call. square_plus_one(7): result in a0 (expect 50).\n    li   a0, 7           # first argument goes in a0\n    call f               # ra = address of the next line, pc = f\n    ecall\n\nf:                       # returns a0*a0 + 1 (multiply by repeated add: RV32I has no mul)\n    mv   t0, a0          # t0 = n (loop count)\n    mv   t1, a0          # t1 = n (addend)\n    li   a0, 1           # result starts at 1\nmul:\n    add  a0, a0, t1\n    addi t0, t0, -1\n    bnez t0, mul\n    ret                  # pc = ra\n",
+    fact: "# Recursive factorial: fact(5) in a0 (expect 120). Watch sp and ra.\n    li   a0, 5\n    call fact\n    ecall\n\nfact:\n    addi sp, sp, -8      # make a frame\n    sw   ra, 4(sp)       # this function calls another, so ra must be saved\n    sw   a0, 0(sp)       # n is needed after the call\n    li   t0, 2\n    bge  a0, t0, recurse\n    li   a0, 1           # fact(0) = fact(1) = 1\n    addi sp, sp, 8\n    ret\nrecurse:\n    addi a0, a0, -1\n    call fact            # a0 = fact(n-1)\n    lw   t1, 0(sp)       # t1 = n\n    lw   ra, 4(sp)\n    addi sp, sp, 8\n    mv   t2, a0          # multiply a0 = t2 * t1 by repeated addition\n    li   a0, 0\nm:  add  a0, a0, t2\n    addi t1, t1, -1\n    bnez t1, m\n    ret\n",
+    hazard: "# Pipeline demo: dependencies, a load-use pair and a taken branch.\n    li   t0, 64\n    sw   t0, 0(t0)\n    lw   t1, 0(t0)       # load ...\n    add  t2, t1, t1      # ... used immediately: one stall even with forwarding\n    sub  t3, t2, t0      # needs t2 from the instruction before: forwarded\n    beq  t3, t0, skip    # 64 == 64: taken\n    addi a0, a0, 1       # wrong path\n    addi a0, a0, 2       # wrong path\nskip:\n    or   a1, t3, t2\n    ecall\n"
+  };
+  (function () {
+    var box = $("#tool-pg"); if (!box) return;
+    var src = $("#pg-src"), lst = $("#pg-lst"), regs = $("#pg-regs"), msg = $("#pg-msg"), sel = $("#pg-ex"), M = null, P = null;
+    function drawRegs() {
+      var h = "";
+      for (var i = 0; i < 32; i++) h += '<div class="' + (M && M.lastReg === i ? "chg" : "") + '"><span>' + RV.ABI[i] + "</span>" + (M ? hex(M.x[i]) : "00000000") + "</div>";
+      regs.innerHTML = h;
+    }
+    function drawLst() {
+      if (!P) { lst.innerHTML = ""; return; }
+      lst.innerHTML = P.items.map(function (it) {
+        return '<div class="' + (M && !M.halted && it.pc === M.pc ? "pc" : "") + '" data-pc="' + it.pc + '"><span>' + hex(it.pc, 4) + "  " + hex(it.word) + "</span>  " + esc(it.src || "") + "</div>";
+      }).join("");
+      var cur = $(".pc", lst); if (cur) lst.scrollTop = Math.max(0, cur.offsetTop - lst.clientHeight / 2);
+    }
+    function status() {
+      if (!M) return;
+      var t = "pc = 0x" + hex(M.pc) + " &nbsp; instructions executed: " + M.steps;
+      if (M.halted) t = '<span class="ok">Stopped</span> (' + esc(M.reason) + "). a0 = " + M.x[10] + ", a1 = " + M.x[11] + ". " + t;
+      else if (M.lastMem >= 0) t += " &nbsp; last store: memory[0x" + hex(M.lastMem, 4) + "]";
+      msg.innerHTML = t;
+    }
+    function build() {
+      P = RV.assemble(src.value);
+      if (P.errors.length) { M = null; msg.innerHTML = '<span class="err">Line ' + P.errors[0].line + ": " + esc(P.errors[0].message) + "</span>"; lst.innerHTML = ""; drawRegs(); return false; }
+      M = new RV.Machine(P); drawLst(); drawRegs(); status(); return true;
+    }
+    $("#pg-asm").addEventListener("click", build);
+    $("#pg-step").addEventListener("click", function () { if (!M && !build()) return; M.step(); drawLst(); drawRegs(); status(); });
+    $("#pg-run").addEventListener("click", function () { if (!build()) return; var n = M.run(200000); if (!M.halted) { M.halted = true; M.reason = "stopped after " + n + " instructions: is there an ecall?"; } M.lastReg = -1; drawLst(); drawRegs(); status(); });
+    sel.addEventListener("change", function () { src.value = EX[sel.value]; build(); });
+    src.value = EX.sum; build();
+  })();
+
+  // ----- tool: pipeline chart -----
+  (function () {
+    var box = $("#tool-pipe"); if (!box) return;
+    var src = $("#pipe-src"), out = $("#pipe-out"), fw = true;
+    function draw() {
+      var P = RV.assemble(src.value);
+      if (P.errors.length) { out.innerHTML = '<p class="err">Line ' + P.errors[0].line + ": " + esc(P.errors[0].message) + "</p>"; return; }
+      var M = new RV.Machine(P); M.run(40);
+      var tr = M.trace.slice(0, 24), byPc = {}; P.items.forEach(function (it) { byPc[it.pc] = RV.decode(it.word).text; });
+      var S = RV.schedule(tr, { forward: fw }, function (pc) { return byPc[pc] || "(nothing)"; });
+      var n = Math.min(S.cycles, 60), h = '<div class="pipe"><table><tr><th style="text-align:left">instruction</th>';
+      for (var c = 1; c <= n; c++) h += "<th>" + c + "</th>";
+      h += "<th style=\"border:0;background:none\"></th></tr>";
+      S.rows.forEach(function (r) {
+        h += '<tr class="' + (r.squashed ? "sq" : "") + '"><td class="ins">' + esc(r.text) + "</td>";
+        for (var c = 1; c <= n; c++) { var s = RV.stageAt(r, c); h += '<td class="' + s + '">' + s + "</td>"; }
+        h += '<td class="note">' + esc(r.notes.join("; ")) + "</td></tr>";
+      });
+      h += "</table></div>";
+      var ideal = tr.length + 4;
+      out.innerHTML = '<div class="stat"><div><b>' + tr.length + "</b>instructions completed</div><div><b>" + S.cycles + "</b>cycles</div><div><b>" + (S.cycles - ideal) +
+        "</b>cycles lost to hazards</div><div><b>" + ((S.cycles - 4) / tr.length).toFixed(2) + "</b>cycles per instruction</div></div>" + h;
+    }
+    $("#pipe-go").addEventListener("click", draw);
+    $$("[data-fw]", box).forEach(function (b) { b.addEventListener("click", function () { fw = b.getAttribute("data-fw") === "1"; $$("[data-fw]", box).forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); draw(); }); });
+    src.value = EX.hazard; draw();
+  })();
+
+  // ----- datapath: highlight the wires one instruction class uses -----
+  (function () {
+    var svg = $("#fig-dp"), bar = $("#dp-bar"); if (!svg || !bar) return;
+    var info = $("#dp-info"), rows = $$("#dp-ctl tbody tr");
+    function pick(k) {
+      $$("button", bar).forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-k") === k ? "true" : "false"); });
+      svg.classList.toggle("sel", !!k);
+      $$("[data-on]", svg).forEach(function (el) { el.classList.toggle("on", !!k && (" " + el.getAttribute("data-on") + " ").indexOf(" " + k + " ") >= 0); });
+      rows.forEach(function (r) { r.style.background = r.getAttribute("data-k") === k ? "var(--accent-soft)" : ""; });
+      var b = $('button[data-k="' + k + '"]', bar); info.textContent = b ? b.getAttribute("data-info") : "";
+    }
+    $$("button", bar).forEach(function (b) { b.addEventListener("click", function () { pick(b.getAttribute("data-k")); }); });
+    pick("");
+  })();
+})();
+
+</script>
+</body>
+</html>

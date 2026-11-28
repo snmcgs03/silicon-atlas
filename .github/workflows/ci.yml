@@ -1,0 +1,37 @@
+# Continuous integration for Silicon Atlas: the fast checks on every push and pull request.
+# The full campaigns (hours) run with tests/run_all.sh; their result files are what the book's catalogue shows.
+name: ci
+# Manual for now: run it from the Actions tab (Run workflow) and turn on push/pull_request once it is green on GitHub.
+on: [workflow_dispatch]
+jobs:
+  quick:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y verilator yosys ngspice clang lld llvm qemu-user python3
+      - name: Volume 0 - lint and every block against its reference model
+        run: bash tests/run_vol0.sh && grep -q " 0 failed" build/vol0_tests.txt && grep -q " 0 failed" build/vol0_lint.txt
+      - name: Volume 0 - device measurements reproduce
+        run: python3 tools/vol0/spice.py && git diff --stat book/data/
+      - name: AXI crossbar, Volume 7 DSP RTL, Volume 8 systolic array
+        run: pip install --break-system-packages numpy scipy scikit-learn && bash tests/run_xbar.sh && bash tests/run_dsp.sh && bash tests/run_acc.sh
+      - name: Volumes 10, 11, 13, 15, 16 - interface and security RTL, EDA algorithms, models, cost and quiz bank
+        run: sudo apt-get install -y iverilog && bash tests/run_serdes.sh && bash tests/run_sec.sh && bash tests/run_emg.sh && bash tests/run_prac.sh && grep -q "1 passed" build/sec_tests.txt
+      - name: Volume 12 - SKY130 synthesis, STA, Tiny Tapeout gate-level, scan and ATPG (needs sv2v)
+        run: |
+          curl -sSL -o /tmp/sv2v.zip https://github.com/zachjs/sv2v/releases/download/v0.0.12/sv2v-Linux.zip && unzip -q /tmp/sv2v.zip -d /tmp && export SV2V=/tmp/sv2v-Linux/sv2v
+          bash tests/run_pd.sh && bash tests/run_eda.sh && grep -q "1 passed" build/pd_tests.txt && grep -q "1 passed" build/eda_tests.txt
+      - name: Integration and sign-off - clock/reset + CDC, peripheral subsystem (class-based, coverage), formal, MBIST, SDC/QoS/ECO
+        run: |
+          pip install --break-system-packages z3-solver
+          bash tests/run_clkrst.sh && bash tests/run_periph.sh && bash tests/run_mbist.sh && bash tests/run_formal.sh && bash tests/run_soclead.sh
+          for f in clkrst periph mbist formal soclead; do grep -q "1 passed" build/${f}_tests.txt; done
+      - name: SoC generator - 3 SoCs from YAML, decode proof, views, programs; checked-in top up to date
+        run: |
+          pip install --break-system-packages pyyaml
+          bash tests/run_socgen_all.sh && grep -q " 0 failed" build/socgen_tests.txt
+      - name: SoC lint (Verilator -Wall, reviewed waivers)
+        run: bash tests/run_lint.sh && grep -q " 0 failed" build/lint.txt
+      - name: Build the book (every listing assembled, every runnable block executed, every link checked)
+        run: python3 book/build.py

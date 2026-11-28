@@ -1,0 +1,195 @@
+<part n="II" title="Logic: from gates to arithmetic">
+Boolean algebra and minimisation, the combinational building blocks every design reuses, and the adders and multipliers at the heart of every datapath. Every block here is tested RTL with measured gate counts.
+</part>
+
+<chapter id="boolean" title="Boolean algebra and logic minimisation">
+<p class="lede">Boolean algebra is the arithmetic of 0 and 1. A dozen laws are enough to rewrite any function into a cheaper form, and a Karnaugh map shows the cheapest two-level form at a glance. Synthesis tools apply the same laws with algorithms over millions of gates.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Apply the Boolean laws, including De Morgan, to simplify an expression.</li>
+<li>Write any truth table as a sum of products or product of sums.</li>
+<li>Minimise a function of up to four variables with a K-map, using don't-cares.</li>
+<li>Explain static hazards and why synchronous design is immune to them.</li>
+</ul></div>
+
+<h3>The laws</h3>
+<div class="tw"><table class="tight">
+<tr><th>Law</th><th>AND form</th><th>OR form</th></tr>
+<tr><td>Identity</td><td class="m">A·1 = A</td><td class="m">A + 0 = A</td></tr>
+<tr><td>Null</td><td class="m">A·0 = 0</td><td class="m">A + 1 = 1</td></tr>
+<tr><td>Idempotent</td><td class="m">A·A = A</td><td class="m">A + A = A</td></tr>
+<tr><td>Complement</td><td class="m">A·Ā = 0</td><td class="m">A + Ā = 1</td></tr>
+<tr><td>Commutative, associative</td><td class="m">A·B = B·A</td><td class="m">(A+B)+C = A+(B+C)</td></tr>
+<tr><td>Distributive</td><td class="m">A·(B+C) = A·B + A·C</td><td class="m">A + B·C = (A+B)·(A+C)</td></tr>
+<tr><td>Absorption</td><td class="m">A·(A+B) = A</td><td class="m">A + A·B = A</td></tr>
+<tr><td>Combining</td><td class="m">A·B + A·B̄ = A</td><td class="m">(A+B)·(A+B̄) = A</td></tr>
+<tr><td>De Morgan</td><td class="m">¬(A·B) = Ā + B̄</td><td class="m">¬(A+B) = Ā·B̄</td></tr>
+<tr><td>Consensus</td><td class="m">A·B + Ā·C + B·C = A·B + Ā·C</td><td>(dual)</td></tr>
+</table></div>
+<p><b>Duality:</b> swap AND with OR and 0 with 1 in any law and it still holds. <b>De Morgan</b> is what turns an AND-OR into NAND-NAND, which is how two-level logic is built in CMOS: bubbles pushed through a gate change its type.</p>
+
+<h3>Canonical forms</h3>
+<div class="tw"><table class="tight">
+<tr><th>Form</th><th>Built from</th><th>Example for f(a,b) = a ⊕ b</th></tr>
+<tr><td>Sum of products (SOP), Σm</td><td>one AND term (minterm) per row where f = 1, ORed</td><td class="m">ā·b + a·b̄ = Σm(1,2)</td></tr>
+<tr><td>Product of sums (POS), ΠM</td><td>one OR term (maxterm) per row where f = 0, ANDed</td><td class="m">(a+b)·(ā+b̄) = ΠM(0,3)</td></tr>
+</table></div>
+
+<h3>Karnaugh maps</h3>
+<fig name="kmap">A K-map groups adjacent 1s. Each group of 2<sup>k</sup> cells eliminates k variables.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>Rows and columns in Gray order (00, 01, 11, 10)</td><td>Neighbouring cells differ in one variable, so a pair combines (A·B + A·B̄ = A)</td></tr>
+<tr><td>Groups are rectangles of 1, 2, 4, 8 ... cells, and wrap around edges</td><td>Only power-of-two blocks eliminate whole variables</td></tr>
+<tr><td>Make groups as large as possible, and as few as possible</td><td>Larger group = fewer literals; fewer groups = fewer gates</td></tr>
+<tr><td>Don't-cares (x) may be included in a group or left out</td><td>Input combinations that never occur (e.g. BCD 10-15) are free to choose</td></tr>
+</table></div>
+<p>K-maps stop being practical above 4-5 variables. Tools use Quine-McCluskey (exact, exponential), Espresso (heuristic two-level) and, for real designs, multi-level algorithms on AND-inverter graphs (ABC, used by Yosys) that factor shared sub-expressions rather than flattening to two levels.</p>
+
+<h3>XOR: the parity gate</h3>
+<div class="tw"><table class="tight">
+<tr><th>Property</th><th>Use</th></tr>
+<tr><td class="m">A ⊕ 0 = A, A ⊕ 1 = Ā</td><td>Controlled inverter (subtraction in an adder, conditional negate)</td></tr>
+<tr><td class="m">A ⊕ A = 0; associative</td><td>Parity of N bits = XOR of all; error detection, CRC, Hamming codes (chapter 12)</td></tr>
+<tr><td class="m">A ⊕ B = 1 ⟺ A ≠ B</td><td>Equality comparator = NOR of bitwise XORs</td></tr>
+</table></div>
+
+<h3>Hazards</h3>
+<p>A <b>static hazard</b> is a momentary glitch on an output that should not change: in f = A·B + Ā·C with B = C = 1, switching A makes one product fall slightly before the other rises, and f dips to 0 for a gate delay. The consensus term B·C covers it. In a synchronous design the glitch dies down before the next clock edge, so it is harmless to function; it still costs power, and it is fatal on anything used as a clock or an asynchronous reset. Rule: never drive a clock or reset from combinational logic.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Simplify A·B + A·B·C + Ā·B.
+<details class="ans"><summary>Answer</summary><div><p>A·B·C is absorbed by A·B. Then A·B + Ā·B = B (combining). Result: B.</p></div></details></li>
+<li>Implement f = A·B + C·D using only NAND gates.
+<details class="ans"><summary>Answer</summary><div><p>f = ¬(¬(A·B) · ¬(C·D)) by De Morgan: two NAND2 feeding a NAND2. Three gates, two levels, which is exactly the CMOS-friendly form.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="combo" title="Combinational building blocks">
+<p class="lede">A handful of combinational blocks appear in every design: multiplexers, decoders, encoders, comparators, shifters. Knowing their structure and cost lets you predict what synthesis will build from a line of RTL.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Build muxes, decoders and priority encoders, and estimate their size and depth.</li>
+<li>Write a barrel shifter that does SLL, SRL and SRA with one shifting network.</li>
+<li>Choose between binary, one-hot and Gray encodings.</li>
+</ul></div>
+
+<h3>The catalogue</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Function</th><th>Structure</th><th>Cost (N inputs / W bits)</th></tr>
+<tr><td>Multiplexer N:1</td><td>select one of N inputs</td><td>tree of 2:1 muxes, or AND-OR with a decoded select</td><td>~N-1 mux2 per bit; depth log2 N</td></tr>
+<tr><td>Decoder n → 2<sup>n</sup></td><td>binary to one-hot</td><td>one AND per output</td><td>2<sup>n</sup> AND gates; drives register-file word lines</td></tr>
+<tr><td>Encoder 2<sup>n</sup> → n</td><td>one-hot to binary</td><td>OR of the inputs with bit k set</td><td>n ORs of 2<sup>n-1</sup> inputs; wrong if input is not one-hot</td></tr>
+<tr><td>Priority encoder</td><td>index of the lowest (or highest) set bit, plus valid</td><td>scan chain or a tree</td><td>depth log N with a tree; used in interrupt controllers, free lists, arbiters</td></tr>
+<tr><td>Equality comparator</td><td class="m">A == B</td><td>XNOR per bit, AND tree</td><td>W XNOR + depth log W</td></tr>
+<tr><td>Magnitude comparator</td><td class="m">A &lt; B</td><td>subtract and look at the borrow (or sign and overflow for signed)</td><td>one adder</td></tr>
+<tr><td>Barrel shifter</td><td>shift by 0..W-1 in one step</td><td>log2 W levels of 2:1 muxes, level k shifts by 2<sup>k</sup></td><td>W·log2 W mux2</td></tr>
+<tr><td>Population count</td><td>number of 1s</td><td>tree of adders (carry-save)</td><td>~W full adders</td></tr>
+<tr><td>Leading-zero count</td><td>position of first 1</td><td>priority encoder or tree</td><td>FPU normalisation (Volume 2)</td></tr>
+</table></div>
+
+<h3>Priority encoder (tested exhaustively)</h3>
+<include src="rtl/vol0/v0_blocks.sv" from="// ---------------------------------------------------------------- priority encoder" to="endmodule"/>
+<p>The loop is a description, not a sequence: synthesis unrolls it into a chain of muxes where the lowest set bit wins. The for-loop style is clear and correct, but for wide inputs (64+) a deliberate tree is faster; Chapter 14 shows how to tell what a tool will build.</p>
+
+<h3>Barrel shifter: three shifts, one network</h3>
+<include src="rtl/vol0/v0_blocks.sv" from="// ---------------------------------------------------------------- barrel shifter" to="endmodule"/>
+<div class="box why"><b>Why reverse the bits</b><p>A right shift by k is a left shift by k of the bit-reversed word, reversed back. Reversal is only wires (free). So one left-shifting network serves SLL, SRL and SRA, with the fill bit chosen as 0 or the sign. RISC-V cores build their shifter this way; the B extension's rotate instructions add a wrap-around path.</p></div>
+
+<h3>Encodings</h3>
+<div class="tw"><table class="tight">
+<tr><th>Encoding</th><th>Bits for N values</th><th>Strength</th><th>Use</th></tr>
+<tr><td>Binary</td><td class="m">⌈log2 N⌉</td><td>fewest flops and wires</td><td>counters, addresses, data</td></tr>
+<tr><td>One-hot</td><td>N</td><td>decoding is a single wire; fast</td><td>FSM states on FPGAs, mux selects, arbiter grants</td></tr>
+<tr><td>Gray</td><td class="m">⌈log2 N⌉</td><td>one bit changes per increment</td><td>pointers that cross clock domains (chapter 13), K-maps, rotary encoders</td></tr>
+<tr><td>Thermometer</td><td>N-1</td><td>monotonic; no glitch between neighbours</td><td>DAC/ADC control, delay lines</td></tr>
+</table></div>
+<p class="m">Gray from binary: g = b ^ (b &gt;&gt; 1). Binary from Gray: b[i] = XOR of g[W-1:i].</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How many 2:1 muxes and levels does a 32-bit barrel shifter need?
+<details class="ans"><summary>Answer</summary><div><p>5 levels (shifts by 1, 2, 4, 8, 16) × 32 muxes = 160 mux2, plus the reversal muxes if right shifts share the network.</p></div></details></li>
+<li>A plain encoder receives 0b0110. What does it output, and what should the design have used?
+<details class="ans"><summary>Answer</summary><div><p>The OR of indices 1 and 2: binary 01 | 10 = 11 = 3, a value that was not requested. When more than one input can be set, use a priority encoder.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="arith" title="Adders and multipliers">
+<p class="lede">Addition is the operation every processor does most, and the carry is its critical path. Three adders show the whole design space: ripple (small, slow), lookahead (middle), parallel prefix (fast, large). Multiplication is many additions, made fast by recoding and by adding in parallel. All of them are tested here and their cost is measured.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Build ripple-carry, carry-lookahead and Kogge-Stone adders, and quote their depth and size.</li>
+<li>Detect signed overflow and implement subtraction with the same adder.</li>
+<li>Explain radix-4 Booth recoding and Wallace/Dadda reduction.</li>
+<li>Name the division algorithms and their cost.</li>
+</ul></div>
+
+<h3>The full adder and generate/propagate</h3>
+<fig name="adders">Ripple carry against a parallel-prefix carry network.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Definition</th><th>Meaning</th></tr>
+<tr><td>generate g<sub>i</sub></td><td class="m">a<sub>i</sub> · b<sub>i</sub></td><td>bit i produces a carry by itself</td></tr>
+<tr><td>propagate p<sub>i</sub></td><td class="m">a<sub>i</sub> ⊕ b<sub>i</sub></td><td>bit i passes an incoming carry on</td></tr>
+<tr><td>carry</td><td class="m">c<sub>i+1</sub> = g<sub>i</sub> + p<sub>i</sub>·c<sub>i</sub></td><td>the recurrence every adder computes, in different orders</td></tr>
+<tr><td>sum</td><td class="m">s<sub>i</sub> = p<sub>i</sub> ⊕ c<sub>i</sub></td><td>one XOR once the carry is known</td></tr>
+</table></div>
+
+<h3>Three adders, one interface</h3>
+<include src="rtl/vol0/v0_adders.sv" from="// ---------------------------------------------------------------- Kogge-Stone parallel prefix" to="endmodule"/>
+<p>The ripple and lookahead versions are in the same file. All three are tested together: every 8-bit pair with both carry-in values (131,072 cases each), and 300,000 random 32-bit pairs including all-propagate cases (b = ¬a), which exercise the longest carry chain.</p>
+<fig name="adderbars">Measured logic depth and gate count.</fig>
+<div class="tw"><table class="tight">
+<tr><th>32-bit adder</th><th>Gates</th><th>Depth</th><th>Grows as</th><th>Used in</th></tr>
+<tr><td>Ripple carry</td><td><data k="ppa:v0_rca_32.gates"/></td><td><data k="ppa:v0_rca_32.depth"/></td><td>depth 2W</td><td>small, slow, low-power datapaths; FPGAs (dedicated carry chains make it fast there)</td></tr>
+<tr><td>Carry lookahead, 4-bit groups</td><td><data k="ppa:v0_cla_32.gates"/></td><td><data k="ppa:v0_cla_32.depth"/></td><td>depth ~W/2</td><td>a middle point; the groups can themselves be looked ahead (hierarchical CLA)</td></tr>
+<tr><td>Kogge-Stone prefix</td><td><data k="ppa:v0_ks_32.gates"/></td><td><data k="ppa:v0_ks_32.depth"/></td><td>depth 2·log2 W, area W·log2 W</td><td>high-speed ALUs and address adders</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Prefix network</th><th>Levels</th><th>Combine cells</th><th>Max fan-out</th><th>Trade</th></tr>
+<tr><td>Kogge-Stone</td><td class="m">log2 W</td><td class="m">W log2 W − W + 1</td><td>2</td><td>fastest, most wiring</td></tr>
+<tr><td>Brent-Kung</td><td class="m">2 log2 W − 1</td><td class="m">2W − log2 W − 2</td><td>2</td><td>smallest prefix adder, ~2× the levels</td></tr>
+<tr><td>Sklansky</td><td class="m">log2 W</td><td class="m">(W/2) log2 W</td><td>W/2</td><td>few cells, high fan-out</td></tr>
+<tr><td>Han-Carlson, Ladner-Fischer</td><td>in between</td><td>in between</td><td>small</td><td>practical compromises</td></tr>
+</table></div>
+<div class="box trap"><b>Why the measurement keeps the structure "as written"</b><p>tools/vol0/adder_ppa.sh maps to generic gates without logic resynthesis. Run the same adders through ABC's area-oriented script and the Kogge-Stone depth at 32 bits collapses back towards ripple: the optimiser happily removes the parallel structure to save gates because nobody told it the timing target. In a real flow the timing constraints (chapter 10) tell synthesis to keep, or build, the fast structure. Synthesis tools also have their own adder generators (Synopsys DesignWare, Cadence ChipWare), so RTL usually just writes <code>a + b</code>.</p></div>
+
+<h3>Subtraction and overflow</h3>
+<div class="tw"><table class="tight">
+<tr><th>Operation</th><th>Hardware</th><th>Note</th></tr>
+<tr><td class="m">a − b</td><td class="m">a + ~b + 1</td><td>XOR gates invert b; carry-in = 1</td></tr>
+<tr><td>Unsigned overflow (add)</td><td>carry out = 1</td><td></td></tr>
+<tr><td>Unsigned borrow (sub)</td><td>carry out = 0</td><td>RISC-V has no flags: sltu computes it</td></tr>
+<tr><td>Signed overflow</td><td class="m">carry into MSB ⊕ carry out of MSB</td><td>equivalently: operands have the same sign, result has the other</td></tr>
+</table></div>
+
+<h3>Multiplication</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Options</th><th>What it costs</th></tr>
+<tr><td>1. Partial products</td><td>Plain: W rows of a·b<sub>i</sub> (AND gates). Radix-4 Booth: W/2 rows, each 0, ±a or ±2a</td><td>Booth halves the rows to add, at the cost of a recoder and a mux per bit</td></tr>
+<tr><td>2. Reduction</td><td>Array (row by row), Wallace tree, Dadda tree of carry-save adders (3:2 compressors = full adders) or 4:2 compressors</td><td>Tree depth ~log<sub>1.5</sub>(rows) full-adder delays instead of rows</td></tr>
+<tr><td>3. Final add</td><td>one fast carry-propagate adder (a prefix adder) of 2W bits</td><td>the only carry-propagating step</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Booth digit (b<sub>2i+1</sub> b<sub>2i</sub> b<sub>2i−1</sub>)</th><th>000</th><th>001</th><th>010</th><th>011</th><th>100</th><th>101</th><th>110</th><th>111</th></tr>
+<tr><td>Partial product i</td><td>0</td><td>+a</td><td>+a</td><td>+2a</td><td>−2a</td><td>−a</td><td>−a</td><td>0</td></tr>
+</table></div>
+<include src="rtl/vol0/v0_booth.sv" lines="7-31"/>
+<p>Tested on every 8×8 signed pair (65,536) and 200,000 random 16×16 pairs including −32768 × −32768. Measured: <data k="ppa:v0_booth_16.gates"/> gates, depth <data k="ppa:v0_booth_16.depth"/> for 16×16 with the plain chain of eight adders shown. A Wallace or Dadda tree replaces that chain with four levels of carry-save adders (8 → 6 → 4 → 3 → 2 rows) and one fast final adder.</p>
+<div class="box trap"><b>Bug the test caught: <code>2*W'(a)</code> is not <code>(2*W)'(a)</code></b><p>The first version wrote <code>ae = 2*W'(a)</code> to sign-extend a to 2W bits. SystemVerilog parses that as 2 × (a cast to W bits): it doubles a. The test failed on 265,016 of 265,536 vectors; the fix is the parenthesised cast. Lint did not warn, because the expression is legal. Only checking against a reference model finds this kind of bug, which is the point of chapter 15.</p></div>
+
+<h3>Division</h3>
+<div class="tw"><table class="tight">
+<tr><th>Algorithm</th><th>Bits per step</th><th>Note</th></tr>
+<tr><td>Restoring</td><td>1</td><td>subtract, restore if negative; W cycles</td></tr>
+<tr><td>Non-restoring</td><td>1</td><td>add or subtract per step, no restore; what the Volume 2 reference core uses</td></tr>
+<tr><td>SRT radix-4</td><td>2</td><td>redundant quotient digits picked from a small table (the Pentium FDIV bug was missing table entries)</td></tr>
+<tr><td>Newton-Raphson, Goldschmidt</td><td>doubles per iteration</td><td>uses the multiplier; common for floating-point division</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Add 0x7F + 0x01 as 8-bit signed numbers. What are the result, carry and overflow flags?
+<details class="ans"><summary>Answer</summary><div><p>0x80 = −128. Carry out = 0. Carry into the MSB = 1, carry out = 0, so overflow = 1: +127 + 1 does not fit in signed 8 bits.</p></div></details></li>
+<li>Recode b = 0b0111 (7) in radix-4 Booth (with the implicit 0 below bit 0).
+<details class="ans"><summary>Answer</summary><div><p>Digit 0: (b1 b0 b−1) = 110 → −1. Digit 1: (b3 b2 b1) = 011 → +2, weight 4. 7 = 2·4 − 1. Two partial products: −a and +2a·4.</p></div></details></li>
+</ol>
+</chapter>

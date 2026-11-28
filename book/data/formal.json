@@ -1,0 +1,73 @@
+{
+ "jobs": [
+  {
+   "name": "fifo",
+   "top": "fv_fifo",
+   "asserts": 5,
+   "depth": 12,
+   "bmc": "PASS",
+   "bmc_s": 6.3,
+   "proof": "PASS",
+   "proof_s": 0.3,
+   "mutant": "empty ignores the wrap bit",
+   "mutant_result": "FAIL",
+   "mutant_step": 6,
+   "mutant_assert": "/home/claude/work/repo/build/formal/fifo_mut__fv_fifo.sv:5.36-5.95|/home/claude/work/repo/build/formal/fifo_mut__v0_fifo.v:109.51-110.65"
+  },
+  {
+   "name": "arbiter",
+   "top": "fv_arb",
+   "asserts": 5,
+   "depth": 10,
+   "bmc": "PASS",
+   "bmc_s": 0.8,
+   "proof": "PASS",
+   "proof_s": 0.2,
+   "mutant": "pointer never rotates",
+   "mutant_result": "FAIL",
+   "mutant_step": 6,
+   "mutant_assert": "/home/claude/work/repo/build/formal/arbiter_mut__fv_arb.sv:17.34-17.52"
+  },
+  {
+   "name": "apb_regs",
+   "top": "fv_apbreg",
+   "asserts": 8,
+   "depth": 6,
+   "bmc": "PASS",
+   "bmc_s": 0.3,
+   "proof": "PASS",
+   "proof_s": 0.1,
+   "mutant": "byte strobes ignored",
+   "mutant_result": "FAIL",
+   "mutant_step": 3,
+   "mutant_assert": "/home/claude/work/repo/build/formal/apb_regs_mut__fv_apbreg.sv:21.60-22.82"
+  },
+  {
+   "name": "apb_cdc",
+   "top": "fv_cdc",
+   "asserts": 3,
+   "depth": 40,
+   "bmc": "PASS",
+   "bmc_s": 387.8,
+   "proof": "n/a",
+   "proof_s": 0,
+   "mutant": "B side does not wait for the handshake to close",
+   "mutant_result": "FAIL",
+   "mutant_step": 20,
+   "mutant_assert": "/home/claude/work/repo/build/formal/apb_cdc_mut__fv_cdc.sv:26.51-27.38"
+  }
+ ],
+ "equiv": [
+  {
+   "W": 16,
+   "equal": true,
+   "s": 0.2
+  },
+  {
+   "W": 32,
+   "equal": true,
+   "s": 0.4
+  }
+ ],
+ "sim_assert": true
+}

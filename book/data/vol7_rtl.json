@@ -1,0 +1,26 @@
+{
+ "fft": {
+  "frames": 40,
+  "sqnr_db": 58.7,
+  "max_err_lsb": 3.07,
+  "tone_bin": 5,
+  "ok": true
+ },
+ "cordic": {
+  "phases": 65536,
+  "amplitude": 31288.4,
+  "max_err_lsb": 1.71,
+  "rms_err_lsb": 0.645,
+  "ok": true
+ },
+ "fir": {
+  "checked": 3000,
+  "errors": 0,
+  "ok": true
+ },
+ "crc": {
+  "checked": 200,
+  "errors": 0,
+  "ok": true
+ }
+}

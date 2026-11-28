@@ -1,0 +1,244 @@
+<part n="III" title="Floating point">Real numbers in hardware: the IEEE 754 standard every FPU implements, the F and D extensions that bring it to RISC-V, and the half-precision, BFloat16 and register-file variants that machine learning and small cores asked for.</part>
+
+<chapter id="ieee754" title="IEEE 754 in one chapter">
+<p class="lede">Before the instructions, the numbers. Every floating-point unit since 1985 implements IEEE 754, and every surprising floating-point result, from 0.1 + 0.2 ≠ 0.3 to a NaN that will not go away, follows from five design decisions in that standard. This chapter makes them concrete enough to design an FPU from.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Encode and decode a binary32 value by hand.</li>
+<li>Name the special values (signed zero, subnormal, infinity, quiet and signalling NaN) and their bit patterns.</li>
+<li>Apply the five rounding modes to a value that falls between two representable numbers.</li>
+<li>Say which of the five exception flags an operation raises.</li>
+<li>Explain why a fused multiply-add gives a different, more accurate result.</li>
+</ul></div>
+
+<h3>Sign, exponent, fraction</h3>
+<p>A binary floating-point number is (−1)<sup>s</sup> × 1.f × 2<sup>e − bias</sup>: a sign bit, a biased exponent, and a fraction f whose leading 1 is implied and not stored. The formats RISC-V uses:</p>
+<div class="tw"><table class="tight">
+<tr><th>Format</th><th>Bits</th><th>Exponent</th><th>Fraction</th><th>Bias</th><th>Largest finite</th><th>Precision (decimal digits)</th><th>RISC-V</th></tr>
+<tr><td>binary16 (half)</td><td>16</td><td>5</td><td>10</td><td>15</td><td>65504</td><td>~3.3</td><td>Zfh</td></tr>
+<tr><td>bfloat16</td><td>16</td><td>8</td><td>7</td><td>127</td><td>≈3.4·10<sup>38</sup></td><td>~2.4</td><td>Zfbfmin</td></tr>
+<tr><td>binary32 (single)</td><td>32</td><td>8</td><td>23</td><td>127</td><td>≈3.4·10<sup>38</sup></td><td>~7.2</td><td>F</td></tr>
+<tr><td>binary64 (double)</td><td>64</td><td>11</td><td>52</td><td>1023</td><td>≈1.8·10<sup>308</sup></td><td>~16</td><td>D</td></tr>
+<tr><td>binary128 (quad)</td><td>128</td><td>15</td><td>112</td><td>16383</td><td>≈1.2·10<sup>4932</sup></td><td>~34</td><td>Q</td></tr>
+</table></div>
+<bits t="binary32: 1.5 = 0x3FC0_0000" f="s:1:0:f7|exponent:8:01111111:f3|fraction:23:10000000000000000000000:imm"/>
+<p>Decode <code>0x3FC0_0000</code>: sign 0; exponent 0111_1111 = 127, minus the bias 127 gives 0; fraction 100…0 means 1.1 in binary = 1.5. So the value is +1.5 × 2<sup>0</sup> = 1.5. Encoding −6.25 goes the other way: 6.25 = 110.01<sub>2</sub> = 1.1001<sub>2</sub> × 2<sup>2</sup>, so s = 1, exponent = 2 + 127 = 129 = 1000_0001, fraction = 1001 followed by zeros: <code>0xC0C8_0000</code>.</p>
+<fig name="fpline">Representable numbers are dense near zero and sparse far from it: the spacing doubles at every power of two. Between 1 and 2 there are 2<sup>23</sup> singles.</fig>
+
+<h3>The special values</h3>
+<div class="tw"><table>
+<tr><th>Exponent field</th><th>Fraction</th><th>Value</th><th>Single example</th></tr>
+<tr><td>0</td><td>0</td><td>±0 (two zeros: they compare equal, but 1/−0 = −∞)</td><td class="m">0x0000_0000, 0x8000_0000</td></tr>
+<tr><td>0</td><td>≠ 0</td><td><strong>Subnormal</strong>: ±0.f × 2<sup>1−bias</sup>, no implied 1. Fills the gap between 0 and the smallest normal, so that x − y = 0 only if x = y</td><td class="m">0x0000_0001 ≈ 1.4·10<sup>−45</sup></td></tr>
+<tr><td>1 … max−1</td><td>any</td><td>Normal number</td><td class="m">0x3F80_0000 = 1.0</td></tr>
+<tr><td>all ones</td><td>0</td><td>±∞: overflow, or division of a non-zero number by zero</td><td class="m">0x7F80_0000</td></tr>
+<tr><td>all ones</td><td>≠ 0</td><td><strong>NaN</strong>, not a number: 0/0, ∞ − ∞, √−1. Fraction MSB = 1: quiet NaN; = 0: signalling NaN</td><td class="m">0x7FC0_0000 (the RISC-V canonical NaN)</td></tr>
+</table></div>
+<p>NaN compares unequal to everything, including itself, so <code>x != x</code> is the classic NaN test. A signalling NaN raises the invalid flag when an arithmetic instruction touches it; RISC-V never produces one, it only passes stored ones through loads, stores and sign-injection.</p>
+
+<h3>Rounding</h3>
+<p>Most results fall between two representable numbers. The standard requires every basic operation (+, −, ×, ÷, √, fused multiply-add, conversions) to be <strong>correctly rounded</strong>: computed as if to infinite precision and then rounded once, according to the current rounding mode. RISC-V supports all five modes of IEEE 754-2008:</p>
+<div class="tw"><table class="tight">
+<tr><th>Mode</th><th>rm</th><th>Rule</th><th>2.5 → int</th><th>−2.5 → int</th></tr>
+<tr><td>RNE, round to nearest, ties to even</td><td class="m">000</td><td>Nearest; on a tie, the one with an even last digit (the default)</td><td>2</td><td>−2</td></tr>
+<tr><td>RTZ, toward zero</td><td class="m">001</td><td>Truncate (C's float-to-int cast)</td><td>2</td><td>−2</td></tr>
+<tr><td>RDN, down (toward −∞)</td><td class="m">010</td><td>floor</td><td>2</td><td>−3</td></tr>
+<tr><td>RUP, up (toward +∞)</td><td class="m">011</td><td>ceil</td><td>3</td><td>−2</td></tr>
+<tr><td>RMM, nearest, ties away from zero</td><td class="m">100</td><td>Nearest; on a tie, away from zero (school rounding)</td><td>3</td><td>−3</td></tr>
+</table></div>
+<p>Ties-to-even is the default because it is unbiased: half the ties round up and half down, so long sums do not drift. Hardware implements rounding with three extra bits beyond the result's last bit: the <strong>guard</strong> bit, the <strong>round</strong> bit and a <strong>sticky</strong> bit that is the OR of everything below. Those three bits are enough to round correctly in every mode.</p>
+
+<h3>The five exception flags</h3>
+<p>IEEE 754 does not trap by default. Each operation computes a defined result and sets sticky flags that software can inspect later:</p>
+<div class="tw"><table class="tight">
+<tr><th>Flag</th><th>fflags bit</th><th>Raised when</th><th>Default result</th></tr>
+<tr><td>NV, invalid</td><td class="m">4 (0x10)</td><td>0/0, ∞−∞, 0×∞, √−1, signalling NaN input, invalid conversion</td><td>Canonical NaN, or the closest integer for conversions</td></tr>
+<tr><td>DZ, divide by zero</td><td class="m">3 (0x08)</td><td>Finite non-zero ÷ 0</td><td>±∞</td></tr>
+<tr><td>OF, overflow</td><td class="m">2 (0x04)</td><td>Rounded result too large</td><td>±∞ or the largest finite (depends on rounding mode)</td></tr>
+<tr><td>UF, underflow</td><td class="m">1 (0x02)</td><td>Result tiny (subnormal) and inexact</td><td>Subnormal or 0</td></tr>
+<tr><td>NX, inexact</td><td class="m">0 (0x01)</td><td>Result had to be rounded</td><td>The rounded result</td></tr>
+</table></div>
+
+<h3>Why 0.1 + 0.2 is not 0.3</h3>
+<p>0.1 has no finite binary representation (it is 0.000110011… repeating), so each of 0.1, 0.2 and 0.3 is stored rounded. The rounded 0.1 plus the rounded 0.2, rounded again, lands one unit in the last place above the rounded 0.3:</p>
+<asm qemu march="rv32imafdc_zicsr" expect="fa2=0x3fd3333333333334,fa3=0x3fd3333333333333,a0=0,a1=1">  la    t0, k
+  fld   fa0, 0(t0)       # 0.1  = 0x3FB9_9999_9999_999A
+  fld   fa1, 8(t0)       # 0.2  = 0x3FC9_9999_9999_999A
+  fsflags x0             # clear the exception flags
+  fadd.d fa2, fa0, fa1   # 0x3FD3_3333_3333_3334
+  fld   fa3, 16(t0)      # 0.3  = 0x3FD3_3333_3333_3333
+  feq.d a0, fa2, fa3     # 0: not equal
+  frflags a1             # 1: NX, the sum was rounded
+.data
+.balign 8
+k: .double 0.1, 0.2, 0.3</asm>
+
+<h3>Fused multiply-add</h3>
+<p>A fused multiply-add computes a × b + c with a <em>single</em> rounding at the end, instead of rounding the product and then the sum. That is both faster (one instruction) and more accurate. With x = 1 + 2<sup>−12</sup>, x² = 1 + 2<sup>−11</sup> + 2<sup>−24</sup>; in single precision the last term is exactly half a unit in the last place of 1, so rounding the product (ties to even) drops it. Subtracting 1 + 2<sup>−11</sup> then gives 0, while the fused version keeps it:</p>
+<asm qemu march="rv32imafdc_zicsr" expect="fa2=0x00000000,fa3=0x33800000">  la    t0, v
+  flw   fa0, 0(t0)            # x = 1 + 2^-12        (0x3F80_0800)
+  flw   fa1, 4(t0)            # c = -(1 + 2^-11)     (0xBF80_1000)
+  fmul.s ft0, fa0, fa0        # x*x rounded: 1 + 2^-11
+  fadd.s fa2, ft0, fa1        # 0
+  fmadd.s fa3, fa0, fa0, fa1  # x*x + c rounded once: 2^-24 = 0x3380_0000
+.data
+v: .word 0x3f800800, 0xbf801000</asm>
+<p>This is why fused multiply-add is the core operation of every numerical library: accurate dot products, polynomial evaluation (Horner's rule is a chain of FMAs), and the iterative division and square root used by software and some hardware.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Decode <code>0xC0C8_0000</code>.
+<details class="ans"><summary>Answer</summary><div><p>Sign 1, exponent 1000_0001 = 129 → 2, fraction 1001 → 1.1001<sub>2</sub> = 1.5625; value = −1.5625 × 4 = −6.25.</p></div></details></li>
+<li>What is the smallest positive normal single, and what is the smallest positive subnormal?
+<details class="ans"><summary>Answer</summary><div><p>Normal: 2<sup>−126</sup> ≈ 1.18·10<sup>−38</sup> (<code>0x0080_0000</code>). Subnormal: 2<sup>−149</sup> ≈ 1.4·10<sup>−45</sup> (<code>0x0000_0001</code>).</p></div></details></li>
+<li>Which flags does 1.0 / 0.0 raise, and what is the result? And 0.0 / 0.0?
+<details class="ans"><summary>Answer</summary><div><p>1/0: DZ, result +∞. 0/0: NV, result the canonical NaN.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fext" title="F and D: single and double precision">
+<p class="lede">F adds 32 floating-point registers, a status register and 26 instructions for single precision; D widens the registers to 64 bits and adds double-precision versions. Together with M, A and the base they form RV32G/RV64G, the standard general-purpose set. This chapter covers every instruction, the encoding formats, the rules for NaNs and rounding, and what the operating system and the ABI must do about the new state.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Use the arithmetic, fused multiply-add, sign-injection, comparison, classification, conversion and move instructions.</li>
+<li>Set the rounding mode statically in an instruction or dynamically in <code>frm</code>, and read the flags.</li>
+<li>Explain NaN-boxing and why it exists.</li>
+<li>Say how float arguments are passed under ILP32F/ILP32D/LP64D.</li>
+<li>Explain mstatus.FS and lazy floating-point context switching.</li>
+</ul></div>
+
+<h3>New state</h3>
+<p>F adds registers <code>f0</code> to <code>f31</code>, each FLEN bits (32 with F only, 64 with D), and one CSR, <code>fcsr</code>, which also appears as two narrower views:</p>
+<div class="tw"><table class="tight">
+<tr><th>CSR</th><th>Number</th><th>Contents</th></tr>
+<tr><td class="m">fflags</td><td class="m">0x001</td><td>The five accrued exception flags NV DZ OF UF NX (bits 4..0)</td></tr>
+<tr><td class="m">frm</td><td class="m">0x002</td><td>The dynamic rounding mode (3 bits)</td></tr>
+<tr><td class="m">fcsr</td><td class="m">0x003</td><td>frm in bits 7:5, fflags in bits 4:0</td></tr>
+</table></div>
+<p>The ABI names mirror the integer ones: <code>ft0</code>–<code>ft11</code> temporaries, <code>fs0</code>–<code>fs11</code> saved across calls, <code>fa0</code>–<code>fa7</code> arguments and return values.</p>
+
+<h3>The instructions</h3>
+<div class="tw"><table>
+<tr><th>Group</th><th>Single (F)</th><th>Notes</th></tr>
+<tr><td>Load, store</td><td class="m">flw, fsw</td><td>I and S formats in LOAD-FP / STORE-FP. Bits are moved unchanged.</td></tr>
+<tr><td>Arithmetic</td><td class="m">fadd.s, fsub.s, fmul.s, fdiv.s, fsqrt.s</td><td>Correctly rounded, rounding mode in the rm field</td></tr>
+<tr><td>Fused multiply-add</td><td class="m">fmadd.s, fmsub.s, fnmsub.s, fnmadd.s</td><td>±(a×b) ± c, one rounding. The only R4 (three-source) format in the ISA.</td></tr>
+<tr><td>Min, max</td><td class="m">fmin.s, fmax.s</td><td>If one operand is NaN, return the other (IEEE 754-2019 minimumNumber)</td></tr>
+<tr><td>Sign injection</td><td class="m">fsgnj.s, fsgnjn.s, fsgnjx.s</td><td>Take rs1's magnitude with rs2's sign, its negation, or the XOR of the signs. Pseudo-instructions <code>fmv.s</code>, <code>fneg.s</code>, <code>fabs.s</code>.</td></tr>
+<tr><td>Compare</td><td class="m">feq.s, flt.s, fle.s</td><td>Result 0 or 1 in an integer register. feq is quiet; flt and fle signal invalid on any NaN.</td></tr>
+<tr><td>Classify</td><td class="m">fclass.s</td><td>A 10-bit one-hot mask in an integer register: −∞, −normal, −subnormal, −0, +0, +subnormal, +normal, +∞, signalling NaN, quiet NaN</td></tr>
+<tr><td>Convert</td><td class="m">fcvt.w.s, fcvt.wu.s, fcvt.s.w, fcvt.s.wu</td><td>Float ↔ signed/unsigned 32-bit integer (RV64 adds .l/.lu for 64-bit)</td></tr>
+<tr><td>Move bits</td><td class="m">fmv.x.w, fmv.w.x</td><td>Copy the raw bit pattern between an f register and an x register</td></tr>
+</table></div>
+<bits t="R4 format: fused multiply-add" f="rs3:5|fmt:2|rs2:5|rs1:5|rm:3::f3|rd:5|opcode:7:1000011"/>
+<p>The <code>fmt</code> field (00 single, 01 double, 10 half, 11 quad) is how one set of opcodes serves every precision. The <code>rm</code> field sits where funct3 would be: values 000 to 100 select a rounding mode statically, 111 (DYN) means "use frm", and 101/110 are reserved. In assembly the rounding mode is an optional last operand.</p>
+<asm qemu march="rv32imafdc_zicsr" expect="a0=2,a1=2,a2=3,a3=3,a4=2,a5=0x10,s2=0x80,s3=0x200">  la    t0, c
+  flw   fa4, 0(t0)        # 2.5
+  fcvt.w.s a0, fa4, rne   # 2: tie to even
+  fcvt.w.s a1, fa4, rtz   # 2: truncate
+  fcvt.w.s a2, fa4, rup   # 3: ceiling
+  fcvt.w.s a3, fa4, rmm   # 3: tie away from zero
+  fcvt.w.s a4, fa4, rdn   # 2: floor
+  li    t1, -1
+  fcvt.s.w ft2, t1        # -1.0
+  fsflags x0
+  fsqrt.s fs0, ft2        # sqrt(-1) = canonical NaN 0x7FC0_0000
+  frflags a5              # 0x10: NV
+  fmv.w.x ft1, x0         # +0.0
+  fdiv.s fs1, fa4, ft1    # 2.5 / 0 = +inf
+  fclass.s s2, fs1        # bit 7: positive infinity
+  fclass.s s3, fs0        # bit 9: quiet NaN
+.data
+c: .float 2.5</asm>
+
+<h3>NaN rules</h3>
+<p>Whenever an operation produces a NaN, RISC-V returns the <strong>canonical NaN</strong> (<code>0x7FC0_0000</code> for single), not one of the input NaNs. Other architectures propagate the input's payload; RISC-V chose canonical NaNs because propagation needs extra multiplexers in every FPU path for a feature that almost no software uses. Moves, loads, stores and sign injection never look at the value, so they pass any NaN through unchanged, and that is how software that does care about payloads can still preserve them.</p>
+
+<h3>D: double precision</h3>
+<p>D widens the f registers to 64 bits and adds a <code>.d</code> version of every instruction above (<code>fld</code>, <code>fsd</code>, <code>fadd.d</code>, <code>fcvt.w.d</code>, <code>fmv.x.d</code> on RV64), plus conversions between precisions: <code>fcvt.s.d</code> rounds a double to single, <code>fcvt.d.s</code> widens exactly. On RV32 there is no <code>fmv.x.d</code>, because an integer register is only 32 bits; doubles cross to the integer side through memory.</p>
+<p>When a 64-bit f register holds a single, its upper 32 bits must all be ones. This is <strong>NaN-boxing</strong>:</p>
+<fig name="nanbox">A single in a 64-bit register is "boxed": the upper half is all ones, so as a double the pattern is a NaN, and as a single it is valid.</fig>
+<p>Single-precision instructions check the box: if the upper bits are not all ones, the operand is treated as the canonical NaN. The rule guarantees that using a register with the wrong precision (a bug, or a reused register) produces a NaN instead of a plausible-looking wrong number. It also lets a future 128-bit register file hold any narrower format the same way. You saw boxed values in the examples: QEMU reported <code>fa3</code> as <code>0xFFFF_FFFF_3380_0000</code>.</p>
+
+<h3>The ABI: where floats go</h3>
+<div class="tw"><table>
+<tr><th>ABI</th><th>ISA needed</th><th>Float arguments</th><th>Double arguments</th></tr>
+<tr><td class="m">ilp32 / lp64</td><td>any (soft float)</td><td>Integer registers</td><td>Integer registers (a pair on RV32)</td></tr>
+<tr><td class="m">ilp32f / lp64f</td><td>F</td><td>fa0–fa7</td><td>Integer registers</td></tr>
+<tr><td class="m">ilp32d / lp64d</td><td>D</td><td>fa0–fa7</td><td>fa0–fa7</td></tr>
+</table></div>
+<p>Linux distributions use LP64D. Code built for different ABIs cannot be linked together, because a caller and a callee would look for the same argument in different registers; the linker refuses to mix them. Note that the ISA and the ABI are separate choices: <code>-march=rv32imafd -mabi=ilp32</code> generates FPU instructions but passes floats in integer registers, which is what you use to call a soft-float library.</p>
+
+<h3>Operating-system support: mstatus.FS</h3>
+<p>Thirty-two 64-bit registers are 256 bytes to save on every context switch, wasted on the many processes that never touch floating point. The 2-bit <code>FS</code> field in <code>mstatus</code>/<code>sstatus</code> tracks the state of the FPU: <strong>Off</strong> (any FP instruction traps), <strong>Initial</strong>, <strong>Clean</strong> (registers match the saved copy) or <strong>Dirty</strong> (changed since). Hardware sets Dirty whenever an instruction writes an f register or fcsr. A kernel saves the FP registers only if the outgoing process's FS is Dirty, and can start each process with FS = Off and enable the FPU on its first FP instruction. The read-only <code>SD</code> bit summarises "something is dirty" (FS, the vector state VS, or extension state XS) for a single test.</p>
+
+<h3>Inside an FPU</h3>
+<p>A floating-point adder is an integer adder surrounded by alignment and normalisation: compare exponents, shift the smaller operand's significand right by the difference (collecting the shifted-out bits into sticky), add or subtract the significands, count leading zeros of the result and shift left to normalise, then round using guard, round and sticky, and handle overflow, underflow and specials. A multiplier is an integer multiplier on the significands, an exponent adder and the same normalise-and-round stage. A fused multiply-add unit does the multiply without rounding, aligns the addend against the full-width product, adds, and rounds once: the hardware is a multiplier tree with a wide adder after it, and the alignment must handle an addend that is much larger or much smaller than the product. Typical latencies on application cores are 3 to 5 cycles for add, multiply and FMA (fully pipelined), and 10 to 20 for divide and square root, which are usually iterative (SRT or Newton-Raphson). The reference core has an FPU built this way, with one FMA datapath doing all four of add, subtract, multiply and FMA (<a href="@fpurtl">Building an FPU</a>); the examples in this chapter run on QEMU, whose FPU emulation is also bit-exact, so the results printed here are the hardware's.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Write the instruction that computes fa0 = −(fa1 × fa2) − fa3 with one rounding.
+<details class="ans"><summary>Answer</summary><div><p><code>fnmadd.s fa0, fa1, fa2, fa3</code>. (fmsub is a×b − c, fnmsub is −(a×b) + c.)</p></div></details></li>
+<li>Why do <code>flt.s</code> and <code>fle.s</code> raise invalid on a quiet NaN, but <code>feq.s</code> does not?
+<details class="ans"><summary>Answer</summary><div><p>IEEE 754 defines equality as a quiet comparison (unordered just gives false) but ordered comparisons as signalling, so code that uses &lt; on a NaN is flagged.</p></div></details></li>
+<li>A context switch finds the outgoing process has FS = Clean. Must the kernel save the f registers?
+<details class="ans"><summary>Answer</summary><div><p>No: Clean means they have not changed since they were last saved or restored.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fpmore" title="Half precision, Zfa, Zfinx and BFloat16">
+<p class="lede">Machine learning made 16-bit floating point important, and small cores made a separate floating-point register file look expensive. Six later extensions answer both: half precision, BFloat16 conversions, the "missing" instructions of Zfa, and versions of F and D that compute in the integer registers.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Distinguish Zfh from Zfhmin and say what each provides.</li>
+<li>Use the Zfa additions: loading constants with fli, rounding to integer, quiet comparisons.</li>
+<li>Explain what Zfinx removes and what it costs.</li>
+<li>Say what BFloat16 is for and which instructions support it.</li>
+</ul></div>
+
+<h3>Zfh and Zfhmin: half precision</h3>
+<p><strong>Zfh</strong> adds binary16 versions of every F instruction (<code>flh</code>, <code>fsh</code>, <code>fadd.h</code>, … , <code>fmt</code> = 10). Half values are NaN-boxed in the f registers like singles. <strong>Zfhmin</strong> is the minimum: only loads, stores, moves and conversions between half and single (and double), so that data can be stored compactly and computed on in single precision. RVA23 mandates Zfhmin; Zfh is optional. Half precision has only an 11-bit significand and a maximum of 65504, so it is a storage and inference format, rarely an accumulation format.</p>
+<asm qemu half="1" march="rv32imafdc_zfh_zicsr" expect="a0=0x3e00,a1=0x3fc00000,fa2=0x4200">  la      t0, h
+  flh     fa0, 0(t0)        # half 1.5 = 0x3E00
+  fmv.x.h a0, fa0
+  fcvt.s.h fa1, fa0         # widen to single: 0x3FC0_0000
+  fmv.x.w a1, fa1
+  fadd.h  fa2, fa0, fa0     # 3.0 in half = 0x4200
+.data
+h: .half 0x3e00</asm>
+
+<h3>BFloat16: Zfbfmin, Zvfbfmin, Zvfbfwma</h3>
+<p>BFloat16 keeps the 8-bit exponent of a single and cuts the fraction to 7 bits, so converting from single is just rounding away the low 16 bits and the range is unchanged. Neural-network training tolerates its low precision but not the small range of binary16. RISC-V supports it only for conversion and widening arithmetic: <strong>Zfbfmin</strong> adds <code>fcvt.bf16.s</code> and <code>fcvt.s.bf16</code>; the vector extensions <strong>Zvfbfmin</strong> and <strong>Zvfbfwma</strong> add vector conversions and a widening multiply-add that multiplies bf16 elements and accumulates in single precision, the inner loop of matrix multiplication for training.</p>
+
+<h3>Zfa: the missing pieces</h3>
+<p>Zfa (mandatory in RVA23) fills gaps that compilers and libraries had been working around:</p>
+<div class="tw"><table>
+<tr><th>Instruction</th><th>Does</th><th>Replaces</th></tr>
+<tr><td class="m">fli.s/.d/.h rd, const</td><td>Load one of 32 common constants (1.0, 0.5, 2.0, ∞, NaN, powers of two, …) from a table encoded in the rs1 field</td><td>A load from a constant pool</td></tr>
+<tr><td class="m">fminm, fmaxm</td><td>Min/max that return NaN if either input is NaN (IEEE 754-2019 minimum/maximum)</td><td>A compare-and-branch sequence</td></tr>
+<tr><td class="m">fround, froundnx</td><td>Round to an integral value in floating-point format (froundnx also raises inexact)</td><td>Library code for <code>round</code>, <code>floor</code>, <code>ceil</code>, <code>trunc</code>, <code>rint</code></td></tr>
+<tr><td class="m">fcvtmod.w.d</td><td>Double to 32-bit integer modulo 2<sup>32</sup>, as JavaScript requires</td><td>A long software sequence in every JS engine</td></tr>
+<tr><td class="m">fleq, fltq</td><td>Quiet versions of fle and flt (no invalid flag on quiet NaNs)</td><td>Flag save/restore around comparisons</td></tr>
+<tr><td class="m">fmvh.x.d, fmvp.d.x</td><td>On RV32: move the high half of a double to an x register, and build a double from two x registers</td><td>A round trip through memory</td></tr>
+</table></div>
+<asm qemu march="rv32imafdc_zfa_zicsr" expect="fa0=0x3f800000,fa1=0x40000000,fa3=0x40800000,fa4=0x40400000">  fli.s    fa0, 1.0
+  fli.s    fa1, 2.0
+  fadd.s   fa2, fa0, fa1          # 3.0
+  fli.s    ft0, 0.5
+  fadd.s   fa2, fa2, ft0          # 3.5
+  fround.s fa3, fa2, rne          # 3.5 is a tie: to even -> 4.0
+  fround.s fa4, fa2, rtz          # toward zero      -> 3.0</asm>
+
+<h3>Zfinx, Zdinx, Zhinx: no f registers</h3>
+<p>In a small microcontroller, 32 floating-point registers can cost more area than the FPU itself, and every context switch saves twice as many registers. The <code>*inx</code> ("in x") extensions keep the F, D and Zfh instructions but make them read and write the integer registers. The f-register loads, stores and moves disappear (an ordinary <code>lw</code> loads a float now), and on RV32 a double occupies an even/odd register pair. Code size and area go down; register pressure goes up, and the ABI is the integer one. Zfinx is incompatible with F: a core has one or the other.</p>
+
+<h3>Q: quad precision</h3>
+<p>Q adds binary128 for RV64 cores with FLEN = 128: 128-bit f registers and a <code>.q</code> version of every instruction. It serves numerical code that needs about 34 decimal digits. Few cores implement it in hardware; GCC and Clang provide <code>__float128</code>/<code>long double</code> in software on RISC-V Linux.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What is <code>fround.s</code> of 2.5 with RNE, and with RMM?
+<details class="ans"><summary>Answer</summary><div><p>RNE gives 2.0 (the tie goes to the even neighbour); RMM gives 3.0 (ties away from zero). For 3.5 both give 4.0.</p></div></details></li>
+<li>Why does BFloat16 need only conversions and a widening multiply-add, while Zfh has full arithmetic?
+<details class="ans"><summary>Answer</summary><div><p>bf16 is used as a storage and multiplication format inside matrix kernels that accumulate in single precision; arithmetic purely in bf16 is too imprecise to be useful.</p></div></details></li>
+<li>What happens to <code>flw</code> on a Zfinx core?
+<details class="ans"><summary>Answer</summary><div><p>It does not exist (its encoding is reserved). Floats are loaded with <code>lw</code> into an integer register.</p></div></details></li>
+</ol>
+</chapter>

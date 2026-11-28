@@ -1,0 +1,16 @@
+# atlas_lite.yaml : smallest useful SoC - a microcontroller-class part. One hart, small caches, no DMA engine
+# (the boot ROM copies flash with the CPU), no watchdog, no peripheral subsystem. Devices moved and
+# interrupts renumbered on purpose: software that hard-codes the reference map fails here.
+name: atlas_lite
+description: Microcontroller - 1 hart, 256 B L1, 1 KiB L2, UART + GPIO + SPI flash, CPU-copy boot
+harts: 1
+l1_sets: 16
+l2_sets: 64
+l2_latency: 2
+sb_depth: 2
+clock_hz: 25_000_000
+ram: {base: 0x8000_0000, size: 0x8_0000}
+devices:
+  uart: {base: 0x1100_0000, irq: 1}
+  gpio: {base: 0x1101_0000, irq: 2}
+  spi:  {base: 0x1102_0000, irq: 3, xip: 0x4000_0000}

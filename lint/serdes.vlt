@@ -1,0 +1,4 @@
+`verilator_config
+// Volume 10 PCS blocks share serdes_pcs.sv; the table index of the decoder is a full int on purpose.
+lint_off -rule DECLFILENAME -file "rtl/serdes/*"
+lint_off -rule UNUSEDSIGNAL -file "rtl/serdes/serdes_pcs.sv" -match "*'i'*"

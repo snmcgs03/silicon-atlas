@@ -1,0 +1,4 @@
+`verilator_config
+// Volume 7: related DSP blocks share dsp_blocks.sv.
+lint_off -rule DECLFILENAME -file "rtl/dsp/*"
+lint_off -rule UNUSEDSIGNAL -file "rtl/dsp/dsp_blocks.sv" -match "*unused_z*"

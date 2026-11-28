@@ -1,0 +1,492 @@
+<part n="I" title="From RTL to layout">
+The process design kit, synthesis to real standard cells, and the physical steps that turn a netlist into polygons, with this repository's blocks synthesised and timed in SKY130.
+</part>
+
+<chapter id="pdkintro" title="The PDK and the standard-cell library">
+<p class="lede">A foundry sells a process; the process design kit (PDK) is how designers use it. Every later step in this volume reads files from it. SKY130 (SkyWater 130 nm) is fully open, so every number in this volume comes from its real cell library.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>List the files in a PDK and a standard-cell library and which tool reads each.</li>
+<li>Read a Liberty cell: area, pin capacitance, NLDM delay tables, setup tables.</li>
+<li>Name the open PDKs and what each is used for.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>File</th><th>Contents</th><th>Read by</th></tr>
+<tr><td>SPICE models (BSIM4)</td><td>transistor behaviour per corner</td><td>ngspice, Spectre, HSPICE (Volume 9)</td></tr>
+<tr><td>Liberty (.lib)</td><td>per cell: function, area, pin capacitance, delay and slew tables, setup/hold, power; one file per PVT corner</td><td>synthesis, STA, power analysis</td></tr>
+<tr><td>Tech LEF</td><td>metal layers, pitches, widths, via rules</td><td>place and route</td></tr>
+<tr><td>Cell LEF</td><td>cell outline and pin shapes (abstract view)</td><td>place and route</td></tr>
+<tr><td>GDSII / OASIS</td><td>full cell layouts, polygons per layer</td><td>merged at tape-out</td></tr>
+<tr><td>Verilog models</td><td>cell behaviour</td><td>gate-level simulation</td></tr>
+<tr><td>DRC / LVS / PEX decks</td><td>layout rules; device extraction; parasitic extraction</td><td>Magic, KLayout, Netgen; Calibre, Pegasus, StarRC, Quantus</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>SKY130 HD library (this volume)</th><th>Value</th></tr>
+<tr><td>Corner used</td><td>tt_025C_1v80: typical process, 25 °C, 1.8 V</td></tr>
+<tr><td>Cells in the Liberty file</td><td><data k="pd:lib.cells"/> (gates, flip-flops, scan flops, latches, buffers, clock cells, tie and fill cells)</td></tr>
+<tr><td>Row height, site</td><td>2.72 µm; 0.46 µm site width</td></tr>
+<tr><td>Example: nand2_1</td><td>3.75 µm², input A 2.3 fF, ~57 ps fall into 5 fF with a 50 ps input edge</td></tr>
+<tr><td>Read here by</td><td>tools/pd/liberty.py (a 150-line Liberty reader); fetched by tools/pd/fetch_pdk.sh</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Open PDK</th><th>Node</th><th>Shuttles</th></tr>
+<tr><td>SkyWater SKY130</td><td>130 nm, 5 metals</td><td>Tiny Tapeout SKY runs, ChipFoundry</td></tr>
+<tr><td>GlobalFoundries GF180MCU</td><td>180 nm</td><td>wafer.space, Tiny Tapeout GF runs</td></tr>
+<tr><td>IHP SG13G2</td><td>130 nm SiGe BiCMOS</td><td>IHP research shuttles, Tiny Tapeout IHP runs</td></tr>
+<tr><td>ASAP7, FreePDK45, NanGate45</td><td>7 nm and 45 nm predictive</td><td>academic only: no fab</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which PDK file does place and route need that synthesis does not, and why?
+<details class="ans"><summary>Answer</summary><div><p>LEF (technology and cell): layer rules, pitches and cell outlines with pin shapes. Synthesis needs only function, area and timing from Liberty; placement and routing need geometry.</p></div></details></li>
+<li>What does the corner name tt_025C_1v80 tell you?
+<details class="ans"><summary>Answer</summary><div><p>Typical process, 25 °C, 1.80 V supply: one Liberty file per process-voltage-temperature corner.</p></div></details></li>
+<li>Why can ASAP7 or FreePDK45 not be taped out?
+<details class="ans"><summary>Answer</summary><div><p>They are predictive PDKs for research: no foundry manufactures them.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="synthasic" title="Synthesis to standard cells, and timing it">
+<p class="lede">Logic synthesis turns RTL into a netlist of library cells that meets timing. Below, thirteen blocks from Volumes 0-11 are synthesised to SKY130 HD with Yosys and ABC, and timed with a static timing analyser written for this book (Volume 13 explains how it works).</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Run synthesis to a real library and read the area and timing it reports.</li>
+<li>Explain why the adder architecture decides the period of most datapaths.</li>
+<li>Write the SDC constraints a real flow needs.</li>
+</ul></div>
+
+<h3>The flow (tools/pd/asic.py)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Command</th><th>Does</th></tr>
+<tr><td>Front end</td><td class="m">sv2v</td><td>SystemVerilog to Verilog-2005</td></tr>
+<tr><td>Generic synthesis</td><td class="m">synth -top T -flatten</td><td>elaborate, optimise, map to generic gates and flip-flops</td></tr>
+<tr><td>Flip-flop mapping</td><td class="m">dfflibmap -liberty L</td><td>pick library flops (dfxtp, dfrtp, dfstp)</td></tr>
+<tr><td>Gate mapping</td><td class="m">abc -liberty L -script +strash;dretime;map,-D,5000;topo;buffer;upsize,-D,5000;dnsize,-D,5000</td><td>technology mapping with a 5 ns target, then buffering and gate sizing; no choice-based restructuring, so the architecture written in RTL survives</td></tr>
+<tr><td>Ties</td><td class="m">hilomap ... conb_1</td><td>constants from tie cells, not from the rails</td></tr>
+<tr><td>Fanout repair</td><td>tools/pd/sta.py</td><td>buffer trees on nets with more than 10 loads</td></tr>
+<tr><td>Timing</td><td>tools/pd/sta.py</td><td>NLDM delays, ideal clock, wire 1.5 fF per fanout</td></tr>
+</table></div>
+
+<h3>Results: SKY130 HD, typical corner</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Vol</th><th>Cells</th><th>Flops</th><th>Area (<span style="text-transform:none">µm²</span>)</th><th>Period (ns)</th><th>f<sub>max</sub> (MHz)</th><th>Logic levels</th></tr>
+<tr><td>32-bit ripple-carry adder</td><td>0</td><td><data k="pd:blocks.0.cells"/></td><td><data k="pd:blocks.0.flops"/></td><td><data k="pd:blocks.0.area"/></td><td><data k="pd:blocks.0.period"/></td><td><data k="pd:blocks.0.fmax"/></td><td><data k="pd:blocks.0.depth"/></td></tr>
+<tr><td>32-bit carry-lookahead adder</td><td>0</td><td><data k="pd:blocks.1.cells"/></td><td><data k="pd:blocks.1.flops"/></td><td><data k="pd:blocks.1.area"/></td><td><data k="pd:blocks.1.period"/></td><td><data k="pd:blocks.1.fmax"/></td><td><data k="pd:blocks.1.depth"/></td></tr>
+<tr><td>32-bit Kogge-Stone adder</td><td>0</td><td><data k="pd:blocks.2.cells"/></td><td><data k="pd:blocks.2.flops"/></td><td><data k="pd:blocks.2.area"/></td><td><data k="pd:blocks.2.period"/></td><td><data k="pd:blocks.2.fmax"/></td><td><data k="pd:blocks.2.depth"/></td></tr>
+<tr><td>32-bit barrel shifter</td><td>0</td><td><data k="pd:blocks.3.cells"/></td><td><data k="pd:blocks.3.flops"/></td><td><data k="pd:blocks.3.area"/></td><td><data k="pd:blocks.3.period"/></td><td><data k="pd:blocks.3.fmax"/></td><td><data k="pd:blocks.3.depth"/></td></tr>
+<tr><td>16-bit Booth multiplier</td><td>0</td><td><data k="pd:blocks.4.cells"/></td><td><data k="pd:blocks.4.flops"/></td><td><data k="pd:blocks.4.area"/></td><td><data k="pd:blocks.4.period"/></td><td><data k="pd:blocks.4.fmax"/></td><td><data k="pd:blocks.4.depth"/></td></tr>
+<tr><td>Atlas-8 CPU</td><td>0</td><td><data k="pd:blocks.5.cells"/></td><td><data k="pd:blocks.5.flops"/></td><td><data k="pd:blocks.5.area"/></td><td><data k="pd:blocks.5.period"/></td><td><data k="pd:blocks.5.fmax"/></td><td><data k="pd:blocks.5.depth"/></td></tr>
+<tr><td>RV32I single-cycle core</td><td>1</td><td><data k="pd:blocks.6.cells"/></td><td><data k="pd:blocks.6.flops"/></td><td><data k="pd:blocks.6.area"/></td><td><data k="pd:blocks.6.period"/></td><td><data k="pd:blocks.6.fmax"/></td><td><data k="pd:blocks.6.depth"/></td></tr>
+<tr><td>RV32I 5-stage pipeline</td><td>1</td><td><data k="pd:blocks.7.cells"/></td><td><data k="pd:blocks.7.flops"/></td><td><data k="pd:blocks.7.area"/></td><td><data k="pd:blocks.7.period"/></td><td><data k="pd:blocks.7.fmax"/></td><td><data k="pd:blocks.7.depth"/></td></tr>
+<tr><td>CRC-32 (8 bits/clock)</td><td>7</td><td><data k="pd:blocks.8.cells"/></td><td><data k="pd:blocks.8.flops"/></td><td><data k="pd:blocks.8.area"/></td><td><data k="pd:blocks.8.period"/></td><td><data k="pd:blocks.8.fmax"/></td><td><data k="pd:blocks.8.depth"/></td></tr>
+<tr><td>4x4 INT8 systolic array</td><td>8</td><td><data k="pd:blocks.9.cells"/></td><td><data k="pd:blocks.9.flops"/></td><td><data k="pd:blocks.9.area"/></td><td><data k="pd:blocks.9.period"/></td><td><data k="pd:blocks.9.fmax"/></td><td><data k="pd:blocks.9.depth"/></td></tr>
+<tr><td>8b/10b encoder</td><td>10</td><td><data k="pd:blocks.10.cells"/></td><td><data k="pd:blocks.10.flops"/></td><td><data k="pd:blocks.10.area"/></td><td><data k="pd:blocks.10.period"/></td><td><data k="pd:blocks.10.fmax"/></td><td><data k="pd:blocks.10.depth"/></td></tr>
+<tr><td>SHA-256 engine</td><td>11</td><td><data k="pd:blocks.11.cells"/></td><td><data k="pd:blocks.11.flops"/></td><td><data k="pd:blocks.11.area"/></td><td><data k="pd:blocks.11.period"/></td><td><data k="pd:blocks.11.fmax"/></td><td><data k="pd:blocks.11.depth"/></td></tr>
+<tr><td>SECDED (39,32) enc+dec</td><td>11</td><td><data k="pd:blocks.12.cells"/></td><td><data k="pd:blocks.12.flops"/></td><td><data k="pd:blocks.12.area"/></td><td><data k="pd:blocks.12.period"/></td><td><data k="pd:blocks.12.fmax"/></td><td><data k="pd:blocks.12.depth"/></td></tr>
+</table></div>
+<fig name="adderppa">Three adders, one library.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Reading the table</th><th>Explanation</th></tr>
+<tr><td>Architecture beats tools</td><td>the Kogge-Stone adder is ~3× faster than ripple-carry at 32 bits for ~2.3× the area; commercial synthesis chooses an adder architecture by timing (DesignWare, ChipWare), open synthesis maps what you write, so the RTL choice matters</td></tr>
+<tr><td>Mapping script matters</td><td>ABC's default script uses structural choices that can rewrite a prefix adder back into a ripple chain; the script above preserves structure and sizes gates instead</td></tr>
+<tr><td>Ports bound the cores</td><td>the cores' memories are outside the block, so the single-cycle period shown excludes instruction and data memory access: its real cycle adds both, while the pipeline gives each its own stage</td></tr>
+<tr><td>Memories as flip-flops</td><td>register files and Atlas-8's 32 bytes are flip-flop arrays: fine at this size; above a few hundred bytes, use an SRAM macro (OpenRAM, a foundry compiler)</td></tr>
+<tr><td>130 nm is slow</td><td>the same RTL is ~5-10× faster at 7 nm; 50-100 MHz is typical for SKY130 designs</td></tr>
+</table></div>
+
+<h3>Constraints (SDC) a real flow needs</h3>
+<div class="tw"><table class="tight">
+<tr><th>Command</th><th>Purpose</th></tr>
+<tr><td class="m">create_clock -period 20 [get_ports clk]</td><td>the clock and its period</td></tr>
+<tr><td class="m">set_clock_uncertainty 0.25 [all_clocks]</td><td>jitter and pre-CTS skew margin</td></tr>
+<tr><td class="m">set_input_delay / set_output_delay</td><td>budget for the logic outside the block</td></tr>
+<tr><td class="m">set_driving_cell, set_load</td><td>what drives the inputs and loads the outputs</td></tr>
+<tr><td class="m">set_false_path, set_multicycle_path</td><td>paths that are not single-cycle (CDC synchronisers, slow configuration)</td></tr>
+<tr><td class="m">set_max_fanout, set_max_transition</td><td>design-rule limits for repair</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is a 32-bit Kogge-Stone adder faster but larger than ripple-carry?
+<details class="ans"><summary>Answer</summary><div><p>It computes carries in log2(32) = 5 prefix levels instead of a 32-stage chain, using many more generate/propagate cells and wires.</p></div></details></li>
+<li>What does fanout repair change in a netlist, and why does it help timing?
+<details class="ans"><summary>Answer</summary><div><p>It inserts buffer trees on nets with many loads, so no gate drives a huge capacitance; delays from such drivers fall sharply.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="pnr" title="Floorplan, placement, clock tree, routing">
+<p class="lede">Place and route turns a netlist into geometry. Each step has one job and one figure of merit; together they decide whether the timing of the previous chapter survives contact with real wires.</p>
+<fig name="pdflow">The RTL-to-GDSII flow and its tools.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Decides</th><th>Figure of merit</th><th>Typical settings (SKY130)</th></tr>
+<tr><td>Floorplan</td><td>die and core size, aspect ratio, IO placement, macro placement, blockages</td><td>utilisation: cell area / core area</td><td>40-60 % for standard cells</td></tr>
+<tr><td>Power grid (PDN)</td><td>rings, straps on upper metals, rails along cell rows; tap and endcap cells</td><td>static IR drop &lt; 5 % of V<sub>DD</sub>; EM limits</td><td>met4/met5 straps every 50-150 µm</td></tr>
+<tr><td>Global placement</td><td>approximate cell positions minimising wirelength with density limits</td><td>half-perimeter wirelength (HPWL), overflow</td><td>analytic: electrostatic (RePlAce, Volume 13)</td></tr>
+<tr><td>Legalisation, detailed placement</td><td>cells snapped to rows and sites without overlap</td><td>displacement</td><td></td></tr>
+<tr><td>Resizing and buffering</td><td>gate sizes, buffer trees, fixing slew, cap and fanout</td><td>slack</td><td>the fanout repair of the previous chapter</td></tr>
+<tr><td>Clock tree synthesis (CTS)</td><td>buffered tree from the clock pin to every flip-flop</td><td>skew, insertion delay, clock power</td><td>skew &lt; 100 ps; H-tree or clustered tree</td></tr>
+<tr><td>Global routing</td><td>route each net through a grid of tiles</td><td>congestion (demand / capacity)</td><td></td></tr>
+<tr><td>Detailed routing</td><td>exact wires and vias obeying every rule</td><td>DRC violations = 0</td><td>maze routing (Volume 13)</td></tr>
+<tr><td>Fill, antenna repair</td><td>density fill on every layer; diodes or jumpers on long wires</td><td>density windows, antenna ratio</td><td></td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Problem</th><th>Symptom</th><th>Fix</th></tr>
+<tr><td>Congestion</td><td>detailed router cannot finish</td><td>lower utilisation, cell padding, re-floorplan macros</td></tr>
+<tr><td>Timing after routing worse than placement</td><td>wire RC higher than estimated</td><td>timing-driven placement, layer assignment, upsizing</td></tr>
+<tr><td>Hold violations after CTS</td><td>real skew makes short paths too fast</td><td>delay buffers on hold paths (after setup is met)</td></tr>
+<tr><td>Crosstalk</td><td>coupling noise and delta delay</td><td>spacing, shielding, signal-integrity-aware STA</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is hold fixed after clock tree synthesis and not before?
+<details class="ans"><summary>Answer</summary><div><p>Before CTS the clocks are ideal (zero skew). Hold depends on the real skew between launch and capture flip-flops, which exists only after the tree is built.</p></div></details></li>
+<li>The detailed router cannot finish. Name three fixes in increasing order of effort.
+<details class="ans"><summary>Answer</summary><div><p>Pad cells or lower placement density in the hot spot; lower overall utilisation; re-floorplan (move macros, change the aspect ratio).</p></div></details></li>
+<li>Why can timing after routing be worse than after placement?
+<details class="ans"><summary>Answer</summary><div><p>Placement estimates wires as straight lines with average RC; real routes detour, use thinner layers and add vias, so RC and delay grow.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="pdsignoff" title="Physical sign-off">
+<p class="lede">Before a design leaves for the foundry, every check must be clean: timing at every corner, power integrity, and the layout against the foundry's rules. Volume 6 introduced timing sign-off; this is the complete list.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Pick the corners and modes each check runs in.</li>
+<li>Apply an on-chip-variation derate to a setup check by hand.</li>
+<li>Read a sign-off checklist and say what each zero means.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Verifies</th><th>Open tool</th><th>Commercial</th></tr>
+<tr><td>STA, multi-corner multi-mode</td><td>setup at slow corners, hold at fast corners, every mode (functional, scan, low power)</td><td>OpenSTA</td><td>PrimeTime, Tempus</td></tr>
+<tr><td>OCV / AOCV / POCV</td><td>on-chip variation derates per path depth and distance</td><td>OpenSTA (derates)</td><td>PrimeTime, Tempus</td></tr>
+<tr><td>Signal integrity</td><td>crosstalk delta delay and glitches</td><td></td><td>PrimeTime SI, Tempus SI</td></tr>
+<tr><td>IR drop, EM</td><td>static and dynamic voltage drop; current density in wires and vias</td><td>OpenROAD PSM</td><td>Voltus, RedHawk</td></tr>
+<tr><td>DRC</td><td>widths, spacings, enclosures, densities</td><td>Magic, KLayout</td><td>Calibre, Pegasus, IC Validator</td></tr>
+<tr><td>LVS</td><td>layout devices and connections equal the netlist</td><td>Netgen</td><td>Calibre, Pegasus</td></tr>
+<tr><td>Antenna, ERC</td><td>charge on long wires during fabrication; floating gates, shorts</td><td>OpenROAD, Magic</td><td>Calibre</td></tr>
+<tr><td>Logic equivalence</td><td>netlist after every step equals the RTL</td><td>Yosys eqy</td><td>Conformal, Formality</td></tr>
+<tr><td>Gate-level simulation</td><td>reset, X propagation, timing with SDF</td><td>Icarus, Verilator</td><td>Xcelium, VCS</td></tr>
+</table></div>
+<h3>Corners for SKY130 HD</h3>
+<div class="tw"><table class="tight">
+<tr><th>Library corner</th><th>Process, temperature, voltage</th><th>Checked for</th></tr>
+<tr><td>ss_100C_1v60</td><td>slow transistors, 100 °C, 1.60 V</td><td>setup (slowest data paths); EM at high temperature</td></tr>
+<tr><td>tt_025C_1v80</td><td>typical, 25 °C, 1.80 V</td><td>power estimates; the only corner fetched and timed in this book</td></tr>
+<tr><td>ff_n40C_1v95</td><td>fast transistors, −40 °C, 1.95 V</td><td>hold (fastest data paths); dynamic IR drop and peak current</td></tr>
+</table></div>
+<p>Each corner is combined with each mode (functional, scan shift, scan capture, low-power states): multi-corner multi-mode. A path that meets setup at the typical corner, as in this book, can still fail at ss; real sign-off fetches all three libraries.</p>
+<h3>On-chip variation, by hand</h3>
+<div class="tw"><table class="tight">
+<tr><th>Setup check, clock period 10 ns</th><th>No derate</th><th>5 % late derate on launch and data, 5 % early on capture</th></tr>
+<tr><td>Launch clock arrival</td><td>1.00 ns</td><td>1.05 ns</td></tr>
+<tr><td>Data path delay</td><td>8.20 ns</td><td>8.61 ns</td></tr>
+<tr><td>Capture clock arrival</td><td>10 + 1.00 ns</td><td>10 + 0.95 ns</td></tr>
+<tr><td>Setup time</td><td>0.10 ns</td><td>0.10 ns</td></tr>
+<tr><td>Slack = capture − setup − (launch + data)</td><td>11.00 − 0.10 − 9.20 = <b>+1.70 ns</b></td><td>10.95 − 0.10 − 9.66 = <b>+1.19 ns</b></td></tr>
+</table></div>
+<p>The common part of the launch and capture clock paths cannot be fast and slow at once; tools remove that pessimism (CRPR, clock reconvergence pessimism removal). AOCV and POCV replace the flat 5 % with derates that shrink for deep paths, where random variation averages out.</p>
+<h3>The checklist, as numbers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Pass means</th></tr>
+<tr><td>Setup, all corners and modes</td><td>WNS ≥ 0, TNS = 0</td></tr>
+<tr><td>Hold, all corners</td><td>WNS ≥ 0 after CTS with propagated clocks</td></tr>
+<tr><td>Max transition, max capacitance, max fanout</td><td>0 violations</td></tr>
+<tr><td>Static IR drop</td><td>below the budget, typically under 5 % of V<sub>DD</sub></td></tr>
+<tr><td>Dynamic IR drop</td><td>below the budget, typically under 10 %, with a realistic activity vector</td></tr>
+<tr><td>EM (power and signal)</td><td>0 violations at the reliability temperature</td></tr>
+<tr><td>DRC, antenna, density</td><td>0 violations (waivers signed by the foundry)</td></tr>
+<tr><td>LVS</td><td>layout netlist = schematic netlist, no shorts or opens</td></tr>
+<tr><td>Equivalence</td><td>final netlist equivalent to the RTL (Volume 13), including after every ECO (this volume)</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is setup checked at the slow corner and hold at the fast corner?
+<details class="ans"><summary>Answer</summary><div><p>Setup fails when data arrives too late: slowest transistors, low voltage, high temperature. Hold fails when data changes too early after the clock: fastest transistors, high voltage, low temperature.</p></div></details></li>
+<li>In the derate example, why does slack fall from 1.70 to 1.19 ns, and what does CRPR give back?
+<details class="ans"><summary>Answer</summary><div><p>Launch and data are made 5 % slower and capture 5 % faster. CRPR removes the derate on the common clock path, which cannot be both slow and fast at once.</p></div></details></li>
+<li>What does LVS prove, and what does it not?
+<details class="ans"><summary>Answer</summary><div><p>That the layout's devices and connections equal the netlist. It says nothing about timing, power or whether the netlist is functionally right; STA, IR/EM and equivalence checking cover those.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="II" title="Test and tape-out">
+Design for test with scan and ATPG on a real netlist, a Tiny Tapeout project ready to submit, and what happens after silicon returns.
+</part>
+
+<chapter id="scanatpg" title="Design for test: scan and ATPG">
+<p class="lede">Every manufactured die must be tested in seconds on a tester. Scan turns every flip-flop into a shift-register stage, so the tester can set and read the whole state; ATPG then finds patterns that expose each possible manufacturing defect. Both are run below on the Atlas-8 netlist.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Insert a scan chain and explain the shift and capture cycles.</li>
+<li>Define the stuck-at fault model, fault coverage and test coverage.</li>
+<li>Estimate test time, and list the other test structures: MBIST, LBIST, boundary scan, compression.</li>
+</ul></div>
+
+<h3>Scan insertion (tools/pd/netlist.py, insert_scan)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Replacement</td><td>dfxtp → sdfxtp, dfrtp → sdfrtp: a flop with a 2:1 mux (SCE selects SCD)</td></tr>
+<tr><td>Chain</td><td>scan_in → <data k="pd:tt.scan_ff"/> flops → scan_out, one chain</td></tr>
+<tr><td>Area</td><td><data k="pd:tt.area_noscan"/> → <data k="pd:tt.area_scan"/> µm² (+<data k="pd:tt.scan_overhead_pct"/> %)</td></tr>
+<tr><td>Gate-level check (tb_tt.v)</td><td>functional mode: <data k="pd:tt.scan_sim"/> (both programs plus a full shift through the chain)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Cycle</th><th>scan_en</th><th>Effect</th></tr>
+<tr><td>Shift (N clocks)</td><td>1</td><td>load the next pattern into all flops while unloading the previous response</td></tr>
+<tr><td>Capture (1 clock)</td><td>0</td><td>the combinational logic computes; flops capture the response</td></tr>
+</table></div>
+
+<h3>ATPG (tools/pd/atpg.py)</h3>
+<fig name="atpgcurve">Fault coverage against pattern count.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Fault model</td><td>stuck-at-0 and stuck-at-1 on every net: <data k="pd:tt.atpg.faults"/> faults</td></tr>
+<tr><td>Controllable / observable points</td><td><data k="pd:tt.atpg.scan_inputs"/> (pins + scan flops) / <data k="pd:tt.atpg.scan_outputs"/></td></tr>
+<tr><td>Detected</td><td><data k="pd:tt.atpg.detected"/>: fault coverage <data k="pd:tt.atpg.coverage"/> %</td></tr>
+<tr><td>Proven redundant (exhaustive over the fault's cone)</td><td><data k="pd:tt.atpg.redundant"/>: tie-cell nets and logic that cannot change any output</td></tr>
+<tr><td>Test coverage (detected / testable)</td><td><data k="pd:tt.atpg.test_coverage"/> %</td></tr>
+<tr><td>Patterns kept</td><td><data k="pd:tt.atpg.patterns"/></td></tr>
+<tr><td>Tester cycles (patterns × (chain + 1))</td><td><data k="pd:tt.test_cycles"/>: <data k="pd:tt.test_ms_50mhz"/> ms at 50 MHz</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Structure</th><th>Purpose</th></tr>
+<tr><td>Deterministic ATPG (PODEM, FAN, SAT)</td><td>targets the faults random patterns miss; commercial: Modus, TetraMAX/TestMAX, Tessent</td></tr>
+<tr><td>Fault models beyond stuck-at</td><td>transition delay (at-speed launch-capture), path delay, bridging, cell-aware</td></tr>
+<tr><td>Scan compression</td><td>many short internal chains fed by a decompressor: 10-100× less tester data and time</td></tr>
+<tr><td>MBIST</td><td>on-chip March algorithms test every SRAM; repair with spare rows and columns</td></tr>
+<tr><td>LBIST</td><td>LFSR patterns and a MISR signature: self-test in the field (ISO 26262)</td></tr>
+<tr><td>Boundary scan (IEEE 1149.1)</td><td>test board connections through the JTAG TAP (Volume 6)</td></tr>
+<tr><td>IEEE 1687 (IJTAG), 1500</td><td>access networks to embedded instruments and cores</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does scan make a sequential circuit testable by combinational ATPG?
+<details class="ans"><summary>Answer</summary><div><p>Every flop becomes controllable (shift a value in) and observable (shift it out), so the logic between flops can be tested as combinational logic.</p></div></details></li>
+<li>What is the difference between fault coverage and test coverage?
+<details class="ans"><summary>Answer</summary><div><p>Fault coverage divides detected faults by all faults; test coverage excludes faults proven untestable (redundant) from the denominator.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="tapeout" title="A Tiny Tapeout project, ready to submit">
+<p class="lede">Tiny Tapeout puts hundreds of small designs on one shared die and sells a slice of it, so an individual can get a chip made. Atlas-8 from Volume 0 is packaged here as a complete project: the harness, the pin map, a testbench that passes on RTL and on the SKY130 gate-level netlist, and the info.yaml. Submission is the one step you do yourself.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Fit a design to the Tiny Tapeout harness and size it in tiles.</li>
+<li>Run the same testbench on RTL and on the gate-level netlist.</li>
+<li>Follow the submission steps and compare shuttle options.</li>
+</ul></div>
+
+<h3>The project (rtl/tt, tt/info.yaml, tb/tb_tt.v)</h3>
+<include src="rtl/tt/tt_um_silicon_atlas8.sv" from="module tt_um_silicon_atlas8" to="endmodule"/>
+<div class="tw"><table class="tight">
+<tr><th>Pin</th><th>Use</th></tr>
+<tr><td>ui_in[7:0]</td><td>program byte</td></tr>
+<tr><td>uio_in[4:0], uio_in[5]</td><td>load address; load strobe while rst_n is low</td></tr>
+<tr><td>uo_out[7:0]</td><td>OUT register</td></tr>
+<tr><td>uio_out[6], uio_out[7]</td><td>out_valid, halted</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Result (tests/run_pd.sh)</th><th>Value</th></tr>
+<tr><td>Cell area</td><td><data k="pd:tt.area"/> µm² (after <data k="pd:tt.buffers"/> fanout buffers)</td></tr>
+<tr><td>Critical path, f<sub>max</sub></td><td><data k="pd:tt.period"/> ns, <data k="pd:tt.fmax"/> MHz pre-layout; the project declares 25 MHz</td></tr>
+<tr><td>Tiles (SKY130 tile ≈ 160 × 100 µm)</td><td><data k="pd:tt.tiles_needed"/> (1×2), <data k="pd:tt.util_1x2"/> % cell utilisation</td></tr>
+<tr><td>Gate-level simulation, SKY130 netlist</td><td><data k="pd:tt.gl_sim"/>: countdown and Fibonacci programs</td></tr>
+</table></div>
+<fig name="ttcells">Cell usage of the Tiny Tapeout design.</fig>
+
+<h3>Submitting</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Action</th></tr>
+<tr><td>1</td><td>Create a repository from the Tiny Tapeout template of the target shuttle (github.com/TinyTapeout)</td></tr>
+<tr><td>2</td><td>Copy rtl/tt/tt_um_silicon_atlas8.sv and rtl/vol0/v0_atlas8.sv to src/, tt/info.yaml to the root, tb/tb_tt.v to test/</td></tr>
+<tr><td>3</td><td>Push: GitHub Actions runs the hardening flow (LibreLane/OpenROAD), DRC, LVS, and the gate-level test; fix until all are green</td></tr>
+<tr><td>4</td><td>Buy tiles and submit at app.tinytapeout.com before the shuttle closes</td></tr>
+<tr><td>5</td><td>Chips arrive ~6-12 months later on a demo board with an RP2040 that sets ui_in and reads uo_out</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Route to silicon</th><th>Scale</th><th>Notes</th></tr>
+<tr><td>Tiny Tapeout (SKY130, IHP, GF180)</td><td>a few tiles of ~0.016 mm²</td><td>lowest cost; shared IO through a mux; runs every few months (tinytapeout.com/runs)</td></tr>
+<tr><td>ChipFoundry, wafer.space</td><td>full small dies, 10-20 mm²</td><td>open PDKs; own IO ring</td></tr>
+<tr><td>Europractice, MOSIS-style MPW</td><td>commercial nodes 180 nm to 16 nm and below</td><td>academic pricing; NDA PDKs</td></tr>
+<tr><td>India: SCL 180 nm (Mohali), ChipIN centre</td><td>MPW for Indian academia and startups</td><td>through the Chips to Startup (C2S) programme</td></tr>
+<tr><td>Full mask set</td><td>whole wafers</td><td>~$100 k at 130 nm to tens of millions at 3 nm</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why must the Tiny Tapeout testbench pass on the gate-level netlist as well as on RTL?
+<details class="ans"><summary>Answer</summary><div><p>The netlist is what is fabricated. Synthesis can expose X propagation, reset problems or a mismatch between RTL and gates that RTL simulation never shows.</p></div></details></li>
+<li>Which route to silicon fits a 10 mm² SoC with its own IO ring on an open PDK?
+<details class="ans"><summary>Answer</summary><div><p>A full small-die shuttle such as ChipFoundry or wafer.space; Tiny Tapeout tiles are far smaller and share a common IO mux.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="postsi" title="After tape-out: packaging, test, bring-up">
+<p class="lede">Months after tape-out, wafers come back. Each die is tested, the good ones are packaged and tested again, and engineers bring the first parts up on a board. This is where yield, binning and debug decide the economics (Volume 16).</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Estimate good dies per wafer from die size and yield.</li>
+<li>Explain why test time is a cost line and how it is cut.</li>
+<li>Describe binning and what DPPM means to a customer.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Activity</th><th>Output</th></tr>
+<tr><td>Wafer sort (probe)</td><td>ATE applies scan, MBIST, IDDQ and parametric tests through a probe card</td><td>wafer map of good and bad dies; yield</td></tr>
+<tr><td>Dicing, packaging</td><td>wire bond (QFN, BGA) or flip chip; 2.5D/3D for chiplets</td><td>packaged parts</td></tr>
+<tr><td>Final test</td><td>same tests at temperature; speed binning</td><td>bins by f<sub>max</sub> and leakage</td></tr>
+<tr><td>Burn-in (automotive, server)</td><td>stress at high voltage and temperature to remove infant mortality</td><td>screened parts</td></tr>
+<tr><td>Bring-up</td><td>power rails, clocks, JTAG IDCODE, boot ROM, memory test, then software (Volume 14)</td><td>first boot</td></tr>
+<tr><td>Characterisation</td><td>shmoo plots of f<sub>max</sub> against voltage and temperature, across corner lots</td><td>datasheet limits</td></tr>
+<tr><td>Silicon debug</td><td>scan dumps, on-chip trace, FIB edits, failure analysis</td><td>fixes for the next stepping (ECO via metal-only spin)</td></tr>
+<tr><td>Qualification</td><td>JEDEC / AEC-Q100 stress tests (Volume 11)</td><td>production release</td></tr>
+</table></div>
+<h3>From wafer to good dies</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Example: 300 mm wafer, 25 mm² die</th></tr>
+<tr><td>Gross dies ≈ π·r²/A − π·d/√(2A)</td><td>π·150²/25 − π·300/√50 = 2,827 − 133 ≈ 2,694</td></tr>
+<tr><td>Yield (defect density 0.4/cm², Poisson e<sup>−D·A</sup>)</td><td>e<sup>−0.1</sup> = 90.5 %</td></tr>
+<tr><td>Good dies</td><td>≈ 2,438</td></tr>
+<tr><td>Second term of the gross-die formula</td><td>partial dies lost around the wafer edge</td></tr>
+</table></div>
+<h3>Test is a cost</h3>
+<div class="tw"><table class="tight">
+<tr><th>Lever</th><th>Mechanism</th></tr>
+<tr><td>Test time per die</td><td>ATE time is billed per second; seconds per die × dies per year is a budget line</td></tr>
+<tr><td>Scan compression</td><td>many short internal chains fed by a decompressor: fewer tester cycles for the same coverage (Volume 12, DFT)</td></tr>
+<tr><td>Multi-site testing</td><td>test several dies at once on one probe card</td></tr>
+<tr><td>BIST</td><td>memories test themselves (MBIST, Volume 12): the tester only starts it and reads pass/fail</td></tr>
+<tr><td>Adaptive test</td><td>drop tests that never fail on mature lots; add them back when yield moves</td></tr>
+</table></div>
+<h3>Binning and quality</h3>
+<div class="tw"><table class="tight">
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Speed bin</td><td>parts sorted by measured f<sub>max</sub> and leakage: fast parts sold at a premium, slow ones at lower clocks</td></tr>
+<tr><td>Harvesting</td><td>a die with a defective core or cache way is sold with that unit disabled (fuses)</td></tr>
+<tr><td>DPPM</td><td>defective parts per million shipped: escapes that pass test but fail at the customer. Consumer parts tolerate tens to hundreds; automotive targets near zero</td></tr>
+<tr><td>Test coverage and DPPM</td><td>untested faults become escapes: transition-fault coverage, not just stuck-at, is what drives DPPM down</td></tr>
+</table></div>
+<h3>Silicon debug tools</h3>
+<div class="tw"><table class="tight">
+<tr><th>Tool</th><th>Use</th></tr>
+<tr><td>Scan dump</td><td>stop the clock, shift out every flip-flop: the full state at the failure</td></tr>
+<tr><td>On-chip trace</td><td>record the program flow before the failure (Volume 6, debug)</td></tr>
+<tr><td>Shmoo</td><td>pass/fail map over voltage and frequency: speed paths versus logic bugs</td></tr>
+<tr><td>FIB (focused ion beam)</td><td>cut and add wires on a die to test a fix before a metal spin</td></tr>
+<tr><td>Failure analysis</td><td>emission microscopy, cross-sections: locate a physical defect</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Estimate the good dies from a 300 mm wafer for a 100 mm² die at 0.2 defects/cm².
+<details class="ans"><summary>Answer</summary><div><p>Gross ≈ π·150²/100 − π·300/√200 = 707 − 67 ≈ 640; yield e<sup>−0.2</sup> = 82 %; about 524 good dies.</p></div></details></li>
+<li>Why does scan compression cut test cost?
+<details class="ans"><summary>Answer</summary><div><p>Test cost scales with tester time. Compression feeds many short internal chains from a few pins, so a pattern shifts in far fewer clocks with the same fault coverage.</p></div></details></li>
+<li>What is DPPM, and why does transition-fault coverage matter for it?
+<details class="ans"><summary>Answer</summary><div><p>Defective parts per million that reach customers. Stuck-at tests miss timing defects; untested transition faults pass the factory and fail in use, so higher transition coverage lowers DPPM.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="mbistch" title="Memory BIST">
+<p class="lede">Memories are the densest structures on a chip and fail differently from logic: a cell stuck, a transition that does not happen, an address that reaches the wrong row, one cell disturbing another. Scan cannot reach them; an on-chip controller runs March algorithms through every word. The controller below is verified by injecting 1,400 faults.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read March notation and say which fault classes an algorithm detects.</li>
+<li>Build a BIST controller and an SRAM wrapper.</li>
+<li>Verify a BIST by fault injection.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Algorithm</th><th>Elements</th><th>Operations</th></tr>
+<tr><td>MATS+</td><td class="m">⇕(w0); ⇑(r0,w1); ⇓(r1,w0)</td><td>5N</td></tr>
+<tr><td>March C-</td><td class="m">⇕(w0); ⇑(r0,w1); ⇑(r1,w0); ⇓(r0,w1); ⇓(r1,w0); ⇕(r0)</td><td>10N</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Block (rtl/mbist/mbist.sv)</th><th>Function</th></tr>
+<tr><td>mb_march</td><td>element table, address up/down, read-compare one clock after issue; fail flag, first failing address, failure count</td></tr>
+<tr><td>mb_wrap</td><td>2:1 mux: the controller owns the memory while bist_en is high (a memory compiler's BIST collar)</td></tr>
+<tr><td>mb_sram (verification)</td><td>behavioural SRAM with injectable SA0/SA1, TF up/down, AF, CFin, CFid</td></tr>
+</table></div>
+<fig name="mbistfig">Detection per fault class.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Practice</th><th>Detail</th></tr>
+<tr><td>Data backgrounds</td><td>solid backgrounds miss coupling inside a word; production BIST adds checkerboard and column stripes</td></tr>
+<tr><td>Repair</td><td>failing rows/columns are replaced by spares; the repair signature is blown into fuses (BIRA/BISR)</td></tr>
+<tr><td>Where it runs</td><td>wafer test, final test, and at power-up in automotive parts (ISO 26262 latent-fault coverage)</td></tr>
+</table></div>
+<h3>Walkthrough: March C- catching a down-transition fault</h3>
+<p>Cell 2 of a 4-word memory cannot change from 1 to 0 (TF down). The elements run in order:</p>
+<div class="tw"><table class="tight">
+<tr><th>Element</th><th>Effect on cell 2</th><th>Detected?</th></tr>
+<tr><td>⇕(w0)</td><td>cell starts at 0 (a write of 0 from an unknown state; assume it was 0)</td><td>-</td></tr>
+<tr><td>⇑(r0, w1)</td><td>reads 0 correctly, then 0 → 1 works</td><td>no</td></tr>
+<tr><td>⇑(r1, w0)</td><td>reads 1 correctly, then the write of 0 fails: cell stays 1</td><td>no</td></tr>
+<tr><td>⇓(r0, w1)</td><td>expects 0, reads 1</td><td><b>yes</b>: fail flag, first failing address = 2</td></tr>
+</table></div>
+<p>MATS+ ends with ⇓(r1, w0) and never reads again, so the failed 1 → 0 write is never observed: exactly the 0 / 200 in the measured table.</p>
+<h3>Fault models and what catches them</h3>
+<div class="tw"><table class="tight">
+<tr><th>Fault</th><th>Physical cause</th><th>Needs</th></tr>
+<tr><td>Stuck-at 0/1</td><td>short to a rail, broken access transistor</td><td>read both values in every cell</td></tr>
+<tr><td>Transition up/down</td><td>a cell that holds but cannot flip one way</td><td>write a transition, then read it</td></tr>
+<tr><td>Address decoder fault</td><td>an address selects no cell, the wrong cell, or two cells</td><td>ascending and descending passes with reads between writes</td></tr>
+<tr><td>Coupling (inversion, idempotent)</td><td>a write to one cell flips or forces a neighbour</td><td>both address orders, both data values, read after each neighbour write</td></tr>
+<tr><td>Data retention</td><td>a weak cell leaks its value over time</td><td>write, wait (pause element), read</td></tr>
+</table></div>
+<h3>Test time, scaled up</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Measured, 64 words</td><td>March C- <data k="mb:cycles_c"/> clocks; MATS+ <data k="mb:cycles_m"/> clocks (about 2 clocks per operation: read, then compare one clock later)</td></tr>
+<tr><td>A 128 KiB cache data array, 32-bit words (32,768 words)</td><td>10N = 327,680 operations, about 0.65 M clocks: 6.5 ms at 100 MHz</td></tr>
+<tr><td>Many memories</td><td>controllers run in parallel per memory or group; total test time is set by the largest memory, not the sum</td></tr>
+</table></div>
+<h3>From detection to repair</h3>
+<p>Large memories have spare rows and columns. Built-in redundancy analysis records failing addresses during BIST, decides which spare replaces which row or column, and blows the result into fuses; at every power-up the address decoder steers around the bad lines. A die with more failures than spares is discarded, which is why memory repair is a yield lever (Volume 16, economics).</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does MATS+ miss down-transition faults?
+<details class="ans"><summary>Answer</summary><div><p>Its last element writes 0 and nothing reads afterwards. A cell that fails to go from 1 to 0 is never observed.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="ecoch" title="Engineering change orders (ECO)">
+<p class="lede">When a bug or a spec change arrives after layout, re-running synthesis and place-and-route throws away weeks of timing closure. An ECO edits the netlist directly, ideally using only spare cells placed in advance, so only metal layers change. The ECO must then be proved equivalent to what it is supposed to implement.</p>
+<div class="tw"><table class="tight">
+<tr><th>Step (tools/pd/eco.py)</th><th>Here</th></tr>
+<tr><td>Change</td><td>pin uio[5] of the Tiny Tapeout Atlas-8 must show "running" (not halted), as an output (rtl/tt/eco)</td></tr>
+<tr><td>Patch</td><td>one spare sky130 inv_1 from the halted net to uio_out[5]; uio_oe[5] moved from the LO tie to the HI tie; no other cell touched</td></tr>
+<tr><td>Proof</td><td>Yosys equiv_make / equiv_simple / equiv_induct against the signed-off netlist with the change written as RTL equations: <data k="eco:good.proven"/> / <data k="eco:good.cells"/> points proved</td></tr>
+<tr><td>Negative</td><td>the same patch without the inverter: <data k="eco:bad.unproven"/> points unproven</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>ECO practice</th><th>Rule</th></tr>
+<tr><td>Spare cells</td><td>sprinkle 1-3 % spare gates and flops, tied off, across the die</td></tr>
+<tr><td>Metal-only</td><td>reuses the base-layer masks: weeks and a fraction of the mask cost; a full respin needs a new mask set</td></tr>
+<tr><td>Verification</td><td>LEC of the patched netlist against the new RTL (Conformal, Formality); STA again; DRC/LVS on the changed layers</td></tr>
+<tr><td>Functional ECO tools</td><td>Conformal ECO, Formality ECO compute the minimal patch from the RTL change</td></tr>
+</table></div>
+<h3>The ECO flow, step by step</h3>
+<div class="tw"><table class="tight">
+<tr><th>#</th><th>Step</th><th>Tool (open / commercial)</th></tr>
+<tr><td>1</td><td>Change the RTL and get it reviewed like any change</td><td>-</td></tr>
+<tr><td>2</td><td>Compute the minimal netlist patch: which cones of logic differ</td><td>by hand here; Conformal ECO, Formality ECO</td></tr>
+<tr><td>3</td><td>Map the patch onto spare cells near the affected logic</td><td>tools/pd/eco.py; Innovus ecoChangeCell / ecoAddRepeater</td></tr>
+<tr><td>4</td><td>Route only metal and via layers to the spares</td><td>ECO routing in the P&amp;R tool</td></tr>
+<tr><td>5</td><td>Prove the patched netlist equals the new RTL</td><td>Yosys equiv_* here; Conformal LEC, Formality</td></tr>
+<tr><td>6</td><td>Re-extract parasitics, rerun STA on all corners, DRC/LVS on the changed layers</td><td>OpenSTA, Magic/Netgen; PrimeTime, Calibre</td></tr>
+</table></div>
+<h3>Kinds of ECO</h3>
+<div class="tw"><table class="tight">
+<tr><th>Kind</th><th>Example</th><th>Typical patch</th></tr>
+<tr><td>Functional, before masks</td><td>a late spec change</td><td>any cells may be added; layout changes freely</td></tr>
+<tr><td>Functional, after base masks (metal-only)</td><td>this chapter's pin change; ERR-001's fix (Volume 16)</td><td>spare gates and flops only</td></tr>
+<tr><td>Timing</td><td>a setup violation found at sign-off</td><td>resize a cell, add a buffer, re-route a net on a faster layer</td></tr>
+<tr><td>Metal-programmable spare cells</td><td>gate-array style filler cells</td><td>the function of the cell is set by its metal connections: more flexible than fixed spare gates</td></tr>
+</table></div>
+<p>Why spare flops as well as gates: many bug fixes need a little state (a delayed signal, a sticky flag), and a fix without a free flop nearby cannot be done in metal.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is a metal-only ECO cheaper than a respin?
+<details class="ans"><summary>Answer</summary><div><p>Only the masks of the changed metal and via layers are remade. The expensive base-layer masks and the wafers held at those layers are reused, saving weeks and most of the mask cost.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v12-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Topic</th><th>Source</th></tr>
+<tr><td>SKY130 PDK and cell library</td><td>skywater-pdk.readthedocs.io; github.com/google/skywater-pdk-libs-sky130_fd_sc_hd; Liberty file taken from github.com/The-OpenROAD-Project/OpenROAD-flow-scripts</td></tr>
+<tr><td>Liberty format</td><td>Synopsys Liberty User Guide and Reference Manual (open-source release on opensourceliberty.org)</td></tr>
+<tr><td>Open flow</td><td>OpenROAD (theopenroadproject.org); LibreLane (successor of OpenLane); Yosys and ABC</td></tr>
+<tr><td>Physical design</td><td>A. B. Kahng, J. Lienig, I. L. Markov, J. Hu, <i>VLSI Physical Design: From Graph Partitioning to Timing Closure</i>, 2nd ed., Springer, 2022</td></tr>
+<tr><td>Test</td><td>M. Bushnell, V. Agrawal, <i>Essentials of Electronic Testing</i>, Springer, 2000; L.-T. Wang, C.-W. Wu, X. Wen, <i>VLSI Test Principles and Architectures</i>, 2006</td></tr>
+<tr><td>Tiny Tapeout</td><td>tinytapeout.com (runs, pinouts, templates, FAQ)</td></tr>
+</table></div>
+</chapter>

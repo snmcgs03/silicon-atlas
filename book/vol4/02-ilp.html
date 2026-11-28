@@ -1,0 +1,119 @@
+<part n="III" title="More than one instruction per clock">A pipeline finishes at most one instruction per clock. Going further means issuing several at once, in order or out of order. This part explains how, and uses a trace-driven model, calibrated against the RTL pipeline, to measure what each step buys on the same programs.</part>
+
+<chapter id="superscalar" title="Superscalar issue">
+<p class="lede">A superscalar core fetches, decodes and executes several instructions per clock. In order, that is mostly a matter of duplicating hardware and checking that neighbouring instructions do not depend on each other. This chapter explains the hardware cost and measures how much parallelism real programs offer an in-order dual-issue core.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>List what must be duplicated for dual issue: fetch width, decoders, register-file ports, bypass paths, functional units.</li>
+<li>Write the pairing rules of a simple dual-issue core.</li>
+<li>Explain why bypass networks grow quadratically with issue width.</li>
+<li>Describe the trace-driven model used in this part, and how it was validated.</li>
+</ul></div>
+
+<fig name="dualissue">Dual issue on a five-stage pipeline.</fig>
+<h3>What dual issue costs</h3>
+<p>To issue two instructions per clock the core needs to fetch at least 8 bytes per clock, decode two instructions, read four source registers and write two results (a register file with 4 read and 2 write ports, about twice the area and much more wiring than 2R1W), forward each of two results to each of four operand inputs, and have two ALUs. The bypass network is the hidden cost: with W instructions per clock and a pipeline that can forward from S stages, each of 2W operand multiplexers takes W·S inputs, so the wiring grows with W². That is why in-order superscalar cores stop at two or three wide, and why wide out-of-order cores cluster their execution units.</p>
+<p>The issue logic checks each pair: the second instruction may issue with the first only if it does not read the first's destination (RAW), and if no structural limit is exceeded (one memory port, one branch unit, one divider). Otherwise the second waits for the next clock. Cores such as the SiFive U74, Arm Cortex-A53/A55 and the Western Digital SweRV EH1 are in-order dual issue.</p>
+
+<h3>A model, checked against RTL</h3>
+<p>Building a superscalar and an out-of-order core in RTL is beyond the scope of one book; modelling them is not. <code>tools/uarch_model.py</code> reads the instruction trace that the reference core's testbench prints (<code>+trace</code>: every retired instruction with its pc and encoding), decodes each instruction's registers and class, runs a gshare + BTB + RAS predictor over the real branch outcomes, and computes the clock at which each instruction could issue and complete on a given machine. It models dependencies, latencies (ALU 1, multiply 3, divide 20 unpipelined, load 2), issue width, window size, memory ports and the misprediction penalty. It does not model caches (every load hits) or memory dependencies.</p>
+<p>The check: modelled as a scalar in-order pipeline with a 2-clock misprediction penalty, the Volume 1 test program takes 22,646 clocks; the p5 RTL with the gshare predictor takes 22,747. The model is within 0.5% of the hardware, so its other predictions are worth reading.</p>
+
+<h3>Measured: how much does dual issue buy?</h3>
+<div class="tw"><table class="tight">
+<tr><th>Machine (model)</th><th>Volume 1 program: clocks</th><th>IPC</th><th>CoreMark RV32IM: clocks</th><th>IPC</th></tr>
+<tr><td>in-order scalar, 2-cycle mispredict (the p5 pipeline)</td><td>22,646</td><td>0.98</td><td>463,549</td><td>0.85</td></tr>
+<tr><td>in-order dual issue, 3-cycle mispredict</td><td>15,769</td><td>1.41</td><td>344,537</td><td>1.14</td></tr>
+</table></div>
+<p>Traces: Volume 1 program, 22238 instructions, 4062 branches/jumps, 193 mispredicted by gshare+BTB+RAS (4.8%); CoreMark (one iteration), 393821 instructions, 77050 branches/jumps, 7426 mispredicted by gshare+BTB+RAS (9.6%). The traces come from the reference core running the real binaries; <code>tests/run_uarch_experiments.sh</code> regenerates them and this table.</p>
+<p>An in-order dual-issue core gains 34% to 44% on these programs: many neighbouring instructions are independent, but every load followed by its use, every compare followed by its branch, breaks a pair. To go further the core must look past the next instruction to find independent work, which is what out-of-order execution does.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Can <code>addi a0, a0, 1</code> and <code>sw a0, 0(a1)</code> issue together on a simple in-order dual-issue core?
+<details class="ans"><summary>Answer</summary><div><p>No: the store reads a0, which the add writes in the same clock. (Some cores forward within a pair for stores, whose data is needed late; the simple rule forbids it.)</p></div></details></li>
+<li>Going from 2 to 4 issue, by what factor does the bypass wiring roughly grow?
+<details class="ans"><summary>Answer</summary><div><p>About 4 (W²), against at most 2 in performance, and usually much less.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="ooo" title="Out-of-order execution">
+<p class="lede">An out-of-order core fetches and decodes in program order, executes instructions as soon as their operands are ready, and retires them in program order again. Between the two in-order ends lies a window of tens or hundreds of instructions in flight. This chapter explains the structures that make it work: register renaming, the reorder buffer, issue queues and the load/store queue, and measures with the model how window size, width and prediction interact.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain why renaming removes WAR and WAW hazards, and how a rename table and free list work.</li>
+<li>Describe the reorder buffer and how it keeps traps precise.</li>
+<li>Explain wakeup and select in an issue queue.</li>
+<li>Explain the load/store queue, store-to-load forwarding and memory-dependence prediction.</li>
+<li>Read the model's results and say what limits performance at each width.</li>
+<li>Describe how vector instructions map onto hardware.</li>
+</ul></div>
+
+<fig name="ooo">The structures of an out-of-order core and the order in which instructions pass through them.</fig>
+<h3>The structures</h3>
+<div class="tw"><table>
+<tr><th>Structure</th><th>Job</th></tr>
+<tr><td><strong>Rename table (RAT) and free list</strong></td><td>Map each architectural register to a physical register. Every instruction that writes a register gets a fresh physical register, so two writes to a0 no longer conflict (WAW) and a later write cannot clobber a value an earlier reader still needs (WAR). Only true dependencies (RAW) remain.</td></tr>
+<tr><td><strong>Physical register file</strong></td><td>Holds all speculative and committed values: typically 2 to 4 times the architectural registers (XiangShan Kunminghu: 224 integer).</td></tr>
+<tr><td><strong>Reorder buffer (ROB)</strong></td><td>A circular queue of all in-flight instructions in program order. An instruction completes out of order but <em>commits</em> only when it reaches the head; at commit its result becomes architectural and the previous physical register of its destination is freed.</td></tr>
+<tr><td><strong>Issue queues</strong></td><td>Hold instructions waiting for operands. When a result is produced, its tag is broadcast (<em>wakeup</em>); ready instructions are chosen (<em>select</em>) for the functional units. Wakeup-select must complete in one clock for dependent instructions to issue back to back, which makes it the critical loop of the core.</td></tr>
+<tr><td><strong>Load and store queues</strong></td><td>Track memory operations in program order. A load checks older stores: if one to the same address is pending, its data is forwarded; if an older store's address is still unknown, the load either waits or speculates and is replayed if wrong (memory-dependence prediction).</td></tr>
+</table></div>
+
+<h3>Precise traps, again</h3>
+<p>The ROB generalises the commit point of <a href="@pipevariants">chapter 2</a>. An exception is recorded in the instruction's ROB entry when it executes, and taken only when that instruction reaches the head: every older instruction has committed, every younger one is discarded by restoring the rename table (from a checkpoint or by walking the ROB backwards). A branch misprediction is handled the same way, but without waiting for the head: the core restores the rename state saved at the branch and fetches down the right path immediately. Stores write memory only after they commit, from the store queue.</p>
+
+<h3>Measured with the model</h3>
+<div class="tw"><table class="tight">
+<tr><th>Machine (model)</th><th>Volume 1 program: clocks</th><th>IPC</th><th>CoreMark RV32IM: clocks</th><th>IPC</th></tr>
+<tr><td>in-order scalar, 2-cycle mispredict (the p5 pipeline)</td><td>22,646</td><td>0.98</td><td>463,549</td><td>0.85</td></tr>
+<tr><td>in-order dual issue, 3-cycle mispredict</td><td>15,769</td><td>1.41</td><td>344,537</td><td>1.14</td></tr>
+<tr><td>out-of-order 2-wide, 32-entry window, 8-cycle mispredict</td><td>13,062</td><td>1.70</td><td>288,558</td><td>1.36</td></tr>
+<tr><td>out-of-order 4-wide, 64-entry window</td><td>7,753</td><td>2.87</td><td>209,704</td><td>1.88</td></tr>
+<tr><td>out-of-order 4-wide, 192-entry window</td><td>7,753</td><td>2.87</td><td>208,000</td><td>1.89</td></tr>
+<tr><td>out-of-order 8-wide, 512-entry window</td><td>6,105</td><td>3.64</td><td>174,493</td><td>2.26</td></tr>
+<tr><td>out-of-order 8-wide, 512-entry window, perfect prediction</td><td>4,041</td><td>5.50</td><td>78,591</td><td>5.01</td></tr>
+</table></div>
+
+<p>Three things stand out. A 2-wide out-of-order core already beats an in-order dual-issue one clearly, because it can hoist independent work past stalled loads and branches. Going from a 64-entry to a 192-entry window changes almost nothing for these programs, because they rarely have that much independent work between mispredictions, and the model has no cache misses for a large window to hide; on memory-bound programs the window is what hides miss latency, which is why real cores have 200 to 600 entries. And with perfect prediction the 8-wide machine gains 50% on the Volume 1 program and more than doubles on CoreMark: at high width, branch prediction, not execution resources, is the limit. That is the quantitative reason behind TAGE predictors and decoupled front ends.</p>
+
+<h3>Vector units</h3>
+<p>A vector instruction is a loop in one instruction, and hardware implements it as one. A vector unit has <strong>lanes</strong>, each with a slice of the vector register file and its own ALUs: with VLEN = 256, SEW = 32 and four lanes, a <code>vadd.vv</code> on 8 elements takes two clocks, two elements per lane. <strong>Chaining</strong> lets a dependent instruction start on the first elements while the producer is still working on the last, as the Cray-1 did. LMUL &gt; 1 simply makes the instruction occupy the lanes for more clocks. Out-of-order cores rename vector registers like scalar ones, but split each vector instruction into micro-operations per register (or per lane group); the "agnostic" tail and mask policies of <a href="@vext">Volume 2</a> exist so that renamed destinations do not need to read their old values.</p>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which hazards does renaming remove, and which remain?
+<details class="ans"><summary>Answer</summary><div><p>It removes WAR and WAW (name dependencies). RAW (true data dependence) remains, as do memory dependencies through the same address, which the load/store queue handles.</p></div></details></li>
+<li>An instruction deep in the ROB raises a page fault, and an older load is still waiting for a cache miss. When is the trap taken?
+<details class="ans"><summary>Answer</summary><div><p>Only after the older load completes and commits, when the faulting instruction reaches the ROB head. Younger instructions are then discarded.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="realcores" title="Real RISC-V cores">
+<p class="lede">The organisations of this volume all exist in shipping and open-source designs. This chapter places a few well-documented cores on the map, so that you can read their documentation with the vocabulary you now have.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Place a core on the spectrum from bit-serial to wide out-of-order.</li>
+<li>Find the open-source RTL to study for each organisation.</li>
+</ul></div>
+<div class="tw"><table>
+<tr><th>Core</th><th>Organisation</th><th>Notes</th></tr>
+<tr><td>SERV</td><td>Bit-serial</td><td>Processes one bit per clock; the smallest RISC-V core, for FPGAs and housekeeping</td></tr>
+<tr><td>PicoRV32</td><td>Multi-cycle</td><td>CPI around 4, small and simple; like this book's reference core</td></tr>
+<tr><td>Ibex (lowRISC, OpenTitan)</td><td>2-stage in-order, optional 3rd</td><td>RV32IMC(B), used as the security microcontroller of OpenTitan; lowRISC reports about 0.9 CoreMark/MHz for the RV32EC "micro" configuration and about 3.1 for "maxperf"</td></tr>
+<tr><td>CV32E40P/X/S (OpenHW)</td><td>4-stage in-order</td><td>Microcontroller cores with extension interfaces and security features</td></tr>
+<tr><td>CORE-V Wally</td><td>5-stage in-order</td><td>The textbook pipeline with caches, virtual memory and F/D; written for teaching</td></tr>
+<tr><td>CVA6 (OpenHW)</td><td>6-stage, single issue, in-order</td><td>RV64GC (or RV32), M/S/U, MMU and hardware page walker, BTB/BHT/RAS; boots Linux</td></tr>
+<tr><td>Rocket (Berkeley)</td><td>5-stage in-order</td><td>The core of the Chipyard/Rocket Chip generator; RV64GC with caches and MMU</td></tr>
+<tr><td>BOOM (Berkeley)</td><td>Out-of-order, 1 to 4 wide</td><td>Conceptually 10 stages (fetch, decode, rename, dispatch, issue, register read, execute, memory, writeback, commit); SonicBOOM uses a TAGE predictor</td></tr>
+<tr><td>XiangShan Kunminghu (BOSC / ICT)</td><td>Out-of-order, 6 wide</td><td>6-wide decode/rename/dispatch, 160-entry ROB with micro-op compression, 224 integer physical registers, decoupled front end, V and H extensions</td></tr>
+<tr><td>SiFive P870, Tenstorrent Ascalon, T-Head C910/C930 and others</td><td>Wide out-of-order (commercial)</td><td>RVA23-class application cores; for example the P870 backend has 13 execution ports, each fed by its own issue queue</td></tr>
+</table></div>
+<p>A good way to study them: read the pipeline section of the documentation, find the structures of this volume (predictor, BTB, RAS, caches, TLB, ROB, issue queues, LSQ), then open the RTL of the one you need and follow one instruction through it, exactly as you did with the reference core.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Place SERV, Ibex, CVA6 and BOOM on the spectrum from bit-serial to wide out-of-order.
+<details class="ans"><summary>Answer</summary><div><p>SERV: bit-serial. Ibex: 2-3 stage in-order. CVA6: 6-stage single-issue in-order with an MMU (boots Linux). BOOM: 1-4 wide out-of-order.</p></div></details></li>
+<li>You need a small in-order RISC-V core that boots Linux to study the MMU. Which from the table?
+<details class="ans"><summary>Answer</summary><div><p>CVA6 (or Rocket): both have an MMU with a hardware page walker and run Linux.</p></div></details></li>
+<li>What is the most efficient way to read an unfamiliar core's RTL?
+<details class="ans"><summary>Answer</summary><div><p>Read the pipeline section of its documentation, find the structures you know (predictor, caches, TLB, ROB, issue queues, LSQ), then follow one instruction through the RTL.</p></div></details></li>
+</ol>
+</chapter>

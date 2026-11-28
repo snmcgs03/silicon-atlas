@@ -1,0 +1,301 @@
+<part n="I" title="Beyond the digital CMOS core">
+Where computing hardware is heading: new transistors and integration, analog and in-memory computing, photonics, quantum control, and neuromorphic chips. Each device class comes with a model that runs.
+</part>
+
+<chapter id="moreMoore" title="Transistors and integration after FinFET">
+<p class="lede">Scaling continues, but by structure rather than by shrinking one dimension. Gate-all-around transistors, backside power and 3D stacking are the levers of the 2020s; chiplets change how systems are partitioned.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain why each transistor generation wrapped the gate further around the channel.</li>
+<li>Read a node by its pitches, not its name, and estimate cell area from them.</li>
+<li>Estimate why a large die is split into chiplets, from defect density.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Technology</th><th>Mechanism</th><th>Status</th></tr>
+<tr><td>Gate-all-around nanosheet (GAA)</td><td>gate surrounds stacked channels: better electrostatics than FinFET; width tunable</td><td>Samsung 3 nm (2022), TSMC N2, Intel 18A (RibbonFET)</td></tr>
+<tr><td>Backside power delivery</td><td>power rails under the transistors, signals on top: less IR drop, denser routing</td><td>Intel PowerVia (18A), TSMC A16</td></tr>
+<tr><td>Complementary FET (CFET)</td><td>nMOS stacked on pMOS: about half the cell area</td><td>research; expected after 2030</td></tr>
+<tr><td>2D channel materials</td><td>MoS<sub>2</sub>, WSe<sub>2</sub> monolayers for sub-1 nm channels</td><td>research</td></tr>
+<tr><td>2.5D integration</td><td>chiplets side by side on a silicon interposer or bridge (CoWoS, EMIB)</td><td>GPUs with HBM, server CPUs</td></tr>
+<tr><td>3D stacking, hybrid bonding</td><td>die-on-die with µm-pitch copper bonds (SoIC, Foveros Direct)</td><td>stacked cache (AMD 3D V-Cache), image sensors</td></tr>
+<tr><td>Chiplet interfaces</td><td>UCIe, BoW: die-to-die links (Volume 10)</td><td>standardising</td></tr>
+<tr><td>Co-packaged optics</td><td>optical engines next to the switch die: pJ/bit off-package</td><td>early products in data-centre switches</td></tr>
+</table></div>
+<h3>Why the gate keeps wrapping around the channel</h3>
+<div class="tw"><table class="tight">
+<tr><th>Structure</th><th>Gate control</th><th>What limited it</th></tr>
+<tr><td>Planar MOSFET</td><td>gate on one side</td><td>at short lengths the drain field reaches the source (drain-induced barrier lowering): the transistor no longer turns fully off, leakage explodes</td></tr>
+<tr><td>FinFET (22 nm to 3 nm class)</td><td>gate on three sides of a vertical fin</td><td>width comes in whole fins only (1, 2, 3...): drive strength is quantised; fins cannot get thinner without variation</td></tr>
+<tr><td>Gate-all-around nanosheet</td><td>gate on all four sides of stacked sheets</td><td>sheet width is drawn freely: strength tunable per cell; process complexity (inner spacers, release etch)</td></tr>
+<tr><td>CFET</td><td>nanosheets with nMOS stacked over pMOS</td><td>vertical contacts and thermal budget of building one device on another</td></tr>
+</table></div>
+<p>The physics underneath: an ideal switch at room temperature needs at least 60 mV of gate voltage per decade of current (kT/q·ln 10). Better electrostatics keep the real slope close to that limit at shorter lengths, which is what lets supply voltage and leakage stay in check.</p>
+<h3>A node is a set of pitches</h3>
+<div class="tw"><table class="tight">
+<tr><th>Metric</th><th>Meaning</th><th>Effect on a standard cell</th></tr>
+<tr><td>CPP (contacted poly pitch)</td><td>distance between adjacent gates</td><td>cell width = n × CPP</td></tr>
+<tr><td>MP (minimum metal pitch)</td><td>distance between adjacent wires in the tightest layer</td><td>cell height = tracks × MP</td></tr>
+<tr><td>Track height</td><td>routing tracks per cell row (5-7.5 in recent libraries)</td><td>fewer tracks: smaller cells, less internal routing room</td></tr>
+<tr><td>SRAM bitcell area</td><td>µm² per 6T bit</td><td>sets cache area; has nearly stopped shrinking (about 0.021 µm² both in TSMC N5 and N3E)</td></tr>
+</table></div>
+<p>Worked example with round numbers: CPP 50 nm, MP 28 nm, 6 tracks gives a 168 nm cell height; a NAND2 three gates wide is 150 nm × 168 nm = 0.025 µm². The marketing name ("3 nm") matches no dimension on the die.</p>
+<h3>Why big dies become chiplets</h3>
+<div class="tw"><table class="tight">
+<tr><th>Case (defect density D = 0.1 per cm², Poisson yield Y = e<sup>-D·A</sup>)</th><th>Yield per die</th></tr>
+<tr><td>One 800 mm² die (A = 8 cm²)</td><td>e<sup>-0.8</sup> = 45 %</td></tr>
+<tr><td>Four 200 mm² chiplets (A = 2 cm² each)</td><td>e<sup>-0.2</sup> = 82 % each; bad chiplets are discarded after test, before assembly (known-good die)</td></tr>
+<tr><td>Cost of splitting</td><td>die-to-die interfaces (area, power, latency: Volume 10), packaging, a test step per chiplet</td></tr>
+</table></div>
+<p>Volume 16 ("Chip economics") turns the same yield model into cost per good chip.</p>
+<h3>What changes for a digital designer</h3>
+<div class="tw"><table class="tight">
+<tr><th>Trend</th><th>Consequence in RTL and implementation</th></tr>
+<tr><td>Wires scale worse than transistors (copper resistivity rises at narrow widths)</td><td>long wires dominate timing: pipeline across the die, keep related logic close, more repeaters</td></tr>
+<tr><td>Backside power</td><td>less IR drop and more signal tracks on the front; heat removal through a thinned wafer is harder</td></tr>
+<tr><td>3D stacking</td><td>memory on logic at µm-pitch bonds: bandwidth per mm² up, but heat from the lower die must pass through the upper one</td></tr>
+<tr><td>SRAM stops shrinking</td><td>caches cost relatively more each node: put them on an older-node die (stacked cache)</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why did FinFETs replace planar transistors, and why are nanosheets replacing FinFETs?
+<details class="ans"><summary>Answer</summary><div><p>Planar gates lost control of short channels (drain-induced barrier lowering, high leakage); a fin gives three-sided control. Fins come only in whole numbers and cannot thin further; nanosheets give four-sided control and a freely drawn width.</p></div></details></li>
+<li>A library has CPP 48 nm, metal pitch 24 nm and 6 tracks. How tall is a cell, and how wide is a 4-gate-wide cell?
+<details class="ans"><summary>Answer</summary><div><p>Height 6 × 24 = 144 nm; width 4 × 48 = 192 nm; area about 0.028 µm².</p></div></details></li>
+<li>At D = 0.2 defects/cm², compare the yield of one 600 mm² die with that of a 150 mm² chiplet.
+<details class="ans"><summary>Answer</summary><div><p>e<sup>-1.2</sup> = 30 % against e<sup>-0.3</sup> = 74 % per chiplet. Chiplets are tested before assembly, so bad ones never reach a package.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="aimc" title="Analog in-memory computing">
+<p class="lede">Moving weights from memory costs more energy than the multiply. A crossbar of programmable resistors computes a matrix-vector product where the weights are stored: inputs are voltages on rows, each device adds current G·V by Ohm's law, and each column sums currents by Kirchhoff's law. The price is analog error.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Map a weight matrix onto differential conductance pairs.</li>
+<li>List the error sources and their effect on network accuracy.</li>
+<li>Compare device technologies for in-memory computing.</li>
+</ul></div>
+<fig name="aimcfig">Network accuracy on simulated crossbars.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Model (tools/emg/emg.py)</th><th>Value</th></tr>
+<tr><td>Network</td><td>Volume 8 digits MLP, 64 → 64 → 10; digital accuracy <data k="emg:aimc.digital"/></td></tr>
+<tr><td>Mapping</td><td>W = (G<sup>+</sup> − G<sup>−</sup>)·s, G<sub>max</sub> 25 µS per device</td></tr>
+<tr><td>Realistic case: 5 % programming error, 16 levels, 2 % read noise, 6-bit ADC</td><td>accuracy <data k="emg:aimc.realistic"/></td></tr>
+<tr><td>Two-level devices</td><td>accuracy <data k="emg:aimc.levels.0.acc"/>: weights need several bits per device, or bit-slicing over several devices</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Device</th><th>Levels</th><th>Notes</th></tr>
+<tr><td>SRAM (digital or charge-domain CIM)</td><td>1 bit per cell</td><td>standard CMOS; products in edge AI</td></tr>
+<tr><td>Flash (NOR)</td><td>4-8 bits</td><td>non-volatile; slow to program</td></tr>
+<tr><td>RRAM (ReRAM)</td><td>2-6 bits</td><td>filament switching; variation and drift</td></tr>
+<tr><td>PCM</td><td>3-5 bits</td><td>amorphous/crystalline; conductance drift with time</td></tr>
+<tr><td>MRAM</td><td>1 bit</td><td>low resistance ratio; better for digital CIM</td></tr>
+<tr><td>Ferroelectric (FeFET)</td><td>2-5 bits</td><td>CMOS-compatible HfO<sub>2</sub></td></tr>
+</table></div>
+<p>The ADCs at the column ends often dominate energy and area: architecture work trades ADC bits against accuracy, as in the right panel.</p>
+<h3>What the model says about each error source</h3>
+<div class="tw"><table class="tight">
+<tr><th>Device levels (no other error)</th><th>2</th><th>4</th><th>8</th><th>16</th></tr>
+<tr><td>Accuracy</td><td><data k="emg:aimc.levels.0.acc"/></td><td><data k="emg:aimc.levels.1.acc"/></td><td><data k="emg:aimc.levels.2.acc"/></td><td><data k="emg:aimc.levels.3.acc"/></td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Column ADC bits</th><th>3</th><th>4</th><th>5</th><th>6</th></tr>
+<tr><td>Accuracy</td><td><data k="emg:aimc.adc.0.acc"/></td><td><data k="emg:aimc.adc.1.acc"/></td><td><data k="emg:aimc.adc.2.acc"/></td><td><data k="emg:aimc.adc.3.acc"/></td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Programming error (σ, relative)</th><th>0</th><th>2 %</th><th>5 %</th><th>10 %</th></tr>
+<tr><td>Accuracy</td><td><data k="emg:aimc.sigma.0.acc"/></td><td><data k="emg:aimc.sigma.1.acc"/></td><td><data k="emg:aimc.sigma.2.acc"/></td><td><data k="emg:aimc.sigma.3.acc"/></td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Reading the tables</th><th>Design consequence</th></tr>
+<tr><td>Binary devices destroy the network (near chance); 4 levels nearly recover it; 8 are as good as digital</td><td>a 1-bit device technology needs bit-slicing over several columns, multiplying ADC conversions</td></tr>
+<tr><td>Small differences around the digital accuracy are noise of a 10-class test set, not real gains</td><td>do not read a 0.2 % improvement from added error as a feature</td></tr>
+<tr><td>This small network tolerates 10 % random programming error</td><td>random error averages out over many weights; systematic drift (PCM, RRAM) does not and needs recalibration</td></tr>
+<tr><td>4-5 ADC bits suffice here</td><td>each extra ADC bit roughly doubles converter energy: the ADC, not the crossbar, sets the energy budget</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which physical laws compute the matrix-vector product in a crossbar?
+<details class="ans"><summary>Answer</summary><div><p>Ohm's law multiplies (I = G·V per device) and Kirchhoff's current law adds currents along each column.</p></div></details></li>
+<li>Why are signed weights stored as two conductances?
+<details class="ans"><summary>Answer</summary><div><p>Conductance cannot be negative; W ∝ G+ − G− with a differential pair.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="photonic" title="Photonic computing">
+<p class="lede">Light passing through a mesh of interferometers performs a unitary matrix multiplication at the speed of propagation. Any N × N unitary can be programmed into N(N−1)/2 Mach-Zehnder interferometers; the question is how precisely the phases can be set.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain why a passive optical mesh multiplies without spending energy per operation.</li>
+<li>Count the interferometers, depth and loss of a mesh for N modes.</li>
+<li>Name the costs that decide whether photonics wins: conversion, calibration and precision.</li>
+</ul></div>
+<div class="tw"><table class="tight">
+<tr><th>Element</th><th>Mechanism</th></tr>
+<tr><td>Mach-Zehnder interferometer (MZI)</td><td>two 50:50 couplers and phase shifters θ (internal) and φ (external): any 2 × 2 unitary up to phases</td></tr>
+<tr><td>Phase shifter</td><td>thermo-optic heater (mW, µs) or electro-optic (lithium niobate, plasma dispersion: GHz)</td></tr>
+<tr><td>Decomposition</td><td>null the matrix one element at a time with MZIs on adjacent modes (Reck); Clements' rectangular arrangement halves the depth</td></tr>
+<tr><td>General matrices</td><td>W = U Σ V<sup>†</sup>: two meshes and a row of attenuators</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Model (tools/emg/emg.py)</th><th>4 modes</th><th>8 modes</th><th>16 modes</th></tr>
+<tr><td>MZIs</td><td><data k="emg:photonic.rows.0.mzis"/></td><td><data k="emg:photonic.rows.1.mzis"/></td><td><data k="emg:photonic.rows.2.mzis"/></td></tr>
+<tr><td>Rebuild error, random unitary</td><td><data k="emg:photonic.rows.0.recon_err"/></td><td><data k="emg:photonic.rows.1.recon_err"/></td><td><data k="emg:photonic.rows.2.recon_err"/></td></tr>
+<tr><td>Fidelity, 0.03 rad phase error</td><td><data k="emg:photonic.rows.0.fid.s030"/></td><td><data k="emg:photonic.rows.1.fid.s030"/></td><td><data k="emg:photonic.rows.2.fid.s030"/></td></tr>
+</table></div>
+<fig name="mzifig">Mesh fidelity against phase error.</fig>
+<h3>Where the energy goes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Energy</th><th>Scaling with N (N × N matrix)</th></tr>
+<tr><td>Electrical input to light (DAC + modulator per input)</td><td>pJ per sample</td><td>N</td></tr>
+<tr><td>Propagation through the mesh: N² multiply-adds</td><td>none per operation; heaters hold their phase continuously (mW each if thermo-optic)</td><td>static power ∝ N(N−1)/2 phase shifters</td></tr>
+<tr><td>Light to electrical (photodiode + ADC per output)</td><td>pJ per sample</td><td>N</td></tr>
+</table></div>
+<p>The mesh does N² operations for O(N) conversions, so it wins only for large matrices reused many times per programming, and when converters are cheap. Nonlinear activations still happen electronically.</p>
+<h3>Mesh numbers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Modes N</th><th>MZIs N(N−1)/2</th><th>Clements depth</th><th>Loss at 0.2 dB per MZI along a path</th><th>Fidelity at 0.03 / 0.1 rad phase error (model)</th></tr>
+<tr><td>4</td><td><data k="emg:photonic.rows.0.mzis"/></td><td>4</td><td>0.8 dB</td><td><data k="emg:photonic.rows.0.fid.s030"/> / <data k="emg:photonic.rows.0.fid.s100"/></td></tr>
+<tr><td>8</td><td><data k="emg:photonic.rows.1.mzis"/></td><td>8</td><td>1.6 dB</td><td><data k="emg:photonic.rows.1.fid.s030"/> / <data k="emg:photonic.rows.1.fid.s100"/></td></tr>
+<tr><td>16</td><td><data k="emg:photonic.rows.2.mzis"/></td><td>16</td><td>3.2 dB</td><td><data k="emg:photonic.rows.2.fid.s030"/> / <data k="emg:photonic.rows.2.fid.s100"/></td></tr>
+</table></div>
+<p>Errors compound with depth: at 0.1 rad the 16-mode mesh keeps about 81 % fidelity, roughly 3-bit effective precision. That is why photonic accelerators target low-precision inference.</p>
+<h3>Practical problems</h3>
+<div class="tw"><table class="tight">
+<tr><th>Problem</th><th>Mechanism</th><th>Mitigation</th></tr>
+<tr><td>Thermal crosstalk</td><td>one heater warms its neighbours' waveguides</td><td>trenches, calibration of the whole mesh, electro-optic shifters</td></tr>
+<tr><td>Fabrication variation</td><td>coupler ratios differ from 50:50</td><td>per-chip calibration; error-tolerant mesh designs</td></tr>
+<tr><td>Drift</td><td>temperature changes the phases</td><td>closed-loop monitoring photodiodes</td></tr>
+<tr><td>Laser and packaging</td><td>off-chip light source, fibre coupling loss</td><td>co-packaged lasers; the same work as co-packaged optics</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How many MZIs does a 32-mode universal mesh need, and why does that number matter beyond area?
+<details class="ans"><summary>Answer</summary><div><p>32 × 31 / 2 = 496. Each holds a phase continuously (static heater power) and each adds loss and phase error; fidelity falls as the mesh grows.</p></div></details></li>
+<li>Why does a photonic accelerator need large, reused matrices to win?
+<details class="ans"><summary>Answer</summary><div><p>The N² multiply-adds are free in the mesh, but every input and output needs a DAC/modulator or photodiode/ADC at pJ per sample, and reprogramming phases is slow. Only many operations per conversion and per programming amortise those costs.</p></div></details></li>
+<li>The model gives 0.996 fidelity for 4 modes but 0.98 for 16 at the same 0.03 rad error. Why?
+<details class="ans"><summary>Answer</summary><div><p>Light passes through more interferometers in a deeper mesh; each phase error rotates the state a little and the errors accumulate along the path.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="qubitctl" title="Quantum computers: the classical control hardware">
+<p class="lede">A superconducting quantum processor is a cryogenic chip driven by classical electronics: microwave pulses shaped by DACs, read out by ADCs, with feedback in nanoseconds. The pulse shape decides gate fidelity, which is a signal-processing problem.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain why a short pulse leaks a transmon out of the qubit subspace, and how DRAG prevents it.</li>
+<li>Size the data rate and latency budget of a control system.</li>
+<li>List what must sit at room temperature, at 4 K and at 10 mK.</li>
+</ul></div>
+<fig name="rabifig">Rabi oscillation of a simulated transmon.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Model (tools/emg/emg.py)</th><th>10 ns π pulse</th><th>20 ns π pulse</th></tr>
+<tr><td>Plain Gaussian: P(|1⟩), leakage to |2⟩</td><td><data k="emg:qubit.T10.plain_p1"/>, <data k="emg:qubit.T10.plain_leak"/></td><td><data k="emg:qubit.T20.plain_p1"/>, <data k="emg:qubit.T20.plain_leak"/></td></tr>
+<tr><td>With DRAG: P(|1⟩), leakage</td><td><data k="emg:qubit.T10.drag_p1"/>, <data k="emg:qubit.T10.drag_leak"/></td><td><data k="emg:qubit.T20.drag_p1"/>, <data k="emg:qubit.T20.drag_leak"/></td></tr>
+<tr><td>Model</td><td colspan="2">three-level transmon, anharmonicity −250 MHz, rotating frame; DRAG adds the derivative of the pulse on the quadrature (Motzoi et al., 2009). The residual P(|1⟩) error is the AC Stark shift, corrected in practice by a small detuning</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Control chain block</th><th>Function</th><th>Design problem</th></tr>
+<tr><td>AWG / DAC (1-6 GS/s)</td><td>I/Q envelopes per qubit</td><td>channels × bits × rate: the data volume of Volume 7</td></tr>
+<tr><td>Up-conversion</td><td>mix to 4-8 GHz, or direct RF sampling DACs</td><td>phase noise, spurs (Volume 9 PLLs)</td></tr>
+<tr><td>Readout</td><td>resonator probe; ADC; demodulation; state discrimination</td><td>latency for mid-circuit measurement and error correction feedback</td></tr>
+<tr><td>Cryo-CMOS</td><td>controllers at 4 K next to the qubits</td><td>milliwatt budget per qubit at 4 K</td></tr>
+<tr><td>Decoder</td><td>surface-code error correction in real time</td><td>microsecond latency: FPGA or ASIC</td></tr>
+</table></div>
+<h3>The transmon as a signal-processing problem</h3>
+<div class="tw"><table class="tight">
+<tr><th>Fact</th><th>Value</th><th>Consequence</th></tr>
+<tr><td>Qubit transition f<sub>01</sub></td><td>4-8 GHz</td><td>gates are microwave pulses at that frequency</td></tr>
+<tr><td>Next transition f<sub>12</sub></td><td>f<sub>01</sub> + α, α ≈ −200 to −300 MHz (model: −250 MHz)</td><td>the qubit is a weakly anharmonic oscillator: a pulse can also drive |1⟩ → |2⟩</td></tr>
+<tr><td>Pulse spectrum</td><td>width ≈ 1 / duration: a 10 ns pulse spreads over about 100 MHz</td><td>short pulses reach f<sub>12</sub>: leakage</td></tr>
+<tr><td>Coherence T<sub>1</sub>, T<sub>2</sub></td><td>tens to hundreds of µs</td><td>long pulses lose the state to decoherence: there is an optimum length</td></tr>
+</table></div>
+<p>DRAG (derivative removal by adiabatic gate) puts the time derivative of the envelope, scaled by 1/α, on the quadrature channel. That cancels the drive at f<sub>12</sub> to first order. In the model, leakage at 10 ns falls from <data k="emg:qubit.T10.plain_leak"/> to <data k="emg:qubit.T10.drag_leak"/>, and at 20 ns from <data k="emg:qubit.T20.plain_leak"/> to <data k="emg:qubit.T20.drag_leak"/>. For the DAC this means two channels (I and Q) per drive line and an envelope computed to 14-16 bits.</p>
+<h3>Sizing a control system</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Example: 1,000 qubits</th></tr>
+<tr><td>Drive samples</td><td>2 channels × 2 GS/s × 14 bit = 56 Gb/s per qubit; 56 Tb/s total if streamed. Real systems store waveforms next to the DAC and stream only a sequence (pulse IDs, phases)</td></tr>
+<tr><td>Error-correction cycle (surface code)</td><td>about 1 µs: measure, decode, apply corrections</td></tr>
+<tr><td>Decoder latency</td><td>must keep up with every cycle, or errors accumulate faster than they are corrected (the backlog problem): FPGA or ASIC next to the fridge</td></tr>
+<tr><td>Readout</td><td>frequency-multiplexed: several resonators on one line, one ADC, digital down-conversion per qubit (Volume 7)</td></tr>
+</table></div>
+<h3>Temperature stages</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Cooling power (order of magnitude)</th><th>What goes there</th></tr>
+<tr><td>300 K</td><td>unlimited</td><td>AWGs, ADCs, FPGAs, decoders</td></tr>
+<tr><td>4 K</td><td>about 1 W</td><td>HEMT amplifiers for readout; cryo-CMOS controllers in research and early products</td></tr>
+<tr><td>10-20 mK</td><td>about 10-20 µW</td><td>the qubits; attenuators and filters; every cable adds heat</td></tr>
+</table></div>
+<p>Wiring is the scaling wall: thousands of coaxial lines bring heat into the coldest stage. Moving multiplexing and control into 4 K CMOS is the main hardware research direction.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a shorter π pulse leak more into |2⟩, and why not simply use long pulses?
+<details class="ans"><summary>Answer</summary><div><p>Its spectrum is wider (about 1 / duration) and reaches the |1⟩→|2⟩ transition α ≈ −250 MHz away. Long pulses waste coherence time: T<sub>1</sub>/T<sub>2</sub> decay during the gate. DRAG allows short pulses with low leakage.</p></div></details></li>
+<li>What does DRAG require from the DAC hardware?
+<details class="ans"><summary>Answer</summary><div><p>Two channels (I and Q) per drive line: the envelope on one, its scaled derivative on the other, at the qubit's frequency after up-conversion.</p></div></details></li>
+<li>Why is decoder latency a hard limit, not just a performance target?
+<details class="ans"><summary>Answer</summary><div><p>Each error-correction cycle (about 1 µs) produces new syndromes. If decoding takes longer, the backlog grows without bound and corrections arrive too late.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="neuromorphic" title="Neuromorphic and other paradigms">
+<p class="lede">Neuromorphic chips compute with spikes: neurons integrate inputs, fire when a threshold is crossed, and spend energy only when they fire. They suit sparse, event-driven data such as audio keywords or event cameras.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write the leaky integrate-and-fire equation and compute a firing rate.</li>
+<li>Explain when spiking hardware saves energy and when it does not.</li>
+<li>Describe how spikes travel between cores (address-event representation).</li>
+</ul></div>
+<fig name="liffig">Firing rate of a leaky integrate-and-fire neuron.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Paradigm</th><th>Mechanism</th><th>Examples</th></tr>
+<tr><td>Spiking neural networks</td><td>LIF neurons, synaptic weights, event routing on a network-on-chip</td><td>Intel Loihi 2, IBM TrueNorth, SpiNNaker 2, BrainChip Akida</td></tr>
+<tr><td>Event-based sensors</td><td>pixels report brightness changes asynchronously</td><td>Prophesee, Sony event sensors</td></tr>
+<tr><td>Stochastic / probabilistic computing</td><td>p-bits fluctuate; networks sample distributions</td><td>research (magnetic tunnel junctions)</td></tr>
+<tr><td>Reversible and adiabatic logic</td><td>recover switching energy instead of dissipating it</td><td>research</td></tr>
+<tr><td>Ising machines</td><td>physical systems relax to the minimum of an optimisation problem</td><td>coherent Ising machines, digital annealers</td></tr>
+</table></div>
+<h3>The leaky integrate-and-fire neuron</h3>
+<div class="tw"><table class="tight">
+<tr><th>Element</th><th>Equation or value (model, tools/emg/emg.py)</th></tr>
+<tr><td>Membrane</td><td>τ·dV/dt = −V + R·I, τ = 20 ms, R = 10 MΩ</td></tr>
+<tr><td>Fire</td><td>when V ≥ V<sub>th</sub> = 15 mV: emit a spike, V ← 0, ignore inputs for t<sub>ref</sub> = 2 ms</td></tr>
+<tr><td>Threshold current</td><td>R·I must exceed V<sub>th</sub>: I &gt; 1.5 nA, below that no spikes at all</td></tr>
+<tr><td>Rate</td><td>f = 1 / (t<sub>ref</sub> + τ·ln(R·I / (R·I − V<sub>th</sub>)))</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Input current</th><th>2.0 nA</th><th>2.5 nA</th><th>3.0 nA</th><th>3.5 nA</th></tr>
+<tr><td>Simulated rate, Hz</td><td><data k="emg:lif.0.sim"/></td><td><data k="emg:lif.1.sim"/></td><td><data k="emg:lif.2.sim"/></td><td><data k="emg:lif.3.sim"/></td></tr>
+<tr><td>Formula, Hz</td><td><data k="emg:lif.0.theory"/></td><td><data k="emg:lif.1.theory"/></td><td><data k="emg:lif.2.theory"/></td><td><data k="emg:lif.3.theory"/></td></tr>
+</table></div>
+<p>Worked example at 2 nA: R·I = 20 mV, ln(20/5) = 1.386, τ·1.386 = 27.7 ms, plus 2 ms refractory = 29.7 ms per spike: 33.6 Hz.</p>
+<h3>Inside a neuromorphic chip</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Implementation</th></tr>
+<tr><td>Neuron core</td><td>one datapath time-multiplexed over hundreds to thousands of neurons; membrane state in SRAM, updated each time step</td></tr>
+<tr><td>Synapses</td><td>weights in local SRAM (the largest area); often low precision (1-8 bit)</td></tr>
+<tr><td>Spike routing</td><td>address-event representation: a spike is a packet carrying the source neuron's address, routed on a mesh network-on-chip (Volume 6) to the cores holding its targets</td></tr>
+<tr><td>Learning</td><td>trained offline with surrogate gradients and converted, or on-chip local rules such as spike-timing-dependent plasticity</td></tr>
+</table></div>
+<h3>When it saves energy</h3>
+<div class="tw"><table class="tight">
+<tr><th>Workload</th><th>Spiking hardware</th><th>Dense accelerator (Volume 8)</th></tr>
+<tr><td>Sparse, event-driven input (keyword spotting, event camera, always-on sensing)</td><td>energy ∝ spikes: idle neurons cost almost nothing</td><td>computes every multiply every frame</td></tr>
+<tr><td>Dense activity (large image or language models)</td><td>spike traffic and per-event overhead dominate</td><td>systolic arrays reuse each weight many times: better</td></tr>
+<tr><td>Accuracy and tooling</td><td>usually below the equivalent dense network; few mature compilers</td><td>mature frameworks</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Using the model's parameters, what is the smallest input current that makes the neuron fire, and why?
+<details class="ans"><summary>Answer</summary><div><p>1.5 nA: the steady-state membrane voltage is R·I, which must exceed the 15 mV threshold (10 MΩ × 1.5 nA = 15 mV).</p></div></details></li>
+<li>Why does the firing rate saturate as current grows?
+<details class="ans"><summary>Answer</summary><div><p>The charging time τ·ln(R·I/(R·I − V<sub>th</sub>)) tends to zero, but the 2 ms refractory period remains: the rate approaches 1/t<sub>ref</sub> = 500 Hz.</p></div></details></li>
+<li>For which workloads does a spiking chip beat a systolic NPU on energy, and why?
+<details class="ans"><summary>Answer</summary><div><p>Sparse, event-driven inputs: energy scales with the number of spikes, so silent neurons cost almost nothing. With dense activity, per-event routing overhead exceeds the cost of dense multiply-accumulate with weight reuse.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v15-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Topic</th><th>Source</th></tr>
+<tr><td>Devices and integration</td><td>IEEE IRDS (International Roadmap for Devices and Systems), latest edition; IEDM and VLSI Symposium papers</td></tr>
+<tr><td>In-memory computing</td><td>A. Sebastian et al., "Memory devices and applications for in-memory computing", Nature Nanotechnology, 2020</td></tr>
+<tr><td>Photonic meshes</td><td>M. Reck et al., PRL 1994; W. Clements et al., "Optimal design for universal multiport interferometers", Optica, 2016; Y. Shen et al., "Deep learning with coherent nanophotonic circuits", Nature Photonics, 2017</td></tr>
+<tr><td>Qubit control</td><td>P. Krantz et al., "A quantum engineer's guide to superconducting qubits", Applied Physics Reviews, 2019; F. Motzoi et al., "Simple pulses for elimination of leakage in weakly nonlinear qubits", PRL, 2009</td></tr>
+<tr><td>Neuromorphic</td><td>M. Davies et al., "Loihi", IEEE Micro, 2018; W. Gerstner et al., <i>Neuronal Dynamics</i>, Cambridge, 2014</td></tr>
+</table></div>
+</chapter>

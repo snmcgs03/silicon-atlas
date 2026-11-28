@@ -1,0 +1,6 @@
+`verilator_config
+// Volume 0 teaching files keep related modules together (adders in one file, FIFOs in another).
+lint_off -rule DECLFILENAME -file "rtl/vol0/*"
+// UNOPTFLAT is a Verilator simulation-speed note about a vector whose bits feed each other through
+// combinational logic (carry chains, shifter stages). It is not a combinational loop in the design.
+lint_off -rule UNOPTFLAT -file "rtl/vol0/*"

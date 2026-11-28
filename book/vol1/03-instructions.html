@@ -1,0 +1,183 @@
+<chapter id="instructions" title="The 40 instructions">
+<p class="lede">RV32I has 40 instructions. Ten compute with two registers, nine compute with a register and a constant, two build large constants, eight move data to and from memory, eight change the flow of control and three talk to the outside world.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>State what each of the 40 instructions does to rd, memory and pc.</li>
+<li>Build any 32-bit constant or address with <code>lui</code>/<code>auipc</code> plus a 12-bit immediate, including the sign-extension correction.</li>
+<li>Choose correctly between the signed and unsigned form of a comparison, shift or load.</li>
+</ul></div>
+<p>Throughout, <code>rs1</code> and <code>rs2</code> stand for the <em>values</em> in the source registers, <code>imm</code> for the sign-extended immediate, and <code>pc</code> for the address of the instruction itself. Every instruction also sets pc to pc + 4 unless stated otherwise.</p>
+
+<h3>Register-register arithmetic and logic (10)</h3>
+<p>All R-type with opcode <code>0110011</code>. Assembly form: <code>op rd, rs1, rs2</code>.</p>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>rd receives</th><th>funct3</th><th>funct7</th><th>Note</th></tr>
+<tr><td class="m">add</td><td>rs1 + rs2</td><td class="m">000</td><td class="m">0000000</td><td>Overflow is ignored</td></tr>
+<tr><td class="m">sub</td><td>rs1 − rs2</td><td class="m">000</td><td class="m">0100000</td><td></td></tr>
+<tr><td class="m">sll</td><td>rs1 &lt;&lt; rs2[4:0]</td><td class="m">001</td><td class="m">0000000</td><td>Shift left; zeros enter from the right</td></tr>
+<tr><td class="m">slt</td><td>1 if rs1 &lt; rs2 (signed), else 0</td><td class="m">010</td><td class="m">0000000</td><td>"Set less than"</td></tr>
+<tr><td class="m">sltu</td><td>1 if rs1 &lt; rs2 (unsigned), else 0</td><td class="m">011</td><td class="m">0000000</td><td></td></tr>
+<tr><td class="m">xor</td><td>rs1 ^ rs2</td><td class="m">100</td><td class="m">0000000</td><td>Bitwise exclusive or</td></tr>
+<tr><td class="m">srl</td><td>rs1 &gt;&gt; rs2[4:0], zero fill</td><td class="m">101</td><td class="m">0000000</td><td>Logical right shift</td></tr>
+<tr><td class="m">sra</td><td>rs1 &gt;&gt; rs2[4:0], sign fill</td><td class="m">101</td><td class="m">0100000</td><td>Arithmetic right shift</td></tr>
+<tr><td class="m">or</td><td>rs1 | rs2</td><td class="m">110</td><td class="m">0000000</td><td></td></tr>
+<tr><td class="m">and</td><td>rs1 &amp; rs2</td><td class="m">111</td><td class="m">0000000</td><td></td></tr>
+</table></div>
+<p>Shifts use only the low five bits of rs2, since shifting a 32-bit value by 32 or more has no sensible single meaning. The <code>slt</code> family turns a comparison into a number, which is how C expressions such as <code>x = (a &lt; b);</code> are compiled without a branch.</p>
+<asm run expect="a0=1,a1=0,a2=-4,a3=0x3ffffffc">
+    li   t0, -16            # 0xFFFFFFF0
+    li   t1, 2
+    slt  a0, t0, t1         # signed:   -16 < 2            -> 1
+    sltu a1, t0, t1         # unsigned: 4294967280 < 2     -> 0
+    sra  a2, t0, t1         # -16 >> 2, sign fill          -> -4
+    srl  a3, t0, t1         # same bits, zero fill         -> 0x3FFFFFFC
+    ecall
+</asm>
+
+<h3>Register-immediate arithmetic and logic (9)</h3>
+<p>All I-type with opcode <code>0010011</code>. Assembly form: <code>op rd, rs1, imm</code>. Each mirrors a register-register instruction with the second operand replaced by the sign-extended 12-bit immediate.</p>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>rd receives</th><th>funct3</th><th>Note</th></tr>
+<tr><td class="m">addi</td><td>rs1 + imm</td><td class="m">000</td><td>The most common instruction in almost any program</td></tr>
+<tr><td class="m">slti</td><td>1 if rs1 &lt; imm (signed)</td><td class="m">010</td><td></td></tr>
+<tr><td class="m">sltiu</td><td>1 if rs1 &lt; imm (unsigned)</td><td class="m">011</td><td>imm is sign-extended first, then compared as unsigned</td></tr>
+<tr><td class="m">xori</td><td>rs1 ^ imm</td><td class="m">100</td><td><code>xori rd, rs, -1</code> inverts every bit: the <code>not</code> pseudo-instruction</td></tr>
+<tr><td class="m">ori</td><td>rs1 | imm</td><td class="m">110</td><td></td></tr>
+<tr><td class="m">andi</td><td>rs1 &amp; imm</td><td class="m">111</td><td><code>andi rd, rs, 0xFF</code> keeps the low byte</td></tr>
+<tr><td class="m">slli</td><td>rs1 &lt;&lt; shamt</td><td class="m">001</td><td>shamt is imm[4:0]; imm[11:5] must be 0000000</td></tr>
+<tr><td class="m">srli</td><td>rs1 &gt;&gt; shamt, zero fill</td><td class="m">101</td><td>imm[11:5] = 0000000</td></tr>
+<tr><td class="m">srai</td><td>rs1 &gt;&gt; shamt, sign fill</td><td class="m">101</td><td>imm[11:5] = 0100000</td></tr>
+</table></div>
+<p>There is no <code>subi</code>. Subtracting a constant is adding its negative: <code>addi a0, a0, -1</code>. That is the reason the immediate is signed.</p>
+<div class="box trap"><b>Common mistake</b><p>Expecting <code>andi a0, a0, 0xFFF</code> to keep the low 12 bits. The immediate is sign-extended, so <code>0xFFF</code> is −1, which is all ones, and the instruction changes nothing. Most assemblers reject <code>0xFFF</code> here and insist on <code>-1</code>. To isolate 12 bits, shift left by 20 and then right by 20.</p></div>
+
+<h3>Building 32-bit constants: lui and auipc (2)</h3>
+<p>An I-type immediate holds 12 bits. A register holds 32. The other 20 come from a U-type instruction:</p>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>rd receives</th><th>Use</th></tr>
+<tr><td class="m">lui rd, imm20</td><td>imm20 &lt;&lt; 12</td><td>"Load upper immediate": the top 20 bits of an absolute constant</td></tr>
+<tr><td class="m">auipc rd, imm20</td><td>pc + (imm20 &lt;&lt; 12)</td><td>"Add upper immediate to pc": the top 20 bits of a pc-relative address</td></tr>
+</table></div>
+<p>To load <code>0x12345678</code>, put the top 20 bits in place with <code>lui</code> and add the bottom 12 with <code>addi</code>:</p>
+<asm run expect="a0=0x12345678">
+    lui  a0, 0x12345        # a0 = 0x12345000
+    addi a0, a0, 0x678      # a0 = 0x12345678
+    ecall
+</asm>
+<p>That was the easy case. Try <code>0xDEADBEEF</code> the same way and it goes wrong: the low 12 bits are <code>0xEEF</code>, whose top bit is 1, so <code>addi</code> sign-extends it to −273 and <em>subtracts</em> from the upper part. The fix is to make the upper part one larger to compensate:</p>
+<div class="tw"><table class="tight m">
+<tr><th>Step</th><th>Value</th></tr>
+<tr><td>Target</td><td>0xDEADBEEF</td></tr>
+<tr><td>Low 12 bits, sign-extended</td><td>0xEEF → 0xFFFFFEEF = −273</td></tr>
+<tr><td>Upper 20 = (target − low) &gt;&gt; 12</td><td>(0xDEADBEEF + 273) &gt;&gt; 12 = 0xDEADC</td></tr>
+<tr><td>Check</td><td>0xDEADC000 − 0x111 = 0xDEADBEEF</td></tr>
+</table></div>
+<asm run expect="a0=0xdeadbeef">
+    lui  a0, 0xDEADC        # one more than 0xDEADB
+    addi a0, a0, -273       # 0xDEADC000 - 273 = 0xDEADBEEF
+    ecall
+</asm>
+<div class="box rule"><b>Rule</b><p>To split a 32-bit value V: <code>lo = sext(V[11:0])</code>, <code>hi = (V − lo) &gt;&gt; 12</code>, which equals <code>(V + 0x800) &gt;&gt; 12</code>. In words: if bit 11 of V is set, add 1 to the upper 20 bits.</p></div>
+<p>You rarely do this by hand. The pseudo-instruction <code>li rd, constant</code> makes the assembler choose one or two instructions and apply the correction. But you will see the corrected upper value in every disassembly, and it looks like an off-by-one bug until you know the rule.</p>
+<p><code>auipc</code> does the same job relative to the pc. Paired with <code>addi</code>, <code>jalr</code>, a load or a store it reaches any address within ±2 GiB of the current instruction without the code having to know where in memory it was placed. That is how position-independent code refers to its own data and functions, and it is what the <code>la</code> (load address) and <code>call</code> pseudo-instructions expand to.</p>
+
+<h3>Loads and stores (8)</h3>
+<p>These are the only instructions that touch memory. The address is always <strong>rs1 + imm</strong>: a base register plus a signed 12-bit offset. There is no other addressing mode.</p>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>Effect</th><th>funct3</th></tr>
+<tr><td class="m">lb rd, imm(rs1)</td><td>rd = sign-extend(M[rs1+imm], 1 byte)</td><td class="m">000</td></tr>
+<tr><td class="m">lh rd, imm(rs1)</td><td>rd = sign-extend(M[rs1+imm], 2 bytes)</td><td class="m">001</td></tr>
+<tr><td class="m">lw rd, imm(rs1)</td><td>rd = M[rs1+imm], 4 bytes</td><td class="m">010</td></tr>
+<tr><td class="m">lbu rd, imm(rs1)</td><td>rd = zero-extend(M[rs1+imm], 1 byte)</td><td class="m">100</td></tr>
+<tr><td class="m">lhu rd, imm(rs1)</td><td>rd = zero-extend(M[rs1+imm], 2 bytes)</td><td class="m">101</td></tr>
+<tr><td class="m">sb rs2, imm(rs1)</td><td>M[rs1+imm] = rs2[7:0]</td><td class="m">000</td></tr>
+<tr><td class="m">sh rs2, imm(rs1)</td><td>M[rs1+imm] = rs2[15:0]</td><td class="m">001</td></tr>
+<tr><td class="m">sw rs2, imm(rs1)</td><td>M[rs1+imm] = rs2</td><td class="m">010</td></tr>
+</table></div>
+<p>The funct3 codes are systematic: the low two bits give the size (00 byte, 01 half, 10 word) and bit 2 of a load means "unsigned". Stores have no signed and unsigned versions because narrowing simply drops the upper bits. There is no <code>lwu</code> in RV32 because a word already fills the register.</p>
+<p>One addressing mode is enough for the three things programs do with memory:</p>
+<div class="tw"><table>
+<tr><th>C</th><th>Assembly</th><th>How base + offset is used</th></tr>
+<tr><td class="m">x = *p;</td><td class="m">lw a0, 0(a1)</td><td>Pointer in the base register, offset 0</td></tr>
+<tr><td class="m">x = s-&gt;count;</td><td class="m">lw a0, 8(a1)</td><td>Struct pointer as base, field offset as immediate</td></tr>
+<tr><td class="m">local = ...;</td><td class="m">sw a0, 12(sp)</td><td>Stack pointer as base, slot offset as immediate</td></tr>
+<tr><td class="m">x = a[i];</td><td class="m">slli t0, a2, 2<br>add  t0, a1, t0<br>lw   a0, 0(t0)</td><td>The address a + 4·i is computed first, then offset 0</td></tr>
+</table></div>
+<asm run expect="a0=0x11223344,a1=-2,a2=0x88,a3=0x88">
+    la   t0, data
+    lw   a0, 0(t0)          # whole word                    0x11223344
+    lh   a1, 4(t0)          # bytes FE FF  -> 0xFFFE, sign-extended   -2
+    lbu  a2, 7(t0)          # the top byte of the second word        0x88
+    sb   a2, 8(t0)          # write one byte into the third word
+    lw   a3, 8(t0)          # 0x00000088: only the lowest byte changed
+    ecall
+data: .word 0x11223344, 0x8899FFFE, 0
+</asm>
+
+<h3>Conditional branches (6)</h3>
+<p>A branch compares two registers and, if the condition holds, sets pc to pc + offset. Otherwise execution continues at pc + 4. B-type, opcode <code>1100011</code>, form <code>op rs1, rs2, label</code>.</p>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>Taken when</th><th>funct3</th></tr>
+<tr><td class="m">beq</td><td>rs1 = rs2</td><td class="m">000</td></tr>
+<tr><td class="m">bne</td><td>rs1 ≠ rs2</td><td class="m">001</td></tr>
+<tr><td class="m">blt</td><td>rs1 &lt; rs2, signed</td><td class="m">100</td></tr>
+<tr><td class="m">bge</td><td>rs1 ≥ rs2, signed</td><td class="m">101</td></tr>
+<tr><td class="m">bltu</td><td>rs1 &lt; rs2, unsigned</td><td class="m">110</td></tr>
+<tr><td class="m">bgeu</td><td>rs1 ≥ rs2, unsigned</td><td class="m">111</td></tr>
+</table></div>
+<p>There is no "greater than" or "less or equal": swap the operands. <code>bgt a, b, L</code> is a pseudo-instruction for <code>blt b, a, L</code>. In funct3, bit 0 inverts the condition, which is exactly how the hardware will implement it: three comparators, one inverter.</p>
+<div class="box why"><b>Why it is built this way</b><p>Many architectures compare in one instruction, which sets flags, and branch in the next, which tests them. RISC-V does both in a single instruction. This removes the flags register and makes the most common branch pattern, compare two values and go, one instruction instead of two.</p></div>
+<p>A useful trick: one unsigned comparison checks both ends of a range. If <code>i</code> is a signed index and <code>n</code> a positive length, <code>bgeu i, n, error</code> catches i ≥ n and also i &lt; 0, because a negative number read as unsigned is enormous.</p>
+
+<h3>Unconditional jumps (2)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>Effect</th><th>Reach</th></tr>
+<tr><td class="m">jal rd, label</td><td>rd = pc + 4; pc = pc + offset</td><td>±1 MiB from the instruction</td></tr>
+<tr><td class="m">jalr rd, imm(rs1)</td><td>rd = pc + 4; pc = (rs1 + imm) with bit 0 cleared</td><td>Anywhere: the target comes from a register</td></tr>
+</table></div>
+<p>"Jump and link" means: jump, and leave a link back. The address of the following instruction is written to rd so that the code jumped to can return. With rd = <code>ra</code> this is a function call. With rd = <code>zero</code> the link is thrown away and it is a plain jump. These pseudo-instructions cover the everyday uses:</p>
+<div class="tw"><table class="tight">
+<tr><th>Pseudo-instruction</th><th>Real instruction</th><th>Meaning</th></tr>
+<tr><td class="m">j label</td><td class="m">jal zero, label</td><td>Goto</td></tr>
+<tr><td class="m">jal label</td><td class="m">jal ra, label</td><td>Call a nearby function</td></tr>
+<tr><td class="m">ret</td><td class="m">jalr zero, 0(ra)</td><td>Return to the caller</td></tr>
+<tr><td class="m">jr rs</td><td class="m">jalr zero, 0(rs)</td><td>Jump to the address in a register</td></tr>
+<tr><td class="m">call label</td><td class="m">auipc ra, hi ; jalr ra, lo(ra)</td><td>Call a function anywhere within ±2 GiB</td></tr>
+</table></div>
+<p><code>jalr</code> is what makes returns, function pointers, virtual method calls and <code>switch</code> jump tables possible: any time the destination is known only at run time.</p>
+
+<h3>The environment (3)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>Encoding</th><th>Effect</th></tr>
+<tr><td class="m">ecall</td><td class="m"><enc i="ecall"/></td><td>Request a service from whatever runs beneath the program: the operating system for an application, firmware for an OS. Causes a trap (chapter 13).</td></tr>
+<tr><td class="m">ebreak</td><td class="m"><enc i="ebreak"/></td><td>Hand control to a debugger. Also a trap.</td></tr>
+<tr><td class="m">fence</td><td class="m">opcode 0001111</td><td>Orders memory accesses as seen by other processors and devices. On a single in-order core it does nothing and may be implemented as a NOP.</td></tr>
+</table></div>
+<p>The instruction set says nothing about what an <code>ecall</code> means; the convention between a program and its environment does. Under Linux, register a7 selects the system call and a0 to a5 carry arguments. In this book's playground, <code>ecall</code> simply stops the program.</p>
+
+<h3>What RV32I leaves out</h3>
+<p>Knowing what is missing prevents hours of searching for an instruction that does not exist.</p>
+<div class="tw"><table>
+<tr><th>Not in RV32I</th><th>What you do instead</th></tr>
+<tr><td>Multiply, divide, remainder</td><td>The M extension adds them. Without M the compiler calls a library routine, or you shift and add.</td></tr>
+<tr><td>Condition flags, carry</td><td>Compare with <code>slt</code>/<code>sltu</code> or a branch. Carry out of an add is <code>sltu carry, sum, a</code>.</td></tr>
+<tr><td>Push and pop</td><td><code>addi sp, sp, -n</code> then <code>sw</code>; the reverse to pop.</td></tr>
+<tr><td>Load from address register + register</td><td><code>add</code> first, then a load with offset 0.</td></tr>
+<tr><td>Rotate, count leading zeros, byte swap</td><td>The B extension (Zbb). Without it: shifts and logic.</td></tr>
+<tr><td>Conditional move</td><td>A branch around a <code>mv</code>, or the Zicond extension.</td></tr>
+<tr><td>A <code>not</code>, <code>neg</code>, <code>mv</code>, <code>li</code>, <code>nop</code> instruction</td><td>They are pseudo-instructions built from <code>xori</code>, <code>sub</code>, <code>addi</code>.</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Give the two instructions that load <code>0x0000_1800</code> into a0.
+<details class="ans"><summary>Answer</summary><div><p>Low 12 bits are <code>0x800</code>, which sign-extends to −2048, so the upper part is 1 + 1 = 2: <code>lui a0, 2</code> then <code>addi a0, a0, -2048</code>. Check: 0x2000 − 0x800 = 0x1800.</p></div></details></li>
+<li>Which instruction would you use to branch if a0 &gt; a1, both unsigned?
+<details class="ans"><summary>Answer</summary><div><p><code>bltu a1, a0, label</code>. Written as the pseudo-instruction <code>bgtu a0, a1, label</code>.</p></div></details></li>
+<li>What does <code>jalr zero, 0(ra)</code> do, and what is its usual name?
+<details class="ans"><summary>Answer</summary><div><p>Sets pc to the value in ra and discards the link. It is <code>ret</code>.</p></div></details></li>
+<li><code>sltiu a0, a1, 1</code>: when is a0 equal to 1?
+<details class="ans"><summary>Answer</summary><div><p>Only when a1 is 0, the one unsigned value below 1. This is the <code>seqz</code> (set if equal to zero) pseudo-instruction.</p></div></details></li>
+<li>How do you add two 64-bit numbers on RV32I, with the first in a1:a0 and the second in a3:a2 (high:low)?
+<details class="ans"><summary>Answer</summary><div><p><code>add a0, a0, a2</code>; <code>sltu t0, a0, a2</code> (carry = 1 if the low sum wrapped); <code>add a1, a1, a3</code>; <code>add a1, a1, t0</code>.</p></div></details></li>
+</ol>
+</chapter>

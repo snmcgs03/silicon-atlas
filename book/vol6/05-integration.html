@@ -1,0 +1,215 @@
+<part n="VI" title="Integration and sign-off for SoC leads">
+What turns a set of verified blocks into a chip a team can sign off: clocks and resets, domain crossings, constraints, performance and QoS, budgets, and a second peripheral subsystem built the way production IP is built.
+</part>
+
+<chapter id="clkrst" title="Clocks, resets and domain crossings">
+<p class="lede">Most silicon failures that pass simulation come from clocks and resets: a glitch when switching clocks, a reset released out of order, a bus sampled in the wrong domain. This chapter builds the clock and reset unit in RTL, tests it with real time and unrelated clocks, and checks every domain crossing structurally.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Design a reset synchroniser, an integrated clock gate, a divider and a glitch-free clock mux, and test them for glitches.</li>
+<li>Sequence domain resets and keep the reset cause across a warm reset.</li>
+<li>Cross a bus between clock domains with a handshake and prove each crossing is safe.</li>
+</ul></div>
+
+<h3>The blocks (rtl/soc/soc_clkrst.sv)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Mechanism</th><th>Failure it prevents</th><th>Test (tb/tb_clkrst.sv)</th></tr>
+<tr><td>cr_rst_sync</td><td>asynchronous assert, release through 2 flops</td><td>reset released near a clock edge: flops leave reset in different cycles</td><td>assertion immediate; every release lands on a clock edge</td></tr>
+<tr><td>cr_clk_gate (ICG)</td><td>latch transparent while clk low, AND with clk; maps to sky130 dlclkp_1</td><td>enable changing while clk high clips a pulse</td><td>enable toggled at 400 random times: <data k="ig:gate_pulses"/> pulses, none short</td></tr>
+<tr><td>cr_clk_div</td><td>even divide by 2·half; new ratio taken at the end of a full output period</td><td>short pulse when the ratio changes</td><td>every ratio 2-10: exact periods, no pulse under 10 ns</td></tr>
+<tr><td>cr_clk_mux</td><td>each side enables on its own falling edge only after both enable stages of the other side are clear</td><td>runt pulse when switching between unrelated clocks</td><td>10 ns and 7.3 ns clocks, select toggled 300 times: shortest pulse <data k="ig:mux_min"/> ns = half the faster clock; still <data k="ig:mux_fast_min"/> ns with select toggled faster than a switch completes</td></tr>
+<tr><td>cr_rst_seq</td><td>releases always-on, fabric, cores in order, GAP cycles apart; warm resets keep the always-on domain and record the cause</td><td>cores fetching before the fabric is out of reset; lost reset cause</td><td>order and gaps; watchdog and software warm resets; cause register</td></tr>
+<tr><td>cr_apb_cdc</td><td>request captured into holding registers; 4-phase req/ack through 2-flop synchronisers; response held until ack returns</td><td>a multi-bit bus sampled while it changes</td><td><data k="ig:cdc_writes"/> writes and <data k="ig:cdc_reads"/> reads over 3 clock ratios (10/23, 31/9.1, 7/7.7 ns), wait states and errors: all match the model</td></tr>
+</table></div>
+<include src="rtl/soc/soc_clkrst.sv" from="module cr_clk_mux" to="endmodule"/>
+
+<h3>Structural CDC check (tools/cdc/cdc_check.py)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Mechanism</th></tr>
+<tr><td>Netlist</td><td>Yosys: proc, flatten, memories to flops, enables made explicit (opt_dff)</td></tr>
+<tr><td>Domains</td><td>each flop's clock traced back through gates and muxes to a named clock port</td></tr>
+<tr><td>Crossings</td><td>flops in another domain inside the combinational cone of a flop's D or EN</td></tr>
+<tr><td>SYNC</td><td>foreign flop straight into a flop that feeds a second flop of its own domain</td></tr>
+<tr><td>QUALIFIED</td><td>foreign data captured only under an enable derived from a synchroniser output: handshake-held data</td></tr>
+<tr><td>LOGIC (violation)</td><td>combinational logic before the synchroniser: a glitch can be captured</td></tr>
+<tr><td>UNSYNC (violation)</td><td>anything else</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Design</th><th>Flop bits</th><th>SYNC</th><th>QUALIFIED</th><th>LOGIC</th><th>UNSYNC</th></tr>
+<tr><td>APB bridge with completer and capture register</td><td><data k="ig:cdc_demo.bits"/></td><td><data k="ig:cdc_demo.sync"/></td><td><data k="ig:cdc_demo.qualified"/></td><td><data k="ig:cdc_demo.logic"/></td><td><data k="ig:cdc_demo.unsync"/></td></tr>
+<tr><td>cdc_bad: bus with no qualifier, AND before a synchroniser, one correct synchroniser</td><td><data k="ig:cdc_bad.bits"/></td><td><data k="ig:cdc_bad.sync"/></td><td><data k="ig:cdc_bad.qualified"/></td><td><data k="ig:cdc_bad.logic"/></td><td><data k="ig:cdc_bad.unsync"/></td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Crossing scheme</th><th>Use for</th><th>Rule</th></tr>
+<tr><td>2-flop synchroniser</td><td>single level signals</td><td>no logic before it; 3 flops above ~1 GHz or for long MTBF</td></tr>
+<tr><td>Pulse synchroniser (toggle + edge detect)</td><td>single events</td><td>events further apart than ~3 destination clocks</td></tr>
+<tr><td>Handshake with held data (this bridge)</td><td>occasional multi-bit transfers</td><td>data stable from req to ack</td></tr>
+<tr><td>Asynchronous FIFO, Gray pointers (Volume 0)</td><td>streams</td><td>pointers Gray-coded so one bit changes per step</td></tr>
+<tr><td>Reset-domain crossing (RDC)</td><td>a flop reset by one reset feeding a flop reset by another</td><td>isolate or synchronise across resets that assert independently; checked by RDC tools</td></tr>
+</table></div>
+
+<h3>Clock and reset plan of this SoC</h3>
+<div class="tw"><table class="tight">
+<tr><th>Clock</th><th>Source</th><th>Frequency</th><th>Domain contents</th><th>Crossings</th></tr>
+<tr><td>clk</td><td>PLL (Volume 9) from the board crystal</td><td>50 MHz SKY130 / 100+ MHz FPGA</td><td>harts, L2, fabric, peripherals</td><td>-</td></tr>
+<tr><td>jtag_tck</td><td>debug probe</td><td>≤ 10 MHz</td><td>DTM</td><td>DMI handshake in riscv-dbg</td></tr>
+<tr><td>clk_rtc</td><td>32.768 kHz crystal</td><td>32.768 kHz</td><td>RTC (peripheral subsystem)</td><td>cr_apb_cdc; interrupt through a 2-flop synchroniser</td></tr>
+<tr><td>spi_sck</td><td>divided from clk</td><td>clk/2 and below</td><td>SPI pins</td><td>generated clock in SDC</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Reset</th><th>Asserted by</th><th>Clears</th><th>Keeps</th></tr>
+<tr><td>Power-on (por_n)</td><td>power-on-reset cell</td><td>everything</td><td>-</td></tr>
+<tr><td>Watchdog / software warm reset</td><td>soc_wdt, a reset register</td><td>fabric, harts</td><td>always-on domain, reset cause</td></tr>
+<tr><td>ndmreset</td><td>debugger</td><td>harts and devices</td><td>the Debug Module</td></tr>
+<tr><td>RTC domain reset</td><td>power controller on wake-up</td><td>RTC registers</td><td>-</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A 2-flop synchroniser has an AND gate in front of it. Why is that wrong even if both AND inputs come from the same source domain?
+<details class="ans"><summary>Answer</summary><div><p>Two inputs can change at slightly different times, so the AND output can glitch. The synchroniser can capture the glitch as a valid pulse that never existed. The CDC checker classifies it as LOGIC.</p></div></details></li>
+<li>Why may the glitch-free mux change each enable only on the falling edge of its own clock?
+<details class="ans"><summary>Answer</summary><div><p>With the clock low, an enable change cannot cut a high pulse short, and the AND gate output stays low. The interlock (wait until both stages of the other side are clear) means both enables are never high together.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="soclead" title="The SoC lead's checks: constraints, performance, budgets, latency">
+<p class="lede">An SoC lead owns the numbers that no single block owner sees: whether every pin is constrained, whether the masters share DRAM without starving each other, how much area and power each block may take, and how fast the chip answers an interrupt. Each is measured here.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write and lint an SDC file for a whole SoC.</li>
+<li>Model shared-memory contention and choose an arbitration and QoS policy.</li>
+<li>Keep an area and power budget, and measure interrupt latency.</li>
+</ul></div>
+
+<h3>Constraints (constraints/soc_top.sdc)</h3>
+<include src="constraints/soc_top.sdc" from="create_clock -name clk" to="# Board-level budgets"/>
+<p>tools/sdc/sdc_check.py: every port pattern matches a port, every referenced clock exists, every port is constrained. Removing the AXI input delays makes it fail with the list of unconstrained ports (tests/run_soclead.sh does exactly that).</p>
+
+<h3>Performance and QoS (tools/perf/soc_perf.py)</h3>
+<fig name="qosfig">Display underflow against display demand, three arbitration policies.</fig>
+<div class="tw"><table class="tight">
+<tr><th>Policy (display 4 B/cycle)</th><th>CPU miss latency avg / p99 (cycles)</th><th>DMA bandwidth (GB/s at 500 MHz)</th><th>Display underflow cycles</th><th>Channel use</th></tr>
+<tr><td>Round robin</td><td><data k="perf:policies.0.cpu_avg"/> / <data k="perf:policies.0.cpu_p99"/></td><td><data k="perf:policies.0.dma_gbps"/></td><td><data k="perf:policies.0.display_underflow_cycles"/></td><td><data k="perf:policies.0.util"/> %</td></tr>
+<tr><td>Fixed priority (CPUs first)</td><td><data k="perf:policies.1.cpu_avg"/> / <data k="perf:policies.1.cpu_p99"/></td><td><data k="perf:policies.1.dma_gbps"/></td><td><data k="perf:policies.1.display_underflow_cycles"/></td><td><data k="perf:policies.1.util"/> %</td></tr>
+<tr><td>QoS: urgency + DMA token bucket</td><td><data k="perf:policies.2.cpu_avg"/> / <data k="perf:policies.2.cpu_p99"/></td><td><data k="perf:policies.2.dma_gbps"/></td><td><data k="perf:policies.2.display_underflow_cycles"/></td><td><data k="perf:policies.2.util"/> %</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>QoS mechanism</th><th>Where</th></tr>
+<tr><td>Priority (AxQOS), urgency raised by buffer level</td><td>AXI4 AxQOS signals, interconnect arbiters (Arm NIC/CCI, Arteris FlexNoC)</td></tr>
+<tr><td>Bandwidth regulation (token bucket per master)</td><td>NoC QoS regulators, Arm QoS-400</td></tr>
+<tr><td>Outstanding-transaction limits</td><td>per master, at the interconnect</td></tr>
+<tr><td>DRAM scheduler (FR-FCFS, read/write grouping, bank parallelism)</td><td>memory controller (Volume 10)</td></tr>
+</table></div>
+
+<h3>Area and power budget</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block (SKY130 HD, synthesised here)</th><th>Cells</th><th>Flops</th><th>Area (<span style="text-transform:none">µm²</span>)</th><th>Source</th></tr>
+<tr><td>Peripheral subsystem (timer/PWM, I2C, RTC + bridge, pin mux)</td><td><data k="bud:periph.cells"/></td><td><data k="bud:periph.flops"/></td><td><data k="bud:periph.area"/></td><td>this chapter</td></tr>
+<tr><td>APB clock-domain bridge alone</td><td><data k="bud:cdc.cells"/></td><td><data k="bud:cdc.flops"/></td><td><data k="bud:cdc.area"/></td><td>this chapter</td></tr>
+<tr><td>MBIST controller + wrapper (64 × 8)</td><td><data k="bud:mbist.cells"/></td><td><data k="bud:mbist.flops"/></td><td><data k="bud:mbist.area"/></td><td>Volume 12</td></tr>
+<tr><td>RV32I 5-stage pipeline</td><td><data k="pd:blocks.7.cells"/></td><td><data k="pd:blocks.7.flops"/></td><td><data k="pd:blocks.7.area"/></td><td>Volume 12</td></tr>
+<tr><td>Atlas-8 CPU with 32 B memory</td><td><data k="pd:blocks.5.cells"/></td><td><data k="pd:blocks.5.flops"/></td><td><data k="pd:blocks.5.area"/></td><td>Volume 12</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Budget practice</th><th>Rule</th></tr>
+<tr><td>Area</td><td>block budgets sum to the core area at the target utilisation (Volume 12: 40-60 %), plus IO ring, macros, and 10-15 % margin</td></tr>
+<tr><td>Memories</td><td>above a few hundred bits use SRAM macros: flop arrays cost ~5-10× the area</td></tr>
+<tr><td>Power</td><td>per mode (active, idle, sleep): dynamic from activity (Volume 11, chapter "Power sign-off") plus leakage at the hot corner</td></tr>
+<tr><td>Tracking</td><td>re-measured weekly from synthesis; any block over budget is a lead-level issue</td></tr>
+</table></div>
+
+<h3>Interrupt latency on the RTL SoC (sw/soc/irqlat.c)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Case</th><th>min</th><th>avg</th><th>max</th><th>Path</th></tr>
+<tr><td>Store arming the timer to the handler (cycles)</td><td><data k="ig:irq.arm_timer_min"/></td><td><data k="ig:irq.arm_timer_avg"/></td><td><data k="ig:irq.arm_timer_max"/></td><td>store through the L2 home and the device fabric to the CLINT, then mtip to the hart</td></tr>
+<tr><td>Store setting msip to the handler</td><td><data k="ig:irq.arm_msip_min"/></td><td><data k="ig:irq.arm_msip_avg"/></td><td><data k="ig:irq.arm_msip_max"/></td><td>the same path</td></tr>
+<tr><td>Timer match to the handler, hart in WFI</td><td><data k="ig:irq.wfi_timer_min"/></td><td><data k="ig:irq.wfi_timer_avg"/></td><td><data k="ig:irq.wfi_timer_max"/></td><td>mtip to wake-up, trap entry, instruction fetch of the handler (±<data k="ig:irq.wfi_timer_err"/> cycles)</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>Reading the numbers</th><th></th></tr>
+<tr><td>Spread</td><td>min ≈ max: one hart busy, warm caches, no competing traffic, so this is the floor, not the worst case. Worst case adds L2 contention, a miss on the handler's first line (one DRAM round trip, Volume 6 chapter "DRAM over AXI4") and any section running with MIE clear</td></tr>
+<tr><td>WFI error bar</td><td>a fixed offset between mcycle and mtime, bounded by half the bracketing read (the mtime read crosses the uncached device path). It shifts every WFI sample equally, so the spread is exact and only the absolute value is ±</td></tr>
+<tr><td>Bug found while measuring</td><td>first version of the naked handler saved t0 in mscratch but used t1 as a scratch register without saving it. The interrupted loop lost its loop state and the run hung until the cycle limit. Rule: a hand-written handler saves every register it touches, including those used by assembler pseudo-instructions (<code>sw t0, sym, t1</code>)</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>An SDC has no input delay on r_data. What does static timing do with paths from that port?
+<details class="ans"><summary>Answer</summary><div><p>It treats them as unconstrained and does not report them, so a real violation can pass sign-off. The SDC lint lists such ports.</p></div></details></li>
+<li>Why does fixed priority starve the display even when total bandwidth is sufficient?
+<details class="ans"><summary>Answer</summary><div><p>The display has only buffer slack, not priority. Bursts from higher-priority masters delay its refills past the point where its buffer empties. QoS raises its priority as the buffer drains.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="periph2" title="A second peripheral subsystem, built like production IP">
+<p class="lede">Production peripherals are not hand-written register by register. A single description generates the registers, the C header, the documentation and the verification model; the block is verified with a class-based environment to coverage closure; a slow domain sits behind a clock-domain bridge and can be powered off. This chapter does all of that for a timer/PWM, an I2C controller, a real-time clock and a pin mux.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Describe registers once and generate RTL, C header, documentation and a register model.</li>
+<li>Design an I2C controller with open-drain pins and clock stretching, and a pin mux.</li>
+<li>Put a block in its own clock and power domain and handle accesses while it is off.</li>
+</ul></div>
+
+<h3>Structure (rtl/periph/ps_periph.sv, rtl/periph/gen)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Offset</th><th>Block</th><th>Clock / power</th><th>Function</th></tr>
+<tr><td>+0x000</td><td>timer</td><td>clk</td><td>32-bit down counter, prescaler, reload or one-shot, interrupt; 4 PWM channels with polarity</td></tr>
+<tr><td>+0x100</td><td>i2c</td><td>clk</td><td>start, stop, write-with-ACK, read-with-ACK/NACK commands; SCL = clk / 4(div+1); clock stretching</td></tr>
+<tr><td>+0x200</td><td>rtc</td><td>clk_rtc (32.768 kHz), own power domain</td><td>seconds counter with prescaler, load, alarm interrupt; behind cr_apb_cdc</td></tr>
+<tr><td>+0x300</td><td>pinmux</td><td>clk</td><td>8 pads, each GPIO / UART / SPI / I2C / PWM; pull-ups; synchronised pad inputs</td></tr>
+</table></div>
+<p>Registers: 4 blocks, 28 registers, 45 fields, all generated from regs/periph.json (next chapter). In the SoC: APB device 11 at 0x100A_0000-0x100A_0FFF, PLIC sources 7 (timer), 8 (I2C), 9 (RTC).</p>
+<h3>Integration into soc_top</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Decision</th></tr>
+<tr><td>Address, decode</td><td>slot 11 in soc_apb, 4 KiB; paddr[9:8] picks the block inside</td></tr>
+<tr><td>Interrupts</td><td>PLIC 7 timer, 8 I2C, 9 RTC (RTC: 2-flop synchroniser into clk first)</td></tr>
+<tr><td>Pads</td><td>8 muxed pads: GPIO function = SoC GPIO[7:0]; UART function = a second copy of the UART pins (rx ANDed with the dedicated pin, both idle high); SPI function not connected: the boot flash's pins are never muxed (a boot ROM must find them without configuration)</td></tr>
+<tr><td>RTC domain</td><td>ports clk_rtc, rtc_pwr_on, rtc_iso; domain reset = cr_rst_sync on clk_rtc of (system reset AND power good)</td></tr>
+<tr><td>Power intent</td><td>upf/soc_top.upf: PD_RTC (sixth domain), isolation with the response clamped to ready + error, states DEEP (RTC on) and SHIP (RTC off)</td></tr>
+<tr><td>Constraints</td><td>clk_rtc its own asynchronous clock group; pad outputs timed on clk; pad inputs false paths (2-flop synchronised)</td></tr>
+<tr><td>Software</td><td>sw/soc/periph.c uses only the generated headers; device tree nodes atlas,pwm-timer / atlas,i2c (+ 24c02 EEPROM at 0x50) / atlas,rtc / atlas,pinmux</td></tr>
+<tr><td>FPGA top</td><td>pads tied off (not on the Arty pin-out yet); clk_rtc = clk</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>SoC-level test (sw/soc/periph.c, flash boot, 2 and 4 harts)</th><th>Result</th></tr>
+<tr><td>Timer tick rate, polled over 4,000 clocks (presc 3)</td><td><data k="ig:ps.timer_clk_per_tick_x1000"/> / 1000 clocks per tick (exact: 4)</td></tr>
+<tr><td>One-shot timer: 804 clocks of counting to the handler</td><td><data k="ig:ps.timer_cycles"/> clocks (cold misses: this configuration has a 1 KiB L1)</td></tr>
+<tr><td>PWM 20/40/60/80 % sampled by software through PAD_IN</td><td><data k="ig:ps.pwm0_pct"/> / <data k="ig:ps.pwm1_pct"/> / <data k="ig:ps.pwm2_pct"/> / <data k="ig:ps.pwm3_pct"/> %</td></tr>
+<tr><td>I2C: 8 bytes to the EEPROM at 0x50 and back, clock stretching, NACK from an absent address</td><td>"SILICON!" read back; <data k="ig:ps.i2c_irqs"/> done interrupts</td></tr>
+<tr><td>RTC rate across the clock crossing (4 RTC clocks of 37.3 ns per second)</td><td><data k="ig:ps.rtc_clk_per_s_x100"/> / 100 core clocks per second (exact: 14.92)</td></tr>
+<tr><td>RTC alarm (load 1000, alarm 1010): time read in main after the handler</td><td><data k="ig:ps.rtc_alarm_at"/> (never early; late by two bridge writes in the handler)</td></tr>
+</table></div>
+<p>Lesson from bring-up: the first version checked interrupt times against the hardware count alone and failed. Interrupt-to-software times include the trap, the PLIC claim and instruction misses; a hardware rate is checked by polling over a long window, an interrupt time only from below.</p>
+
+<h3>Pin list and pin mux</h3>
+<div class="tw"><table class="tight">
+<tr><th>Pad</th><th>0 GPIO</th><th>1 UART</th><th>2 SPI</th><th>3 I2C</th><th>4 PWM</th></tr>
+<tr><td>0</td><td>gpio[0]</td><td>tx (out)</td><td>-</td><td>-</td><td>pwm0</td></tr>
+<tr><td>1</td><td>gpio[1]</td><td>rx (in)</td><td>-</td><td>-</td><td>pwm1</td></tr>
+<tr><td>2</td><td>gpio[2]</td><td>-</td><td>sck (out)</td><td>-</td><td>pwm2</td></tr>
+<tr><td>3</td><td>gpio[3]</td><td>-</td><td>mosi (out)</td><td>-</td><td>pwm3</td></tr>
+<tr><td>4</td><td>gpio[4]</td><td>-</td><td>miso (in)</td><td>-</td><td>pwm0</td></tr>
+<tr><td>5</td><td>gpio[5]</td><td>-</td><td>cs_n (out)</td><td>-</td><td>pwm1</td></tr>
+<tr><td>6</td><td>gpio[6]</td><td>-</td><td>-</td><td>scl (open drain)</td><td>pwm2</td></tr>
+<tr><td>7</td><td>gpio[7]</td><td>-</td><td>-</td><td>sda (open drain)</td><td>pwm3</td></tr>
+</table></div>
+<div class="tw"><table class="tight">
+<tr><th>IO ring item</th><th>Rule</th></tr>
+<tr><td>Pad cells</td><td>bidirectional with output enable, pull-up/down, Schmitt input, drive strength (Volume 9, I/O and ESD)</td></tr>
+<tr><td>Power pads</td><td>one VDD/VSS pair per 6-10 signal pads; separate IO and core supplies</td></tr>
+<tr><td>Corner and filler cells</td><td>continuous ring for the ESD bus</td></tr>
+<tr><td>Ordering</td><td>by package side and board routing; clocks next to their ground; noisy outputs away from analog pads</td></tr>
+<tr><td>Package</td><td>ball map follows the pad order; bond-wire or bump length budgeted for SI</td></tr>
+</table></div>
+
+<h3>The RTC power domain</h3>
+<div class="tw"><table class="tight">
+<tr><th>State</th><th>Behaviour</th><th>Checked (power-aware simulation, tb/tb_periph.sv)</th></tr>
+<tr><td>On</td><td>normal; APB crosses through the bridge</td><td>RTC counts, alarm fires at the set second, two clock ratios</td></tr>
+<tr><td>Off (sec_pmu: isolate, switch off)</td><td>RTC state corrupted every clock (power-aware model); isolation clamps the interrupt to 0, PREADY and PSLVERR to 1</td><td>raw interrupt garbage for <data k="ig:pa_raw"/> clocks, isolated interrupt high for <data k="ig:pa_iso"/>; every access returns PSLVERR at once</td></tr>
+<tr><td>Wake (sec_pmu: switch on, reset, release isolation)</td><td>domain reset; state lost (no retention)</td><td>registers read back their reset values; software reloads the time</td></tr>
+<tr><td>Negative test: isolation removed (ATLAS_NO_ISO)</td><td>garbage leaks out</td><td>interrupt seen high for <data k="ig:noiso_iso"/> clocks: the check fails, as it must</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a powered-off RTC answer with PSLVERR instead of being left to time out?
+<details class="ans"><summary>Answer</summary><div><p>A request into an unpowered domain gets no response and would hang the bus. Isolation clamps PREADY and PSLVERR to 1, so the access completes at once with an error that software can handle.</p></div></details></li>
+</ol>
+</chapter>

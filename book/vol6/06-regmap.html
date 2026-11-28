@@ -1,0 +1,74 @@
+<chapter id="regmap" title="Register maps of the peripheral subsystem (generated)">
+<p class="lede">These tables, the register RTL, the C header and the testbench's register model are all generated from regs/periph.json by tools/regs/regs.py. Change a field there and every view changes together, which is the point of a single source.</p>
+<div class="tw"><table class="tight"><tr><th>Access</th><th>Software</th><th>Hardware port</th></tr>
+<tr><td>RW</td><td>read / write (byte strobes honoured)</td><td>&lt;reg&gt;_&lt;field&gt; output</td></tr>
+<tr><td>RO</td><td>read; writes ignored</td><td>&lt;reg&gt;_&lt;field&gt;_i input</td></tr>
+<tr><td>W1C</td><td>read; write 1 to clear</td><td>_set input (wins over a clear), value output</td></tr>
+<tr><td>WP</td><td>write 1 for a one-clock pulse; reads 0</td><td>_p output</td></tr></table></div>
+<h3>timer @ +0x000: 32-bit down counter with prescaler and interrupt; 4 PWM channels</h3>
+<div class="tw"><table class="tight"><tr><th>Offset</th><th>Register</th><th>Field</th><th>Bits</th><th>Access</th><th>Reset</th><th>Description</th></tr>
+<tr><td rowspan="3" class="m">0x00</td><td rowspan="3">ctrl</td><td>en</td><td class="m">0</td><td>RW</td><td class="m">0x0</td><td>counter enable</td></tr>
+<tr><td>oneshot</td><td class="m">1</td><td>RW</td><td class="m">0x0</td><td>stop at zero instead of reloading</td></tr>
+<tr><td>irq_en</td><td class="m">2</td><td>RW</td><td class="m">0x0</td><td>interrupt enable</td></tr>
+<tr><td rowspan="1" class="m">0x04</td><td rowspan="1">presc</td><td>div</td><td class="m">15:0</td><td>RW</td><td class="m">0x0</td><td>divide-by minus one</td></tr>
+<tr><td rowspan="1" class="m">0x08</td><td rowspan="1">load</td><td>val</td><td class="m">31:0</td><td>RW</td><td class="m">0x0</td><td>count starts here</td></tr>
+<tr><td rowspan="1" class="m">0x0C</td><td rowspan="1">count</td><td>val</td><td class="m">31:0</td><td>RO</td><td class="m">0x0</td><td>live value</td></tr>
+<tr><td rowspan="1" class="m">0x10</td><td rowspan="1">status</td><td>expired</td><td class="m">0</td><td>W1C</td><td class="m">0x0</td><td>count reached zero</td></tr>
+<tr><td rowspan="1" class="m">0x20</td><td rowspan="1">pwm_period</td><td>val</td><td class="m">15:0</td><td>RW</td><td class="m">0xFF</td><td>period in clocks minus one</td></tr>
+<tr><td rowspan="1" class="m">0x24</td><td rowspan="1">pwm_duty0</td><td>val</td><td class="m">15:0</td><td>RW</td><td class="m">0x0</td><td>high clocks</td></tr>
+<tr><td rowspan="1" class="m">0x28</td><td rowspan="1">pwm_duty1</td><td>val</td><td class="m">15:0</td><td>RW</td><td class="m">0x0</td><td>high clocks</td></tr>
+<tr><td rowspan="1" class="m">0x2C</td><td rowspan="1">pwm_duty2</td><td>val</td><td class="m">15:0</td><td>RW</td><td class="m">0x0</td><td>high clocks</td></tr>
+<tr><td rowspan="1" class="m">0x30</td><td rowspan="1">pwm_duty3</td><td>val</td><td class="m">15:0</td><td>RW</td><td class="m">0x0</td><td>high clocks</td></tr>
+<tr><td rowspan="2" class="m">0x34</td><td rowspan="2">pwm_ctrl</td><td>en</td><td class="m">3:0</td><td>RW</td><td class="m">0x0</td><td>channel enables</td></tr>
+<tr><td>pol</td><td class="m">7:4</td><td>RW</td><td class="m">0x0</td><td>invert output</td></tr>
+</table></div>
+<h3>i2c @ +0x100: I2C controller: byte commands, open-drain pins, clock stretching</h3>
+<div class="tw"><table class="tight"><tr><th>Offset</th><th>Register</th><th>Field</th><th>Bits</th><th>Access</th><th>Reset</th><th>Description</th></tr>
+<tr><td rowspan="2" class="m">0x00</td><td rowspan="2">ctrl</td><td>en</td><td class="m">0</td><td>RW</td><td class="m">0x0</td><td>enable</td></tr>
+<tr><td>irq_en</td><td class="m">1</td><td>RW</td><td class="m">0x0</td><td>interrupt on command done</td></tr>
+<tr><td rowspan="1" class="m">0x04</td><td rowspan="1">presc</td><td>div</td><td class="m">15:0</td><td>RW</td><td class="m">0x3F</td><td>SCL = clk / (4*(div+1))</td></tr>
+<tr><td rowspan="1" class="m">0x08</td><td rowspan="1">txdata</td><td>val</td><td class="m">7:0</td><td>RW</td><td class="m">0x0</td><td>data or address+R/W</td></tr>
+<tr><td rowspan="1" class="m">0x0C</td><td rowspan="1">rxdata</td><td>val</td><td class="m">7:0</td><td>RO</td><td class="m">0x0</td><td>last byte read</td></tr>
+<tr><td rowspan="5" class="m">0x10</td><td rowspan="5">cmd</td><td>start</td><td class="m">0</td><td>WP</td><td class="m">0x0</td><td>(repeated) start</td></tr>
+<tr><td>stop</td><td class="m">1</td><td>WP</td><td class="m">0x0</td><td>stop</td></tr>
+<tr><td>write</td><td class="m">2</td><td>WP</td><td class="m">0x0</td><td>send txdata, receive ACK</td></tr>
+<tr><td>read</td><td class="m">3</td><td>WP</td><td class="m">0x0</td><td>receive a byte</td></tr>
+<tr><td>nack</td><td class="m">4</td><td>WP</td><td class="m">0x0</td><td>with read: answer NACK (last byte)</td></tr>
+<tr><td rowspan="3" class="m">0x14</td><td rowspan="3">status</td><td>busy</td><td class="m">0</td><td>RO</td><td class="m">0x0</td><td>command in progress</td></tr>
+<tr><td>rx_nack</td><td class="m">1</td><td>RO</td><td class="m">0x0</td><td>last write was not acknowledged</td></tr>
+<tr><td>done</td><td class="m">2</td><td>W1C</td><td class="m">0x0</td><td>command finished</td></tr>
+</table></div>
+<h3>rtc @ +0x200: real-time clock in its own 32.768 kHz domain, behind the APB clock-domain bridge</h3>
+<div class="tw"><table class="tight"><tr><th>Offset</th><th>Register</th><th>Field</th><th>Bits</th><th>Access</th><th>Reset</th><th>Description</th></tr>
+<tr><td rowspan="2" class="m">0x00</td><td rowspan="2">ctrl</td><td>en</td><td class="m">0</td><td>RW</td><td class="m">0x0</td><td>count seconds</td></tr>
+<tr><td>alarm_en</td><td class="m">1</td><td>RW</td><td class="m">0x0</td><td>alarm interrupt enable</td></tr>
+<tr><td rowspan="1" class="m">0x04</td><td rowspan="1">presc</td><td>div</td><td class="m">15:0</td><td>RW</td><td class="m">0x7FFF</td><td>32,768 Hz crystal: 32767</td></tr>
+<tr><td rowspan="1" class="m">0x08</td><td rowspan="1">set</td><td>val</td><td class="m">31:0</td><td>RW</td><td class="m">0x0</td><td>seconds</td></tr>
+<tr><td rowspan="1" class="m">0x0C</td><td rowspan="1">cmd</td><td>load</td><td class="m">0</td><td>WP</td><td class="m">0x0</td><td>time := set</td></tr>
+<tr><td rowspan="1" class="m">0x10</td><td rowspan="1">time</td><td>val</td><td class="m">31:0</td><td>RO</td><td class="m">0x0</td><td>live value</td></tr>
+<tr><td rowspan="1" class="m">0x14</td><td rowspan="1">alarm</td><td>val</td><td class="m">31:0</td><td>RW</td><td class="m">0xFFFFFFFF</td><td>fires when time equals it</td></tr>
+<tr><td rowspan="1" class="m">0x18</td><td rowspan="1">status</td><td>alarm</td><td class="m">0</td><td>W1C</td><td class="m">0x0</td><td>alarm fired</td></tr>
+</table></div>
+<h3>pinmux @ +0x300: 8 pads, each routed to one function</h3>
+<div class="tw"><table class="tight"><tr><th>Offset</th><th>Register</th><th>Field</th><th>Bits</th><th>Access</th><th>Reset</th><th>Description</th></tr>
+<tr><td rowspan="4" class="m">0x00</td><td rowspan="4">func_lo</td><td>pad0</td><td class="m">3:0</td><td>RW</td><td class="m">0x0</td><td>0 GPIO, 1 UART, 2 SPI, 3 I2C, 4 PWM</td></tr>
+<tr><td>pad1</td><td class="m">7:4</td><td>RW</td><td class="m">0x0</td><td>as pad0</td></tr>
+<tr><td>pad2</td><td class="m">11:8</td><td>RW</td><td class="m">0x0</td><td>as pad0</td></tr>
+<tr><td>pad3</td><td class="m">15:12</td><td>RW</td><td class="m">0x0</td><td>as pad0</td></tr>
+<tr><td rowspan="4" class="m">0x04</td><td rowspan="4">func_hi</td><td>pad4</td><td class="m">3:0</td><td>RW</td><td class="m">0x0</td><td>as pad0</td></tr>
+<tr><td>pad5</td><td class="m">7:4</td><td>RW</td><td class="m">0x0</td><td>as pad0</td></tr>
+<tr><td>pad6</td><td class="m">11:8</td><td>RW</td><td class="m">0x0</td><td>as pad0</td></tr>
+<tr><td>pad7</td><td class="m">15:12</td><td>RW</td><td class="m">0x0</td><td>as pad0</td></tr>
+<tr><td rowspan="1" class="m">0x08</td><td rowspan="1">pull</td><td>up</td><td class="m">7:0</td><td>RW</td><td class="m">0xFF</td><td>one bit per pad</td></tr>
+<tr><td rowspan="1" class="m">0x0C</td><td rowspan="1">pad_in</td><td>val</td><td class="m">7:0</td><td>RO</td><td class="m">0x0</td><td>synchronised pad levels</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A W1C bit is being set by hardware in the same clock software writes 1 to clear it. Which wins, and why?
+<details class="ans"><summary>Answer</summary><div><p>Set wins, so an event that happens during the clear is not lost; software sees the flag again and handles it.</p></div></details></li>
+<li>What does a WP field read back, and what is it for?
+<details class="ans"><summary>Answer</summary><div><p>Always 0; writing 1 produces a one-clock pulse, used for commands such as I2C start/stop or RTC load.</p></div></details></li>
+<li>Why does a change to regs/periph.json not need hand edits in the RTL, the C header or the testbench?
+<details class="ans"><summary>Answer</summary><div><p>All of them, and this chapter, are generated from that one file by tools/regs/regs.py, so every view changes together.</p></div></details></li>
+</ol>
+</chapter>

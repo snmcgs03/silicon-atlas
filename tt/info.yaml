@@ -1,0 +1,42 @@
+# Tiny Tapeout project description for the Silicon Atlas Atlas-8 CPU (format of the TT06+ templates).
+# Copy this file, src/ (rtl/tt/tt_um_silicon_atlas8.sv + rtl/vol0/v0_atlas8.sv) and test/ into a repository made
+# from https://github.com/TinyTapeout/tt-submission-template (or the template of the shuttle you target),
+# then submit at https://app.tinytapeout.com. Tile size: synthesis reports ~14,800 um2 of cells; 1x2 tiles.
+project:
+  title:        "Atlas-8: an 8-bit stored-program CPU"
+  author:       "Silicon Atlas"
+  discord:      ""
+  description:  "Accumulator CPU with 32 bytes of memory, 8 instructions; load a program over the pins, watch OUT"
+  language:     "SystemVerilog"
+  clock_hz:     25000000
+  tiles:        "1x2"
+  top_module:   "tt_um_silicon_atlas8"
+  source_files:
+    - "tt_um_silicon_atlas8.sv"
+    - "v0_atlas8.sv"
+pinout:
+  ui[0]: "D0"
+  ui[1]: "D1"
+  ui[2]: "D2"
+  ui[3]: "D3"
+  ui[4]: "D4"
+  ui[5]: "D5"
+  ui[6]: "D6"
+  ui[7]: "D7"
+  uo[0]: "OUT0"
+  uo[1]: "OUT1"
+  uo[2]: "OUT2"
+  uo[3]: "OUT3"
+  uo[4]: "OUT4"
+  uo[5]: "OUT5"
+  uo[6]: "OUT6"
+  uo[7]: "OUT7"
+  uio[0]: "A0"
+  uio[1]: "A1"
+  uio[2]: "A2"
+  uio[3]: "A3"
+  uio[4]: "A4"
+  uio[5]: "LOAD"
+  uio[6]: "OUT_VALID"
+  uio[7]: "HALTED"
+yaml_version: 6
