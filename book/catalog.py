@@ -338,7 +338,7 @@ def render(name, tagline, author, vols, where, ev, stats, search, checks, proble
     mmjson = json.dumps(mm, separators=(",", ":")).replace("</", "<\\/")
     body = f'''
 <div class="topbar"><a class="mark" href="index.html">{html.escape(name)}</a>
-  <nav><a href="#mindmap">Volumes</a><a href="#paths">Learning paths</a><a href="#map">Every topic</a></nav>
+  <nav><a href="#mindmap">Volumes</a><a href="#paths">Learning paths</a><a href="#map">Every topic</a><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">Source &#8599;</a></nav>
   <a class="btn-gold" href="vol1.html">Start reading &#8594;</a></div>
 <header class="hero navy-bg on-navy">
   <div class="hero-in">
@@ -350,7 +350,7 @@ def render(name, tagline, author, vols, where, ev, stats, search, checks, proble
         <span class="a">Specification</span><i></i><span class="b">Verified SoC</span></div>
       <p class="tag">{html.escape(tagline)}. Every listing assembled, every core tested against the official suites and golden models.</p>
       <div class="search"><input id="q" type="search" placeholder="Search every chapter and topic: 'MESI', 'page table', 'vsetvli', 'forwarding'" autocomplete="off" aria-label="Search"><div id="qres" hidden></div></div>
-      <div class="ctas"><a class="btn-gold" href="vol1.html">Start with Volume 1 &#8594;</a><a class="btn-ghost" href="#map">Browse every topic</a></div>
+      <div class="ctas"><a class="btn-gold" href="vol1.html">Start with Volume 1 &#8594;</a><a class="btn-ghost" href="#map">Browse every topic</a><a class="btn-ghost" href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">Source code &#8599;</a></div>
     </div>
     <aside class="hcard hud">
       <div class="top">{len(live)} volumes &#183; {stats["chapters"]} chapters</div>
@@ -384,7 +384,8 @@ def render(name, tagline, author, vols, where, ev, stats, search, checks, proble
 </div></main>
 <footer class="foot navy-bg"><p><b>{html.escape(name)}</b> &#169; 2026 {html.escape(author)}. Every assembly listing is assembled at build time, the runnable ones are executed, and the RTL is the tested source.
   Built against the RISC-V ISA manuals (unprivileged and privileged), version 20260120.
-  Text and figures: CC BY-SA 4.0. RTL, software and tools: Apache-2.0.</p></footer>
+  Text and figures: CC BY-SA 4.0. RTL, software and tools: Apache-2.0.
+  Source, tests and history: <a href="https://github.com/snmcgs03/silicon-atlas" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas</a>.</p></footer>
 <script id="search-index" type="application/json">{idx}</script>'''
     return body, len(T)
 

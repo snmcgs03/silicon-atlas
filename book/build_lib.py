@@ -38,6 +38,8 @@ import qrun
 HERE = pathlib.Path(__file__).parent
 CUR_MARCH = ["rv32i_zicsr"]
 REPO = HERE.parent
+GH = "https://github.com/snmcgs03/silicon-atlas"
+GH_BLOB, GH_TREE = GH + "/blob/main/", GH + "/tree/main/"
 CLS = {"opcode": "op", "rd": "rd", "rs1": "rs1", "rs2": "rs2", "funct3": "f3", "funct7": "f7"}
 problems = []
 
@@ -100,8 +102,12 @@ def dedent(t):
     ind = min((len(l) - len(l.lstrip()) for l in lines if l.strip()), default=0)
     return "\n".join(l[ind:] for l in lines)
 
-def wrap(inner, cap=""):
-    return (f'<div class="codewrap"><div class="cap"><span>{html.escape(cap)}</span><button class="copy" type="button">Copy</button></div>'
+def wrap(inner, cap="", src=None, lines=None):
+    gh = ""
+    if src:
+        frag = f"#L{lines[0]}-L{lines[1]}" if lines else ""
+        gh = f'<a class="gh" href="{GH_BLOB}{src}{frag}" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a>'
+    return (f'<div class="codewrap"><div class="cap"><span>{html.escape(cap)}</span>{gh}<button class="copy" type="button">Copy</button></div>'
             f'<pre class="code">{inner}</pre></div>')
 
 asm_blocks = []
@@ -126,21 +132,22 @@ def include(m):
     a = dict(re.findall(r'(\w+)="([^"]*)"', m.group(1)))
     p = REPO / a["src"]
     text = full = p.read_text().rstrip("\n")
+    span = None
     lang = "sv" if p.suffix == ".sv" else "c" if p.suffix in (".c", ".h") else "asm" if p.suffix == ".S" else "sh"
     if a.get("lines"):                                   # lines="12-40": an excerpt
-        lo, hi = map(int, a["lines"].split("-")); text = "\n".join(text.split("\n")[lo-1:hi])
+        lo, hi = map(int, a["lines"].split("-")); text = "\n".join(text.split("\n")[lo-1:hi]); span = (lo, hi)
     if a.get("from"):                                    # from="text" to="text": an excerpt by markers
         ls = text.split("\n"); fm, to = html.unescape(a["from"]), html.unescape(a.get("to", "\0"))
         i = next((k for k, l in enumerate(ls) if fm in l), None)
         j = next((k for k in range(i or 0, len(ls)) if to in ls[k]), None) if i is not None else None
         if i is None or j is None:
             problems.append(f"include {a['src']}: marker not found ({a['from']!r} .. {a.get('to')!r})"); text = ""
-        else: text = "\n".join(ls[i:j+1])
+        else: text = "\n".join(ls[i:j+1]); span = (i + 1, j + 1)
     if lang == "asm":
         # an excerpt is checked by assembling the whole file it comes from
         asm_blocks.append((full, {"nocheck"} if a.get("nocheck") else set(), {"march": a.get("march", CUR_MARCH[0])}))
-        return wrap(hl_asm(text), a["src"])
-    return wrap(hl_generic(text, lang), a["src"])
+        return wrap(hl_asm(text), a["src"], a["src"], span)
+    return wrap(hl_generic(text, lang), a["src"], a["src"], span)
 
 def mattr(march):
     """rv32imac_zicsr_zba -> ('riscv32', '+m,+a,+c,+zicsr,+zba')"""

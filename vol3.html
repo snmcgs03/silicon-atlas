@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Silicon Atlas · Volume 3: The Privileged Architecture</title>
 <meta name="description" content="Silicon Atlas, Volume 3: Modes, traps, virtual memory, protection, booting an OS. By Shashank Nadig M.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Lato:wght@700;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
 <style>
 /* Silicon Atlas : "navy & iris" theme.
@@ -99,9 +100,7 @@ nav.toc { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y
     linear-gradient(180deg, var(--n1), var(--n2));
   background-size: auto, auto, 28px 28px, 28px 28px, auto; background-attachment: local; }
 nav.toc .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 900 22px/1.1 var(--display); letter-spacing: .01em; color: #fff; text-decoration: none; }
-nav.toc .brand::before { content: ""; width: 30px; height: 30px; flex: none; border-radius: 8px; background: var(--gold-grad);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='6' y='6' width='12' height='12' rx='2'/%3E%3Cpath d='M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3'/%3E%3C/svg%3E") center / 24px no-repeat, linear-gradient(#000, #000);
-  -webkit-mask-composite: xor; mask-composite: exclude; box-shadow: 0 6px 18px rgba(166, 139, 255, .25); }
+nav.toc .brand::before { content: ""; width: 34px; height: 34px; flex: none; background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==") center / contain no-repeat; filter: drop-shadow(0 4px 12px rgba(154, 124, 255, .35)); }
 nav.toc .brand small { flex-basis: 100%; font: 600 11px/1.4 var(--mono); color: var(--n-muted); margin-top: 4px; letter-spacing: .06em; text-transform: uppercase; }
 nav.toc h4 { font: 800 10.5px/1.3 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1); margin: 24px 0 8px 10px; opacity: .9; }
 nav.toc ol { list-style: none; margin: 0; padding: 0; }
@@ -297,7 +296,7 @@ footer.end { margin: 90px auto 0; max-width: 1010px; padding-top: 20px; border-t
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 22px; padding: 12px clamp(16px, 4vw, 40px);
   background: rgba(9, 22, 44, .82); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(166, 139, 255, .18); }
 .topbar .mark { display: flex; align-items: center; gap: 10px; font: 900 18px/1 var(--display); color: #fff; text-decoration: none; margin-right: auto; }
-.topbar .mark::before { content: ""; width: 26px; height: 26px; border-radius: 7px; background: var(--gold-grad); box-shadow: 0 4px 14px rgba(166, 139, 255, .3); }
+.topbar .mark::before { content: ""; width: 32px; height: 32px; flex: none; background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==") center / contain no-repeat; filter: drop-shadow(0 4px 12px rgba(154, 124, 255, .35)); }
 .topbar nav { display: flex; gap: 4px; }
 .topbar nav a { color: #d4deef; text-decoration: none; font: 600 14px/1 var(--body); padding: 9px 12px; border-radius: 999px; }
 .topbar nav a:hover { color: var(--gold-1); background: rgba(255, 255, 255, .05); }
@@ -501,10 +500,18 @@ svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
   .cgroup.open .tiles, #map.filtering .tiles { margin-top: 12px; }
 }
 
+/* links to the source on GitHub */
+.codewrap .cap a.gh { font: 600 12px/1 var(--mono); color: #c9b8ff; text-decoration: none; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 999px; }
+.codewrap .cap a.gh:hover { border-color: var(--gold-2); color: #fff; }
+a.src { text-decoration: none; } a.src code { border-bottom: 1px dashed var(--accent); }
+a.src:hover code { background: var(--accent-soft); }
+nav.toc a.srclink { display: block; margin: 8px 0 4px; font: 600 12px/1.3 var(--mono); color: #c9b8ff; text-decoration: none; }
+nav.toc a.srclink:hover { color: #fff; }
+
 </style>
 </head>
 <body>
-<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 3 · The Privileged Architecture</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" title="The Extensions">2</a><a href="vol3.html" class=cur title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" title="Practice, Economics and Review">16</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><h4>Part I · Privilege</h4><ol><li><a href="#privmodes"><span class="n">1</span><span>Privilege modes and execution environments</span></a></li><li><a href="#csrmap"><span class="n">2</span><span>The CSR map</span></a></li><li><a href="#strap"><span class="n">3</span><span>Traps across modes: delegation and S-mode traps</span></a></li></ol><h4>Part II · Memory</h4><ol><li><a href="#vm"><span class="n">4</span><span>Virtual memory: Sv32, Sv39, Sv48, Sv57</span></a></li><li><a href="#pmp"><span class="n">5</span><span>Physical memory protection</span></a></li></ol><h4>Part III · The platform</h4><ol><li><a href="#interrupts"><span class="n">6</span><span>Interrupt controllers: CLINT, ACLINT, PLIC, AIA</span></a></li><li><a href="#boot"><span class="n">7</span><span>Booting: firmware, SBI and OpenSBI</span></a></li><li><a href="#minikernel"><span class="n">8</span><span>A mini kernel, on QEMU and on the RTL</span></a></li></ol><h4>Part IV · Beyond one operating system</h4><ol><li><a href="#hyp"><span class="n">9</span><span>H: the hypervisor extension</span></a></li><li><a href="#debug"><span class="n">10</span><span>Debug and trace</span></a></li><li><a href="#privmore"><span class="n">11</span><span>The other privileged extensions</span></a></li><li><a href="#v3-sources"><span class="n">A</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 3 of 0-16</span><h1><span>The</span><span class="gold-text">Privileged Architecture</span></h1><p class="sub">Modes, traps, virtual memory, protection, booting an OS.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">11 <small style="font-size:14px;color:#93a3c0">in 4 parts</small></dd></div><div><dt>Verified</dt><dd>A mini kernel boots on the RTL and prints what QEMU prints</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Checked against</dt><dd>RISC-V ISA manuals 20260120</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v3-part-i"><div class="pn">Part I</div><h2>Privilege</h2><p>Who may do what. The three privilege modes and the software interfaces between them, the complete map of control and status registers, and how traps are routed to the right mode.</p></div>
+<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 3 · The Privileged Architecture</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" title="The Extensions">2</a><a href="vol3.html" class=cur title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" title="Practice, Economics and Review">16</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><a class="srclink" href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">Source code on GitHub &#8599;</a><h4>Part I · Privilege</h4><ol><li><a href="#privmodes"><span class="n">1</span><span>Privilege modes and execution environments</span></a></li><li><a href="#csrmap"><span class="n">2</span><span>The CSR map</span></a></li><li><a href="#strap"><span class="n">3</span><span>Traps across modes: delegation and S-mode traps</span></a></li></ol><h4>Part II · Memory</h4><ol><li><a href="#vm"><span class="n">4</span><span>Virtual memory: Sv32, Sv39, Sv48, Sv57</span></a></li><li><a href="#pmp"><span class="n">5</span><span>Physical memory protection</span></a></li></ol><h4>Part III · The platform</h4><ol><li><a href="#interrupts"><span class="n">6</span><span>Interrupt controllers: CLINT, ACLINT, PLIC, AIA</span></a></li><li><a href="#boot"><span class="n">7</span><span>Booting: firmware, SBI and OpenSBI</span></a></li><li><a href="#minikernel"><span class="n">8</span><span>A mini kernel, on QEMU and on the RTL</span></a></li></ol><h4>Part IV · Beyond one operating system</h4><ol><li><a href="#hyp"><span class="n">9</span><span>H: the hypervisor extension</span></a></li><li><a href="#debug"><span class="n">10</span><span>Debug and trace</span></a></li><li><a href="#privmore"><span class="n">11</span><span>The other privileged extensions</span></a></li><li><a href="#v3-sources"><span class="n">A</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 3 of 0-16</span><h1><span>The</span><span class="gold-text">Privileged Architecture</span></h1><p class="sub">Modes, traps, virtual memory, protection, booting an OS.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">11 <small style="font-size:14px;color:#93a3c0">in 4 parts</small></dd></div><div><dt>Verified</dt><dd>A mini kernel boots on the RTL and prints what QEMU prints</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Source</dt><dd><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas &#8599;</a></dd></div><div><dt>Checked against</dt><dd>RISC-V ISA manuals 20260120</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v3-part-i"><div class="pn">Part I</div><h2>Privilege</h2><p>Who may do what. The three privilege modes and the software interfaces between them, the complete map of control and status registers, and how traps are routed to the right mode.</p></div>
 
 <section class="ch" id="privmodes"><h2><span class="num">1</span>Privilege modes and execution environments</h2><div class="prereq"><span class="pk">Before you read</span><a href="vol1.html#traps">Traps, interrupts and CSRs</a><span class="pa">Assumes: M-mode traps and CSRs (Volume 1).</span></div>
 <p class="lede">Volume 1 ran everything in machine mode, which can do anything. A real system needs walls: an application must not be able to read another's memory or reprogram the timer, and an operating system must not depend on the details of one particular board. RISC-V builds those walls out of three privilege modes and two binary interfaces, and this volume shows how every brick is made.</p>
@@ -615,7 +622,7 @@ svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
 
 <h3 id="csrmap--views-not-copies">Views, not copies</h3>
 <p><code>sstatus</code> is not a separate register: it is <code>mstatus</code> with the M-only fields hidden. Likewise <code>sie</code> and <code>sip</code> show only the bits of <code>mie</code> and <code>mip</code> that are delegated to S mode. Writing <code>sstatus.SIE</code> writes <code>mstatus.SIE</code>. The reference core implements the views exactly that way:</p>
-<div class="codewrap"><div class="cap"><span>rtl/mc/mc_csr.sv</span><button class="copy" type="button">Copy</button></div><pre class="code">      12&#x27;h100: rdata = mstatus &amp; SSTATUS_MASK;
+<div class="codewrap"><div class="cap"><span>rtl/mc/mc_csr.sv</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/rtl/mc/mc_csr.sv#L139-L140" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">      12&#x27;h100: rdata = mstatus &amp; SSTATUS_MASK;
       12&#x27;h104: rdata = {20&#x27;b0, mie_r &amp; mideleg};</pre></div>
 
 <h3 id="csrmap--probing-with-warl">Probing with WARL</h3>
@@ -678,13 +685,13 @@ svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
 <td class="m">sepc ← pc<br>scause ← {interrupt, code}<br>stval ← address or instruction bits, or 0<br>SPP ← current mode (0 = U, 1 = S)<br>SPIE ← SIE; SIE ← 0<br>mode ← S<br>pc ← stvec (+ 4 × code if vectored and an interrupt)</td></tr>
 </table></div>
 <p>SRET reverses the S column: mode ← SPP, SIE ← SPIE, SPIE ← 1, SPP ← U, and MPRV ← 0 (because the new mode is not M), pc ← sepc. MRET does the same with the M fields, and sets MPP to the least privileged supported mode. In the reference core the whole decision is a few lines:</p>
-<div class="codewrap"><div class="cap"><span>rtl/mc/mc_csr.sv</span><button class="copy" type="button">Copy</button></div><pre class="code">  <span class="c">// ---------------- trap destination ----------------</span>
+<div class="codewrap"><div class="cap"><span>rtl/mc/mc_csr.sv</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/rtl/mc/mc_csr.sv#L194-L199" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">  <span class="c">// ---------------- trap destination ----------------</span>
   wire to_s = (priv != M) &amp;&amp; (trap_irq ? mideleg[trap_code] : medeleg[trap_code[3:0]] &amp;&amp; trap_code &lt; 5&#x27;d16);
   wire [31:0] tvec = to_s ? stvec : mtvec;
   assign trap_target = (tvec[0] &amp;&amp; trap_irq) ? {tvec[31:2], 2&#x27;b00} + {25&#x27;b0, trap_code, 2&#x27;b00}
                                              : {tvec[31:2], 2&#x27;b00};
   assign ret_target = mret ? mepc : sepc;</pre></div>
-<div class="codewrap"><div class="cap"><span>rtl/mc/mc_csr.sv</span><button class="copy" type="button">Copy</button></div><pre class="code">      else if (trap) begin
+<div class="codewrap"><div class="cap"><span>rtl/mc/mc_csr.sv</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/rtl/mc/mc_csr.sv#L238-L250" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">      else if (trap) begin
         if (to_s) begin
           scause &lt;= {trap_irq, 26&#x27;b0, trap_code}; sepc &lt;= trap_epc; stval &lt;= trap_tval;
           spp &lt;= priv[0]; spie &lt;= sie_b; sie_b &lt;= 1&#x27;b0; priv &lt;= S;
@@ -705,7 +712,7 @@ svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
 <li>Destined for S (delegated): taken if the hart is in U mode, or in S mode with <code>sstatus.SIE</code> = 1; never while in M mode.</li>
 </ul>
 <p>So interrupts for a more privileged mode always preempt less privileged code, whatever that code's enable bits say: a user program cannot block the kernel's timer, and a kernel cannot block the firmware's. Among several candidates, those destined for M come first, then the order MEI, MSI, MTI, SEI, SSI, STI. The reference core implements exactly these rules:</p>
-<div class="codewrap"><div class="cap"><span>rtl/mc/mc_csr.sv</span><button class="copy" type="button">Copy</button></div><pre class="code">      12&#x27;h141: rdata = sepc;
+<div class="codewrap"><div class="cap"><span>rtl/mc/mc_csr.sv</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/rtl/mc/mc_csr.sv#L145-L159" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">      12&#x27;h141: rdata = sepc;
       12&#x27;h142: rdata = scause;
       12&#x27;h143: rdata = stval;
       12&#x27;h144: rdata = {20&#x27;b0, mip &amp; mideleg};
@@ -723,7 +730,7 @@ svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
 
 <h3 id="strap--interrupt-pending-bits-that-software-writes">Interrupt pending bits that software writes</h3>
 <p>The supervisor's pending bits SSIP, STIP and SEIP are writable by M mode. That is how firmware without the Sstc extension gives a kernel its timer: the machine timer interrupt arrives in M mode, the handler sets STIP and masks MTIE, and the kernel then takes a supervisor timer interrupt. The mini kernel's firmware does exactly this:</p>
-<div class="codewrap"><div class="cap"><span>sw/kernel/m_firmware.S</span><button class="copy" type="button">Copy</button></div><pre class="code"><span class="l">m_irq:</span>
+<div class="codewrap"><div class="cap"><span>sw/kernel/m_firmware.S</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/sw/kernel/m_firmware.S#L105-L113" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code"><span class="l">m_irq:</span>
     <span class="k">slli</span>  t0, t0, 1                     <span class="c"># drop the interrupt bit</span>
     <span class="k">srli</span>  t0, t0, 1
     <span class="k">li</span>    t1, 7
@@ -801,7 +808,7 @@ svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
 </table></div>
 <p>The kernel itself is mapped with one 4 MiB <strong>megapage</strong>: root entry 0x200 (for virtual 0x8000_0000) holds <code>0x2000_00EF</code>, a leaf at level 1 with D A G X W R V, so kernel addresses translate to themselves in one memory access instead of two.</p>
 <p>In the reference core the walk is one state, executed once per level, with the checks done combinationally on the PTE just read:</p>
-<div class="codewrap"><div class="cap"><span>rtl/mc/mc_core.sv</span><button class="copy" type="button">Copy</button></div><pre class="code">  wire [31:0] pte = use_tlb ? tlb_hpte : mem_rdata;   <span class="c">// the leaf PTE: from the TLB or from memory</span>
+<div class="codewrap"><div class="cap"><span>rtl/mc/mc_core.sv</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/rtl/mc/mc_core.sv#L503-L516" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">  wire [31:0] pte = use_tlb ? tlb_hpte : mem_rdata;   <span class="c">// the leaf PTE: from the TLB or from memory</span>
   <span class="c">// Sv32 page-table entry fields and the permission check on a leaf.</span>
   wire pte_v = pte[0], pte_r = pte[1], pte_w = pte[2], pte_x = pte[3], pte_u = pte[4], pte_a = pte[6], pte_d = pte[7];
   wire pte_leaf = pte_r || pte_x;
@@ -815,7 +822,7 @@ svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
     if (eff_priv == 2&#x27;d1 &amp;&amp; pte_u &amp;&amp; (is_fetch || !st_sum)) pte_fault = 1&#x27;b1; <span class="c">// S mode: never run U pages</span>
     if (cur_lvl &amp;&amp; pte[19:10] != 10&#x27;b0) pte_fault = 1&#x27;b1;                     <span class="c">// misaligned superpage</span>
     if (!pte_a || (is_write &amp;&amp; !pte_d)) pte_fault = 1&#x27;b1;                     <span class="c">// Svade: software sets A/D</span></pre></div>
-<div class="codewrap"><div class="cap"><span>rtl/mc/mc_core.sv</span><button class="copy" type="button">Copy</button></div><pre class="code">          if (pte_leaf) begin
+<div class="codewrap"><div class="cap"><span>rtl/mc/mc_core.sv</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/rtl/mc/mc_core.sv#L791-L795" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">          if (pte_leaf) begin
             paddr  &lt;= lvl ? {pte[29:20], vaddr[21:0]} : {pte[29:10], vaddr[11:0]};
             xlated &lt;= 1&#x27;b1; state &lt;= S_ACCESS;
           end else begin
@@ -889,7 +896,7 @@ svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
 
 <h3 id="pmp--napot-encoding">NAPOT encoding</h3>
 <p>For a region of 2<sup>k</sup> bytes at base B (B a multiple of 2<sup>k</sup>): pmpaddr = (B &gt;&gt; 2) | (2<sup>k−3</sup> − 1). The number of trailing ones, t, gives the size 2<sup>t+3</sup>. For 64 KiB at 0x8001_0000: B &gt;&gt; 2 = 0x2000_4000, 2<sup>13</sup> − 1 = 0x1FFF, pmpaddr = 0x2000_5FFF. All ones (the value every firmware writes to entry 0 to give S mode everything) is the whole address space. In hardware the comparison masks off the trailing ones and the bit above them:</p>
-<div class="codewrap"><div class="cap"><span>rtl/mc/mc_pmp.sv</span><button class="copy" type="button">Copy</button></div><pre class="code">  <span class="c">// One comparator per entry, all in parallel.</span>
+<div class="codewrap"><div class="cap"><span>rtl/mc/mc_pmp.sv</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/rtl/mc/mc_pmp.sv#L18-L30" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">  <span class="c">// One comparator per entry, all in parallel.</span>
   for (genvar k = 0; k &lt; NPMP; k++) begin : g_entry
     wire [7:0]  c    = cfg[8*k +: 8];
     wire [31:0] top  = addr[32*k +: 32];
@@ -1022,8 +1029,8 @@ svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
 </table></div>
 
 <h3 id="boot--booting-a-payload-with-opensbi">Booting a payload with OpenSBI</h3>
-<p><code>sw/sbi/payload.c</code> is an S-mode program that OpenSBI starts. It prints its boot arguments, asks for the SBI version and implementation, probes six extensions, and shuts the machine down, all through SBI calls:</p>
-<div class="codewrap"><div class="cap"><span>sw/sbi/payload.c</span><button class="copy" type="button">Copy</button></div><pre class="code"><span class="c">/* payload.c : an S-mode program booted by OpenSBI (Volume 3, &quot;Booting&quot;).
+<p><a class="src" href="https://github.com/snmcgs03/silicon-atlas/blob/main/sw/sbi/payload.c" target="_blank" rel="noopener" title="Open on GitHub"><code>sw/sbi/payload.c</code></a> is an S-mode program that OpenSBI starts. It prints its boot arguments, asks for the SBI version and implementation, probes six extensions, and shuts the machine down, all through SBI calls:</p>
+<div class="codewrap"><div class="cap"><span>sw/sbi/payload.c</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/sw/sbi/payload.c#L1-L15" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code"><span class="c">/* payload.c : an S-mode program booted by OpenSBI (Volume 3, &quot;Booting&quot;).
  * OpenSBI runs in M mode, initialises the platform and jumps here in S mode with
  * a0 = hart id and a1 = address of the device tree. Everything else goes through SBI calls.
  * Build: see Makefile. Run: qemu-system-riscv64 -M virt -nographic -bios default -kernel payload.elf */</span>
@@ -1041,7 +1048,7 @@ static struct sbiret sbi(long ext, long fid, long a0, long a1, long a2) {
 <div class="codewrap"><div class="cap"><span>build and boot (QEMU ships OpenSBI as its default firmware)</span><button class="copy" type="button">Copy</button></div><pre class="code">cd sw/sbi &amp;&amp; make run
 <span class="c"># = qemu-system-riscv64 -M virt -nographic -bios default -kernel payload.elf</span></pre></div>
 <p>The output, captured from a real run (OpenSBI's banner shortened):</p>
-<div class="codewrap"><div class="cap"><span>sw/sbi/expected_output.txt</span><button class="copy" type="button">Copy</button></div><pre class="code">Platform Name             : riscv-virtio,qemu
+<div class="codewrap"><div class="cap"><span>sw/sbi/expected_output.txt</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/sw/sbi/expected_output.txt" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">Platform Name             : riscv-virtio,qemu
 Platform Features         : medeleg
 Platform HART Count       : 1
 Platform IPI Device       : aclint-mswi
@@ -1117,7 +1124,7 @@ payload: shutting down through SRST</pre></div>
 <div class="codewrap"><div class="cap"><span>tests/run_kernel.sh: build once, run on both, compare</span><button class="copy" type="button">Copy</button></div><pre class="code">bash tests/run_kernel.sh
 <span class="c"># builds sw/kernel, runs qemu-system-riscv32 -M virt -bios none, runs the RTL in Icarus Verilog,</span>
 <span class="c"># and fails unless both consoles match line for line</span></pre></div>
-<div class="codewrap"><div class="cap"><span>sw/kernel/expected_output.txt</span><button class="copy" type="button">Copy</button></div><pre class="code">[kernel] hello from S mode
+<div class="codewrap"><div class="cap"><span>sw/kernel/expected_output.txt</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/sw/kernel/expected_output.txt" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">[kernel] hello from S mode
 [kernel] paging on, satp=0x80080015
 [kernel] entering user mode at 0x00400000
 [user] hello from U mode
@@ -1139,7 +1146,7 @@ payload: shutting down through SRST</pre></div>
 </table></div>
 
 <h3 id="minikernel--firmware-entering-s-mode">Firmware: entering S mode</h3>
-<div class="codewrap"><div class="cap"><span>sw/kernel/m_firmware.S</span><button class="copy" type="button">Copy</button></div><pre class="code">    <span class="k">.section</span> .text.m, &quot;ax&quot;
+<div class="codewrap"><div class="cap"><span>sw/kernel/m_firmware.S</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/sw/kernel/m_firmware.S#L12-L47" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">    <span class="k">.section</span> .text.m, &quot;ax&quot;
     <span class="k">.globl</span> _start
 <span class="l">_start:</span>
     <span class="k">la</span>    sp, m_stack_top
@@ -1178,7 +1185,7 @@ payload: shutting down through SRST</pre></div>
 
 <h3 id="minikernel--trap-entry-switching-stacks">Trap entry: switching stacks</h3>
 <p>The first thing a trap handler needs is a stack it can trust. When the trap comes from U mode, sp is the user's and could point anywhere. The standard trick uses <code>sscratch</code>: while user code runs it holds the kernel stack pointer; while the kernel runs it holds 0. One <code>csrrw</code> swaps sp and sscratch, and the result tells the handler where it came from:</p>
-<div class="codewrap"><div class="cap"><span>sw/kernel/s_entry.S</span><button class="copy" type="button">Copy</button></div><pre class="code"><span class="c"># Every trap delegated to S arrives here, from U mode (system call, page fault, timer)</span>
+<div class="codewrap"><div class="cap"><span>sw/kernel/s_entry.S</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/sw/kernel/s_entry.S#L17-L28" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code"><span class="c"># Every trap delegated to S arrives here, from U mode (system call, page fault, timer)</span>
 <span class="c"># or from S mode itself (timer while the kernel runs). Save all registers in a trap</span>
 <span class="c"># frame on the kernel stack, call the C handler, restore, SRET.</span>
 <span class="c"># sscratch holds the kernel stack pointer while user code runs, 0 while the kernel runs.</span>
@@ -1192,7 +1199,7 @@ payload: shutting down through SRST</pre></div>
     <span class="k">sw</span>    x1,  4(sp)</pre></div>
 
 <h3 id="minikernel--the-kernel-page-tables-and-the-trap-handler">The kernel: page tables and the trap handler</h3>
-<div class="codewrap"><div class="cap"><span>sw/kernel/kernel.c</span><button class="copy" type="button">Copy</button></div><pre class="code">void kmain(void) {
+<div class="codewrap"><div class="cap"><span>sw/kernel/kernel.c</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/sw/kernel/kernel.c#L110-L132" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">void kmain(void) {
     kputs(&quot;[kernel] hello from S mode\n&quot;);
     <span class="c">/* Kernel image and devices: identity-mapped megapages, not accessible from U. */</span>
     root[0x80000000u &gt;&gt; 22] = pte((void *)0x80000000u, PTE_V | PTE_R | PTE_W | PTE_X | PTE_G | PTE_A | PTE_D);
@@ -1216,7 +1223,7 @@ payload: shutting down through SRST</pre></div>
     enter_user(USER_VA, USER_STACK + PAGE);
 }</pre></div>
 <p>Demand paging is five lines in the trap handler: if a load or store faulted inside the heap range, take a page from the pool, zero it, write the PTE, fence that address, and return without advancing sepc, so the faulting instruction runs again and now succeeds:</p>
-<div class="codewrap"><div class="cap"><span>sw/kernel/kernel.c</span><button class="copy" type="button">Copy</button></div><pre class="code"><span class="c">/* ---------------- the trap handler ---------------- */</span>
+<div class="codewrap"><div class="cap"><span>sw/kernel/kernel.c</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/sw/kernel/kernel.c#L79-L107" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code"><span class="c">/* ---------------- the trap handler ---------------- */</span>
 void strap(struct frame *f) {
     uint32_t cause, epc, tval;
     asm volatile(&quot;csrr %0, scause&quot; : &quot;=r&quot;(cause));

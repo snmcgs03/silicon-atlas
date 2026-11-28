@@ -3,6 +3,14 @@
 Every release lists what changed in the book and in the RTL, and which regressions were re-run on the final RTL.
 Errata (mistakes found after a release) are listed with the release that fixes them.
 
+## 2026-11-29 · release 11.2: the site links to its source
+
+- Every listing included from the repository (92) has a GitHub link that opens the file at the exact lines shown.
+- File and folder names in the text (51 links) open that file or folder on GitHub.
+- "Source code on GitHub" in every volume's sidebar and hero card; "Source" in the home page header, hero and footer.
+- Build checks: every linked path exists; every line anchor's first line matches the listing.
+- New logo: a chip package with a globe on the die (silicon + atlas), in the header, the sidebar and as the browser-tab icon (book/logo.svg).
+
 ## 2026-11-28 · release 11.1: the book completed as a whole
 
 - Every teaching chapter (172) now ends with Check yourself questions; quiz bank 268 -> 459 questions.

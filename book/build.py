@@ -151,14 +151,15 @@ def vol_hero(v):
             f'<h1>{t}</h1><p class="sub">{html.escape(v["sub"])}.</p><div class="diamond left"><i></i></div></div>'
             f'<div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">{v["nch"]} <small style="font-size:14px;color:#93a3c0">in {nparts} parts</small></dd></div>'
             f'<div><dt>Verified</dt><dd>{html.escape(v["proof"])}</dd></div>'
-            f'<div><dt>Author</dt><dd>{AUTHOR}</dd></div><div><dt>Checked against</dt><dd>{v.get("checked", "RISC-V ISA manuals 20260120")}</dd></div></dl></div></div></header>')
+            f'<div><dt>Author</dt><dd>{AUTHOR}</dd></div><div><dt>Source</dt><dd><a href="{L.GH}" target="_blank" rel="noopener" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas &#8599;</a></dd></div><div><dt>Checked against</dt><dd>{v.get("checked", "RISC-V ISA manuals 20260120")}</dd></div></dl></div></div></header>')
 
 def nav_html(v, toc):
     out = [f'<nav class="toc" aria-label="Contents"><a class="brand" href="index.html">{BOOK_NAME}'
            f'<small>Volume {v["n"]} · {v["title"]}</small></a>',
            '<div class="vols">' + "".join(
                f'<a href="vol{w["n"]}.html"{" class=cur" if w["n"] == v["n"] else ""} title="{w["title"]}">{w["n"]}</a>' for w in VOLS if not w.get("empty"))
-           + '<a href="index.html" title="Catalogue: every topic">&#9638;</a></div>']
+           + '<a href="index.html" title="Catalogue: every topic">&#9638;</a></div>'
+           + f'<a class="srclink" href="{L.GH}" target="_blank" rel="noopener">Source code on GitHub &#8599;</a>']
     open_ol = False
     for t in toc:
         if t[0] == "part":
@@ -181,6 +182,7 @@ def page(title, desc, inner, css, js):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(desc)}">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==">
 {FONTS}
 <style>
 {css}
@@ -210,6 +212,18 @@ def read_evidence():
                 m = re.match(r"(\S+)\s+(\d+) passed\s+(\d+) failed", line)
                 if m: ev[m.group(1)] = (int(m.group(2)), int(m.group(3)))
     return ev
+
+def link_paths(body):
+    """<code>rtl/soc/soc_sb.sv</code> -> a link to that file (or folder) on GitHub, when it exists in the repository."""
+    def f(m):
+        path = m.group(1)
+        if ("/" not in path and "." not in path) or path.startswith("build/") or not (REPO / path).exists():
+            return m.group(0)
+        url = (L.GH_TREE if (REPO / path).is_dir() else L.GH_BLOB) + path.rstrip("/")
+        return f'<a class="src" href="{url}" target="_blank" rel="noopener" title="Open on GitHub"><code>{path}</code></a>'
+    # split so a <code> already inside a link is left alone
+    out = re.split(r'(<a\b[^>]*>.*?</a>)', body, flags=re.S)
+    return "".join(x if x.startswith("<a") else re.sub(r'<code>([A-Za-z][\w./-]*)</code>', f, x) for x in out)
 
 def main():
     css = (HERE / "style.css").read_text()
@@ -256,6 +270,7 @@ def main():
             if href not in ids: L.problems.append(f"vol{v['n']}: broken internal link #{href}")
         for tag in ("<asm", "<fig ", "<bits ", "<include ", "<chapter", "<part ", "<enc "):
             if tag in body: L.problems.append(f"vol{v['n']}: unprocessed tag left in output: {tag}")
+        body = link_paths(body)
         inner = f'<div class="shell">{nav_html(v, v["toc"])}<main>{vol_hero(v)}{body}</main></div>'
         v["html"] = page(f'{BOOK_NAME} · Volume {v["n"]}: {v["title"]}',
                          f'{BOOK_NAME}, Volume {v["n"]}: {v["sub"]}. By {AUTHOR}.', inner, css, js_vol)
