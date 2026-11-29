@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://snmcgs03.github.io/silicon-atlas/sitemap.xml

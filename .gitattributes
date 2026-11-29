@@ -1,0 +1,14 @@
+# Line endings: LF in the repository and in every checkout (Windows included).
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# Binary files: never touched
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gds binary
+*.bin binary
+*.elf binary

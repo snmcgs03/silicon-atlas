@@ -21,6 +21,7 @@ import prereq
 BOOK_NAME = "Silicon Atlas"
 TAGLINE = "From one transistor to a verified SoC, RISC-V inside: the executable chip-design book"
 AUTHOR = "Shashank Nadig M"
+SITE = "https://snmcgs03.github.io/silicon-atlas/"
 VOLS = [
     dict(n=0, short="Fundamentals", title="Fundamentals", sub="From one transistor to a working computer: devices, CMOS, logic, arithmetic, timing, memories, HDL, verification and the chip flow", march="rv32i_zicsr",
          proof="Every circuit block is synthesizable RTL with a self-checking test; the inverter and adder numbers are measured",
@@ -174,7 +175,8 @@ def nav_html(v, toc):
     out.append("</ol></nav>")
     return "".join(out)
 
-def page(title, desc, inner, css, js):
+def page(title, desc, inner, css, js, fname="index.html"):
+    url = SITE + ("" if fname == "index.html" else fname)
     return f'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -182,6 +184,12 @@ def page(title, desc, inner, css, js):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(desc)}">
+<link rel="canonical" href="{url}">
+<meta property="og:type" content="book"><meta property="og:site_name" content="{BOOK_NAME}">
+<meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{html.escape(desc)}">
+<meta property="og:url" content="{url}"><meta property="og:image" content="{SITE}assets/social.png">
+<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image"><meta name="author" content="{AUTHOR}">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==">
 {FONTS}
 <style>
@@ -273,7 +281,7 @@ def main():
         body = link_paths(body)
         inner = f'<div class="shell">{nav_html(v, v["toc"])}<main>{vol_hero(v)}{body}</main></div>'
         v["html"] = page(f'{BOOK_NAME} · Volume {v["n"]}: {v["title"]}',
-                         f'{BOOK_NAME}, Volume {v["n"]}: {v["sub"]}. By {AUTHOR}.', inner, css, js_vol)
+                         f'{BOOK_NAME}, Volume {v["n"]}: {v["sub"]}. By {AUTHOR}.', inner, css, js_vol, f"vol{v['n']}.html")
 
     # catalogue
     ev = read_evidence()
@@ -285,6 +293,12 @@ def main():
         (REPO / f"vol{v['n']}.html").write_text(v["html"])
     (REPO / "index.html").write_text(page(f"{BOOK_NAME}: {TAGLINE}", f"{TAGLINE}. By {AUTHOR}.", cat_html, css,
                                           (HERE / "js" / "catalog.js").read_text()))
+    import datetime
+    today = datetime.date.today().isoformat()
+    urls = [SITE] + [f"{SITE}vol{v['n']}.html" for v, _ in vols_out]
+    (REPO / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "".join(f"  <url><loc>{u}</loc><lastmod>{today}</lastmod></url>\n" for u in urls) + "</urlset>\n")
+    (REPO / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}sitemap.xml\n")
     print(f"built index.html + {len(vols_out)} volume(s): {stats['chapters']} chapters, ~{stats['words']} words, "
           f"{n_topics} catalogue topics, {n_ok} assembly blocks assembled, {n_run} run in rv.js, {n_q} run on QEMU")
 

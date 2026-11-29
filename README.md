@@ -3,14 +3,21 @@
 **From one transistor to a verified SoC, RISC-V inside: the executable chip-design book.**
 By Shashank Nadig M.
 
+[![Read online](https://img.shields.io/badge/read-online-9a7cff)](https://snmcgs03.github.io/silicon-atlas/) [![Release](https://img.shields.io/github/v/tag/snmcgs03/silicon-atlas?label=release&color=22b8cf)](https://github.com/snmcgs03/silicon-atlas/tags) ![Text: CC BY-SA 4.0](https://img.shields.io/badge/text-CC%20BY--SA%204.0-lightgrey) ![Code: Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-blue)
+
 Seventeen volumes (0 to 16), three tested processor cores, an AXI crossbar, a streaming FFT and an INT8 systolic array, a coherent multi-core cluster, a complete SoC, a mini operating system and an RTOS, SKY130 synthesis with a Tiny Tapeout project, and EDA algorithms you can run,
 built so that every claim can be checked: every assembly listing is assembled at build time,
 every runnable example is executed (in the page's own simulator or on QEMU), every RTL listing
 is the tested source, and every performance number comes from a script in `tests/`.
 
-Open [`index.html`](index.html): a searchable catalogue of every topic, how deep the book goes on
-it, and the test evidence behind it. Each volume is one self-contained page
-(enable GitHub Pages on this repository to serve the site).
+**Read it online: [snmcgs03.github.io/silicon-atlas](https://snmcgs03.github.io/silicon-atlas/)**:
+a searchable catalogue of every topic, how deep the book goes on it, and the test evidence behind it.
+Each volume is one self-contained page; every listing links back to its source file in this repository.
+Offline: download the repository and open [`index.html`](index.html).
+
+[![Silicon Atlas: the home page](assets/home.png)](https://snmcgs03.github.io/silicon-atlas/)
+
+[![Volume 6, The SoC](assets/volume.png)](https://snmcgs03.github.io/silicon-atlas/vol6.html)
 
 | Volume | Contents |
 |---|---|
