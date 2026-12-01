@@ -3,6 +3,27 @@
 Every release lists what changed in the book and in the RTL, and which regressions were re-run on the final RTL.
 Errata (mistakes found after a release) are listed with the release that fixes them.
 
+## 2026-12-01 · release 12: the platform
+
+Silicon Atlas becomes a learning platform around the book; every new page is generated and checked by the build.
+- **Silicon Lab** (`lab.html`): 37 graded problems in four kinds: implement (21), fix (6), optimise (2), verify (4 assertion
+  problems with 11 hidden buggy designs), across RTL design, protocols, RISC-V datapath and verification.
+  Graded in the reader's browser by YoWASP Yosys (WebAssembly): SAT-based equivalence with a hidden reference
+  (every input, or every input sequence for N cycles after reset), gate-count targets, and checkers that must
+  hold on the correct design and fail on each mutant. Failures show the cycle-by-cycle trace up to the first
+  difference. Progress and code are kept in the browser. `tools/lab/validate.py` proves, with the same engine,
+  that every reference passes, every starter fails and every mutant is caught (build/lab_validation.txt: PASS).
+- **Tracks** (`tracks.html`): 12 role-based routes (RTL, DV, architecture, SoC, protocols, PD/STA, low power and
+  security, analog, embedded, accelerators, EDA, leadership) through chapters, Lab problems and interview trees,
+  with Lab progress shown per track.
+- **Interview trees** (`interviews.html`): 40 questions, 100 follow-ups, model answers, linked to chapters and Lab.
+- **Playground** (`playground.html`): synthesise, show the netlist, prove assertions and check equivalence in
+  the browser, with five worked examples.
+- **Guide** (`start.html`): everything that is here and where it lives (site and repository), three ways to use it,
+  four week-by-week course packs for universities, onboarding plans for four roles, FAQ.
+- Shared top navigation on every page (scrolls on phones); platform band on the home page; site links in every
+  volume's sidebar; sitemap includes the new pages.
+
 ## 2026-11-29 · release 11.3: ready to share
 
 - Sharing and search: Open Graph and Twitter card tags on every page (assets/social.png, 1280x640), canonical URLs,

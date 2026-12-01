@@ -15,6 +15,15 @@ a searchable catalogue of every topic, how deep the book goes on it, and the tes
 Each volume is one self-contained page; every listing links back to its source file in this repository.
 Offline: download the repository and open [`index.html`](index.html).
 
+| Part | What it is |
+|---|---|
+| [Book](https://snmcgs03.github.io/silicon-atlas/) | 17 volumes, 176 chapters; every listing tested |
+| [Tracks](https://snmcgs03.github.io/silicon-atlas/tracks.html) | 12 role-based routes through the book, Lab and interviews |
+| [Silicon Lab](https://snmcgs03.github.io/silicon-atlas/lab.html) | 37 RTL and verification problems, graded by formal proof in the browser (Yosys/WebAssembly) |
+| [Interview trees](https://snmcgs03.github.io/silicon-atlas/interviews.html) | 40 questions with model answers and 100 follow-ups |
+| [Playground](https://snmcgs03.github.io/silicon-atlas/playground.html) | Synthesise, compare and prove SystemVerilog in the browser |
+| [Guide](https://snmcgs03.github.io/silicon-atlas/start.html) | What is where; course packs for teachers; onboarding plans for teams |
+
 [![Silicon Atlas: the home page](assets/home.png)](https://snmcgs03.github.io/silicon-atlas/)
 
 [![Volume 6, The SoC](assets/volume.png)](https://snmcgs03.github.io/silicon-atlas/vol6.html)

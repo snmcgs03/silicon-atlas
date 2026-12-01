@@ -16,6 +16,7 @@ Test evidence on the catalogue comes from the result files the test runners writ
 import re, sys, html, json, pathlib
 import build_lib as L
 import catalog
+import sitepages as plat
 import prereq
 
 BOOK_NAME = "Silicon Atlas"
@@ -160,6 +161,7 @@ def nav_html(v, toc):
            '<div class="vols">' + "".join(
                f'<a href="vol{w["n"]}.html"{" class=cur" if w["n"] == v["n"] else ""} title="{w["title"]}">{w["n"]}</a>' for w in VOLS if not w.get("empty"))
            + '<a href="index.html" title="Catalogue: every topic">&#9638;</a></div>'
+           + '<div class="sitelinks"><a href="tracks.html">Tracks</a><a href="lab.html">Lab</a><a href="interviews.html">Interviews</a><a href="playground.html">Playground</a><a href="start.html">Guide</a></div>'
            + f'<a class="srclink" href="{L.GH}" target="_blank" rel="noopener">Source code on GitHub &#8599;</a>']
     open_ol = False
     for t in toc:
@@ -220,6 +222,15 @@ def read_evidence():
                 m = re.match(r"(\S+)\s+(\d+) passed\s+(\d+) failed", line)
                 if m: ev[m.group(1)] = (int(m.group(2)), int(m.group(3)))
     return ev
+
+def read_kv(path):
+    """key value lines (the result files the test runners write)."""
+    if not path.exists(): return {}
+    out = {}
+    for line in path.read_text().splitlines():
+        k, _, v = line.partition(" ")
+        if k and v: out[k] = int(v) if v.isdigit() else v
+    return out
 
 def link_paths(body):
     """<code>rtl/soc/soc_sb.sv</code> -> a link to that file (or folder) on GitHub, when it exists in the repository."""
@@ -287,15 +298,24 @@ def main():
     ev = read_evidence()
     cat_html, n_topics = catalog.render(BOOK_NAME, TAGLINE, AUTHOR, VOLS, where, ev, stats, search,
                                          dict(asm=n_ok, run=n_run, qemu=n_q), L.problems)
+    # the platform pages: guide, tracks, lab, interviews, playground
+    ev["lab"] = read_kv(REPO / "build" / "lab_validation.txt")
+    plat_pages, plat_problems = plat.build(dict(page=page, css=css, vols=VOLS, repo=REPO, ev=ev,
+        stats=dict(stats, vols=sum(1 for v in VOLS if not v.get("empty")))))
+    L.problems += plat_problems
+    cat_html = re.sub(r'<div class="topbar">.*?</div>', lambda m: plat.topbar("index.html"), cat_html, count=1, flags=re.S)
+    cat_html = cat_html.replace('<section class="band" id="paths">', plat.platform_band(stats) + '<section class="band" id="paths">', 1)
     if L.problems:
         print("\n\n".join(L.problems)); print(f"\n{len(L.problems)} problem(s)"); sys.exit(1)
+    for fn, h in plat_pages.items():
+        (REPO / fn).write_text(h)
     for v, _ in vols_out:
         (REPO / f"vol{v['n']}.html").write_text(v["html"])
     (REPO / "index.html").write_text(page(f"{BOOK_NAME}: {TAGLINE}", f"{TAGLINE}. By {AUTHOR}.", cat_html, css,
                                           (HERE / "js" / "catalog.js").read_text()))
     import datetime
     today = datetime.date.today().isoformat()
-    urls = [SITE] + [f"{SITE}vol{v['n']}.html" for v, _ in vols_out]
+    urls = [SITE] + [f"{SITE}{fn}" for fn in plat_pages] + [f"{SITE}vol{v['n']}.html" for v, _ in vols_out]
     (REPO / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{u}</loc><lastmod>{today}</lastmod></url>\n" for u in urls) + "</urlset>\n")
     (REPO / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}sitemap.xml\n")

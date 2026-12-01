@@ -37,6 +37,7 @@ if [ -n "${ARCHTEST:-}" ] && [ -n "${ACT4:-}" ] && [ -n "${SAIL:-}" ]; then
   python3 tests/act/make_config.py "$ACT4" "$SAIL"
   python3 tests/act/run_arch_test.py "$ARCHTEST" "$SAIL" "$ACT4/config/atlas/atlas-mc/sail.json" build/vl_big/vsim > build/arch_test.txt 2>&1
 fi
+[ -n "${YOWASP:-}" ] && python3 tools/lab/validate.py > /dev/null 2>&1   # Silicon Lab: every problem proved (build/lab_validation.txt)
 [ -n "${RISCV_DV:-}" ] && bash tests/run_riscv_dv.sh "$RISCV_DV" 5 > build/riscv_dv.txt 2>&1
 # ---- multi-core cluster (Volume 5) ----
 { bash tests/run_mp_tests.sh "$RT" 2 64 0 | tail -1; bash tests/run_mp_tests.sh "$RT" 4 4 0 | tail -1
