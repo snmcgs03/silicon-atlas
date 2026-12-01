@@ -53,6 +53,15 @@ VOLS = [
     dict(n=14, short="Software", title="Embedded Software and the Road to Linux", sub="Bare-metal start-up and drivers, a preemptive RTOS tested on the RTL SoC, the boot chain and device tree, and what Linux needs", march="rv32ima_zicsr", proof="Atlas RTOS passes its tests on the RTL SoC and QEMU; OpenSBI boots both harts in RTL simulation; device tree compiles", checked="Verilator, QEMU, clang, dtc"),
     dict(n=15, short="Emerging", title="Emerging Hardware", sub="GAA, backside power and 3D integration; analog in-memory computing, photonic meshes, qubit control and neuromorphic chips, each with a model that runs", march="rv32i_zicsr", proof="Crossbar, MZI-mesh, transmon and LIF models run and check against closed forms", checked="numpy, scikit-learn"),
     dict(n=16, short="Practice", title="Practice, Economics and Review", sub="Engineering practice, die cost and chiplet economics, four case-study SoCs, a cheat sheet per volume, a glossary and the quiz bank", march="rv32i_zicsr", proof="Cost and yield models computed; quiz bank of every Check-yourself question generated from the book", checked="Python"),
+    dict(n=17, short="Verification", title="Design Verification", sub="Plans and metrics, SystemVerilog for testbenches, constrained random and coverage, assertions and formal, a layered testbench, UVM, the register layer, DPI models, SoC verification and sign-off", march="rv32i_zicsr",
+         proof="The data-type, class, process and layered-testbench examples run on Verilator; the testbench catches a planted bug; the FIFO properties are proved by Yosys and refuted on the buggy FIFO",
+         checked="Verilator 5.020, Yosys 0.33"),
+    dict(n=18, short="Protocols", title="Protocols", sub="APB, AHB, AXI4, AXI-Stream, ACE and CHI; UART, SPI and QSPI, I2C and I3C, CAN, JTAG; USB, Ethernet, PCIe transactions, DDR and MIPI", march="rv32i_zicsr",
+         proof="Signal-level rules for each protocol; the building blocks are Silicon Lab problems graded by formal proof",
+         checked="Silicon Lab (Yosys)"),
+    dict(n=19, short="Timing", title="Static Timing Analysis", sub="The timing graph, cell and wire delay, every timing check, clocks and I/O in SDC, exceptions, corners and on-chip variation, signal integrity, modes, latches and multiple clocks, reading reports, closure and sign-off", march="rv32i_zicsr",
+         proof="Worked reports and constraints; the STA algorithm itself runs in Volume 13 and on SKY130 in Volume 12",
+         checked="OpenSTA (Volume 12), Python (Volume 13)"),
 ]
 HERE, REPO = L.HERE, L.REPO
 import os
@@ -63,7 +72,7 @@ FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="
 def slug(s):
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:48]
 
-DATA_FILES = {"spice": "vol0_spice.json", "ppa": "vol0_ppa.json", "dsp": "vol7_rtl.json", "comms": "vol7_comms.json", "acc": "vol8.json", "ana": "vol9.json", "ser": "vol10.json", "sec": "vol11.json", "pd": "vol12.json", "eda": "vol13.json", "emb": "vol14.json", "emg": "vol15.json", "prac": "vol16.json", "fv": "formal.json", "pw": "power.json", "mb": "mbist.json", "perf": "perf.json", "eco": "eco.json", "bud": "budget.json", "ig": "integ.json", "sg": "socgen.json"}
+DATA_FILES = {"spice": "vol0_spice.json", "ppa": "vol0_ppa.json", "dsp": "vol7_rtl.json", "comms": "vol7_comms.json", "acc": "vol8.json", "ana": "vol9.json", "ser": "vol10.json", "sec": "vol11.json", "pd": "vol12.json", "eda": "vol13.json", "emb": "vol14.json", "emg": "vol15.json", "prac": "vol16.json", "fv": "formal.json", "pw": "power.json", "mb": "mbist.json", "perf": "perf.json", "eco": "eco.json", "bud": "budget.json", "ig": "integ.json", "sg": "socgen.json", "dv": "dv.json"}
 def data_value(m):
     """<data k="spice:inv.nml"/> -> the measured number from book/data/vol0_spice.json"""
     try:
@@ -300,15 +309,20 @@ def main():
                                          dict(asm=n_ok, run=n_run, qemu=n_q), L.problems)
     # the platform pages: guide, tracks, lab, interviews, playground
     ev["lab"] = read_kv(REPO / "build" / "lab_validation.txt")
-    plat_pages, plat_problems = plat.build(dict(page=page, css=css, vols=VOLS, repo=REPO, ev=ev,
-        stats=dict(stats, vols=sum(1 for v in VOLS if not v.get("empty")))))
+    plat_ctx = dict(page=page, css=css, vols=VOLS, repo=REPO, ev=ev, stats=dict(stats, vols=sum(1 for v in VOLS if not v.get("empty"))))
+    plat_pages, plat_problems = plat.build(plat_ctx)
     L.problems += plat_problems
     cat_html = re.sub(r'<div class="topbar">.*?</div>', lambda m: plat.topbar("index.html"), cat_html, count=1, flags=re.S)
     cat_html = cat_html.replace('<section class="band" id="paths">', plat.platform_band(stats) + '<section class="band" id="paths">', 1)
+    n_lab = len(plat.lab.all_exports())
+    cat_html, nh = re.subn(r'<aside class="hcard hud">.*?</aside>', lambda m: plat.diemap([("lessons", plat_ctx["n_lessons"]), ("problems", n_lab),
+        ("interview trees", len(plat.interviews_data.T))], VOLS), cat_html, count=1, flags=re.S)
+    if not nh: L.problems.append("home: hero card not found for the chip")
     if L.problems:
         print("\n\n".join(L.problems)); print(f"\n{len(L.problems)} problem(s)"); sys.exit(1)
     for fn, h in plat_pages.items():
         (REPO / fn).write_text(h)
+    (REPO / "search.json").write_text(plat_ctx["search_json"])
     for v, _ in vols_out:
         (REPO / f"vol{v['n']}.html").write_text(v["html"])
     (REPO / "index.html").write_text(page(f"{BOOK_NAME}: {TAGLINE}", f"{TAGLINE}. By {AUTHOR}.", cat_html, css,

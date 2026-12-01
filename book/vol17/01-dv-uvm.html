@@ -1,0 +1,450 @@
+<part n="III" title="Assertions and formal">
+SystemVerilog Assertions as a language, and formal property checking as a verification method, with a proof that runs in the repository.
+</part>
+
+<chapter id="dvsva" title="SystemVerilog Assertions in depth">
+<p class="lede">An assertion states a rule the design must always obey, in a form both a simulator and a formal tool can check. Assertions catch bugs where they happen (not when a wrong value finally reaches a scoreboard), document intent in the RTL, and become the properties of formal proofs.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read and write sequences with delays, repetitions and the main operators.</li>
+<li>Write implications that are not vacuous, and use assume and cover correctly.</li>
+</ul></div>
+
+<h3>Immediate and concurrent</h3>
+<div class="tw"><table class="tight">
+<tr><th>Kind</th><th>Form</th><th>Checked</th></tr>
+<tr><td>Immediate</td><td><code>assert (count &lt;= 4) else $error(...);</code></td><td>when executed in procedural code</td></tr>
+<tr><td>Deferred immediate</td><td><code>assert final (a == b);</code></td><td>at the end of the time step: no glitches from ordering</td></tr>
+<tr><td>Concurrent</td><td><code>assert property (@(posedge clk) disable iff (rst) req |-&gt; ##[1:4] gnt);</code></td><td>sampled every clock, over time</td></tr>
+</table></div>
+
+<h3>Sequence operators</h3>
+<div class="tw"><table class="tight">
+<tr><th>Operator</th><th>Example</th><th>Meaning</th></tr>
+<tr><td><code>##n</code>, <code>##[m:n]</code></td><td><code>a ##2 b</code></td><td>b two clocks after a; a range allows any delay in it</td></tr>
+<tr><td><code>[*n]</code>, <code>[*m:n]</code></td><td><code>busy[*3]</code></td><td>consecutive repetition</td></tr>
+<tr><td><code>[-&gt;n]</code></td><td><code>ack[-&gt;2]</code></td><td>goto repetition: the 2nd occurrence, ending on it</td></tr>
+<tr><td><code>[=n]</code></td><td><code>err[=1]</code></td><td>non-consecutive repetition, may end later</td></tr>
+<tr><td><code>throughout</code></td><td><code>valid throughout (##[1:$] ready)</code></td><td>a condition holds during a whole sequence</td></tr>
+<tr><td><code>within</code></td><td><code>s1 within s2</code></td><td>s1 occurs somewhere inside s2</td></tr>
+<tr><td><code>and</code>, <code>or</code>, <code>intersect</code></td><td><code>s1 intersect s2</code></td><td>both match with the same start and end</td></tr>
+<tr><td><code>first_match</code></td><td><code>first_match(a ##[1:5] b)</code></td><td>only the earliest match</td></tr>
+</table></div>
+
+<h3>Properties</h3>
+<div class="tw"><table class="tight">
+<tr><th>Form</th><th>Meaning</th></tr>
+<tr><td><code>a |-&gt; b</code></td><td>overlapping implication: when a matches, b starts in the same cycle</td></tr>
+<tr><td><code>a |=&gt; b</code></td><td>non-overlapping: b starts one cycle after a ends</td></tr>
+<tr><td><code>not p</code>, <code>p1 and p2</code>, <code>if (c) p1 else p2</code></td><td>logic on properties</td></tr>
+<tr><td><code>s_eventually p</code>, <code>always p</code></td><td>liveness and invariance (mainly formal)</td></tr>
+<tr><td><code>disable iff (rst)</code></td><td>abort attempts while reset is active</td></tr>
+</table></div>
+
+<h3>Sampled-value functions</h3>
+<div class="tw"><table class="tight">
+<tr><th>Function</th><th>Value</th></tr>
+<tr><td><code>$past(x, n)</code></td><td>x n clocks ago</td></tr>
+<tr><td><code>$rose(x)</code>, <code>$fell(x)</code></td><td>x changed 0 to 1 / 1 to 0 at this clock</td></tr>
+<tr><td><code>$stable(x)</code>, <code>$changed(x)</code></td><td>x unchanged / changed since the last clock</td></tr>
+<tr><td><code>$onehot(x)</code>, <code>$onehot0(x)</code>, <code>$countones(x)</code></td><td>bit-count checks</td></tr>
+<tr><td><code>$isunknown(x)</code></td><td>any bit is x or z</td></tr>
+</table></div>
+
+<h3>Properties every engineer writes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Property</th></tr>
+<tr><td>Valid held until ready (AXI)</td><td><code>valid &amp;&amp; !ready |=&gt; valid &amp;&amp; $stable(data)</code></td></tr>
+<tr><td>Grant only on request</td><td><code>gnt[i] |-&gt; req[i]</code></td></tr>
+<tr><td>One-hot grant</td><td><code>$onehot0(gnt)</code></td></tr>
+<tr><td>Bounded response</td><td><code>req |-&gt; ##[1:8] ack</code></td></tr>
+<tr><td>No overflow</td><td><code>full |-&gt; !push</code> (or: count never exceeds DEPTH)</td></tr>
+<tr><td>No x on control after reset</td><td><code>!$isunknown({valid, ready})</code></td></tr>
+<tr><td>FIFO ordering (needs a model)</td><td>local variable: <code>(push, v = wdata) |-&gt; ##[1:$] (pop &amp;&amp; rdata == v)</code> for a tagged item</td></tr>
+</table></div>
+
+<h3>assert, assume, cover</h3>
+<div class="tw"><table class="tight">
+<tr><th>Directive</th><th>Simulation</th><th>Formal</th></tr>
+<tr><td><code>assert</code></td><td>error when violated</td><td>prove it holds</td></tr>
+<tr><td><code>assume</code></td><td>error when violated (checks the environment)</td><td>constrain the inputs</td></tr>
+<tr><td><code>cover</code></td><td>count matches</td><td>find a trace that reaches it</td></tr>
+</table></div>
+<p>The same property is an <code>assume</code> on one side of an interface and an <code>assert</code> on the other: the AXI rules are assumptions when proving a slave and assertions when proving a master.</p>
+
+<h3>Vacuity</h3>
+<p><code>req |-&gt; ##[1:4] gnt</code> passes trivially if <code>req</code> is never 1. Every implication needs a matching <code>cover property (req)</code>; tools report vacuous passes. In the Silicon Lab, Verify problems guard against vacuity the other way: a checker must also <i>fail</i> on each buggy design.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Write: once <code>start</code> is seen, <code>done</code> must arrive within 10 cycles, and <code>start</code> must not come again before <code>done</code>.
+<details class="ans"><summary>Answer</summary><div><p><code>start |=&gt; (!start throughout (##[0:9] done))</code>, or two properties: <code>start |-&gt; ##[1:10] done</code> and <code>start |=&gt; !start until done</code>.</p></div></details></li>
+<li>An assertion has passed in every regression for a month. What should you check?
+<details class="ans"><summary>Answer</summary><div><p>That it was ever triggered: its antecedent's cover count. A never-triggered assertion checks nothing.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dvformal" title="Formal property checking as a verification method">
+<p class="lede">Formal tools explore every input sequence, so a proved property needs no stimulus and has no coverage holes. The verification engineer's job shifts to writing good properties, the right assumptions, and judging whether a bounded proof is deep enough. Here the FIFO of this volume is proved by Yosys, then the same proof catches a planted bug.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Set up a formal testbench: properties, assumptions, a bound or induction.</li>
+<li>Decide which blocks to verify formally and how to sign them off.</li>
+</ul></div>
+
+<h3>The formal testbench</h3>
+<include src="tb/dv/dv_fifo_props.sv"/>
+<p>Run by <code>tests/run_dv.sh</code>: proved for every input sequence over 20 cycles after reset: <b><data k="dv:proved"/></b>. Built with the planted bug (<code>-DDV_BUG</code>: a push into a full FIFO is accepted), the proof fails with a counterexample: <b><data k="dv:refuted"/></b>.</p>
+
+<h3>Proof kinds</h3>
+<div class="tw"><table class="tight">
+<tr><th>Kind</th><th>Result</th><th>When it is enough</th></tr>
+<tr><td>Bounded model checking (BMC), depth k</td><td>no violation in k cycles from reset</td><td>k exceeds the design's sequential depth (the cycles needed to reach every state)</td></tr>
+<tr><td>k-induction</td><td>holds for all time</td><td>the property is inductive (often needs helper invariants)</td></tr>
+<tr><td>IC3 / PDR</td><td>holds for all time</td><td>engines that find the invariants themselves</td></tr>
+</table></div>
+
+<h3>What to verify formally</h3>
+<div class="tw"><table class="tight">
+<tr><th>Good fit</th><th>Poor fit</th></tr>
+<tr><td>arbiters, FIFOs, credit counters, handshakes</td><td>wide multipliers, floating point (use equivalence or simulation)</td></tr>
+<tr><td>FSMs and protocol controllers</td><td>deep pipelines with large memories (abstract the memories)</td></tr>
+<tr><td>address decoders, register blocks (connectivity)</td><td>full SoC</td></tr>
+<tr><td>security properties (no path from key to output)</td><td>performance (needs real workloads)</td></tr>
+</table></div>
+
+<h3>Formal sign-off checklist</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Question</th></tr>
+<tr><td>Properties</td><td>does every feature in the plan have a property?</td></tr>
+<tr><td>Assumptions</td><td>is each one justified by the specification, reviewed, and proved as an assertion on the neighbour?</td></tr>
+<tr><td>Covers</td><td>are interesting states reachable (no over-constraint)?</td></tr>
+<tr><td>Depth</td><td>are bounded proofs deeper than the sequential depth?</td></tr>
+<tr><td>Mutation</td><td>does a planted bug make some property fail? (as above)</td></tr>
+</table></div>
+<p>Deeper: <a href="@formalfv">Formal verification in practice</a> on this repository's blocks, and <a href="@formal">BDDs, SAT and equivalence</a> on the algorithms inside the tools.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A BMC to depth 10 passes on a 16-entry FIFO. Is the full-FIFO behaviour verified?
+<details class="ans"><summary>Answer</summary><div><p>No: reaching full needs 16 pushes after reset, deeper than 10 cycles. Increase the bound past the sequential depth, prove by induction, or reduce DEPTH for the proof if the RTL is parameterised.</p></div></details></li>
+<li>Why plant a bug after a proof passes?
+<details class="ans"><summary>Answer</summary><div><p>To check the properties and assumptions are strong enough to notice a real error: a proof that still passes on a buggy design was too weak or over-constrained.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="IV" title="Testbench architecture and UVM">
+A layered testbench you can run, then the Universal Verification Methodology that standardises the same layers: components, sequences, the register model and foreign-language models.
+</part>
+
+<chapter id="dvlayered" title="The layered testbench">
+<p class="lede">Every professional testbench has the same layers: transactions, a generator, a driver that turns transactions into pin activity, a monitor that turns pin activity back into transactions, a scoreboard with a reference model, coverage and assertions. This chapter builds them for the FIFO in plain SystemVerilog, runs them with Verilator, and shows them catch a planted bug.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Build a self-checking testbench with separate stimulus, checking and coverage.</li>
+<li>Steer random stimulus into phases to reach corner cases.</li>
+</ul></div>
+
+<h3>The layers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Layer</th><th>Job</th><th>In the FIFO testbench</th></tr>
+<tr><td>Transaction</td><td>one unit of stimulus or observation</td><td><code>fifo_txn</code>: wr, rd, data</td></tr>
+<tr><td>Generator</td><td>creates transactions with intent</td><td>three phases: fill, drain, mixed</td></tr>
+<tr><td>Driver</td><td>transaction to pins, on the clock</td><td><code>driver.drive()</code></td></tr>
+<tr><td>Monitor</td><td>pins to observations</td><td>the always block at each edge</td></tr>
+<tr><td>Scoreboard</td><td>compare with a reference model</td><td>a queue: the ideal FIFO</td></tr>
+<tr><td>Coverage</td><td>record which scenarios happened</td><td>five bins, reported as holes</td></tr>
+<tr><td>Assertions</td><td>invariants on every clock</td><td>never full and empty; count in range</td></tr>
+</table></div>
+
+<h3>The design under test</h3>
+<include src="rtl/dv/dv_fifo.sv"/>
+
+<h3>The testbench</h3>
+<include src="tb/dv/dv_tb_fifo.sv"/>
+
+<h3>Results</h3>
+<div class="tw"><table class="tight">
+<tr><th>Run</th><th>Result</th></tr>
+<tr><td>Correct FIFO, 5 seeds</td><td><data k="dv:cycles"/> cycles checked per seed, 0 errors, 0 coverage holes</td></tr>
+<tr><td>Planted bug (<code>-DDV_BUG</code>)</td><td>the scoreboard reports <data k="dv:bug_mismatches"/> mismatches: FAIL, as it must</td></tr>
+<tr><td>All Volume 17 checks</td><td><data k="dv:pass"/> of <data k="dv:total"/> pass (<code>tests/run_dv.sh</code>)</td></tr>
+</table></div>
+
+<h3>Why the phases matter</h3>
+<p>With 50/50 random writes and reads, a 4-entry FIFO rarely fills: the count does a random walk around the middle. The fill phase (80 % writes) reaches full and the "write while full" case; the drain phase reaches empty and "read while empty". Coverage is what told us the phases were needed: without them, two bins stay empty.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>The scoreboard updates its model after comparing. Why that order?
+<details class="ans"><summary>Answer</summary><div><p>The monitor samples the pins before the edge: count and rdata still reflect the state before this cycle's push and pop. Comparing first, then applying the cycle's push and pop, keeps the model aligned with the DUT.</p></div></details></li>
+<li>How would you make this testbench find a bug only visible after 1,000 pushes?
+<details class="ans"><summary>Answer</summary><div><p>Longer runs and more seeds; or a directed sequence; or, best, a formal proof of the relevant property, which does not depend on running long enough.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dvuvm" title="UVM: the architecture">
+<p class="lede">UVM (IEEE 1800.2) is the industry's standard class library for testbenches. It gives every team the same layers, names and mechanisms: components in a hierarchy, a factory to replace them, a configuration database to pass settings, phases to order construction and running, objections to end a test, and reporting. The FIFO testbench of the previous chapter, rewritten in UVM, is the example.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name each UVM base class and what it is for.</li>
+<li>Explain the factory, the configuration database, phases and objections.</li>
+</ul></div>
+
+<h3>Base classes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Class</th><th>Role</th><th>FIFO example</th></tr>
+<tr><td><code>uvm_sequence_item</code></td><td>transaction</td><td><code>fifo_item</code></td></tr>
+<tr><td><code>uvm_sequence</code></td><td>generates items</td><td><code>fifo_rand_seq</code>, <code>fifo_fill_drain_vseq</code></td></tr>
+<tr><td><code>uvm_sequencer</code></td><td>arbitrates sequences to a driver</td><td><code>uvm_sequencer #(fifo_item)</code></td></tr>
+<tr><td><code>uvm_driver</code></td><td>items to pins</td><td><code>fifo_driver</code></td></tr>
+<tr><td><code>uvm_monitor</code></td><td>pins to items, broadcast on an analysis port</td><td><code>fifo_monitor</code></td></tr>
+<tr><td><code>uvm_agent</code></td><td>sequencer + driver + monitor for one interface; active or passive</td><td><code>fifo_agent</code></td></tr>
+<tr><td><code>uvm_scoreboard</code></td><td>checks</td><td><code>fifo_scoreboard</code></td></tr>
+<tr><td><code>uvm_subscriber</code></td><td>receives items, typically for coverage</td><td><code>fifo_coverage</code></td></tr>
+<tr><td><code>uvm_env</code></td><td>agents and checkers together</td><td><code>fifo_env</code></td></tr>
+<tr><td><code>uvm_test</code></td><td>configures the env, starts sequences</td><td><code>fifo_test</code></td></tr>
+</table></div>
+
+<h3>Mechanisms</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mechanism</th><th>API</th><th>Why</th></tr>
+<tr><td>Factory</td><td><code>`uvm_component_utils</code>, <code>::type_id::create()</code>, <code>set_type_override_by_type()</code></td><td>a test swaps a component or item type without editing the env</td></tr>
+<tr><td>Configuration database</td><td><code>uvm_config_db#(T)::set/get</code></td><td>pass the virtual interface and settings down the hierarchy</td></tr>
+<tr><td>Phases</td><td>build (top-down), connect, end_of_elaboration, start_of_simulation, run (task), extract, check, report, final</td><td>construction order and a common run time</td></tr>
+<tr><td>Objections</td><td><code>phase.raise_objection(this)</code> / <code>drop_objection</code></td><td>the run phase ends when nobody objects</td></tr>
+<tr><td>TLM analysis ports</td><td><code>uvm_analysis_port</code>, <code>uvm_analysis_imp</code>, <code>write()</code></td><td>one monitor, many subscribers, no coupling</td></tr>
+<tr><td>Reporting</td><td><code>`uvm_info/warning/error/fatal</code>, verbosity</td><td>uniform messages and error counts</td></tr>
+</table></div>
+
+<h3>The environment</h3>
+<include src="tb/dv/uvm_fifo_env.sv" from="class fifo_env extends uvm_env;" to="endmodule"/>
+<p class="note">This file is not executed by the repository's open flow: it needs a UVM-capable simulator. Its structure matches <code>dv_tb_fifo.sv</code> one to one, which is executed.</p>
+
+<h3>Active and passive agents</h3>
+<p>An active agent drives the interface (sequencer and driver plus monitor); a passive agent only monitors. At SoC level the RTL drives the bus, so the same agent is reused passively for checking and coverage.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why create components with <code>type_id::create()</code> instead of <code>new()</code>?
+<details class="ans"><summary>Answer</summary><div><p>create() asks the factory, which can return an override (an error-injecting driver, an extended item) registered by the test; new() always builds the original type.</p></div></details></li>
+<li>A test finishes at time 0 with no traffic. What is the likely cause?
+<details class="ans"><summary>Answer</summary><div><p>No objection was raised in the run phase, so it ended immediately.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dvuvmseq" title="UVM agents and sequences">
+<p class="lede">Stimulus in UVM lives in sequences, not in drivers: the driver only knows how to move one item onto the pins, and sequences decide what items to send. This split lets tests compose behaviour, layer protocols and coordinate several interfaces from one virtual sequence.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write a sequence, a driver loop and a monitor.</li>
+<li>Coordinate several agents with a virtual sequence.</li>
+</ul></div>
+
+<h3>The handshake between sequence and driver</h3>
+<div class="tw"><table class="tight">
+<tr><th>Sequence</th><th>Driver</th></tr>
+<tr><td><code>start_item(it)</code>: wait for the sequencer to grant</td><td><code>seq_item_port.get_next_item(req)</code>: blocks until an item arrives</td></tr>
+<tr><td><code>it.randomize()</code> (late randomisation: can react to state)</td><td></td></tr>
+<tr><td><code>finish_item(it)</code>: send, wait for item_done</td><td>drive pins, wait for the protocol to complete</td></tr>
+<tr><td></td><td><code>seq_item_port.item_done()</code></td></tr>
+<tr><td>(optional) <code>get_response(rsp)</code></td><td>(optional) <code>put_response(rsp)</code> with the ID set</td></tr>
+</table></div>
+
+<h3>Sequences and the driver</h3>
+<include src="tb/dv/uvm_fifo_env.sv" from="class fifo_rand_seq extends uvm_sequence" to="// ---------------------------------------------------------------- scoreboard and coverage"/>
+
+<h3>Sequence techniques</h3>
+<div class="tw"><table class="tight">
+<tr><th>Technique</th><th>Use</th></tr>
+<tr><td>Nested sequences</td><td>build a scenario from smaller sequences (fill, drain, mixed)</td></tr>
+<tr><td>Virtual sequence</td><td>runs on no sequencer (or a virtual one) and starts sequences on several agents: DMA programming plus traffic plus interrupts</td></tr>
+<tr><td>Layering</td><td>a high-level sequence (packets) is translated to a lower protocol (bus beats) by a layering sequence</td></tr>
+<tr><td>Arbitration, lock, grab</td><td>control which of several running sequences gets the sequencer</td></tr>
+<tr><td>Sequence library</td><td>pick sequences at random for soak tests</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why randomise the item between start_item and finish_item rather than before start_item?
+<details class="ans"><summary>Answer</summary><div><p>Late randomisation: the item is randomised when the driver is ready, so constraints can use the current state (for example the latest response or a register value).</p></div></details></li>
+<li>How do you make a DMA test that programs registers over APB and then checks data on AXI?
+<details class="ans"><summary>Answer</summary><div><p>A virtual sequence with handles to the APB and AXI sequencers: start a register sequence on APB, then traffic and checks on AXI, synchronising with events or by waiting for sequence completion.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dvral" title="The UVM register layer">
+<p class="lede">Every IP block has registers, and every test reads and writes them. The register abstraction layer (RAL) models the register map as objects with fields and access policies, generated from the same description as the RTL. Tests write <code>regs.ctrl.enable.set(1); regs.ctrl.update()</code> instead of bus addresses, and a mirror predicts every register's value.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the RAL pieces and how they connect to a bus agent.</li>
+<li>Use front-door and back-door access and the built-in register sequences.</li>
+</ul></div>
+
+<h3>Pieces</h3>
+<div class="tw"><table class="tight">
+<tr><th>Piece</th><th>Role</th></tr>
+<tr><td><code>uvm_reg_field</code></td><td>a field with an access policy: RW, RO, W1C, RC, W1S, WO, ...</td></tr>
+<tr><td><code>uvm_reg</code></td><td>a register of fields</td></tr>
+<tr><td><code>uvm_reg_block</code></td><td>a block's registers and memories, with an address map</td></tr>
+<tr><td><code>uvm_reg_adapter</code></td><td>converts register operations to bus items and back (reg2bus, bus2reg)</td></tr>
+<tr><td><code>uvm_reg_predictor</code></td><td>updates the mirror from monitored bus traffic (explicit prediction)</td></tr>
+</table></div>
+
+<h3>Operations</h3>
+<div class="tw"><table class="tight">
+<tr><th>Call</th><th>Effect</th></tr>
+<tr><td><code>write(status, value)</code> / <code>read(status, value)</code></td><td>bus access through the adapter (front door) or direct HDL access (back door)</td></tr>
+<tr><td><code>set()</code> then <code>update()</code></td><td>change desired values, then write only registers that differ</td></tr>
+<tr><td><code>mirror(status, UVM_CHECK)</code></td><td>read and compare with the predicted value</td></tr>
+<tr><td><code>peek</code> / <code>poke</code></td><td>back-door read/write with no side effects</td></tr>
+</table></div>
+
+<h3>Built-in sequences</h3>
+<div class="tw"><table class="tight">
+<tr><th>Sequence</th><th>Checks</th></tr>
+<tr><td><code>uvm_reg_hw_reset_seq</code></td><td>every register's reset value</td></tr>
+<tr><td><code>uvm_reg_bit_bash_seq</code></td><td>every bit can be written and read per its policy</td></tr>
+<tr><td><code>uvm_reg_access_seq</code></td><td>front door and back door agree (address map correct)</td></tr>
+<tr><td><code>uvm_mem_walk_seq</code></td><td>walking patterns on memories</td></tr>
+</table></div>
+<p>The register model is generated, never hand-written: from SystemRDL, IP-XACT or YAML, the same source that generates the RTL and the C headers. The SoC's register map in Volume 6 is generated this way: <a href="@regmap">Register maps of the peripheral subsystem</a>.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A status register is W1C. What does the mirror predict after writing 0x4 to it?
+<details class="ans"><summary>Answer</summary><div><p>Bit 2 is cleared; other bits keep their predicted values. Writing 1 clears, writing 0 leaves unchanged.</p></div></details></li>
+<li>Why is back-door access useful?
+<details class="ans"><summary>Answer</summary><div><p>It loads or checks state in zero time without bus traffic: preloading memories, checking a value without the side effects of a read-clear register.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dvdpi" title="DPI-C and reference models">
+<p class="lede">The best reference model is often not written in SystemVerilog: a C model from the architects, an instruction-set simulator, a codec library, a Python golden model. The Direct Programming Interface calls C from SystemVerilog and back, so the scoreboard can compare against it cycle by cycle or transaction by transaction.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Import and export functions with DPI and map the data types.</li>
+<li>Choose where a reference model plugs into the testbench.</li>
+</ul></div>
+
+<h3>Import and export</h3>
+<div class="tw"><table class="tight">
+<tr><th>Direction</th><th>SystemVerilog</th><th>C</th></tr>
+<tr><td>SV calls C</td><td><code>import "DPI-C" function int crc8(input byte unsigned d[], input int n);</code></td><td><code>int crc8(const svOpenArrayHandle d, int n)</code></td></tr>
+<tr><td>C calls SV</td><td><code>export "DPI-C" task wait_cycles;</code></td><td><code>extern void wait_cycles(int n);</code></td></tr>
+<tr><td>Context</td><td><code>import "DPI-C" context function ...</code></td><td>needed when C calls back into SV or reads scope</td></tr>
+</table></div>
+
+<h3>Type mapping</h3>
+<div class="tw"><table class="tight">
+<tr><th>SystemVerilog</th><th>C</th></tr>
+<tr><td><code>byte</code>, <code>shortint</code>, <code>int</code>, <code>longint</code></td><td><code>char</code>, <code>short</code>, <code>int</code>, <code>long long</code></td></tr>
+<tr><td><code>bit [N-1:0]</code> (N &gt; 1)</td><td><code>svBitVecVal*</code> (32-bit chunks)</td></tr>
+<tr><td><code>logic [N-1:0]</code></td><td><code>svLogicVecVal*</code> (aval/bval pairs for 4-state)</td></tr>
+<tr><td><code>string</code></td><td><code>const char*</code></td></tr>
+<tr><td>open array <code>[]</code></td><td><code>svOpenArrayHandle</code></td></tr>
+</table></div>
+
+<h3>Where models plug in</h3>
+<div class="tw"><table class="tight">
+<tr><th>Model</th><th>Granularity</th><th>Example in this repository</th></tr>
+<tr><td>Transaction-level (TLM)</td><td>one call per transaction, compared in the scoreboard</td><td>FFT and FIR RTL against numpy (Volume 7)</td></tr>
+<tr><td>Instruction-set simulator</td><td>one call per retired instruction, lock-step</td><td>cores against Spike and the Sail model (<a href="@archtest">compliance</a>, <a href="@verify2">co-simulation</a>)</td></tr>
+<tr><td>Cycle-approximate</td><td>per cycle, for performance checks</td><td>the micro-architecture model in Volume 4</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a 4-state <code>logic</code> vector map to aval/bval pairs?
+<details class="ans"><summary>Answer</summary><div><p>Each bit has four values, encoded in two bits: (aval, bval) = (0,0) 0, (1,0) 1, (0,1) z, (1,1) x.</p></div></details></li>
+<li>An ISA model and the RTL disagree on an instruction that reads a timer CSR. Bug?
+<details class="ans"><summary>Answer</summary><div><p>Not necessarily: the timer value depends on timing the model does not have. Co-simulation flows copy such values from the RTL into the model and compare everything else.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="V" title="Verification at SoC level and sign-off">
+Verifying the integrated chip with software, and closing a verification project: regressions, triage, coverage closure and the sign-off review.
+</part>
+
+<chapter id="dvsoc" title="SoC-level verification">
+<p class="lede">Each IP was verified on its own; the SoC adds what only exists when they are connected: the address map, interrupt wiring, clock and reset sequencing, coherency between masters, boot, power states, and software. The main stimulus becomes C programs running on the cores, checked by the programs themselves and by monitors on every bus.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>List what SoC verification must cover that IP verification cannot.</li>
+<li>Combine C tests, bus monitors and connectivity checks.</li>
+</ul></div>
+
+<h3>What only the SoC can show</h3>
+<div class="tw"><table class="tight">
+<tr><th>Area</th><th>Typical bug</th><th>Check</th></tr>
+<tr><td>Address map</td><td>a peripheral decoded at the wrong base or overlapping</td><td>C test touches every register; formal connectivity of decoders</td></tr>
+<tr><td>Interrupts</td><td>source wired to the wrong PLIC input or wrong polarity</td><td>trigger each source, check the claimed ID</td></tr>
+<tr><td>Clocks and resets</td><td>block released from reset before its clock runs</td><td>reset-sequence tests, CDC/RDC tools</td></tr>
+<tr><td>Coherency</td><td>DMA data not visible to cores</td><td>random multi-master tests with a memory checker</td></tr>
+<tr><td>Boot</td><td>ROM, flash and straps misconfigured</td><td>boot from every source in simulation</td></tr>
+<tr><td>Power</td><td>missing isolation, wrong sequence</td><td>power-aware simulation with UPF</td></tr>
+<tr><td>Performance</td><td>bandwidth or latency below target</td><td>traffic generators, HPM counters, emulation</td></tr>
+</table></div>
+
+<h3>Stimulus</h3>
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>Use</th></tr>
+<tr><td>C tests on the cores</td><td>bring-up, drivers, real software paths; self-checking, reporting through a mailbox or UART</td></tr>
+<tr><td>UVM agents at external interfaces</td><td>model the outside world: flash, DDR, Ethernet PHY</td></tr>
+<tr><td>Passive agents on internal buses</td><td>protocol checking and coverage of the integrated traffic</td></tr>
+<tr><td>Random instruction streams with lock-step</td><td>the cores inside the system</td></tr>
+</table></div>
+<p>The SoC in Volume 6 is verified this way: C programs on 2 and 4 harts, eight protocol checkers on every clock, lock-step against Spike: <a href="@socverify">Verifying the SoC</a>.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Each IP passed its own UVM regression. Name two bugs only a SoC test finds.
+<details class="ans"><summary>Answer</summary><div><p>An interrupt connected to the wrong controller input, and a peripheral at a different base address than the header files say. Both are integration errors invisible inside the IP.</p></div></details></li>
+<li>Why do SoC tests run C on the cores instead of driving buses from UVM?
+<details class="ans"><summary>Answer</summary><div><p>The cores are the real masters: C tests exercise the true paths (caches, store buffers, interrupts, drivers) and can be reused on emulation, FPGA and silicon.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dvclose" title="Regressions, debug and closure">
+<p class="lede">The last months of a project are run by numbers: nightly regressions, failure triage, coverage merges, bug curves. This chapter is the operating manual: how a regression is organised, how a failure is triaged to a root cause, how coverage is closed, and what the sign-off review checks.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Organise a regression and triage its failures quickly.</li>
+<li>Run a sign-off review with evidence for every criterion.</li>
+</ul></div>
+
+<h3>Regression organisation</h3>
+<div class="tw"><table class="tight">
+<tr><th>Tier</th><th>When</th><th>Size</th><th>Purpose</th></tr>
+<tr><td>Smoke</td><td>every commit (CI)</td><td>minutes</td><td>nothing basic broke</td></tr>
+<tr><td>Nightly</td><td>every night</td><td>hours, hundreds of seeds</td><td>bugs, coverage growth</td></tr>
+<tr><td>Weekly / soak</td><td>weekends</td><td>days of random seeds, long tests</td><td>rare interactions</td></tr>
+<tr><td>Release</td><td>before an RTL freeze</td><td>everything, gate-level samples</td><td>sign-off evidence</td></tr>
+</table></div>
+
+<h3>Triage</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Action</th></tr>
+<tr><td>Bucket</td><td>group failures by first error message: one bug usually fails many seeds</td></tr>
+<tr><td>Reproduce</td><td>same seed, same build; dump waves around the first error</td></tr>
+<tr><td>Locate</td><td>DUT, reference model, testbench or test? Check the spec</td></tr>
+<tr><td>Minimise</td><td>shortest seed or a directed test</td></tr>
+<tr><td>File</td><td>bug with seed, logs, waveform pointer, spec reference</td></tr>
+<tr><td>Guard</td><td>after the fix, keep a regression test and a coverage point</td></tr>
+</table></div>
+
+<h3>Sign-off review evidence</h3>
+<div class="tw"><table class="tight">
+<tr><th>Criterion</th><th>Evidence</th></tr>
+<tr><td>Plan complete</td><td>every feature has a status: covered, proved, waived with reason</td></tr>
+<tr><td>Coverage</td><td>merged functional and code coverage reports; waiver list reviewed</td></tr>
+<tr><td>Regression</td><td>pass rate on the frozen RTL over N nights</td></tr>
+<tr><td>Formal</td><td>proof report with depths and assumptions</td></tr>
+<tr><td>Bugs</td><td>open list with severity; bug rate trend</td></tr>
+<tr><td>Gate level</td><td>reset, scan and sample functional tests on the final netlist</td></tr>
+</table></div>
+<p>The Silicon Lab practises the core skill of this chapter at small scale: every failing check shows the first cycle where the design and the specification differ. For the full checklist used on the SoC, see <a href="@signoff">Sign-off</a>.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>300 seeds fail overnight. What do you do first?
+<details class="ans"><summary>Answer</summary><div><p>Bucket them by their first error message and signature; usually a few root causes explain them all. Then reproduce one seed per bucket.</p></div></details></li>
+<li>The bug rate dropped to zero two weeks before tape-out. Is that good news?
+<details class="ans"><summary>Answer</summary><div><p>Only if the regression is still exercising new scenarios (coverage still growing or complete, new seeds and tests running). A flat bug rate can also mean the tests have saturated.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v17-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>For</th></tr>
+<tr><td>IEEE 1800-2023, SystemVerilog</td><td>the language: data types, classes, randomisation, coverage, assertions</td></tr>
+<tr><td>IEEE 1800.2-2020, UVM</td><td>the class library and its methodology</td></tr>
+<tr><td>Accellera UVM 2020 reference implementation and user guide</td><td>the code behind the standard</td></tr>
+<tr><td>Spear and Tumbush, <i>SystemVerilog for Verification</i></td><td>the testbench language, chapter by chapter</td></tr>
+<tr><td>Cerny, Dudani, Havlicek, Korchemny, <i>SVA: The Power of Assertions in SystemVerilog</i></td><td>assertions in depth</td></tr>
+<tr><td>Seligman, Schubert, Kumar, <i>Formal Verification: An Essential Toolkit</i></td><td>formal methodology</td></tr>
+<tr><td>Verilator and Yosys documentation</td><td>the open tools that run this volume's examples</td></tr>
+</table></div>
+</chapter>

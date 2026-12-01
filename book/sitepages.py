@@ -11,14 +11,28 @@ GH = "https://github.com/snmcgs03/silicon-atlas"
 YOWASP_VER = "0.71.188-dev.1267"
 E = html.escape
 
-NAV = [("index.html", "Book"), ("tracks.html", "Tracks"), ("lab.html", "Lab"), ("interviews.html", "Interviews"),
+NAV = [("index.html", "Book"), ("learn.html", "Lessons"), ("tracks.html", "Tracks"), ("lab.html", "Lab"), ("interviews.html", "Interviews"),
        ("playground.html", "Playground"), ("start.html", "Guide")]
 
 def topbar(active):
     links = "".join(f'<a href="{h}"{" class=on" if h == active else ""}>{t}</a>' for h, t in NAV)
     return (f'<div class="topbar"><a class="mark" href="index.html">Silicon Atlas</a><nav>{links}'
             f'<a href="{GH}" target="_blank" rel="noopener">GitHub &#8599;</a></nav>'
-            f'<a class="btn-gold" href="start.html">Start here &#8594;</a></div>')
+            f'<button class="ksearch" type="button" aria-label="Search everything"><span>Search</span><kbd>Ctrl K</kbd></button>'
+            f'<a class="btn-gold" href="start.html">Start here &#8594;</a></div>' + KSEARCH)
+
+KSEARCH = r"""<div class="kpal" hidden><div class="kbox"><input type="search" placeholder="Search lessons, chapters, Lab problems, interview questions" aria-label="Search everything"><ol></ol><p class="khelp">&#8593;&#8595; to move &#183; Enter to open &#183; Esc to close</p></div></div>
+<script>(function(){const pal=document.querySelector('.kpal'),inp=pal.querySelector('input'),ol=pal.querySelector('ol');let idx=null,cur=0,hits=[];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load(){if(idx)return;try{idx=await (await fetch('search.json')).json();}catch(e){idx=[];}}
+function open(){pal.hidden=false;inp.value='';inp.focus();load().then(draw);}function close(){pal.hidden=true;}
+function draw(){const q=inp.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+hits=(idx||[]).filter(e=>q.every(w=>(e[1]+' '+e[3]).toLowerCase().includes(w))).slice(0,40);cur=0;
+ol.innerHTML=hits.map((e,i)=>'<li class="'+(i?'':'on')+'"><a href="'+e[2]+'"><span class="kt">'+esc(e[0])+'</span><b>'+esc(e[1])+'</b><i>'+esc(e[3])+'</i></a></li>').join('')||(q.length?'<li class="none">No match</li>':'');}
+document.querySelector('.ksearch').onclick=open;inp.oninput=draw;pal.onclick=e=>{if(e.target===pal)close();};
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();pal.hidden?open():close();}
+else if(!pal.hidden){if(e.key==='Escape')close();else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();cur=Math.max(0,Math.min(hits.length-1,cur+(e.key==='ArrowDown'?1:-1)));[...ol.children].forEach((l,i)=>l.classList.toggle('on',i===cur));ol.children[cur]&&ol.children[cur].scrollIntoView({block:'nearest'});}
+else if(e.key==='Enter'&&hits[cur]){location.href=hits[cur][2];close();}}});})();</script>"""
 
 def footer():
     return (f'<footer class="foot navy-bg"><p><b>Silicon Atlas</b> &#169; 2026 Shashank Nadig M. '
@@ -52,6 +66,60 @@ class Reg:
             self.problems.append(f"platform: chapter link {href} does not exist"); return href
         return self.ch[href][1]
 
+# ----------------------------------------------------------------------------- lessons
+SKIP_LESSON = {"Check yourself"}
+DOMAINS = [("Foundations", "From one transistor to a computer", [0]), ("ISA and cores", "RISC-V, assembly, pipelines, privilege", [1, 2, 3]),
+           ("Microarchitecture", "Performance, OoO, verification at scale", [4]), ("Design verification", "SystemVerilog, assertions, formal, UVM, sign-off", [17]), ("Multi-core and SoC", "Coherence, buses, devices, boot, sign-off", [5, 6]),
+           ("DSP and accelerators", "Signal processing, GPU, NPU, TPU", [7, 8]), ("Analog and interfaces", "Analog, clocks, SerDes, PCIe, DDR", [9, 10]), ("Protocols", "AMBA, serial buses, USB, Ethernet, PCIe, DDR, MIPI", [18]),
+           ("Power, security, safety", "UPF, root of trust, ISO 26262", [11]), ("Physical design and EDA", "RTL to GDS and the algorithms inside", [12, 13]), ("Static timing analysis", "Delays, checks, SDC, variation, closure, sign-off", [19]),
+           ("Software and the frontier", "Firmware to Linux; emerging hardware", [14, 15]), ("Practice and review", "Specs, schedules, economics, review", [16])]
+
+def lessons(vols):
+    """Every section of every chapter is a lesson: (vol, chapter id, chapter title, lesson id, lesson title)."""
+    out = []
+    for v in vols:
+        if v.get("empty") or "html" not in v: continue
+        for m in re.finditer(r'<section class="ch" id="([^"]+)"><h2><span class="num">\d+</span>(.*?)</h2>(.*?)(?=<section class="ch"|</main>)', v["html"], re.S):
+            cid, ctitle, body = m.group(1), re.sub("<[^>]+>", "", m.group(2)), m.group(3)
+            if cid.endswith("-sources"): continue
+            for h in re.finditer(r'<h3 id="([^"]+)">(.*?)</h3>', body, re.S):
+                lt = html.unescape(re.sub("<[^>]+>", "", h.group(2))).strip()
+                if lt in SKIP_LESSON: continue
+                out.append((v["n"], cid, html.unescape(ctitle), h.group(1), lt))
+    return out
+
+def page_learn(ctx, reg):
+    L = lessons(ctx["vols"])
+    by = {}
+    for n, cid, ct, lid, lt in L: by.setdefault(n, {}).setdefault((cid, ct), []).append((lid, lt))
+    doms = []
+    for name, sub, vs in DOMAINS:
+        cnt = sum(len(x) for n in vs for x in by.get(n, {}).values())
+        vols_h = []
+        for n in vs:
+            chs = "".join(f'<details class="lch"><summary><a href="vol{n}.html#{cid}">{E(ct)}</a><span>{len(ls)}</span></summary><ol>'
+                          + "".join(f'<li><a href="vol{n}.html#{lid}">{E(lt)}</a></li>' for lid, lt in ls) + "</ol></details>"
+                          for (cid, ct), ls in by.get(n, {}).items())
+            vols_h.append(f'<h4>Volume {n}: {E(reg.vtitle.get(n, ""))}</h4>{chs}')
+        doms.append(f'<section class="dom" id="d{DOMAINS.index((name, sub, vs))}"><div class="domh"><h2>{E(name)}</h2><p>{E(sub)}</p><b>{cnt} lessons</b></div>{"".join(vols_h)}</section>')
+    cards = "".join(f'<a href="#d{i}"><b>{E(n)}</b><span>{E(s)}</span><i>{sum(len(x) for v in vs for x in by.get(v, {}).values())} lessons</i></a>' for i, (n, s, vs) in enumerate(DOMAINS))
+    inner = (topbar("learn.html") + phero("Lessons", "Every", "lesson",
+             "Each chapter of the book is split into lessons: one idea, one section, linked directly. Open a domain, pick a chapter, jump to the lesson.",
+             [(len(L), "lessons"), (ctx["stats"]["chapters"], "chapters"), (len(DOMAINS), "domains")])
+             + f'<main class="band"><div class="band-in"><div class="domcards">{cards}</div>{"".join(doms)}</div></main>' + footer())
+    ctx["n_lessons"] = len(L)
+    return ctx["page"]("Silicon Atlas · Lessons", "Every lesson in Silicon Atlas, by domain: foundations, ISA, microarchitecture, SoC, DSP, analog, power, physical design, software.", inner, ctx["css"], "", "learn.html"), L
+
+def search_index(ctx, L):
+    out = [["Lesson", lt, f"vol{n}.html#{lid}", ct] for n, cid, ct, lid, lt in L]
+    for v in ctx["vols"]:
+        if v.get("empty"): continue
+        out += [["Chapter", t[2], f'vol{v["n"]}.html#{t[1]}', f'Volume {v["n"]}: {v["title"]}'] for t in v["toc"] if t[0] == "ch"]
+    out += [["Lab", p["title"], f'lab.html#{p["id"]}', f'{p["kindl"]} · {p["track"]} · {p["area"]}'] for p in lab.all_exports()]
+    out += [["Interview", re.sub("<[^>]+>", "", t[2]), f"interviews.html#q{i + 1}", t[0]] for i, t in enumerate(interviews_data.T)]
+    out += [["Track", t["name"], f'tracks.html#{t["id"]}', t["out"]] for t in TRACKS]
+    return json.dumps(out, separators=(",", ":"))
+
 # ----------------------------------------------------------------------------- tracks
 # step kinds: ("ch", href) ("vol", n) ("lab", id) ("labarea", track, area) ("iv", track) ("run", cmd, what)
 TRACKS = [
@@ -65,11 +133,13 @@ TRACKS = [
             ("Interview", [("iv", "RTL design"), ("iv", "CDC and reset")])]),
  dict(id="dv", name="Design verification", col="#22b8cf", who="Verification engineers, and designers who want to verify their own RTL",
       out="Plan, build and close verification: directed and random tests, scoreboards, assertions, formal proofs, coverage and sign-off.",
-      mods=[("Foundations", [("ch", "vol0.html#dvbasics"), ("ch", "vol1.html#verification")]),
-            ("Assertions and formal", [("ch", "vol4.html#formalfv"), ("ch", "vol13.html#formal"), ("labarea", "Verification", "Assertions"), ("labarea", "Verification", "Protocol checkers")]),
+      mods=[("Foundations", [("ch", "vol0.html#dvbasics"), ("ch", "vol1.html#verification"), ("ch", "vol17.html#dvwhy"), ("ch", "vol17.html#dvstrategy")]),
+            ("SystemVerilog for verification", [("ch", "vol17.html#dvtypes"), ("ch", "vol17.html#dvoop"), ("ch", "vol17.html#dvthreads"), ("ch", "vol17.html#dvrand"), ("ch", "vol17.html#dvcov")]),
+            ("Testbenches and UVM (Volume 17)", [("ch", "vol17.html#dvlayered"), ("ch", "vol17.html#dvuvm"), ("ch", "vol17.html#dvuvmseq"), ("ch", "vol17.html#dvral"), ("ch", "vol17.html#dvdpi")]),
+            ("Assertions and formal", [("ch", "vol17.html#dvsva"), ("ch", "vol17.html#dvformal"), ("ch", "vol4.html#formalfv"), ("ch", "vol13.html#formal"), ("labarea", "Verification", "Assertions"), ("labarea", "Verification", "Protocol checkers")]),
             ("Testbenches and UVM", [("ch", "vol4.html#vtools"), ("ch", "vol4.html#uvmenv"), ("ch", "vol4.html#verify2")]),
             ("Processors", [("ch", "vol4.html#archtest"), ("ch", "vol4.html#riscvdv"), ("run", "bash tests/run_cosim.sh", "lock-step co-simulation against Spike")]),
-            ("SoC and sign-off", [("ch", "vol6.html#socverify"), ("ch", "vol6.html#signoff"), ("ch", "vol4.html#vplan")]),
+            ("SoC and sign-off", [("ch", "vol17.html#dvsoc"), ("ch", "vol6.html#socverify"), ("ch", "vol6.html#signoff"), ("ch", "vol4.html#vplan"), ("ch", "vol17.html#dvclose")]),
             ("Interview", [("iv", "Verification")])]),
  dict(id="arch", name="Computer architecture", col="#f5a524", who="Architecture students and engineers designing or evaluating CPUs",
       out="Understand a RISC-V CPU from ISA to out-of-order core and multi-core memory system, with the numbers to argue each choice.",
@@ -89,7 +159,9 @@ TRACKS = [
             ("Interview", [("iv", "SoC and protocols")])]),
  dict(id="proto", name="Protocols and interfaces", col="#e5484d", who="Anyone integrating or verifying interfaces",
       out="Know the on-chip buses, the everyday serial peripherals and the high-speed links, and build and check the simple ones yourself.",
-      mods=[("On-chip", [("ch", "vol6.html#buses"), ("ch", "vol6.html#noc"), ("labarea", "Protocols", "Handshakes"), ("labarea", "Protocols", "AMBA")]),
+      mods=[("AMBA in depth (Volume 18)", [("ch", "vol18.html#prapb"), ("ch", "vol18.html#prahb"), ("ch", "vol18.html#praxi"), ("ch", "vol18.html#praxis"), ("ch", "vol18.html#prcoh")]),
+            ("Serial and system protocols (Volume 18)", [("ch", "vol18.html#pruart"), ("ch", "vol18.html#prspi"), ("ch", "vol18.html#pri2c"), ("ch", "vol18.html#prcan"), ("ch", "vol18.html#prjtag"), ("ch", "vol18.html#prusb"), ("ch", "vol18.html#preth"), ("ch", "vol18.html#prpcie"), ("ch", "vol18.html#prddr"), ("ch", "vol18.html#prmipi")]),
+            ("On-chip", [("ch", "vol6.html#buses"), ("ch", "vol6.html#noc"), ("labarea", "Protocols", "Handshakes"), ("labarea", "Protocols", "AMBA")]),
             ("Peripherals", [("ch", "vol6.html#periph"), ("ch", "vol10.html#periphbus"), ("labarea", "Protocols", "Serial"), ("lab", "sipo8")]),
             ("High speed", [("vol", 10)]),
             ("Interview", [("iv", "SoC and protocols")])]),
@@ -97,6 +169,7 @@ TRACKS = [
       out="Take RTL to GDS: libraries, synthesis, floorplan, CTS, routing, timing closure, sign-off and test.",
       mods=[("Basics", [("ch", "vol0.html#cmosgates"), ("ch", "vol0.html#timing"), ("ch", "vol0.html#chipflow")]),
             ("Implementation", [("vol", 12)]),
+            ("Static timing analysis (Volume 19)", [("vol", 19)]),
             ("Inside the tools", [("ch", "vol13.html#statiming"), ("ch", "vol13.html#placeroute")]),
             ("Interview", [("iv", "Timing and physical")])]),
  dict(id="lpsec", name="Low power, security and safety", col="#0091ff", who="Architects and designers of battery, connected and automotive products",
@@ -173,7 +246,7 @@ def page_tracks(ctx, reg, probs):
                       f'<p><b>For:</b> {E(tr["who"])}</p><p><b>You will be able to:</b> {E(tr["out"])}</p></div>{"".join(ms)}</section>')
     inner = (topbar("tracks.html") + phero("Tracks", "Learning", "tracks",
              "Each track is a route through the book, the Lab and the interview trees for one job. Follow the modules in order; Lab problems you solve are ticked here too.",
-             [(len(TRACKS), "tracks"), (len(reg.ch), "chapters"), (len(probs), "lab problems"), (len(interviews_data.T), "question trees")])
+             [(len(TRACKS), "tracks"), (ctx["stats"]["chapters"], "chapters"), (len(lab.all_exports()), "lab problems"), (len(interviews_data.T), "question trees")])
              + f'<main class="band"><div class="band-in"><div class="tcards">{"".join(cards)}</div>{"".join(bodies)}</div></main>' + footer())
     return ctx["page"]("Silicon Atlas · Tracks", "Learning tracks: RTL design, verification, architecture, SoC, protocols, physical design, low power, analog, embedded, accelerators, EDA, leadership.",
                        inner, ctx["css"], TRACKS_JS, "tracks.html")
@@ -187,7 +260,8 @@ document.querySelectorAll('.tprog').forEach(el=>{ const ids=(el.dataset.labs||''
 """
 
 def page_lab(ctx, reg, probs_list):
-    data = json.dumps([lab.export(p) for p in lab.PROBLEMS], separators=(",", ":")).replace("</", "<\\/")
+    ALL = lab.all_exports()
+    data = json.dumps(ALL, separators=(",", ":")).replace("</", "<\\/")
     for p in lab.PROBLEMS:
         if p.get("ch"): reg.title(p["ch"])
     ev = ctx["ev"].get("lab", {})
@@ -197,7 +271,7 @@ def page_lab(ctx, reg, probs_list):
     inner = (topbar("lab.html") + phero("Silicon Lab", "Practise on", "real RTL",
              "Write, fix, optimise and verify hardware in your browser. Your code is graded by Yosys running locally (WebAssembly): "
              "it is <b>proved</b> equal to the specification, cycle by cycle from reset, not just simulated on a few vectors. Nothing is uploaded.",
-             [(len(lab.PROBLEMS), "problems"), (len(tracks), "tracks"), ("4", "kinds: implement, fix, optimise, verify")])
+             [(len(ALL), "problems"), (len(tracks), "tracks"), ("5", "kinds: implement, fix, debug, optimise, verify")])
              + f'''<main class="lab band"><div class="band-in labgrid">
 <aside class="lablist"><input id="lq" type="search" placeholder="Filter problems" aria-label="Filter problems">
 <div class="lfil" id="lfil"></div><div id="lprog" class="lprog"></div><ol id="lol"></ol></aside>
@@ -206,6 +280,7 @@ def page_lab(ctx, reg, probs_list):
 <h3>How grading works</h3><table><tr><th>Kind</th><th>What you do</th><th>How it is judged</th></tr>
 <tr><td>Implement</td><td>Write the module from the spec</td><td>Formal equivalence with a hidden reference: every input (combinational) or every input sequence for N cycles after reset (sequential)</td></tr>
 <tr><td>Fix</td><td>Find and repair the bug</td><td>Same proof; a failing check shows the exact cycle where your design and the specification differ</td></tr>
+<tr><td>Debug</td><td>One realistic bug (an operator, constant, condition, index) planted in a working design</td><td>Same proof. Every planted bug is proved to change the behaviour before it is published</td></tr>
 <tr><td>Optimise</td><td>Make it smaller</td><td>Same proof, then synthesis to generic gates must meet the target count</td></tr>
 <tr><td>Verify</td><td>Write assertions</td><td>They must hold on the correct design and fail on every hidden buggy version</td></tr></table>
 <p class="note">{E(proof)} The first check downloads the Yosys engine once (tens of MB; your browser caches it).</p></div></section>
@@ -235,6 +310,8 @@ LAB_JS = r"""
 (function(){
 const P = JSON.parse(document.getElementById('lab-data').textContent);
 const byId = Object.fromEntries(P.map(p=>[p.id,p]));
+for (const p of P) if (p.base) { const b = byId[p.base]; for (const k of ['spec','jobs','ch','top','userfile','design']) if (p[k]===undefined) p[k] = b[k];
+  p.spec = '<p class="dbg">This design meets the specification below except for <b>one</b> planted bug. Find it with the checker, fix it, prove it.</p>' + b.spec; }
 const VER='__VER__';
 const qs = new URLSearchParams(location.search);
 const BASES = qs.get('yosys') ? [new URL(qs.get('yosys'), location.href).href] :
@@ -312,7 +389,7 @@ function show(id){
     '<textarea id="lsrc" spellcheck="false" autocapitalize="off" autocomplete="off">'+esc(src)+'</textarea></div>'+
     '<div class="lbtns"><button class="btn-gold" id="lrun">Run checks</button><button class="btn-ghost2" id="lreset">Reset to starter</button><button class="btn-ghost2" id="lhint">Hint</button>'+
     (p.ch?'<a class="btn-ghost2" href="'+p.ch+'">Read the chapter &#8599;</a>':'')+'<span id="lstat" class="lstat"></span></div>'+
-    '<div id="lhintbox" class="lhint" hidden>'+p.hint+'</div><div id="lres" class="lres"></div>'+nextLink(id);
+    '<div id="lhintbox" class="lhint" hidden>'+p.hint+(p.hint2?' <details><summary>Still stuck?</summary>'+esc(p.hint2)+'</details>':'')+'</div><div id="lres" class="lres"></div>'+nextLink(id);
   const ta = document.getElementById('lsrc');
   ta.addEventListener('keydown', e=>{ if (e.key==='Tab') { e.preventDefault(); const s=ta.selectionStart; ta.setRangeText('  ', s, ta.selectionEnd, 'end'); } if ((e.ctrlKey||e.metaKey) && e.key==='Enter') run(p); });
   ta.addEventListener('input', ()=>{ code[id]=ta.value; save(); });
@@ -619,7 +696,7 @@ def page_start(ctx, reg, probs):
     st = ctx["stats"]
     inv = [("The book", f'{st["vols"]} volumes, {st["chapters"]} chapters, about {st["words"] // 1000}k words', "index.html", "Read online; every listing is the tested source and links to GitHub"),
            ("Tracks", f"{len(TRACKS)} role-based routes", "tracks.html", "Pick your job; follow the modules; the Lab ticks your progress"),
-           ("Silicon Lab", f"{len(probs)} graded problems", "lab.html", "Implement, fix, optimise, verify; proved correct in your browser"),
+           ("Silicon Lab", f"{len(lab.all_exports())} graded problems", "lab.html", "Implement, fix, optimise, verify; proved correct in your browser"),
            ("Interview trees", f"{len(interviews_data.T)} questions, {sum(len(t[4]) for t in interviews_data.T)} follow-ups", "interviews.html", "Answer aloud, reveal, drill down"),
            ("Playground", "Yosys in the browser", "playground.html", "Synthesise, compare, prove your own snippets"),
            ("Quiz bank", "every 'Check yourself' question", "vol16.html#quizbank", "Self-test by volume"),
@@ -639,7 +716,7 @@ def page_start(ctx, reg, probs):
     roleh = "".join(f'<a class="role" href="{h}"><b>{E(a)}</b><span>{E(b)}</span></a>' for a, b, h in roles)
     inner = (topbar("start.html") + phero("Guide", "Start", "here",
              "What is in Silicon Atlas, where each part lives, and how to use it, whether you are learning, teaching, hiring or building a chip.",
-             [(st["chapters"], "chapters"), (len(probs), "lab problems"), (len(interviews_data.T), "interview trees"), (len(TRACKS), "tracks")])
+             [(st["chapters"], "chapters"), (len(lab.all_exports()), "lab problems"), (len(interviews_data.T), "interview trees"), (len(TRACKS), "tracks")])
              + f'''<main class="band"><div class="band-in guide">
 <section id="who"><h2>1. Who are you?</h2><div class="roles">{roleh}</div></section>
 <section id="what"><h2>2. Everything that is here</h2><table class="inv"><tr><th>Part</th><th>Size</th><th>Where</th><th>Use it to</th></tr>{invh}</table></section>
@@ -684,16 +761,18 @@ def lablinks(x, probs):
 def build(ctx):
     reg = Reg(ctx["vols"])
     probs = {p["id"]: p for p in lab.PROBLEMS}
-    pages = {"start.html": page_start(ctx, reg, probs), "tracks.html": page_tracks(ctx, reg, probs),
+    learn_html, L = page_learn(ctx, reg)
+    pages = {"learn.html": learn_html, "start.html": page_start(ctx, reg, probs), "tracks.html": page_tracks(ctx, reg, probs),
              "lab.html": page_lab(ctx, reg, probs), "interviews.html": page_interviews(ctx, reg, probs),
              "playground.html": page_playground(ctx)}
     for h, (lw) in [(p["ch"], 0) for p in lab.PROBLEMS if p.get("ch")]: reg.title(h)
+    ctx["search_json"] = search_index(ctx, L)
     return pages, reg.problems
 
 def platform_band(stats):
     """The home-page band that introduces the platform."""
     cards = [("tracks.html", "Tracks", f"{len(TRACKS)} role-based routes through everything"),
-             ("lab.html", "Silicon Lab", f"{len(lab.PROBLEMS)} problems, graded by formal proof in your browser"),
+             ("lab.html", "Silicon Lab", f"{len(lab.all_exports())} problems, graded by formal proof in your browser"),
              ("interviews.html", "Interview trees", f"{len(interviews_data.T)} questions with model answers and follow-ups"),
              ("playground.html", "Playground", "Synthesise, compare and prove SystemVerilog"),
              ("start.html", "Guide", "What is here, where it lives, how teachers and teams use it")]
@@ -701,3 +780,156 @@ def platform_band(stats):
             '<h2>More than a book: <em>a platform</em></h2><div class="diamond"><i></i></div>'
             '<p>Read the chapter, solve the problem, answer the interview question, try your own idea: all in the browser, all free.</p></div>'
             '<div class="platcards">' + "".join(f'<a href="{h}"><b>{E(t)}</b><span>{E(d)}</span></a>' for h, t, d in cards) + '</div></div></section>')
+
+# ----------------------------------------------------------------------------- the home-page chip
+def chip3d(counts):
+    import random
+    rnd = random.Random(7)
+    cols = ["#8f6cf5", "#22b8cf", "#36c28a", "#f5a524", "#e5484d", "#6e56cf", "#0091ff"]
+    cells = "".join(f'<rect x="{8 + c * 23 + rnd.randint(0, 3)}" y="{10 + r * 22}" width="{rnd.choice([10, 14, 18])}" height="14" rx="2" fill="{rnd.choice(cols)}" opacity="{rnd.choice([.55, .7, .85])}"/>'
+                    for r in range(11) for c in range(11) if rnd.random() > .18)
+    metal = "".join(f'<path d="M{rnd.randint(5, 250)} {y} H{rnd.randint(30, 255)} V{rnd.randint(5, 250)}" stroke="{rnd.choice(["#7fe3f2", "#c9b8ff", "#ffd08a"])}" stroke-width="{rnd.choice([1.4, 2, 2.6])}" fill="none" opacity=".85"/>'
+                    for y in range(14, 250, 14))
+    def wave(y, bits, col):
+        d, x = f"M10 {y + 16}", 10
+        for i, b in enumerate(bits):
+            yy = y + (2 if b else 16); d += f" V{yy} H{x + 22}"; x += 22
+        return f'<path d="{d}" stroke="{col}" stroke-width="2.2" fill="none"/>'
+    waves = (wave(30, [1, 0] * 5 + [1], "#7fe3f2") + wave(80, [0, 0, 1, 1, 1, 0, 1, 0, 0, 1, 1], "#c9b8ff") + wave(130, [0, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0], "#ffd08a")
+             + wave(180, [1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0], "#36c28a")
+             + '<g font-family="JetBrains Mono,monospace" font-size="11" fill="#93a3c0"><text x="10" y="24">clk</text><text x="10" y="74">valid</text><text x="10" y="124">ready</text><text x="10" y="174">data</text></g>')
+    code = ('<g font-family="JetBrains Mono,monospace" font-size="12.5"><text x="16" y="34" fill="#93a3c0">// prove it, do not just simulate it</text>'
+            '<text x="16" y="62" fill="#c9b8ff">always_ff</text><text x="94" y="62" fill="#e6ecf7">@(posedge clk)</text>'
+            '<text x="28" y="88" fill="#c9b8ff">if</text><text x="46" y="88" fill="#e6ecf7">(rst) q &lt;= 0;</text>'
+            '<text x="28" y="114" fill="#c9b8ff">else if</text><text x="88" y="114" fill="#e6ecf7">(en)</text>'
+            '<text x="40" y="140" fill="#e6ecf7">q &lt;= (q==9) ? 0 : q+1;</text>'
+            '<text x="16" y="176" fill="#36c28a">assert property (q &lt;= 9);</text><text x="16" y="208" fill="#7fe3f2">&#10003; proved, all inputs</text></g>')
+    L = [("l1", "GDS", f'<svg viewBox="0 0 260 260">{metal}</svg>'), ("l2", "Cells", f'<svg viewBox="0 0 260 260">{cells}</svg>'),
+         ("l3", "Signals", f'<svg viewBox="0 0 260 260">{waves}</svg>'), ("l4", "RTL", f'<svg viewBox="0 0 260 260">{code}</svg>')]
+    layers = "".join(f'<div class="ly {c}" style="--i:{i + 1}"><span class="lyl">{t}</span>{s}</div>' for i, (c, t, s) in enumerate(L))
+    pins = "".join(f'<i style="--p:{k}"></i>' for k in range(12))
+    stat = " &#183; ".join(f"<b>{v}</b> {k}" for k, v in counts)
+    return (f'<aside class="chip3d" aria-hidden="true"><div class="cstage"><div class="die"><div class="pins t">{pins}</div><div class="pins b">{pins}</div>'
+            f'<div class="pins l">{pins}</div><div class="pins r">{pins}</div><div class="dlabel">Silicon Atlas<small>RTL &#8594; GDS &#183; proved</small></div></div>{layers}</div>'
+            f'<p class="cstat">{stat}</p></aside>')
+
+# ----------------------------------------------------------------------------- the home-page die map ("Atlas")
+def diemap(counts, vols):
+    """The home-page hero: a die drawn as a map. Blocks are regions (one per volume), buses are roads in the gutters,
+    the clock tree is a river system, a chiplet is an offshore island. Hover lights a region, click opens its volume."""
+    V = {v["n"]: v for v in vols}
+    # (vol, name, x, y, w, h, texture, detail)
+    R = [(4, "Big core", 70, 60, 150, 130, "hatch", "pipe"),
+         (1, "Little|cores", 230, 60, 100, 130, "hatch", "quad"),
+         (2, "Vector|+ FPU", 340, 60, 80, 130, "hatch", "lanes"),
+         (8, "NPU", 430, 60, 160, 130, "dots", "mac"),
+         (5, "L2 + directory", 70, 200, 260, 80, "dots", "banks"),
+         (6, "NoC hub", 340, 200, 80, 80, "cross", "hub"),
+         (7, "DSP / FFT", 430, 200, 160, 80, "hatch", "fly"),
+         (3, "MMU +|traps", 70, 290, 100, 70, "hatch", ""),
+         (14, "Boot +|firmware", 70, 370, 100, 100, "dots", "rom"),
+         (11, "Security|+ power", 180, 290, 150, 180, "cross", "key"),
+         (0, "Standard|cells", 340, 290, 80, 180, "rows", ""),
+         (10, "SerDes PHY", 430, 290, 160, 80, "cross", "eye"),
+         (9, "Analog + PLL", 430, 380, 160, 90, "rows", "sine")]
+    tint = {"hatch": "#9a7cff", "dots": "#22b8cf", "cross": "#f5a524", "rows": "#36c28a"}
+    def E(s): return html.escape(str(s), quote=True)
+    def detail(kind, x, y, w, h):
+        cx, cy = x + w / 2, y + h / 2
+        st = 'stroke="#e6ecf7" stroke-opacity=".38" fill="none" stroke-width="1.2"'
+        if kind == "pipe":
+            return "".join(f'<rect x="{x + 12 + i * 22}" y="{cy - 4}" width="16" height="16" rx="3" {st}/>' for i in range(6)) + \
+                   "".join(f'<path d="M{x + 28 + i * 22} {cy + 4} h6" {st}/>' for i in range(5))
+        if kind == "quad":
+            return "".join(f'<rect x="{x + 18 + (i % 2) * 36}" y="{y + 30 + (i // 2) * 36}" width="28" height="28" rx="4" {st}/>' for i in range(4))
+        if kind == "lanes":
+            return "".join(f'<path d="M{x + 16 + i * 12} {y + 30} V{y + h - 30}" {st}/>' for i in range(5))
+        if kind == "mac":
+            return "".join(f'<circle cx="{x + 24 + c * 16}" cy="{y + 32 + r * 16}" r="2.4" fill="#7fe3f2" fill-opacity=".55"/>' for r in range(5) for c in range(8))
+        if kind == "banks":
+            return "".join(f'<rect x="{x + 14 + i * 40}" y="{y + 34}" width="32" height="22" rx="2" {st}/>' for i in range(6))
+        if kind == "hub":
+            return f'<path d="M{cx} {cy - 18} L{cx + 18} {cy} L{cx} {cy + 18} L{cx - 18} {cy} Z" {st}/><circle cx="{cx}" cy="{cy}" r="4" fill="#ffd08a"/>'
+        if kind == "fly":
+            return f'<path d="M{x + 20} {y + 34} L{x + 60} {y + 58} M{x + 20} {y + 58} L{x + 60} {y + 34} M{x + 70} {y + 34} L{x + 110} {y + 58} M{x + 70} {y + 58} L{x + 110} {y + 34}" {st}/>'
+        if kind == "rom":
+            return "".join(f'<path d="M{x + 16} {y + 40 + i * 9} h{rng}" {st}/>' for i, rng in enumerate([60, 44, 66, 38, 52]))
+        if kind == "key":
+            return f'<circle cx="{cx - 14}" cy="{cy + 6}" r="11" {st}/><path d="M{cx - 3} {cy + 6} H{cx + 26} M{cx + 18} {cy + 6} v8 M{cx + 26} {cy + 6} v6" {st}/>'
+        if kind == "eye":
+            return f'<path d="M{x + 30} {cy + 4} Q{cx} {cy - 22} {x + w - 30} {cy + 4} Q{cx} {cy + 30} {x + 30} {cy + 4} Z" {st}/>'
+        if kind == "sine":
+            return f'<path d="M{x + 20} {cy + 6} q15 -22 30 0 t30 0 t30 0 t30 0" {st}/>'
+        return ""
+    regs = []
+    for n, name, x, y, w, h, tex, det in R:
+        v = V.get(n, {}); title = v.get("title", name); sub = v.get("sub", "")
+        regs.append(f'<a class="reg" href="vol{n}.html" data-v="{n}" data-t="{E(title)}" data-s="{E(sub[:118] + ("…" if len(sub) > 118 else ""))}" aria-label="Volume {n}: {E(title)}">'
+                    f'<rect class="rf" x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="url(#t-{tex})" stroke="{tint[tex]}"/>'
+                    f'{detail(det, x, y, w, h)}'
+                    + "".join(f'<text class="rn" x="{x + 10}" y="{y + 21 + i * 14}">{E(t.upper())}</text>' for i, t in enumerate(name.split("|")))
+                    + f'<text class="rv" x="{x + w - 10}" y="{y + h - 10}" text-anchor="end">VOL {n}</text></a>')
+    # roads (buses) in the gutters, and the packets that travel them
+    roads = ["M65 195 H595", "M65 285 H595", "M225 55 V285", "M335 55 V475", "M425 55 V475", "M175 285 V475"]
+    road = "".join(f'<path d="{d}"/>' for d in roads)
+    pk = "".join(f'<circle r="2.6" fill="{c}"><animateMotion dur="{t}s" repeatCount="indefinite" path="{d}" begin="{b}s"/></circle>'
+                 for d, c, t, b in [(roads[0], "#ffd08a", 7, 0), (roads[1], "#7fe3f2", 9, -3), (roads[3], "#c9b8ff", 6, -1), (roads[4], "#ffd08a", 8, -4),
+                                    ("M595 195 H65", "#7fe3f2", 11, -6), ("M335 475 V55", "#36c28a", 10, -2)])
+    # clock tree: an H-tree "river system" from the PLL
+    def H(cx, cy, s, d):
+        if d == 0: return ""
+        p = f"M{cx - s} {cy - s / 2} V{cy + s / 2} M{cx + s} {cy - s / 2} V{cy + s / 2} M{cx - s} {cy} H{cx + s} "
+        return p + "".join(H(cx + dx * s, cy + dy * s / 2, s / 2, d - 1) for dx in (-1, 1) for dy in (-1, 1))
+    clock = f'<path d="M510 425 C470 425 400 320 330 265 {H(330, 265, 130, 3)}"/>'
+    grid = "".join(f'<path d="M{x} 48 V482"/>' for x in range(98, 602, 48)) + "".join(f'<path d="M58 {y} H602"/>' for y in range(84, 482, 48))
+    cols = "ABCDEFGHIJK"
+    coords = "".join(f'<text x="{82 + i * 48}" y="22" text-anchor="middle">{cols[i]}</text>' for i in range(11)) + \
+             "".join(f'<text x="22" y="{70 + i * 48}" text-anchor="middle">{i + 1}</text>' for i in range(9))
+    pads = "".join(f'<rect x="{x}" y="34" width="10" height="9" rx="1.5"/><rect x="{x}" y="487" width="10" height="9" rx="1.5"/>' for x in range(64, 600, 22)) + \
+           "".join(f'<rect x="44" y="{y}" width="9" height="10" rx="1.5"/><rect x="607" y="{y}" width="9" height="10" rx="1.5"/>' for y in range(56, 476, 22))
+    v12, v15, v16 = V.get(12, {}), V.get(15, {}), V.get(16, {})
+    svg = f'''<svg class="dmap" viewBox="0 0 720 520" role="img" aria-label="A chip die drawn as a map: each region opens a volume">
+<defs>
+ <pattern id="t-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#9a7cff" fill-opacity=".10"/><path d="M0 0 V8" stroke="#9a7cff" stroke-opacity=".28" stroke-width="1.4"/></pattern>
+ <pattern id="t-dots" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#22b8cf" fill-opacity=".10"/><circle cx="3.5" cy="3.5" r="1.1" fill="#7fe3f2" fill-opacity=".45"/></pattern>
+ <pattern id="t-cross" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#f5a524" fill-opacity=".09"/><path d="M0 4.5 H9 M4.5 0 V9" stroke="#ffd08a" stroke-opacity=".22"/></pattern>
+ <pattern id="t-rows" width="12" height="10" patternUnits="userSpaceOnUse"><rect width="12" height="10" fill="#36c28a" fill-opacity=".10"/><rect x="1" y="2" width="5" height="6" fill="#36c28a" fill-opacity=".35"/><rect x="7" y="2" width="3" height="6" fill="#36c28a" fill-opacity=".22"/></pattern>
+ <pattern id="t-fine" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5 H5" stroke="#7fe3f2" stroke-opacity=".5" stroke-width=".6"/><path d="M2.5 0 V5" stroke="#c9b8ff" stroke-opacity=".35" stroke-width=".6"/></pattern>
+ <radialGradient id="pg"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+ <mask id="probe"><rect width="720" height="520" fill="#000"/><circle id="dm-probe" cx="-200" cy="-200" r="70" fill="url(#pg)"/></mask>
+ <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<g class="coords">{coords}</g>
+<a class="reg ring" href="vol12.html" data-v="12" data-t="{E(v12.get('title', ''))}" data-s="{E(v12.get('sub', '')[:118])}…" aria-label="Volume 12: pad ring">
+ <rect x="40" y="30" width="580" height="470" rx="14" class="die"/><g class="pads">{pads}</g></a>
+<g class="lay lay-grid" data-l="13">{grid}</g>
+<g class="lay lay-roads" data-l="18"><g class="road">{road}</g><g class="lane">{road}</g></g>
+<g class="lay lay-clock" data-l="19">{clock}</g>
+{"".join(regs)}
+<g class="pk">{pk}</g>
+<rect x="58" y="48" width="544" height="434" fill="url(#t-fine)" mask="url(#probe)" pointer-events="none"/>
+<a class="reg isle" href="vol15.html" data-v="15" data-t="{E(v15.get('title', ''))}" data-s="{E(v15.get('sub', '')[:118])}…" aria-label="Volume 15: chiplet isle">
+ <path class="ferry" d="M620 120 C640 120 640 96 652 96"/>
+ <rect class="rf" x="652" y="62" width="58" height="70" rx="8" fill="url(#t-dots)" stroke="#22b8cf"/>
+ <text class="rn" x="681" y="146" text-anchor="middle">CHIPLET</text><text class="rv" x="681" y="158" text-anchor="middle">VOL 15</text></a>
+<a class="reg compass" href="vol16.html" data-v="16" data-t="{E(v16.get('title', ''))}" data-s="{E(v16.get('sub', '')[:118])}…" aria-label="Volume 16: practice">
+ <g transform="translate(676 448)"><circle r="26" class="cr"/><path d="M0 -24 L5 0 L0 24 L-5 0 Z" class="cn"/><path d="M-24 0 L0 -4 L24 0 L0 4 Z" class="ce"/>
+ <text y="-30" text-anchor="middle" class="rn">N</text><text y="44" text-anchor="middle" class="rv">VOL 16</text></g></a>
+<g class="pin" transform="translate(380 420)"><path d="M0 0 C-9 -12 -9 -24 0 -26 C9 -24 9 -12 0 0 Z"/><circle cy="-17" r="3.4" fill="#0b1a33"/>
+ <text x="0" y="16" text-anchor="middle" class="pint">START</text></g>
+</svg>'''
+    legend = [(18, "Roads", "buses and protocols", "roads"), (19, "Rivers", "the clock tree", "clock"), (13, "Grid", "placement and routing", "grid"),
+              (17, "Probe", "move the mouse: verification", "probe")]
+    leg = "".join(f'<a href="vol{n}.html" class="lg lg-{k}" data-l="{k}"><i></i><b>{E(t)}</b><span>{E(d)} · Vol {n}</span></a>' for n, t, d, k in legend)
+    stat = " &#183; ".join(f"<b>{v}</b> {k}" for k, v in counts)
+    js = r'''<script>(function(){const w=document.querySelector('.dmapw');if(!w)return;const s=w.querySelector('svg'),tip=w.querySelector('.dtip'),pr=s.querySelector('#dm-probe');
+const red=matchMedia('(prefers-reduced-motion: reduce)').matches;if(red&&s.pauseAnimations)s.pauseAnimations();
+function pt(e){const p=s.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(s.getScreenCTM().inverse());}
+s.addEventListener('pointermove',e=>{const q=pt(e);pr.setAttribute('cx',q.x);pr.setAttribute('cy',q.y);
+ const r=e.target.closest('.reg');if(r){tip.innerHTML='<small>Volume '+r.dataset.v+'</small><b>'+r.dataset.t+'</b><span>'+r.dataset.s+'</span><em>Open &#8594;</em>';tip.hidden=false;
+ const b=w.getBoundingClientRect();let x=e.clientX-b.left+18,y=e.clientY-b.top+18;if(x>b.width-250)x=e.clientX-b.left-258;tip.style.left=x+'px';tip.style.top=y+'px';}else tip.hidden=true;});
+s.addEventListener('pointerleave',()=>{tip.hidden=true;pr.setAttribute('cx',-200);});
+w.querySelectorAll('.lg').forEach(a=>{a.addEventListener('mouseenter',()=>w.dataset.hl=a.dataset.l);a.addEventListener('mouseleave',()=>delete w.dataset.hl);
+ a.addEventListener('focus',()=>w.dataset.hl=a.dataset.l);a.addEventListener('blur',()=>delete w.dataset.hl);});})();</script>'''
+    return (f'<aside class="dmapw"><div class="dhead"><span>SILICON ATLAS &#183; SHEET 1</span><span>one die, twenty volumes</span></div>{svg}'
+            f'<div class="dtip" hidden></div><div class="dleg">{leg}</div><p class="cstat">{stat}</p></aside>{js}')

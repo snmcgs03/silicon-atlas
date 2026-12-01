@@ -1,0 +1,348 @@
+<part n="I" title="The timing model">
+How a static timing analyser sees a design: a graph of timing arcs, delays computed from libraries and parasitics, and the checks applied at every endpoint.
+</part>
+
+<chapter id="stamodel" title="Paths, arcs and the timing graph">
+<p class="lede">Static timing analysis checks every path of a design against its clocks without simulation: it propagates the earliest and latest arrival times through a graph and compares them with what each endpoint requires. This volume is the working reference for STA, from the model to sign-off; <a href="@statiming">Inside static timing analysis</a> implements the core algorithm in Python.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the four path groups and identify start and end points.</li>
+<li>Explain arrival, required time and slack, and why STA is pessimistic but complete.</li>
+</ul></div>
+
+<h3>Why static</h3>
+<p>Simulation checks timing only for the vectors it runs. STA checks every structural path for the worst case, independent of data, in minutes for millions of instances. Its price is pessimism: it may report a path that can never be sensitised (a false path), which the engineer must then declare.</p>
+
+<h3>Start points and end points</h3>
+<div class="tw"><table class="tight">
+<tr><th>Start points</th><th>End points</th></tr>
+<tr><td>clock pins of flip-flops and latches</td><td>data pins of flip-flops and latches</td></tr>
+<tr><td>primary inputs</td><td>primary outputs</td></tr>
+<tr><td>clock-gating cell enables are end points too</td><td>macro (SRAM) inputs with timing checks</td></tr>
+</table></div>
+
+<h3>Path groups</h3>
+<div class="tw"><table class="tight">
+<tr><th>Group</th><th>From</th><th>To</th></tr>
+<tr><td>reg-to-reg</td><td>flop clock</td><td>flop data</td></tr>
+<tr><td>in-to-reg</td><td>input port</td><td>flop data</td></tr>
+<tr><td>reg-to-out</td><td>flop clock</td><td>output port</td></tr>
+<tr><td>in-to-out</td><td>input port</td><td>output port (combinational feed-through)</td></tr>
+</table></div>
+
+<h3>Timing arcs</h3>
+<div class="tw"><table class="tight">
+<tr><th>Arc</th><th>Example</th></tr>
+<tr><td>Combinational cell arc</td><td>NAND2 A &#8594; Y, negative unate</td></tr>
+<tr><td>Sequential arc</td><td>DFF CK &#8594; Q (clock-to-Q)</td></tr>
+<tr><td>Check arc</td><td>DFF D relative to CK: setup, hold</td></tr>
+<tr><td>Net arc</td><td>driver pin to each load pin (wire delay)</td></tr>
+</table></div>
+
+<h3>Unateness</h3>
+<p>Positive unate: output moves in the same direction as the input (buffer, AND). Negative unate: opposite (inverter, NAND). Non-unate: either (XOR, mux select). STA propagates rise and fall separately along these rules.</p>
+
+<h3>Arrival, required, slack</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Meaning</th></tr>
+<tr><td>Arrival time (AT)</td><td>when data reaches a pin, latest (max) and earliest (min)</td></tr>
+<tr><td>Required time (RT)</td><td>latest allowed (setup) or earliest allowed (hold)</td></tr>
+<tr><td>Setup slack</td><td>RT<sub>max</sub> - AT<sub>max</sub></td></tr>
+<tr><td>Hold slack</td><td>AT<sub>min</sub> - RT<sub>min</sub></td></tr>
+</table></div>
+
+<h3>Graph-based and path-based analysis</h3>
+<p>Graph-based analysis (GBA) keeps the worst slew and arrival per pin: fast, pessimistic (a slow slew from one input is combined with the arrival from another). Path-based analysis (PBA) re-times the actual path with its own slews: slower, removes that pessimism; used on the worst paths before sign-off.</p>
+
+<h3>Levels of logic</h3>
+<p>The number of cells on a path is a quick proxy for timing at RTL: a 1 GHz design in a 7 nm-class process allows roughly 20-30 gate levels per cycle, a 100 MHz design in 130 nm far fewer of its slower gates.</p>
+
+<h3>What STA does not check</h3>
+<div class="tw"><table class="tight">
+<tr><th>Not checked</th><th>Covered by</th></tr>
+<tr><td>Function</td><td>simulation, formal, equivalence</td></tr>
+<tr><td>Asynchronous crossings</td><td>CDC tools (STA sees false paths or excluded clock groups)</td></tr>
+<tr><td>Dynamic IR drop effects</td><td>IR-aware timing, power integrity tools</td></tr>
+<tr><td>Wrong constraints</td><td>constraint checks and reviews</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is STA called pessimistic?
+<details class="ans"><summary>Answer</summary><div><p>It assumes worst-case combinations without checking they can happen together: worst slews merged in GBA, paths that cannot be sensitised, worst variation on every cell.</p></div></details></li>
+<li>An XOR sits on a path. How does STA treat its input-to-output arc?
+<details class="ans"><summary>Answer</summary><div><p>As non-unate: a rising input can produce a rising or falling output, so both are propagated.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="stadelay" title="Cell and wire delay">
+<p class="lede">Every number in a timing report comes from two models: the cell's characterised delay as a function of its input slew and output load, and the wire's resistance and capacitance extracted from layout. Knowing how they are computed explains why fixes work.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Look up a cell delay in an NLDM table and explain slew propagation.</li>
+<li>Estimate wire delay with the Elmore model and name what CCS adds.</li>
+</ul></div>
+
+<h3>NLDM tables</h3>
+<p>For each arc, Liberty gives delay and output transition as 2-D tables indexed by input transition and output load capacitance; the tool interpolates. Typical axes: 7 slews &#215; 7 loads.</p>
+
+<h3>Slew propagation</h3>
+<p>The output transition of one cell is the input transition of the next. A weak driver with a large load gives a slow slew, which slows the next stage too: delay errors compound along a path.</p>
+
+<h3>Effective capacitance</h3>
+<p>Resistive wires shield the far capacitance from the driver: the driver "sees" an effective capacitance smaller than the total, so lumped-C delay is pessimistic for long wires. Tools iterate to find C<sub>eff</sub>.</p>
+
+<h3>CCS and ECSM</h3>
+<p>Current-source models describe the output current waveform instead of a single delay, giving accurate waveforms with resistive loads, noise and the Miller effect at advanced nodes.</p>
+
+<h3>Wire parasitics</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Wire model</th></tr>
+<tr><td>Synthesis</td><td>wire-load models (fan-out tables) or none</td></tr>
+<tr><td>Physical synthesis / placement</td><td>estimated from placement (Steiner trees)</td></tr>
+<tr><td>Post-route</td><td>extracted RC networks in SPEF</td></tr>
+</table></div>
+
+<h3>Elmore delay</h3>
+<p>For an RC tree, the delay to a node is the sum over each resistance of R times all capacitance downstream of it. For a uniform wire of length L: about 0.5 &#183; r &#183; c &#183; L<sup>2</sup>: quadratic in length, which is why long wires get repeaters.</p>
+
+<h3>Repeaters</h3>
+<p>Breaking a wire into k buffered segments turns quadratic delay into linear: the optimal segment length depends on the buffer's drive and the wire's r and c, roughly a few hundred micrometres on lower metals at advanced nodes.</p>
+
+<h3>Multi-input switching</h3>
+<p>When several inputs of a gate switch at nearly the same time, the delay differs from the single-input characterisation (faster or slower); sign-off tools model this at advanced nodes.</p>
+
+<h3>Interconnect corners</h3>
+<div class="tw"><table class="tight">
+<tr><th>Corner</th><th>Use</th></tr>
+<tr><td>Cmax / Cmin</td><td>maximum or minimum capacitance</td></tr>
+<tr><td>RCmax / RCmin</td><td>maximum or minimum RC product: long wires</td></tr>
+<tr><td>Typical</td><td>nominal</td></tr>
+</table></div>
+
+<h3>Where delay goes</h3>
+<p>At 180-130 nm, cells dominated; at 7 nm and below, wire resistance of thin lower metals often dominates long paths, which is why routing layer assignment and via resistance appear in timing fixes.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Doubling a wire's length roughly does what to its unbuffered delay?
+<details class="ans"><summary>Answer</summary><div><p>Quadruples it (Elmore, r&#183;c&#183;L&#178;); with repeaters it roughly doubles.</p></div></details></li>
+<li>Why can upsizing a gate slow the path?
+<details class="ans"><summary>Answer</summary><div><p>Its larger input capacitance loads the previous stage, slowing it; the net effect depends on the whole chain (logical effort).</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="stachecks" title="Setup, hold and every other check">
+<p class="lede">Setup and hold are the famous checks, but a sign-off STA run evaluates many more: recovery and removal for asynchronous resets, clock-gating checks, minimum pulse width, data-to-data checks, and design rules on transition, capacitance and fan-out.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write the setup and hold inequalities with skew and uncertainty.</li>
+<li>Name each non-setup/hold check and what it protects.</li>
+</ul></div>
+
+<h3>Setup</h3>
+<p>t<sub>launch</sub> + t<sub>clk-q,max</sub> + t<sub>comb,max</sub> &#8804; t<sub>capture</sub> + T - t<sub>setup</sub> - t<sub>uncertainty</sub>, where launch and capture are the clock arrival times at the two flops.</p>
+
+<h3>Hold</h3>
+<p>t<sub>launch</sub> + t<sub>clk-q,min</sub> + t<sub>comb,min</sub> &#8805; t<sub>capture</sub> + t<sub>hold</sub> + t<sub>uncertainty,hold</sub>: checked against the same edge, so independent of the period.</p>
+
+<h3>Which edges</h3>
+<div class="tw"><table class="tight">
+<tr><th>Launch / capture</th><th>Setup checks against</th><th>Hold checks against</th></tr>
+<tr><td>rise / rise, same clock</td><td>next edge (one period)</td><td>same edge</td></tr>
+<tr><td>rise / fall (negative-edge capture)</td><td>half a period</td><td>the fall before</td></tr>
+<tr><td>different clocks</td><td>closest pair of edges</td><td>derived from the setup pair</td></tr>
+</table></div>
+
+<h3>Recovery and removal</h3>
+<p>For asynchronous resets: recovery is the setup-like requirement for de-asserting reset before a clock edge, removal the hold-like one after it. Violations make flops leave reset in different cycles.</p>
+
+<h3>Clock-gating checks</h3>
+<p>The enable of a gating cell (or an AND on a clock) must be stable while the clock is high (for AND-type): setup and hold checks on the enable relative to the clock edges, inferred automatically for ICG cells.</p>
+
+<h3>Minimum pulse width and period</h3>
+<p>Flops and memories need clock high and low phases longer than a minimum; clock dividers, muxes and duty-cycle distortion in the tree can violate it.</p>
+
+<h3>Data-to-data checks</h3>
+<p>Constraints between two data signals (for example a strobe and its data in a custom interface) defined with set_data_check.</p>
+
+<h3>Design rule checks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>max_transition</td><td>library tables are characterised only up to a slew; slow edges add power and noise sensitivity</td></tr>
+<tr><td>max_capacitance</td><td>driver characterisation range; electromigration</td></tr>
+<tr><td>max_fanout</td><td>proxy for load in early stages</td></tr>
+</table></div>
+
+<h3>Latch checks</h3>
+<p>A latch captures at its closing edge but passes data while open: STA allows time borrowing from the next stage (covered in <a href="@stamulti">multi-clock and latches</a>).</p>
+
+<h3>Memory and macro checks</h3>
+<p>SRAMs have their own setup/hold on address, data and enables relative to their clock, and access time as a clock-to-output arc, all from the memory compiler's Liberty.</p>
+
+<h3>Unconstrained paths</h3>
+<p>Endpoints with no clock reaching them are not checked at all: every sign-off flow reports unconstrained endpoints and requires zero (or reviewed) ones.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A path launches on a rising edge and is captured on the falling edge of the same 1 GHz clock. How much time does setup allow?
+<details class="ans"><summary>Answer</summary><div><p>Half a period, 500 ps, minus setup time and uncertainty.</p></div></details></li>
+<li>Why are recovery/removal violations dangerous even though reset is asynchronous?
+<details class="ans"><summary>Answer</summary><div><p>The release of reset is effectively synchronous: if it is too close to a clock edge, some flops leave reset this cycle and others next, or go metastable.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="staclocks" title="Clocks in SDC">
+<p class="lede">Every STA result depends on the clock definitions. A missing generated clock, a wrong waveform or an ideal clock where a propagated one was needed makes clean reports meaningless. This chapter covers every clock command and when to use it.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Define primary, generated and virtual clocks with latency and uncertainty.</li>
+<li>Explain ideal versus propagated clocks and what changes after CTS.</li>
+</ul></div>
+
+<h3>create_clock</h3>
+<p><code>create_clock -name core -period 2.0 -waveform {0 1.0} [get_ports clk]</code>: a 500 MHz clock entering at a port, rising at 0, falling at 1 ns.</p>
+
+<h3>Generated clocks</h3>
+<p><code>create_generated_clock -name div2 -source [get_ports clk] -divide_by 2 [get_pins u_div/q_reg/Q]</code>: the tool computes its waveform and the latency through the divider. Also -multiply_by, -edges, -invert, -combinational (for muxes).</p>
+
+<h3>Virtual clocks</h3>
+<p>A clock with no source pin, used as the reference for input and output delays of an external device: <code>create_clock -name vclk -period 2.0</code>.</p>
+
+<h3>Latency</h3>
+<div class="tw"><table class="tight">
+<tr><th>Kind</th><th>Meaning</th></tr>
+<tr><td>Source latency</td><td>from the clock's origin (PLL, off chip) to its definition point</td></tr>
+<tr><td>Network latency</td><td>from the definition point to the flops: estimated before CTS, computed after</td></tr>
+</table></div>
+
+<h3>Ideal and propagated clocks</h3>
+<p>Before CTS, clocks are ideal: zero network delay and an estimated skew in the uncertainty. After CTS, <code>set_propagated_clock</code> makes the tool compute real arrival times through the clock tree, and the pre-CTS skew allowance is removed from the uncertainty.</p>
+
+<h3>Uncertainty</h3>
+<p><code>set_clock_uncertainty -setup 0.10 core</code>: jitter plus (before CTS) expected skew plus margin. Separate values for setup and hold; inter-clock uncertainty with -from/-to.</p>
+
+<h3>Transition</h3>
+<p><code>set_clock_transition</code> sets the clock slew for ideal clocks, which affects clock-to-Q and setup/hold values from the tables.</p>
+
+<h3>Clock groups</h3>
+<p><code>set_clock_groups -asynchronous -group {core} -group {uart_clk}</code>: no timing between them (CDC tools take over). <code>-logically_exclusive</code> for clocks that are never active together (mux inputs), <code>-physically_exclusive</code> when they cannot even coexist.</p>
+
+<h3>Clock muxes</h3>
+<p>Both input clocks propagate through a mux unless the select is constrained with set_case_analysis or the clocks are made exclusive; otherwise STA times impossible paths between them.</p>
+
+<h3>Checking clock definitions</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Finds</th></tr>
+<tr><td>Unclocked registers</td><td>missing clock definitions</td></tr>
+<tr><td>Clocks with no path to flops</td><td>wrong definition point</td></tr>
+<tr><td>Unexpected clock reconvergence</td><td>muxes needing case analysis</td></tr>
+<tr><td>Generated clock source mismatch</td><td>dividers defined on the wrong pin</td></tr>
+</table></div>
+<p>The SoC's constraints file: <code>constraints/soc_top.sdc</code>, discussed in <a href="@soclead">The SoC lead's checks</a>.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>After CTS a design suddenly fails hold everywhere. One likely constraint cause?
+<details class="ans"><summary>Answer</summary><div><p>The clocks are still ideal (no set_propagated_clock), or the pre-CTS skew in hold uncertainty was not removed or real skew is now added on top of an estimate.</p></div></details></li>
+<li>Why define a divided clock as a generated clock instead of a new create_clock?
+<details class="ans"><summary>Answer</summary><div><p>A generated clock keeps the phase relationship and latency to its source, so paths between the two domains are timed correctly; an independent create_clock loses that relationship.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="staio" title="Constraining inputs and outputs">
+<p class="lede">A block or chip boundary is half of a path: the other half is outside. Input and output delays tell STA how much of the cycle the outside world consumes, so the inside gets the right budget. Wrong I/O constraints are a classic cause of chips that pass STA and fail on the board.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Derive input and output delays from an external device's datasheet.</li>
+<li>Constrain source-synchronous interfaces and budget block boundaries.</li>
+</ul></div>
+
+<h3>Input delay</h3>
+<p><code>set_input_delay -clock vclk -max 1.2 [get_ports din]</code>: data arrives 1.2 ns after the clock edge at the latest (external clock-to-out plus board delay); -min for hold.</p>
+
+<h3>Output delay</h3>
+<p><code>set_output_delay -clock vclk -max 0.8 [get_ports dout]</code>: the external device needs the data 0.8 ns before its capturing edge (its setup plus board delay); -min from its hold requirement (often negative).</p>
+
+<h3>From a datasheet</h3>
+<div class="tw"><table class="tight">
+<tr><th>External parameter</th><th>Becomes</th></tr>
+<tr><td>Device t<sub>co,max</sub> + board delay</td><td>input delay max</td></tr>
+<tr><td>Device t<sub>co,min</sub> + board delay min</td><td>input delay min</td></tr>
+<tr><td>Device t<sub>su</sub> + board delay</td><td>output delay max</td></tr>
+<tr><td>-(device t<sub>h</sub>) + board delay min</td><td>output delay min</td></tr>
+</table></div>
+
+<h3>Driving cells and loads</h3>
+<p><code>set_driving_cell</code> (or set_input_transition) models what drives an input; <code>set_load</code> models the pin and board capacitance on outputs. Without them input slews are ideal and output loads zero: optimistic.</p>
+
+<h3>Source-synchronous interfaces</h3>
+<p>The clock travels with the data (DDR, RGMII, CSI-2). Constrain relative to the forwarded clock: input delays against a clock defined on the clock input pin, and outputs with a generated clock on the clock output; the requirement is the skew between data and clock, not a full cycle.</p>
+
+<h3>Block budgeting</h3>
+<p>In hierarchical design each block gets I/O constraints from a budget: typically 30-60 % of the cycle for the logic inside each block, the rest for the parent's routing and the other block. Re-budget as the top level converges.</p>
+
+<h3>Feed-through paths</h3>
+<p>in-to-out paths need both an input and an output delay; combinational feed-throughs across blocks are budgeted at both ends.</p>
+
+<h3>Common mistakes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mistake</th><th>Effect</th></tr>
+<tr><td>Input delay relative to the internal clock instead of a virtual clock with board latency</td><td>wrong phase, optimistic or pessimistic</td></tr>
+<tr><td>Missing -min</td><td>hold at the boundary never checked</td></tr>
+<tr><td>Output delay with the wrong sign for hold</td><td>board hold failures</td></tr>
+<tr><td>Same constraint copied for all ports</td><td>slow interfaces over-constrained, fast ones under</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>An external flash drives data 7 ns after its clock (max), board delay 1 ns, cycle 20 ns. How much time does the chip get?
+<details class="ans"><summary>Answer</summary><div><p>Input delay max 8 ns, so 12 ns minus the chip's internal setup and uncertainty.</p></div></details></li>
+<li>Why use a virtual clock for I/O constraints?
+<details class="ans"><summary>Answer</summary><div><p>The external device's clock has its own latency and phase; a virtual clock models it without attaching it to an internal pin, so internal clock latency is not wrongly applied to the external side.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="staexcept" title="Timing exceptions">
+<p class="lede">Some paths are not single-cycle: never exercised, allowed several cycles, or crossing between clocks handled by synchronisers. Exceptions tell STA so; every exception is also a place where a real bug can hide, so they are written narrowly and reviewed.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write false paths, multicycle paths and max/min delays correctly, including the hold adjustment.</li>
+<li>Review exceptions for safety.</li>
+</ul></div>
+
+<h3>False paths</h3>
+<p><code>set_false_path -from [get_cells cfg_reg*] -to [get_cells core/*]</code>: never timed. Legitimate for static configuration registers written only when the logic is idle, or test-only paths in functional mode.</p>
+
+<h3>Multicycle paths</h3>
+<p><code>set_multicycle_path -setup 2 -from A -to B</code> moves the setup check one cycle later. Always add <code>set_multicycle_path -hold 1 -from A -to B</code>, otherwise the hold check moves too and demands an enormous delay.</p>
+
+<h3>Why the hold adjustment</h3>
+<p>Hold is checked against the edge one cycle before the setup edge. Moving setup to edge 2 moves hold to edge 1; -hold 1 moves it back to edge 0, its normal place.</p>
+
+<h3>Max and min delay</h3>
+<p><code>set_max_delay 3.0 -from A -to B</code> overrides the clock-based requirement with an absolute bound, often with -datapath_only for CDC buses where only the skew between bits matters.</p>
+
+<h3>Clock groups versus false paths</h3>
+<p>set_clock_groups removes all paths between clocks (and is cleaner); false paths between clocks are equivalent but scattered. Neither checks the synchroniser: the CDC tool does.</p>
+
+<h3>Case analysis</h3>
+<p><code>set_case_analysis 0 [get_ports test_mode]</code>: propagates a constant, disabling arcs that cannot be active in this mode (scan muxes, clock muxes).</p>
+
+<h3>disable_timing</h3>
+<p>Breaks specific arcs (for example a combinational loop in a ring oscillator). Use sparingly: it hides everything through the arc.</p>
+
+<h3>Exception precedence</h3>
+<div class="tw"><table class="tight">
+<tr><th>Priority (high to low)</th></tr>
+<tr><td>set_false_path</td></tr>
+<tr><td>set_max_delay / set_min_delay</td></tr>
+<tr><td>set_multicycle_path</td></tr>
+<tr><td>more specific -from/-through/-to wins over less specific</td></tr>
+</table></div>
+
+<h3>Reviewing exceptions</h3>
+<div class="tw"><table class="tight">
+<tr><th>Question</th><th>Why</th></tr>
+<tr><td>Is it as narrow as possible?</td><td>wildcards catch paths added later</td></tr>
+<tr><td>Is it justified by the design (enable logic, synchroniser, quasi-static)?</td><td>an unjustified exception hides a bug</td></tr>
+<tr><td>Is a multicycle path enforced by hardware?</td><td>the destination must only sample every N cycles</td></tr>
+<tr><td>Is it checked by another tool (CDC, formal)?</td><td>STA no longer protects it</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A divider's result is sampled every 4 cycles, enforced by an enable. Write the constraints.
+<details class="ans"><summary>Answer</summary><div><p><code>set_multicycle_path -setup 4 -from div/* -to res_reg*</code> and <code>set_multicycle_path -hold 3 -from div/* -to res_reg*</code>.</p></div></details></li>
+<li>Why is set_false_path -from [all_registers] -to [all_outputs] dangerous?
+<details class="ans"><summary>Answer</summary><div><p>It removes every reg-to-out check, including real interfaces; the chip can pass STA and fail on the board.</p></div></details></li>
+</ol>
+</chapter>

@@ -1,0 +1,136 @@
+<part n="IV" title="Die-to-die links and protocol verification">
+Chiplet interconnects, and how protocol rules are turned into checkers and verification IP.
+</part>
+
+<chapter id="prd2d" title="Die-to-die: UCIe and chiplet links">
+<p class="lede">When a system is split into chiplets, the links between dies must be short, wide, low-energy and standard so dies from different vendors can be combined. UCIe defines the physical layer, the adapter and how PCIe, CXL or raw streams run over it.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Compare die-to-die links with off-package SerDes on bandwidth density and energy.</li>
+<li>Name UCIe's layers, package options and what a chiplet integrator must provide.</li>
+</ul></div>
+
+<h3>Why chiplets need their own links</h3>
+<p>Package traces between dies are millimetres long, not centimetres: no need for heavy equalisation or line coding. A wide parallel interface at moderate rates gives far more bandwidth per millimetre of die edge at a fraction of the energy per bit.</p>
+
+<h3>Figures of merit</h3>
+<div class="tw"><table class="tight">
+<tr><th>Metric</th><th>Off-package SerDes</th><th>Die-to-die (advanced package)</th></tr>
+<tr><td>Energy</td><td>5-10 pJ/bit</td><td>0.3-0.5 pJ/bit</td></tr>
+<tr><td>Bandwidth density</td><td>tens of Gb/s per mm of edge</td><td>Tb/s per mm of edge</td></tr>
+<tr><td>Latency</td><td>tens of ns (FEC, coding)</td><td>a few ns</td></tr>
+</table></div>
+
+<h3>Package options</h3>
+<div class="tw"><table class="tight">
+<tr><th>Package</th><th>Bump pitch</th><th>Use</th></tr>
+<tr><td>Standard (organic substrate)</td><td>~100-130 &#181;m</td><td>low cost, fewer lanes</td></tr>
+<tr><td>Advanced (silicon interposer, bridge)</td><td>~25-55 &#181;m</td><td>high density (CoWoS, EMIB)</td></tr>
+<tr><td>Hybrid bonding (3D)</td><td>&lt; 10 &#181;m</td><td>stacked dies, UCIe-3D</td></tr>
+</table></div>
+
+<h3>UCIe layers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Layer</th><th>Does</th></tr>
+<tr><td>Physical</td><td>modules of 16 (standard) or 64 (advanced) data lanes, forwarded clock, valid, sideband; 4-32 GT/s</td></tr>
+<tr><td>Die-to-die adapter</td><td>link initialisation, CRC and retry, flit formatting, parameter negotiation</td></tr>
+<tr><td>Protocol</td><td>PCIe, CXL, streaming (raw) mapped onto flits</td></tr>
+</table></div>
+
+<h3>Sideband and management</h3>
+<p>A low-speed sideband channel carries link training, register access and management; UCIe also defines a manageability architecture for multi-vendor packages.</p>
+
+<h3>Redundancy and repair</h3>
+<p>Spare lanes repair defective bumps found at test: lane remapping is part of link training, essential at thousands of bumps.</p>
+
+<h3>Other links</h3>
+<div class="tw"><table class="tight">
+<tr><th>Link</th><th>Note</th></tr>
+<tr><td>BoW (Bunch of Wires, OCP)</td><td>simple parallel interface, open specification</td></tr>
+<tr><td>AIB (Intel, CHIPS Alliance)</td><td>predecessor used in FPGAs</td></tr>
+<tr><td>Proprietary (NVLink-C2C, Infinity Fabric)</td><td>vendor-internal chiplet links</td></tr>
+</table></div>
+
+<h3>Integration checklist</h3>
+<p>Bump map and floorplan at the die edge, power delivery for the PHY, test access to each die before assembly (known-good die), thermal coupling between dies, and a system-level protocol (CXL or a custom NoC extension) across the link. Economics of splitting: <a href="@economics">Chip economics</a>; the NoC side: <a href="@noc">Beyond one bus</a>.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why can a die-to-die link skip the heavy equalisation of a PCIe SerDes?
+<details class="ans"><summary>Answer</summary><div><p>Its channel is millimetres long in a package, with little loss and reflection, so a simple driver and receiver with a forwarded clock suffice.</p></div></details></li>
+<li>Why is "known-good die" important for chiplets?
+<details class="ans"><summary>Answer</summary><div><p>A package combines several dies; one bad die scraps the whole assembly, so each die must be tested before packaging.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="prvip" title="Protocol checkers and verification IP">
+<p class="lede">Every protocol in this volume becomes, in a verification environment, a set of assertions and an agent that can drive and monitor it. Verification IP (VIP) packages that knowledge so each team does not re-learn the rules from the specification.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Turn protocol rules into a checker and a coverage model.</li>
+<li>Decide whether to build or buy VIP and how to qualify it.</li>
+</ul></div>
+
+<h3>What VIP contains</h3>
+<div class="tw"><table class="tight">
+<tr><th>Part</th><th>Use</th></tr>
+<tr><td>Active agent (master or slave)</td><td>drives the protocol with legal and error traffic</td></tr>
+<tr><td>Passive monitor</td><td>reconstructs transactions at any point in the SoC</td></tr>
+<tr><td>Protocol checker</td><td>assertions for every rule</td></tr>
+<tr><td>Coverage model</td><td>burst types, lengths, responses, ordering cases</td></tr>
+<tr><td>Sequences</td><td>libraries of directed and random scenarios</td></tr>
+<tr><td>Memory or device models</td><td>DDR, flash, USB device, Ethernet PHY</td></tr>
+</table></div>
+
+<h3>From rules to assertions</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Assertion</th></tr>
+<tr><td>AXI: hold VALID until READY</td><td><code>valid &amp;&amp; !ready |=&gt; valid &amp;&amp; $stable(payload)</code></td></tr>
+<tr><td>AXI: WLAST on beat AWLEN+1</td><td>count W beats per AW; check WLAST position</td></tr>
+<tr><td>APB: setup lasts one cycle</td><td><code>psel &amp;&amp; !penable |=&gt; penable</code></td></tr>
+<tr><td>AHB: OKAY with zero waits to IDLE</td><td><code>htrans == IDLE (data phase) |-&gt; hreadyout &amp;&amp; hresp == OKAY</code></td></tr>
+<tr><td>I2C: data changes only while SCL low</td><td>SDA change with SCL high must be START or STOP</td></tr>
+</table></div>
+
+<h3>Checkers on every clock</h3>
+<p>The SoC of Volume 6 runs eight bus checkers on every clock in every test; any violation stops the simulation at the cycle it happens: <a href="@signoff">Sign-off</a>.</p>
+
+<h3>Coverage for protocols</h3>
+<p>Crosses of transaction type &#215; burst type &#215; length &#215; alignment &#215; response, plus ordering scenarios (out-of-order IDs, write data before address, back-to-back with back-pressure).</p>
+
+<h3>Formal protocol checking</h3>
+<p>The same assertions become properties: as assumptions on a slave's inputs and assertions on its outputs, a formal tool proves the slave obeys the protocol for every legal master. Lab: <a href="lab.html#vhs">Valid must wait for ready</a>.</p>
+
+<h3>Build or buy</h3>
+<div class="tw"><table class="tight">
+<tr><th>Build</th><th>Buy</th></tr>
+<tr><td>simple protocols (APB, AXI-Lite, UART, SPI)</td><td>complex protocols (PCIe, USB, DDR, CHI, Ethernet)</td></tr>
+<tr><td>full control, no licence</td><td>compliance test suites, maintained with the specification</td></tr>
+</table></div>
+
+<h3>Qualifying VIP</h3>
+<p>Run it against a known-good model, check its error injection is detected by your design's error handling, and review its coverage model against your configuration; VIP bugs look exactly like design bugs.</p>
+
+<h3>Compliance</h3>
+<p>Standards bodies run interoperability and compliance programmes (PCI-SIG, USB-IF); pre-silicon compliance test suites in VIP reduce surprises at certification.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why use a passive monitor at SoC level instead of the active agent?
+<details class="ans"><summary>Answer</summary><div><p>Inside the SoC real RTL drives the bus; the monitor observes and checks without driving, reusing the IP-level VIP's checks and coverage.</p></div></details></li>
+<li>Your design passes with a bought PCIe VIP. What else must you check before trusting it?
+<details class="ans"><summary>Answer</summary><div><p>That the VIP's configuration matches your device (lanes, speeds, features), its error injection is enabled, and its coverage shows the scenarios you care about actually ran.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v18-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>For</th></tr>
+<tr><td>Arm AMBA specifications: APB (IHI 0024), AHB (IHI 0033), AXI and ACE (IHI 0022), AXI-Stream (IHI 0051), CHI (IHI 0050)</td><td>the on-chip protocols</td></tr>
+<tr><td>NXP UM10204, I2C-bus specification; MIPI I3C Basic</td><td>I2C and I3C</td></tr>
+<tr><td>ISO 11898-1 (CAN, CAN FD)</td><td>CAN</td></tr>
+<tr><td>IEEE 1149.1</td><td>JTAG</td></tr>
+<tr><td>USB 2.0, USB 3.2 and USB4 specifications</td><td>USB</td></tr>
+<tr><td>IEEE 802.3, IEEE 1588, IEEE 802.1 TSN</td><td>Ethernet and time</td></tr>
+<tr><td>PCI Express Base Specification</td><td>PCIe</td></tr>
+<tr><td>JEDEC JESD79-4 (DDR4), JESD79-5 (DDR5), JESD209 (LPDDR)</td><td>DRAM</td></tr>
+<tr><td>MIPI CSI-2, DSI, D-PHY, C-PHY</td><td>camera and display</td></tr>
+<tr><td>JESD251 (xSPI); flash vendors' datasheets</td><td>SPI flash</td></tr>
+</table></div>
+</chapter>

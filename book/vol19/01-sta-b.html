@@ -1,0 +1,365 @@
+<part n="II" title="Variation, integrity and scenarios">
+Why one timing number is not enough: process, voltage and temperature corners, on-chip variation, crosstalk, and the modes a chip runs in.
+</part>
+
+<chapter id="staocv" title="Corners and on-chip variation">
+<p class="lede">Transistors on one die differ from those on another (global variation) and from each other (local variation); voltage droops and temperature varies across the die. STA covers the first with corners and the second with derates or statistical models, then removes the pessimism that this would add to shared clock paths.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Choose corners for setup and hold sign-off.</li>
+<li>Explain OCV, AOCV, POCV/LVF and CRPR with numbers.</li>
+</ul></div>
+
+<h3>Process corners</h3>
+<div class="tw"><table class="tight">
+<tr><th>Corner</th><th>NMOS / PMOS</th><th>Use</th></tr>
+<tr><td>SS</td><td>slow / slow</td><td>setup (with low voltage, and temperature per inversion)</td></tr>
+<tr><td>FF</td><td>fast / fast</td><td>hold, leakage</td></tr>
+<tr><td>TT</td><td>typical</td><td>power estimates</td></tr>
+<tr><td>SF, FS</td><td>skewed</td><td>ratioed circuits, memories, analog</td></tr>
+</table></div>
+
+<h3>Voltage and temperature</h3>
+<p>Supply corners are usually nominal &#177;10 % (or the regulator tolerance plus IR drop). Temperature spans -40 to 125 &#176;C (automotive up to 150 &#176;C junction).</p>
+
+<h3>Temperature inversion</h3>
+<p>At low supply voltages in advanced nodes, cells get faster when hot (mobility loss is outweighed by the lower threshold voltage), so the worst setup corner may be cold. Sign-off includes both temperatures.</p>
+
+<h3>Why OCV</h3>
+<p>Within a die, the launch clock path, data path and capture clock path use different transistors. If the launch side is slow and the capture side fast, setup gets worse; corners alone assume all are equally slow.</p>
+
+<h3>Flat OCV derates</h3>
+<p><code>set_timing_derate -late 1.08 -early 0.92</code>: late paths 8 % slower, early paths 8 % faster. Simple but pessimistic on long paths, where random variation averages out.</p>
+
+<h3>AOCV</h3>
+<p>Advanced OCV: derate tables indexed by path depth (and distance): a 20-stage path gets a smaller derate than a 2-stage path, since random variation partly cancels.</p>
+
+<h3>POCV / SOCV and LVF</h3>
+<p>Each cell arc carries a mean and sigma (Liberty Variation Format); sigmas add in quadrature along a path and the check uses mean &#177; n&#183;sigma (typically 3). The standard at 16 nm and below.</p>
+
+<h3>CRPR</h3>
+<p>Clock reconvergence pessimism removal: the common part of the launch and capture clock paths cannot be fast and slow at once. With derates, STA adds back the difference over the shared segment. Example: a shared 400 ps clock trunk with &#177;5 % derates would otherwise cost 40 ps of fake skew.</p>
+
+<h3>Aging and margins</h3>
+<p>Transistors slow over years (BTI, HCI): sign-off adds an aging derate or uses aged libraries; see <a href="@aging">Reliability</a>.</p>
+
+<h3>Corner counts</h3>
+<p>Process &#215; voltage &#215; temperature &#215; RC extraction corners &#215; modes easily exceeds 50 scenarios at advanced nodes; teams prune dominated ones from experience and run the rest in parallel.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is hold usually checked at the FF corner?
+<details class="ans"><summary>Answer</summary><div><p>Hold fails when data arrives too early: fast data paths. (With OCV, the capture clock is also made late.)</p></div></details></li>
+<li>Two flops share 80 % of their clock path. What does CRPR do?
+<details class="ans"><summary>Answer</summary><div><p>It removes the derate difference on that shared 80 %, so only the 20 % that differs contributes OCV skew.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="stasi" title="Signal integrity in timing">
+<p class="lede">Neighbouring wires couple capacitively. When an aggressor switches at the same time as a victim, the victim's delay changes; when the victim is quiet, a glitch appears on it. Sign-off STA computes both, using timing windows to decide which aggressors can actually switch together.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain crosstalk delta delay and noise glitches.</li>
+<li>Name the fixes and how timing windows reduce pessimism.</li>
+</ul></div>
+
+<h3>Coupling</h3>
+<p>At advanced nodes, coupling capacitance to neighbours is more than half of a wire's total capacitance: tall thin wires side by side.</p>
+
+<h3>Delta delay</h3>
+<p>Aggressor switching in the opposite direction effectively doubles the coupling capacitance (Miller): the victim slows (bad for setup). Same direction: the victim speeds up (bad for hold).</p>
+
+<h3>Noise glitches</h3>
+<p>A quiet victim gets a bump when an aggressor switches. If it exceeds the receiver's noise margin and reaches a flop or a clock pin, state can flip. Tools check glitch height and width against library noise immunity curves.</p>
+
+<h3>Timing windows</h3>
+<p>Aggressors only matter if they switch while the victim switches. STA computes each net's earliest and latest switching times and counts only overlapping aggressors, cutting pessimism greatly.</p>
+
+<h3>Fixes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Fix</th><th>Effect</th></tr>
+<tr><td>Increase spacing (non-default rule)</td><td>less coupling</td></tr>
+<tr><td>Shield with grounded wires</td><td>near-zero coupling; costs tracks (used on clocks)</td></tr>
+<tr><td>Upsize the victim's driver</td><td>stronger, less affected</td></tr>
+<tr><td>Downsize the aggressor or slow its edge</td><td>less injected charge</td></tr>
+<tr><td>Insert a buffer to split a long parallel run</td><td>shorter coupled length</td></tr>
+<tr><td>Change layer</td><td>different neighbours</td></tr>
+</table></div>
+
+<h3>Clocks</h3>
+<p>Crosstalk on clock nets becomes jitter and skew for many flops at once, so clock nets are routed with double spacing or shields from the start.</p>
+
+<h3>Iteration</h3>
+<p>SI fixes change routing, which changes timing windows, which changes SI: sign-off ECO loops run until both converge.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why can crosstalk cause a hold violation?
+<details class="ans"><summary>Answer</summary><div><p>An aggressor switching in the same direction speeds the victim up, making the early (min) path faster than computed without SI.</p></div></details></li>
+<li>Why are timing windows important for SI analysis?
+<details class="ans"><summary>Answer</summary><div><p>Without them every neighbour is assumed to switch at the worst moment; most cannot, so windows remove large pessimism.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="stammmc" title="Modes, corners and sign-off scenarios">
+<p class="lede">A chip runs in several modes (functional at full speed, low-power states, scan shift and capture, test of memories) and must meet timing in each, at every relevant corner. A scenario is a mode with a corner; sign-off is all scenarios clean.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>List the modes of a typical SoC and their constraint differences.</li>
+<li>Build a scenario matrix and prune it safely.</li>
+</ul></div>
+
+<h3>Typical modes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mode</th><th>Constraint differences</th></tr>
+<tr><td>Functional, nominal voltage</td><td>full frequency</td></tr>
+<tr><td>Functional, low-voltage (DVFS point)</td><td>lower frequency, different libraries</td></tr>
+<tr><td>Scan shift</td><td>slow shift clock, scan chains enabled (case analysis on scan_en = 1)</td></tr>
+<tr><td>Scan capture (at-speed)</td><td>functional clocks from the PLL or test clocks; transition-fault paths</td></tr>
+<tr><td>MBIST</td><td>memory test clocks and paths</td></tr>
+<tr><td>Power-down states</td><td>switched domains excluded; isolation paths checked</td></tr>
+</table></div>
+
+<h3>Scenario matrix</h3>
+<p>Rows are modes, columns are corners (process, voltage, temperature, RC), cells say which checks (setup, hold, DRV, SI) run there. A typical sign-off: setup at slow corners in every functional mode, hold at fast and slow corners in every mode including test.</p>
+
+<h3>Pruning</h3>
+<p>Drop a scenario only when another dominates it for every path (same constraints, strictly worse delays). Keep any scenario that was ever the worst for some path.</p>
+
+<h3>Why hold in test mode matters</h3>
+<p>Scan shift paths are flop-to-flop with no logic: the shortest paths in the chip, and clocked by test clocks with their own skew. Many hold fixes are for scan.</p>
+
+<h3>Mode merging</h3>
+<p>Tools can merge compatible modes into one superset constraint set to save runs, if no exception in one mode contradicts another.</p>
+
+<h3>Constraint management</h3>
+<p>One SDC per mode generated from a common source, reviewed and checked (unclocked registers, unconstrained ports, exception coverage) before every sign-off run.</p>
+
+<h3>Low-power scenarios</h3>
+<p>With UPF, each power state has domains on or off at their voltages: paths into a powered-off domain are not timed, level shifters and isolation cells add delay, and each voltage combination is a corner.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why do scan shift paths dominate hold fixing?
+<details class="ans"><summary>Answer</summary><div><p>They connect a flop's output directly to the next flop's scan input with almost no logic, so data arrives very early relative to clock skew.</p></div></details></li>
+<li>When is it unsafe to drop a corner from sign-off?
+<details class="ans"><summary>Answer</summary><div><p>When some path could be worst there, for example the cold corner under temperature inversion, or a corner with different RC extraction where wire-dominated paths are worst.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="stamulti" title="Multiple clocks, latches and asynchronous paths">
+<p class="lede">Real chips have many clocks: related (divided, multiplied), unrelated, gated, multiplexed. STA times related clocks by finding the tightest edge pairs, ignores unrelated ones when told, and handles latches by letting paths borrow time.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Find the setup and hold relationships between related clocks.</li>
+<li>Explain time borrowing through latches and how STA reports it.</li>
+</ul></div>
+
+<h3>Related clocks</h3>
+<p>For clocks with periods that are rational multiples, STA expands both waveforms over their common period and uses the closest launch-capture edge pair for setup. Example: 10 ns and 15 ns clocks: common period 30 ns; the tightest setup relationship is 5 ns.</p>
+
+<h3>Fast to slow and slow to fast</h3>
+<p>From a fast clock to a slow one, the data must usually be held for several fast cycles (or a multicycle path declared, enforced by an enable); slow to fast, the capture side samples several times, so data must be stable or qualified.</p>
+
+<h3>Unrelated clocks</h3>
+<p>Clocks from different oscillators have no fixed phase: timing them is meaningless. Declare them asynchronous groups and verify the crossings with CDC tools.</p>
+
+<h3>Latches</h3>
+<p>A positive latch is transparent while the clock is high and closes on the falling edge. Data can arrive after the opening edge and still be captured: the path borrows time from the next stage.</p>
+
+<h3>Time borrowing</h3>
+<p>STA allows a path into a latch to arrive late by up to the transparency window (minus setup), and starts the next path from the actual arrival. The report shows "time borrowed"; total must not exceed what the next stage can give.</p>
+
+<h3>Why latches</h3>
+<p>Borrowing balances uneven pipeline stages automatically, and latches are smaller than flops: high-performance CPUs and register files use them; most SoC logic avoids them because they complicate STA, DFT and CDC.</p>
+
+<h3>Clock gating</h3>
+<p>Gated clocks are clocks too: the ICG output carries the clock's waveform with added latency; enable paths get clock-gating checks.</p>
+
+<h3>Clock domain crossing in STA</h3>
+<div class="tw"><table class="tight">
+<tr><th>Crossing</th><th>STA treatment</th></tr>
+<tr><td>Single-bit synchroniser</td><td>asynchronous group; maybe max_delay on the first stage</td></tr>
+<tr><td>Gray-coded pointers</td><td>max_delay -datapath_only to bound skew between bits</td></tr>
+<tr><td>Handshake with stable bus</td><td>max_delay on the bus relative to the control</td></tr>
+</table></div>
+
+<h3>Asynchronous resets</h3>
+<p>Reset assertion paths are untimed or false (asynchronous); de-assertion is timed by recovery/removal at every flop, which a reset synchroniser makes possible.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A 400 MHz clock launches to a 100 MHz clock derived from it. What setup requirement does STA use by default?
+<details class="ans"><summary>Answer</summary><div><p>The closest pair: 2.5 ns (one fast cycle), unless a multicycle path says the capture only samples data held for the full slow cycle.</p></div></details></li>
+<li>Why does max_delay -datapath_only suit Gray-coded pointer buses?
+<details class="ans"><summary>Answer</summary><div><p>The clocks are asynchronous, so clock latency is meaningless; what matters is that all bits arrive within about one destination period of each other.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="III" title="Closing timing">
+Reading reports, fixing paths, and STA's place in the flow from synthesis to sign-off.
+</part>
+
+<chapter id="staread" title="Reading a timing report">
+<p class="lede">Every timing discussion starts from a path report. Reading it fluently, line by line, tells you whether the problem is the clock, the logic, a wire, a constraint or a slew, and which fix to try first.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read a setup path report from start to slack.</li>
+<li>Diagnose the cause of a violation from its report.</li>
+</ul></div>
+
+<h3>Anatomy</h3>
+<div class="tw"><table class="tight">
+<tr><th>Section</th><th>Content</th></tr>
+<tr><td>Header</td><td>startpoint, endpoint, path group, path type (max/min), scenario</td></tr>
+<tr><td>Launch clock path</td><td>clock source latency and network delay to the start flop</td></tr>
+<tr><td>Data path</td><td>each pin: incremental delay, cumulative arrival, slew, load, fan-out</td></tr>
+<tr><td>Capture clock path</td><td>clock edge, network delay to the end flop, CRPR, uncertainty, setup</td></tr>
+<tr><td>Slack</td><td>required minus arrival</td></tr>
+</table></div>
+
+<h3>A worked example</h3>
+<div class="tw"><table class="tight">
+<tr><th>Point</th><th>Incr (ns)</th><th>Path (ns)</th></tr>
+<tr><td>clock core (rise edge)</td><td>0.00</td><td>0.00</td></tr>
+<tr><td>clock network delay (propagated)</td><td>0.42</td><td>0.42</td></tr>
+<tr><td>u_alu/a_reg/CK &#8594; Q</td><td>0.11</td><td>0.53</td></tr>
+<tr><td>u_alu/add/U12 (FA)</td><td>0.09</td><td>0.62</td></tr>
+<tr><td>... 14 more cells ...</td><td>1.21</td><td>1.83</td></tr>
+<tr><td>net to u_wb/res_reg/D (long, 600 &#181;m)</td><td>0.22</td><td>2.05</td></tr>
+<tr><td>data arrival time</td><td></td><td>2.05</td></tr>
+<tr><td>clock core (rise edge)</td><td>2.00</td><td>2.00</td></tr>
+<tr><td>clock network delay</td><td>0.45</td><td>2.45</td></tr>
+<tr><td>clock reconvergence pessimism</td><td>0.02</td><td>2.47</td></tr>
+<tr><td>clock uncertainty</td><td>-0.05</td><td>2.42</td></tr>
+<tr><td>library setup</td><td>-0.04</td><td>2.38</td></tr>
+<tr><td>data required time</td><td></td><td>2.38</td></tr>
+<tr><td>slack</td><td></td><td>0.33 (MET)</td></tr>
+</table></div>
+
+<h3>What to look at first</h3>
+<div class="tw"><table class="tight">
+<tr><th>Symptom in the report</th><th>Likely cause</th></tr>
+<tr><td>Many cells, each small delay</td><td>logic depth: restructure or pipeline</td></tr>
+<tr><td>One huge cell delay with large slew</td><td>weak driver or high fan-out: upsize or buffer</td></tr>
+<tr><td>Large net delay</td><td>long wire: placement, buffering, higher layer</td></tr>
+<tr><td>Launch and capture clock latencies very different</td><td>clock tree skew</td></tr>
+<tr><td>Requirement much smaller than a period</td><td>clock relationship or missing multicycle</td></tr>
+<tr><td>Path through test or configuration logic</td><td>missing case analysis or false path</td></tr>
+</table></div>
+
+<h3>Summary reports</h3>
+<p>WNS (worst negative slack), TNS (total negative slack), number of violating endpoints per group and scenario; histograms of slack show whether a fix needs a few paths or the architecture.</p>
+
+<h3>Hold reports</h3>
+<p>Same structure, min delays, compared against the hold requirement: a negative hold slack with a near-zero data path and large capture clock latency points to skew.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A failing path has 3 cells but a 1.5 ns net delay. First fix?
+<details class="ans"><summary>Answer</summary><div><p>Not logic: the wire. Move the cells closer (placement), insert a repeater, or route on a higher, less resistive layer.</p></div></details></li>
+<li>Why does CRPR appear as a positive number on the capture side?
+<details class="ans"><summary>Answer</summary><div><p>It credits back the pessimism of treating the shared clock segment as both fast and slow, which increases the required time.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="staclose" title="Timing closure techniques">
+<p class="lede">Closing timing is a sequence of fixes ordered by cost: architecture changes are cheap early and expensive late; cell-level fixes are cheap late. Knowing the menu and its side effects keeps a project converging instead of oscillating.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Pick a fix for a violation by stage of the project.</li>
+<li>Avoid fixes that create new violations elsewhere.</li>
+</ul></div>
+
+<h3>Architecture and RTL</h3>
+<div class="tw"><table class="tight">
+<tr><th>Fix</th><th>Note</th></tr>
+<tr><td>Pipeline (add a register)</td><td>changes latency: needs the micro-architecture to allow it</td></tr>
+<tr><td>Retiming</td><td>moves registers, same latency</td></tr>
+<tr><td>Restructure logic</td><td>move late-arriving signals closer to the output; precompute</td></tr>
+<tr><td>Duplicate registers</td><td>cut high fan-out</td></tr>
+<tr><td>One-hot instead of encoded state</td><td>shorter decode</td></tr>
+</table></div>
+
+<h3>Synthesis</h3>
+<p>Correct constraints first; then path groups with weights, critical-range optimisation, ungrouping hierarchy for cross-boundary optimisation, and retiming options.</p>
+
+<h3>Cell-level</h3>
+<div class="tw"><table class="tight">
+<tr><th>Fix</th><th>Cost</th></tr>
+<tr><td>Upsize</td><td>area, input load on the previous stage</td></tr>
+<tr><td>Low-V<sub>t</sub> swap</td><td>leakage</td></tr>
+<tr><td>Buffer insertion / splitting fan-out</td><td>area, placement space</td></tr>
+<tr><td>Pin swapping</td><td>free: put the late signal on the fastest input pin</td></tr>
+</table></div>
+
+<h3>Placement and routing</h3>
+<p>Region constraints or bounds pull related cells together; layer promotion routes critical nets on thick upper metal; non-default rules lower resistance and coupling.</p>
+
+<h3>Clock tree</h3>
+<p>Useful skew delays the capture clock of a critical path (lending time from the next stage); clock tree balancing and reduced insertion delay lower uncertainty.</p>
+
+<h3>Hold fixing</h3>
+<p>Insert delay cells on the short path's branch only, after CTS and in the hold corner, checking setup in the setup corner after each change.</p>
+
+<h3>Order of attack</h3>
+<div class="tw"><table class="tight">
+<tr><th>Project stage</th><th>Prefer</th></tr>
+<tr><td>RTL</td><td>architecture: pipelining, restructuring</td></tr>
+<tr><td>Synthesis</td><td>constraints, optimisation settings</td></tr>
+<tr><td>Placement</td><td>placement guidance, buffering</td></tr>
+<tr><td>Post-route ECO</td><td>sizing, Vt swaps, small buffer insertions, metal-only spare cells late</td></tr>
+</table></div>
+
+<h3>Convergence</h3>
+<p>Fix setup with margin, keep hold for after CTS, avoid fixing in one scenario what breaks another (multi-scenario optimisation), and freeze RTL before the final timing closure loop.</p>
+<p>Practise the RTL side in the Lab: <a href="lab.html#absdiff">Absolute difference, smaller</a>, <a href="lab.html#cla4">carry-lookahead</a>.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>WNS is -300 ps on 5,000 paths through one adder late in the project. What do you do?
+<details class="ans"><summary>Answer</summary><div><p>Cell fixes will not recover 300 ps on 5,000 paths: change the adder architecture (prefix adder), pipeline, or relax the target; then re-synthesise that block.</p></div></details></li>
+<li>Why fix hold after CTS rather than at synthesis?
+<details class="ans"><summary>Answer</summary><div><p>Hold depends on real clock skew, unknown before CTS; early fixes insert buffers in the wrong places and cost area and setup.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="staflow" title="STA in the flow and sign-off">
+<p class="lede">STA runs from synthesis to the final GDS, with models that get more accurate at each step. Knowing what each stage's numbers mean, and what the final sign-off run must show, is what lets a team tape out with confidence.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Describe STA at each stage of the flow and its accuracy.</li>
+<li>Run the sign-off checklist.</li>
+</ul></div>
+
+<h3>Stages</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Clocks</th><th>Wires</th><th>Trust</th></tr>
+<tr><td>RTL / synthesis</td><td>ideal, skew in uncertainty</td><td>wire-load or none</td><td>logic depth trends</td></tr>
+<tr><td>Physical synthesis / placement</td><td>ideal</td><td>placement estimates</td><td>good for logic and big wires</td></tr>
+<tr><td>Post-CTS</td><td>propagated</td><td>estimates or global routes</td><td>hold becomes meaningful</td></tr>
+<tr><td>Post-route</td><td>propagated</td><td>extracted RC, SI</td><td>sign-off quality</td></tr>
+<tr><td>Sign-off STA</td><td>propagated, all scenarios</td><td>sign-off extraction, SI, POCV</td><td>the release decision</td></tr>
+</table></div>
+
+<h3>Correlation</h3>
+<p>The implementation tool's internal timer and the sign-off timer must agree within a small margin; teams measure correlation on every block and add margin where they differ.</p>
+
+<h3>ECO loop</h3>
+<p>Sign-off STA writes fixes (sizing, buffers, Vt) as an ECO; P&amp;R applies them incrementally; extraction and STA rerun until clean in every scenario.</p>
+
+<h3>Sign-off checklist</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Requirement</th></tr>
+<tr><td>Setup, hold</td><td>no violations in any scenario (or waived with reason)</td></tr>
+<tr><td>DRV</td><td>max transition, capacitance, fan-out clean</td></tr>
+<tr><td>Constraints</td><td>no unclocked registers, no unconstrained endpoints, exceptions reviewed</td></tr>
+<tr><td>Clocks</td><td>minimum pulse width, clock-gating checks clean</td></tr>
+<tr><td>SI</td><td>delta delay included; noise glitches clean</td></tr>
+<tr><td>Variation</td><td>POCV/AOCV per the foundry's sign-off recipe, aging included</td></tr>
+<tr><td>Hierarchy</td><td>block budgets met; top-level with block models or flat</td></tr>
+<tr><td>Correlation</td><td>implementation versus sign-off within margin</td></tr>
+</table></div>
+
+<h3>Hierarchical STA</h3>
+<p>Large chips time blocks separately with interface logic models or extracted timing models (ETM), then the top with the models; a final flat run on the biggest machines confirms.</p>
+
+<h3>Open-source STA</h3>
+<p>OpenSTA (used by OpenROAD) reads Liberty, SPEF and SDC and supports MCMM and OCV: the open flow of Volume 12 runs it on SKY130: <a href="@synthasic">Synthesis to standard cells, and timing it</a>.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Post-placement STA is clean but post-route fails by 150 ps. Name two likely causes.
+<details class="ans"><summary>Answer</summary><div><p>Detours and congestion making real routes longer than estimated, and crosstalk delta delay that placement-stage timing did not include.</p></div></details></li>
+<li>Why is "no unconstrained endpoints" on the sign-off list?
+<details class="ans"><summary>Answer</summary><div><p>An endpoint with no timing requirement is never checked; a clean report would hide it.</p></div></details></li>
+</ol>
+</chapter>
+
+

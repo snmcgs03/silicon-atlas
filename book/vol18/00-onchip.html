@@ -1,0 +1,360 @@
+<part n="I" title="On-chip protocols">
+The AMBA family in depth: APB, AHB, AXI4, AXI4-Lite, AXI-Stream, and the coherent protocols ACE and CHI, each with its signals, rules, timing and the bugs that show up in silicon.
+</part>
+
+<chapter id="prapb" title="APB: the peripheral bus">
+<p class="lede">APB is the simplest AMBA protocol: one transfer at a time, two phases, no bursts, no pipelining. It connects register blocks of slow peripherals behind a bridge. Every engineer writes an APB slave in the first months of a job, so this chapter is complete to the signal.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Draw APB read and write waveforms with and without wait states.</li>
+<li>Write a correct APB slave and list the checks a protocol monitor makes.</li>
+</ul></div>
+
+<h3>Signals</h3>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Driver</th><th>Meaning</th></tr>
+<tr><td>PCLK, PRESETn</td><td>system</td><td>clock; active-low reset</td></tr>
+<tr><td>PSELx</td><td>bridge</td><td>this slave is selected (one per slave)</td></tr>
+<tr><td>PENABLE</td><td>bridge</td><td>second and later cycles of a transfer (access phase)</td></tr>
+<tr><td>PADDR, PWRITE, PWDATA</td><td>bridge</td><td>address, direction, write data</td></tr>
+<tr><td>PSTRB (APB4)</td><td>bridge</td><td>write byte strobes</td></tr>
+<tr><td>PPROT (APB4)</td><td>bridge</td><td>privileged, secure, instruction/data</td></tr>
+<tr><td>PRDATA, PREADY, PSLVERR</td><td>slave</td><td>read data, end of transfer, error</td></tr>
+</table></div>
+
+<h3>The two phases</h3>
+<div class="tw"><table class="tight">
+<tr><th>Phase</th><th>PSEL</th><th>PENABLE</th><th>Length</th></tr>
+<tr><td>Setup</td><td>1</td><td>0</td><td>exactly one cycle</td></tr>
+<tr><td>Access</td><td>1</td><td>1</td><td>one or more cycles, until PREADY = 1</td></tr>
+<tr><td>Idle</td><td>0</td><td>0</td><td>between transfers (or straight to the next setup)</td></tr>
+</table></div>
+
+<h3>Wait states</h3>
+<p>A slave holds PREADY low in the access phase to extend it; address, data and controls must stay stable until the cycle with PREADY high. A slave that never needs wait states ties PREADY to 1.</p>
+
+<h3>Errors</h3>
+<p>PSLVERR is only valid in the last access cycle (PREADY high). The bridge converts it to SLVERR on AXI, and the core usually takes an access-fault exception. An APB slave should raise it for unmapped offsets or writes to read-only registers only if the specification says so: many blocks silently ignore them.</p>
+
+<h3>Writing a slave</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>Write in the access phase: <code>psel &amp;&amp; penable &amp;&amp; pwrite &amp;&amp; pready</code></td><td>writing in setup double-writes FIFOs and W1C registers</td></tr>
+<tr><td>Drive PRDATA from the address combinationally (or register it with PREADY delayed)</td><td>read data must be valid in the PREADY cycle</td></tr>
+<tr><td>Read side effects (clear-on-read, FIFO pop) only in the access phase with PREADY</td><td>a read must have exactly one side effect</td></tr>
+<tr><td>Decode only the address bits you own</td><td>the bridge already decoded the slave</td></tr>
+</table></div>
+<p>The Silicon Lab problem <a href="lab.html#apbregs">APB register block</a> grades exactly these rules by proof.</p>
+
+<h3>APB versions</h3>
+<div class="tw"><table class="tight">
+<tr><th>Version</th><th>Added</th></tr>
+<tr><td>APB2 (AMBA 2)</td><td>basic: no PREADY, no PSLVERR</td></tr>
+<tr><td>APB3</td><td>PREADY (wait states), PSLVERR</td></tr>
+<tr><td>APB4</td><td>PSTRB, PPROT</td></tr>
+<tr><td>APB5</td><td>wake-up signal, user signals, parity protection options</td></tr>
+</table></div>
+
+<h3>Monitor checks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Property</th></tr>
+<tr><td>Setup lasts one cycle</td><td><code>psel &amp;&amp; !penable |=&gt; penable</code></td></tr>
+<tr><td>Stable during access</td><td><code>psel &amp;&amp; penable &amp;&amp; !pready |=&gt; $stable({paddr, pwrite, pwdata})</code></td></tr>
+<tr><td>PENABLE only with PSEL</td><td><code>penable |-&gt; psel</code></td></tr>
+<tr><td>PENABLE drops after a transfer</td><td><code>psel &amp;&amp; penable &amp;&amp; pready |=&gt; !penable</code></td></tr>
+</table></div>
+
+<h3>The bridge</h3>
+<p>An AXI-to-APB bridge accepts one AXI transaction, performs one APB transfer per beat (APB has no bursts), and returns the response. It serialises everything: the APB side is never the place for bandwidth. The SoC of Volume 6 has one: <a href="@buses">Buses</a>.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A slave writes its register in the setup phase. What breaks?
+<details class="ans"><summary>Answer</summary><div><p>With wait states the setup and access phases are distinct cycles; a write that also happens in access (or a FIFO push) happens twice, and side effects occur before the transfer is committed.</p></div></details></li>
+<li>What is the minimum number of cycles for an APB transfer?
+<details class="ans"><summary>Answer</summary><div><p>Two: one setup and one access cycle with PREADY high.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="prahb" title="AHB and AHB-Lite">
+<p class="lede">AHB pipelines the address of the next transfer with the data of the current one, supports bursts, and was the high-performance AMBA bus before AXI. AHB-Lite (one master) remains common in microcontrollers and as the system bus of small RISC-V cores.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Draw AHB pipelined transfers with wait states and bursts.</li>
+<li>Write an AHB-Lite slave that handles HREADY correctly.</li>
+</ul></div>
+
+<h3>Signals</h3>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Meaning</th></tr>
+<tr><td>HADDR, HWRITE, HSIZE, HBURST, HPROT</td><td>address-phase controls</td></tr>
+<tr><td>HTRANS</td><td>IDLE, BUSY, NONSEQ (first beat), SEQ (later beats)</td></tr>
+<tr><td>HWDATA</td><td>write data, in the data phase (one cycle after its address)</td></tr>
+<tr><td>HRDATA, HREADYOUT, HRESP</td><td>slave outputs</td></tr>
+<tr><td>HREADY</td><td>slave input: the previous transfer on the bus has completed</td></tr>
+<tr><td>HSELx</td><td>decoder output</td></tr>
+</table></div>
+
+<h3>The pipeline</h3>
+<div class="tw"><table class="tight">
+<tr><th>Cycle</th><th>Address phase</th><th>Data phase</th></tr>
+<tr><td>1</td><td>A</td><td>-</td></tr>
+<tr><td>2</td><td>B</td><td>A</td></tr>
+<tr><td>3</td><td>C</td><td>B</td></tr>
+</table></div>
+<p>A slave samples the address-phase signals only when HSEL and HREADY are both high: HREADY low means the previous data phase is still stretching, so the address phase on the bus is not yet accepted.</p>
+
+<h3>Wait states</h3>
+<p>The selected slave drives HREADYOUT low to extend its data phase; the multiplexor turns it into HREADY for everybody. During the extension, the next address phase is held on the bus.</p>
+
+<h3>Bursts</h3>
+<div class="tw"><table class="tight">
+<tr><th>HBURST</th><th>Meaning</th></tr>
+<tr><td>SINGLE</td><td>one beat</td></tr>
+<tr><td>INCR</td><td>undefined length incrementing</td></tr>
+<tr><td>INCR4/8/16</td><td>fixed-length incrementing</td></tr>
+<tr><td>WRAP4/8/16</td><td>fixed-length wrapping (cache line fills)</td></tr>
+</table></div>
+<p>A burst must not cross a 1 KB boundary. BUSY lets a master insert idle cycles inside a burst.</p>
+
+<h3>Responses</h3>
+<p>OKAY is one cycle. ERROR takes two cycles: the first with HREADY low and HRESP high, the second with both high, giving the master time to cancel its next transfer. (AHB2's SPLIT and RETRY are gone from AHB-Lite.)</p>
+
+<h3>AHB-Lite slave rules</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Bug if missed</th></tr>
+<tr><td>Register address-phase controls when HSEL &amp;&amp; HREADY &amp;&amp; HTRANS[1]</td><td>slave reacts to an address that was not accepted, or to IDLE</td></tr>
+<tr><td>Use the registered address and HWDATA in the data phase</td><td>write goes to the next transfer's address</td></tr>
+<tr><td>Respond OKAY with zero wait states to IDLE and BUSY</td><td>bus hangs</td></tr>
+<tr><td>Handle back-to-back write then read to the same address</td><td>read returns stale data (needs forwarding or a wait state)</td></tr>
+</table></div>
+
+<h3>Multi-layer AHB</h3>
+<p>A crossbar of AHB layers lets several masters reach different slaves in parallel, with arbitration only per slave: the step before AXI interconnects.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why must a slave look at HREADY before sampling the address phase?
+<details class="ans"><summary>Answer</summary><div><p>When HREADY is low the previous data phase is being extended and the address on the bus has not been accepted; sampling it would start the transfer early or twice.</p></div></details></li>
+<li>Why is the ERROR response two cycles long?
+<details class="ans"><summary>Answer</summary><div><p>Because of the pipeline: the master has already put the next address on the bus. The first cycle tells it about the error so it can replace the next transfer with IDLE.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="praxi" title="AXI4 in depth">
+<p class="lede">AXI4 is the high-performance standard: five independent channels, each a valid/ready handshake, multiple outstanding transactions, out-of-order completion by ID, bursts up to 256 beats. Most SoC interconnects, DMA engines and memory controllers speak it.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name every AXI4 signal and its rules.</li>
+<li>Explain ordering, IDs, bursts, exclusive access and the common interoperability bugs.</li>
+</ul></div>
+
+<h3>The five channels</h3>
+<div class="tw"><table class="tight">
+<tr><th>Channel</th><th>Direction</th><th>Key signals</th></tr>
+<tr><td>AW (write address)</td><td>master &#8594; slave</td><td>AWID, AWADDR, AWLEN, AWSIZE, AWBURST, AWLOCK, AWCACHE, AWPROT, AWQOS</td></tr>
+<tr><td>W (write data)</td><td>master &#8594; slave</td><td>WDATA, WSTRB, WLAST (no WID in AXI4)</td></tr>
+<tr><td>B (write response)</td><td>slave &#8594; master</td><td>BID, BRESP</td></tr>
+<tr><td>AR (read address)</td><td>master &#8594; slave</td><td>ARID, ARADDR, ARLEN, ARSIZE, ARBURST, ...</td></tr>
+<tr><td>R (read data)</td><td>slave &#8594; master</td><td>RID, RDATA, RRESP, RLAST</td></tr>
+</table></div>
+
+<h3>Handshake rules</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Detail</th></tr>
+<tr><td>Transfer</td><td>on a cycle with VALID and READY both high</td></tr>
+<tr><td>VALID must not wait for READY</td><td>otherwise two blocks waiting on each other deadlock</td></tr>
+<tr><td>Once VALID, hold it and the payload until the transfer</td><td>no withdrawing a request</td></tr>
+<tr><td>READY may wait for VALID, and may drop freely</td><td>slave controls its own flow</td></tr>
+<tr><td>No combinational path from input to output handshake signals required or forbidden, but loops must be avoided</td><td>register slices break long paths</td></tr>
+</table></div>
+
+<h3>Bursts</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td>AxLEN</td><td>beats - 1 (INCR 1-256; WRAP 2, 4, 8, 16; FIXED 1-16)</td></tr>
+<tr><td>AxSIZE</td><td>bytes per beat = 2<sup>AxSIZE</sup>, up to the bus width</td></tr>
+<tr><td>AxBURST</td><td>FIXED (same address), INCR, WRAP (aligned block)</td></tr>
+<tr><td>4 KB rule</td><td>a burst must not cross a 4 KB boundary</td></tr>
+<tr><td>Narrow transfers</td><td>AxSIZE smaller than the bus: byte lanes move with the address</td></tr>
+<tr><td>Unaligned start</td><td>allowed for INCR; WSTRB masks the unused bytes of the first beat</td></tr>
+</table></div>
+<p>Lab: <a href="lab.html#cross4k">4 KB boundary check</a>, <a href="lab.html#wrapaddr">WRAP addresses</a>, <a href="lab.html#strbmerge">strobe merge</a>.</p>
+
+<h3>IDs and ordering</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Consequence</th></tr>
+<tr><td>Same ID, same direction: responses in request order</td><td>a master needing order uses one ID</td></tr>
+<tr><td>Different IDs: any order</td><td>a slow slave does not block a fast one</td></tr>
+<tr><td>Reads and writes: no ordering between them</td><td>read-after-write to the same address needs the B response first</td></tr>
+<tr><td>Write data order = write address order</td><td>W beats belong to AW requests in order</td></tr>
+<tr><td>Interconnect ID widening</td><td>it appends master bits to IDs, so slaves see wider IDs</td></tr>
+</table></div>
+
+<h3>Write data before address</h3>
+<p>W may arrive before its AW. A slave must not deadlock waiting for AW while refusing W, and an interconnect must route W after it knows the AW's destination. Lab: <a href="lab.html#axilw">AXI4-Lite write slave</a>.</p>
+
+<h3>Responses</h3>
+<div class="tw"><table class="tight">
+<tr><th>xRESP</th><th>Meaning</th></tr>
+<tr><td>OKAY</td><td>normal success (or exclusive failure)</td></tr>
+<tr><td>EXOKAY</td><td>exclusive access succeeded</td></tr>
+<tr><td>SLVERR</td><td>slave error</td></tr>
+<tr><td>DECERR</td><td>no slave at this address (from the interconnect's default slave)</td></tr>
+</table></div>
+
+<h3>Exclusive access</h3>
+<p>An exclusive read (AxLOCK = 1) sets a monitor on the address; an exclusive write succeeds (EXOKAY) only if nothing else wrote it since. It implements LR/SC and other atomics across masters.</p>
+
+<h3>Cache and protection attributes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td>AxCACHE</td><td>bufferable, modifiable, read/write allocate: what caches and buffers in the path may do</td></tr>
+<tr><td>AxPROT</td><td>privileged, non-secure, instruction</td></tr>
+<tr><td>AxQOS, AxREGION</td><td>priority hint; region index for multi-region slaves</td></tr>
+</table></div>
+
+<h3>AXI4-Lite</h3>
+<p>Single-beat, full-width, no IDs (all in order), no bursts, no exclusive access: for register interfaces. It keeps the five channels and handshakes, so the write-data-before-address case still applies.</p>
+
+<h3>Common interoperability bugs</h3>
+<div class="tw"><table class="tight">
+<tr><th>Bug</th><th>Symptom</th></tr>
+<tr><td>Master waits for READY before VALID</td><td>deadlock with a slave that waits for VALID</td></tr>
+<tr><td>Slave requires AW before W</td><td>deadlock with masters that send W first</td></tr>
+<tr><td>Wrong WLAST or RLAST count</td><td>interconnect hangs or mis-routes</td></tr>
+<tr><td>Burst crossing 4 KB</td><td>half the burst goes to the wrong slave</td></tr>
+<tr><td>Response ID not equal to request ID</td><td>master matches the wrong transaction</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A DMA issues two reads with different IDs to two slaves. The second returns first. Legal?
+<details class="ans"><summary>Answer</summary><div><p>Yes: different IDs may complete out of order. With the same ID it would be illegal.</p></div></details></li>
+<li>How many bytes does AWLEN = 7, AWSIZE = 2 transfer?
+<details class="ans"><summary>Answer</summary><div><p>8 beats of 4 bytes: 32 bytes.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="praxis" title="AXI-Stream">
+<p class="lede">AXI-Stream carries data with no addresses: from a producer to a consumer, beat by beat, with packet boundaries and side-band. It connects DMA engines to accelerators, camera pipelines to encoders, and every stage of a streaming DSP chain.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Use every AXI-Stream signal correctly, including TKEEP and TLAST.</li>
+<li>Build register slices, width converters and packet FIFOs.</li>
+</ul></div>
+
+<h3>Signals</h3>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Meaning</th></tr>
+<tr><td>TVALID, TREADY</td><td>handshake (same rules as AXI)</td></tr>
+<tr><td>TDATA</td><td>payload, a multiple of 8 bits</td></tr>
+<tr><td>TSTRB</td><td>byte is data (1) or position byte (0)</td></tr>
+<tr><td>TKEEP</td><td>byte is part of the stream (0 = null byte, removable)</td></tr>
+<tr><td>TLAST</td><td>last beat of a packet</td></tr>
+<tr><td>TID, TDEST</td><td>stream identifier, routing destination</td></tr>
+<tr><td>TUSER</td><td>user side-band (start of frame, errors)</td></tr>
+</table></div>
+
+<h3>Handshake</h3>
+<p>Identical to AXI: a beat moves when TVALID and TREADY are high; TVALID must not depend on TREADY, and must be held with its payload until accepted. Lab: <a href="lab.html#slice">register slice</a>, <a href="lab.html#skid">skid buffer</a>.</p>
+
+<h3>Packets</h3>
+<p>A packet is the beats up to and including TLAST. Video uses TUSER[0] as start of frame and TLAST as end of line; networking uses TLAST as end of frame and TUSER for errors.</p>
+
+<h3>Width conversion</h3>
+<div class="tw"><table class="tight">
+<tr><th>Direction</th><th>Work</th></tr>
+<tr><td>Narrow to wide</td><td>collect N beats into one; a TLAST in the middle ends the wide beat early with TKEEP marking the valid bytes</td></tr>
+<tr><td>Wide to narrow</td><td>split a beat into N, skipping null bytes; TLAST on the last narrow beat</td></tr>
+</table></div>
+<p>Lab: <a href="lab.html#up816">8 to 16 converter</a>.</p>
+
+<h3>Packet FIFO</h3>
+<p>A FIFO that releases a packet only after its last beat arrived (store and forward), and can drop a packet marked bad by TUSER: networking needs both.</p>
+
+<h3>Throughput</h3>
+<p>Full throughput needs TREADY high every cycle; any stage with a combinational TREADY path to its input lengthens timing paths across the chain, so long chains use skid buffers every few stages.</p>
+
+<h3>Monitor checks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Property</th></tr>
+<tr><td>Hold while stalled</td><td><code>tvalid &amp;&amp; !tready |=&gt; tvalid &amp;&amp; $stable({tdata, tlast, tkeep})</code></td></tr>
+<tr><td>No X on valid</td><td><code>!$isunknown(tvalid)</code> after reset</td></tr>
+<tr><td>Packet length limit</td><td>count beats between TLASTs</td></tr>
+</table></div>
+<p>Lab: <a href="lab.html#pktcnt">packet counter</a>, <a href="lab.html#vhs">valid must wait for ready</a>.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What is the difference between TKEEP = 0 and TSTRB = 0 on a byte?
+<details class="ans"><summary>Answer</summary><div><p>TKEEP = 0: the byte is null and may be removed from the stream. TKEEP = 1, TSTRB = 0: a position byte that must be kept but carries no data.</p></div></details></li>
+<li>Why does a long streaming pipeline need skid buffers?
+<details class="ans"><summary>Answer</summary><div><p>TREADY would otherwise ripple combinationally from the end of the chain to the start, limiting frequency; skid buffers register TREADY without losing throughput.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="prcoh" title="Coherent interconnects: ACE and CHI">
+<p class="lede">When several caches share memory, the interconnect must keep them coherent. ACE extends AXI with snoop channels for a few clusters; CHI is a packet-based protocol for meshes of many cores. Both encode the MOESI-style states of Volume 5 in transactions.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the ACE extensions and CHI's nodes and channels.</li>
+<li>Trace a read miss that hits in another core's cache through CHI.</li>
+</ul></div>
+
+<h3>ACE additions to AXI</h3>
+<div class="tw"><table class="tight">
+<tr><th>Addition</th><th>Purpose</th></tr>
+<tr><td>AxSNOOP, AxDOMAIN, AxBAR</td><td>coherent transaction type, shareability domain, barriers</td></tr>
+<tr><td>AC channel</td><td>snoop address from interconnect to master</td></tr>
+<tr><td>CR channel</td><td>snoop response (data present, dirty, shared)</td></tr>
+<tr><td>CD channel</td><td>snoop data</td></tr>
+<tr><td>RACK, WACK</td><td>master acknowledges completion to the interconnect</td></tr>
+<tr><td>ACE-Lite</td><td>IO-coherent masters (DMA): issue coherent transactions, have no cache to snoop</td></tr>
+</table></div>
+
+<h3>Cache states in ACE</h3>
+<div class="tw"><table class="tight">
+<tr><th>ACE state</th><th>MOESI</th></tr>
+<tr><td>UniqueClean</td><td>E</td></tr>
+<tr><td>UniqueDirty</td><td>M</td></tr>
+<tr><td>SharedClean</td><td>S</td></tr>
+<tr><td>SharedDirty</td><td>O</td></tr>
+<tr><td>Invalid</td><td>I</td></tr>
+</table></div>
+
+<h3>CHI nodes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Node</th><th>Role</th></tr>
+<tr><td>RN-F</td><td>fully coherent requester (a CPU cluster with caches)</td></tr>
+<tr><td>RN-I, RN-D</td><td>IO-coherent requester (DMA, PCIe)</td></tr>
+<tr><td>HN-F</td><td>home node for normal memory: point of coherence, snoop filter or directory, often a slice of the system cache</td></tr>
+<tr><td>HN-I</td><td>home node for IO space</td></tr>
+<tr><td>SN-F</td><td>subordinate: the memory controller</td></tr>
+<tr><td>MN</td><td>miscellaneous node: DVM (TLB maintenance) and barriers</td></tr>
+</table></div>
+
+<h3>CHI channels and layers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Channel</th><th>Carries</th></tr>
+<tr><td>REQ</td><td>requests (ReadShared, ReadUnique, WriteBack, ...)</td></tr>
+<tr><td>SNP</td><td>snoops from home to requesters</td></tr>
+<tr><td>RSP</td><td>responses without data (Comp, SnpResp, CompAck)</td></tr>
+<tr><td>DAT</td><td>data (CompData, SnpRespData, write data)</td></tr>
+</table></div>
+<p>Protocol layer (transactions), network layer (node IDs, routing), link layer (flits, credits): CHI runs on any topology, typically a mesh.</p>
+
+<h3>A read that hits another cache</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Message</th></tr>
+<tr><td>1</td><td>RN-F A sends ReadShared to the HN-F</td></tr>
+<tr><td>2</td><td>HN-F snoop filter: line is UniqueDirty in RN-F B; sends SnpShared to B</td></tr>
+<tr><td>3</td><td>B forwards data directly to A (DCT, direct cache transfer) and responds to HN-F; B moves to SharedDirty</td></tr>
+<tr><td>4</td><td>A receives CompData, sends CompAck to HN-F; A is SharedClean</td></tr>
+</table></div>
+
+<h3>Why direct transfers</h3>
+<p>DCT (cache to requester) and DMT (memory to requester, skipping the home) save a hop of latency on every miss: decisive in a 100-core mesh.</p>
+
+<h3>Deadlock avoidance</h3>
+<p>Separate channels per message class and credits per channel mean responses never wait behind requests, and retry (RetryAck plus a later credit grant) lets a full home node refuse a request without blocking the network.</p>
+<p>Coherence protocols themselves: <a href="@coherence">Volume 5, coherence</a>. The SoC's directory L2: <a href="@l2dir">the shared L2</a>.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a DMA use ACE-Lite rather than full ACE?
+<details class="ans"><summary>Answer</summary><div><p>It has no cache that others could need to snoop; it only needs its reads and writes to be coherent with the caches, which ACE-Lite transactions provide.</p></div></details></li>
+<li>What does the snoop filter in an HN-F save?
+<details class="ans"><summary>Answer</summary><div><p>Broadcast snoops: it knows which requesters may hold a line, so it snoops only those, or none.</p></div></details></li>
+</ol>
+</chapter>

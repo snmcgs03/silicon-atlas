@@ -5,7 +5,7 @@ By Shashank Nadig M.
 
 [![Read online](https://img.shields.io/badge/read-online-9a7cff)](https://snmcgs03.github.io/silicon-atlas/) [![Release](https://img.shields.io/github/v/tag/snmcgs03/silicon-atlas?label=release&color=22b8cf)](https://github.com/snmcgs03/silicon-atlas/tags) ![Text: CC BY-SA 4.0](https://img.shields.io/badge/text-CC%20BY--SA%204.0-lightgrey) ![Code: Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-blue)
 
-Seventeen volumes (0 to 16), three tested processor cores, an AXI crossbar, a streaming FFT and an INT8 systolic array, a coherent multi-core cluster, a complete SoC, a mini operating system and an RTOS, SKY130 synthesis with a Tiny Tapeout project, and EDA algorithms you can run,
+Twenty volumes (0 to 19), three tested processor cores, an AXI crossbar, a streaming FFT and an INT8 systolic array, a coherent multi-core cluster, a complete SoC, a mini operating system and an RTOS, SKY130 synthesis with a Tiny Tapeout project, EDA algorithms you can run, design verification (SystemVerilog, UVM, formal), on-chip and off-chip protocols, and static timing analysis,
 built so that every claim can be checked: every assembly listing is assembled at build time,
 every runnable example is executed (in the page's own simulator or on QEMU), every RTL listing
 is the tested source, and every performance number comes from a script in `tests/`.
@@ -17,10 +17,11 @@ Offline: download the repository and open [`index.html`](index.html).
 
 | Part | What it is |
 |---|---|
-| [Book](https://snmcgs03.github.io/silicon-atlas/) | 17 volumes, 176 chapters; every listing tested |
+| [Book](https://snmcgs03.github.io/silicon-atlas/) | 20 volumes, 225 chapters; every listing tested |
+| [Lessons](https://snmcgs03.github.io/silicon-atlas/learn.html) | 1,033 lessons (every chapter section) in 13 domains |
 | [Tracks](https://snmcgs03.github.io/silicon-atlas/tracks.html) | 12 role-based routes through the book, Lab and interviews |
-| [Silicon Lab](https://snmcgs03.github.io/silicon-atlas/lab.html) | 37 RTL and verification problems, graded by formal proof in the browser (Yosys/WebAssembly) |
-| [Interview trees](https://snmcgs03.github.io/silicon-atlas/interviews.html) | 40 questions with model answers and 100 follow-ups |
+| [Silicon Lab](https://snmcgs03.github.io/silicon-atlas/lab.html) | 1,548 RTL and verification problems (implement, fix, debug, optimise, verify), graded by formal proof in the browser (Yosys/WebAssembly) |
+| [Interview trees](https://snmcgs03.github.io/silicon-atlas/interviews.html) | 386 questions with model answers and 792 follow-ups, in 12 tracks |
 | [Playground](https://snmcgs03.github.io/silicon-atlas/playground.html) | Synthesise, compare and prove SystemVerilog in the browser |
 | [Guide](https://snmcgs03.github.io/silicon-atlas/start.html) | What is where; course packs for teachers; onboarding plans for teams |
 
@@ -47,6 +48,9 @@ Offline: download the repository and open [`index.html`](index.html).
 | [14 · Embedded Software](vol14.html) | Bare-metal start-up and drivers, a preemptive RTOS on the RTL SoC, boot chain and device tree, the road to Linux |
 | [15 · Emerging Hardware](vol15.html) | GAA, backside power, 3D; analog in-memory computing, photonic MZI meshes, transmon control with DRAG, neuromorphic |
 | [16 · Practice and Review](vol16.html) | Engineering practice, die cost and chiplets, four case-study SoCs, cheat sheet, glossary, quiz bank |
+| [17 · Design Verification](vol17.html) | Why and how to verify, verification plans, SystemVerilog types, OOP, threads and mailboxes, constrained random, functional coverage, SVA, formal, a layered FIFO testbench (run), UVM components, sequences, the register model, DPI, SoC-level verification, sign-off and closure |
+| [18 · Protocols](vol18.html) | APB, AHB, AXI4/AXI-Lite, AXI-Stream, coherence (ACE, CHI), UART, SPI, I2C/I3C, CAN, JTAG, USB, Ethernet, PCIe, DDR, MIPI, die-to-die (UCIe), protocol VIP |
+| [19 · Static Timing Analysis](vol19.html) | The timing model, cell and wire delay, setup/hold/recovery/removal/gating checks, clocks and generated clocks, I/O constraints, exceptions, OCV/AOCV/POCV, signal integrity, MCMM, latches and multicycle, reading reports, timing closure, the STA flow, low voltage, SoC constraints, macros and memories |
 
 ## What is in the repository
 
@@ -64,6 +68,10 @@ rtl/vol0/                Volume 0 blocks: adders (ripple, lookahead, Kogge-Stone
                          shifter, LFSR, FSM, SECDED, round-robin arbiter, sync/async FIFOs, synchronizers, Atlas-8 computer
 tb/vol0/                 tb_v0.sv: every Volume 0 block against a reference model
 tools/vol0/              spice.py (ngspice device and gate measurements), adder_ppa.sh (Yosys gates and depth)
+tb/dv/, rtl/dv/           Volume 17: SystemVerilog types, OOP, threads, a layered FIFO testbench, formal FIFO properties,
+                         a UVM environment listing; tests/run_dv.sh runs them (Verilator, Yosys formal)
+tools/lab/               Silicon Lab: validate.py (proves every reference passes and every starter fails),
+                         mutate.py (generates the Debug problems; only mutants Yosys refutes are kept)
 book/data/               measured data the figures and tables read (vol0_spice.json, vol0_ppa.json)
 book/prereq.py           what every chapter assumes; the build rejects a chapter that depends on a later one
 rtl/dsp/                 Volume 7: dsp_fft_sdf.sv (64-point streaming FFT), dsp_blocks.sv (FIR, CORDIC, CRC-32); tools/dsp: vectors and measurements

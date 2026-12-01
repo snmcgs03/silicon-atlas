@@ -116,8 +116,8 @@ nav.toc li a:hover { background: rgba(255, 255, 255, .06); color: #fff; }
 nav.toc li a.cur { background: linear-gradient(90deg, rgba(166, 139, 255, .2), rgba(166, 139, 255, .04)); color: #fff; font-weight: 600;
   box-shadow: inset 2px 0 0 var(--gold-2); }
 nav.toc li a.cur .n { color: var(--gold-1); }
-nav.toc .vols { display: flex; gap: 5px; margin: 16px 0 6px; }
-nav.toc .vols a { flex: 1; text-align: center; font: 700 13px/1 var(--display); padding: 9px 0; border: 1px solid rgba(147, 163, 192, .25); border-radius: 999px;
+nav.toc .vols { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; margin: 16px 0 6px; }
+nav.toc .vols a { text-align: center; font: 700 13px/1 var(--display); padding: 9px 0; border: 1px solid rgba(147, 163, 192, .25); border-radius: 999px;
   color: var(--n-ink); text-decoration: none; background: rgba(255, 255, 255, .03); transition: all .15s; }
 nav.toc .vols a:hover { border-color: var(--gold-2); color: #fff; }
 nav.toc .vols a.cur { background: var(--gold-grad); border-color: transparent; color: #ffffff; box-shadow: 0 4px 14px rgba(166, 139, 255, .35); }
@@ -620,11 +620,111 @@ nav.toc .sitelinks { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 10px
 @media (max-width: 760px) { .topbar { flex-wrap: wrap; row-gap: 8px; } .topbar nav { display: flex; order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
   .topbar nav a { padding: 7px 10px; font-size: 13px; white-space: nowrap; } }
 .lspec { overflow-x: auto; }
+/* search palette */
+.ksearch { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 999px; border: 1px solid rgba(147, 163, 192, .35); background: rgba(255, 255, 255, .05); color: #c9d5ea; font: 600 13px var(--body); cursor: pointer; }
+.ksearch kbd { font: 600 11px var(--mono); padding: 3px 6px; border-radius: 6px; background: rgba(255, 255, 255, .1); color: #e6ecf7; }
+.ksearch:hover { border-color: var(--gold-2); color: #fff; }
+.kpal { position: fixed; inset: 0; z-index: 100; background: rgba(7, 15, 31, .55); backdrop-filter: blur(4px); display: grid; place-items: start center; padding-top: 10vh; }
+.kpal[hidden] { display: none; }
+.kbox { width: min(720px, 94vw); background: var(--surface); border-radius: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, .35); overflow: hidden; border: 1px solid var(--rule); }
+.kbox input { width: 100%; padding: 18px 20px; border: 0; border-bottom: 1px solid var(--rule); font: 17px var(--body); background: var(--surface); color: var(--ink); outline: 0; }
+.kbox ol { list-style: none; margin: 0; padding: 6px; max-height: 56vh; overflow: auto; }
+.kbox li a { display: grid; grid-template-columns: 84px 1fr; gap: 2px 12px; padding: 9px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); }
+.kbox li.on a, .kbox li a:hover { background: var(--accent-soft); }
+.kbox .kt { grid-row: span 2; align-self: center; font: 700 10.5px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+.kbox b { font: 700 14.5px var(--body); } .kbox i { font: normal 12.5px var(--body); color: var(--muted); }
+.kbox li.none { padding: 14px; color: var(--muted); } .khelp { margin: 0; padding: 8px 16px; font: 12px var(--mono); color: var(--muted); border-top: 1px solid var(--rule); }
+@media (max-width: 760px) { .ksearch span, .ksearch kbd { display: none; } .ksearch::before { content: "\2315"; font-size: 16px; } }
+/* lessons */
+.domcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 48px; }
+.domcards a { display: block; padding: 16px; border-radius: 14px; border: 1px solid var(--rule); background: var(--surface); text-decoration: none; color: var(--ink); box-shadow: var(--shadow); }
+.domcards a:hover { border-color: var(--accent); } .domcards b { display: block; font: 900 17px var(--display); } .domcards span { display: block; font-size: 13px; color: var(--muted); margin: 4px 0 8px; } .domcards i { font: 700 12px var(--mono); color: var(--accent); font-style: normal; }
+.dom { margin: 0 0 48px; scroll-margin-top: 80px; } .domh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; border-bottom: 2px solid var(--accent); padding-bottom: 8px; margin-bottom: 12px; }
+.domh h2 { font: 900 28px var(--display); margin: 0; } .domh p { margin: 0; color: var(--muted); } .domh b { margin-left: auto; font: 700 13px var(--mono); color: var(--accent); }
+.dom h4 { font: 800 14px var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 6px; }
+.lch { border-bottom: 1px solid var(--rule); } .lch summary { display: flex; justify-content: space-between; gap: 10px; padding: 9px 4px; cursor: pointer; font-weight: 700; }
+.lch summary a { text-decoration: none; color: var(--ink); } .lch summary span { font: 600 12px var(--mono); color: var(--muted); }
+.lch ol { columns: 2 280px; margin: 0 0 12px; font-size: 14px; } .lch li { break-inside: avoid; margin: 3px 0; }
+.dbg { padding: 10px 12px; border-radius: 10px; background: var(--warn-soft); }
+/* the chip */
+.chip3d { position: relative; display: grid; place-items: center; min-height: 480px; perspective: 1400px; }
+.cstage { position: relative; width: 300px; height: 300px; transform-style: preserve-3d; transform: rotateX(58deg) rotateZ(-38deg); margin-top: -40px; }
+.die { position: absolute; inset: 0; border-radius: 18px; background: linear-gradient(145deg, #0b1a33, #050b17); border: 1px solid rgba(166, 139, 255, .5);
+  box-shadow: 0 0 0 6px #0f2140, 0 40px 80px rgba(0, 0, 0, .55), 0 0 60px rgba(154, 124, 255, .25); transform: translateZ(0); }
+.dlabel { position: absolute; right: 18px; bottom: 16px; font: 900 22px/1 var(--display); color: #e6ecf7; text-align: right; }
+.dlabel small { display: block; font: 600 10px var(--mono); color: #7fe3f2; letter-spacing: .14em; margin-top: 6px; text-transform: uppercase; }
+.pins { position: absolute; display: flex; justify-content: space-around; } .pins i { display: block; background: linear-gradient(#c9b8ff, #6b4fd8); border-radius: 2px; }
+.pins.t, .pins.b { left: 18px; right: 18px; height: 14px; } .pins.t { top: -20px; } .pins.b { bottom: -20px; } .pins.t i, .pins.b i { width: 8px; height: 14px; }
+.pins.l, .pins.r { top: 18px; bottom: 18px; width: 14px; flex-direction: column; } .pins.l { left: -20px; } .pins.r { right: -20px; } .pins.l i, .pins.r i { width: 14px; height: 8px; }
+.ly { position: absolute; inset: 14px; border-radius: 12px; border: 1px solid rgba(201, 184, 255, .45); background: rgba(16, 36, 70, .55);
+  box-shadow: 0 0 30px rgba(127, 227, 242, .12) inset; transform: translateZ(calc(var(--i) * 46px)); animation: lyfloat 6s ease-in-out infinite; animation-delay: calc(var(--i) * -.6s); backdrop-filter: blur(1px); }
+.ly svg { width: 100%; height: 100%; display: block; } .ly.l4 { background: rgba(7, 15, 31, .82); } .ly.l3 { background: rgba(11, 26, 51, .7); }
+.lyl { position: absolute; left: -2px; top: -26px; font: 800 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #c9b8ff; }
+@keyframes lyfloat { 0%, 100% { transform: translateZ(calc(var(--i) * 46px)); } 50% { transform: translateZ(calc(var(--i) * 58px)); } }
+.chip3d:hover .ly { animation-play-state: paused; }
+.cstat { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font: 600 13px var(--mono); color: #93a3c0; margin: 0; }
+.cstat b { color: #fff; font-size: 15px; }
+@media (max-width: 1000px) { .chip3d { min-height: 420px; } } @media (max-width: 520px) { .cstage { width: 220px; height: 220px; } .chip3d { min-height: 360px; } }
+@media (prefers-reduced-motion: reduce) { .ly { animation: none; } }
+@media (max-width: 1000px) { .chip3d { padding-top: 150px; min-height: 560px; } } @media (max-width: 520px) { .chip3d { padding-top: 110px; min-height: 470px; } }
+/* phones: wide tables scroll inside themselves instead of widening the page */
+@media (max-width: 760px) { main table, .wrap table, section table, table.inv { display: block; max-width: 100%; min-width: 0 !important; width: auto !important; overflow-x: auto; } }
+/* the home-page die map: one die, twenty volumes */
+.dmapw { position: relative; padding: 14px 14px 10px; border-radius: 22px; background: radial-gradient(120% 90% at 30% 20%, rgba(34, 184, 207, .08), transparent 60%), rgba(7, 15, 31, .55);
+  border: 1px solid var(--n-line); box-shadow: 0 30px 70px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .04); }
+.dhead { display: flex; justify-content: space-between; gap: 10px; font: 700 10.5px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: #7fe3f2; padding: 2px 6px 8px; }
+.dhead span + span { color: var(--n-muted); letter-spacing: .08em; }
+.dmap { display: block; width: 100%; height: auto; overflow: visible; }
+.dmap .coords text { font: 600 12px var(--mono); fill: #5d6f92; }
+.dmap .die { fill: #081428; stroke: rgba(166, 139, 255, .55); stroke-width: 1.4; }
+.dmap .pads rect { fill: #6b4fd8; opacity: .75; }
+.dmap .ring:hover .die, .dmap .ring:focus .die { stroke: #c9b8ff; stroke-width: 2.4; }
+.dmap .ring:hover .pads rect { fill: #c9b8ff; opacity: 1; }
+.dmap .lay { transition: opacity .25s, stroke .25s; }
+.dmap .lay-grid path { stroke: #7fe3f2; stroke-opacity: .07; stroke-width: 1; }
+.dmap .road path { stroke: #13284a; stroke-width: 7; fill: none; stroke-linecap: round; }
+.dmap .lane path { stroke: #ffd08a; stroke-opacity: .35; stroke-width: 1; stroke-dasharray: 4 6; fill: none; }
+.dmap .lay-clock path { stroke: #7fe3f2; stroke-opacity: .16; stroke-width: 1.3; fill: none; }
+.dmap .reg { cursor: pointer; outline: none; }
+.dmap .reg .rf { stroke-width: 1.2; stroke-dasharray: 5 3; stroke-opacity: .7; transition: fill-opacity .2s, stroke-opacity .2s, filter .2s; }
+.dmap .reg:hover .rf, .dmap .reg:focus .rf { stroke-dasharray: none; stroke-opacity: 1; stroke-width: 2; filter: url(#glow); }
+.dmap .reg { transition: opacity .25s; }
+.dmap:has(.reg:not(.ring):hover) .reg:not(:hover):not(.ring) { opacity: .45; }
+.dmap .rn { font: 800 12.5px var(--mono); letter-spacing: .08em; fill: #e6ecf7; pointer-events: none; }
+.dmap .rv { font: 700 11px var(--mono); letter-spacing: .1em; fill: #93a3c0; pointer-events: none; }
+.dmap .reg:hover .rv { fill: #ffd08a; }
+.dmap .ferry { stroke: #22b8cf; stroke-dasharray: 3 4; fill: none; stroke-opacity: .7; }
+.dmap .cr { fill: rgba(16, 36, 70, .6); stroke: #5d6f92; } .dmap .cn { fill: #c9b8ff; } .dmap .ce { fill: #5d6f92; }
+.dmap .compass:hover .cr { stroke: #c9b8ff; } .dmap .compass:hover .cn { fill: #ffd08a; }
+.dmap .pin { pointer-events: none; } .dmap .pin path { fill: #ffd08a; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .5)); }
+.dmap .pint { font: 800 11px var(--mono); letter-spacing: .14em; fill: #ffd08a; paint-order: stroke; stroke: #081428; stroke-width: 3px; }
+.dmapw[data-hl="roads"] .lane path { stroke-opacity: 1; stroke-width: 1.6; } .dmapw[data-hl="roads"] .road path { stroke: #1d3a68; }
+.dmapw[data-hl="clock"] .lay-clock path { stroke-opacity: .9; stroke-width: 2; filter: drop-shadow(0 0 4px #22b8cf); }
+.dmapw[data-hl="grid"] .lay-grid path { stroke-opacity: .45; }
+.dmapw[data-hl] .reg:not(.ring) { opacity: .35; }
+.dtip { position: absolute; z-index: 3; width: 240px; padding: 12px 14px; border-radius: 14px; background: rgba(11, 26, 51, .96); border: 1px solid rgba(166, 139, 255, .45);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .5); pointer-events: none; color: #e6ecf7; }
+.dtip small { display: block; font: 700 10px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #7fe3f2; }
+.dtip b { display: block; font: 800 15px/1.25 var(--display); margin: 3px 0 5px; } .dtip span { display: block; font-size: 12.5px; line-height: 1.45; color: #b9c6dd; }
+.dtip em { display: block; margin-top: 7px; font: 700 11px var(--mono); font-style: normal; color: #ffd08a; }
+.dleg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 2px 6px; }
+.dleg .lg { display: block; padding: 7px 9px; border-radius: 10px; border: 1px solid var(--n-line); text-decoration: none; color: #e6ecf7; background: rgba(255, 255, 255, .02); transition: border-color .2s, background .2s; }
+.dleg .lg:hover, .dleg .lg:focus { border-color: rgba(166, 139, 255, .6); background: rgba(166, 139, 255, .08); }
+.dleg i { display: inline-block; width: 14px; height: 6px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+.lg-roads i { background: repeating-linear-gradient(90deg, #ffd08a 0 4px, transparent 4px 7px), #13284a; } .lg-clock i { background: #22b8cf; }
+.lg-grid i { background: repeating-linear-gradient(90deg, #7fe3f2 0 1px, transparent 1px 4px); } .lg-probe i { background: radial-gradient(circle, #c9b8ff, transparent 70%); }
+.dleg b { font: 800 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; } .dleg span { display: block; margin-top: 3px; font-size: 11px; color: var(--n-muted); line-height: 1.3; }
+.dmapw .cstat { position: static; margin-top: 4px; }
+@media (max-width: 1000px) { .dmapw { margin-top: 10px; } }
+@media (max-width: 560px) { .dleg { grid-template-columns: repeat(2, 1fr); } .dhead span + span { display: none; } .dtip { display: none; } }
+@media (prefers-reduced-motion: reduce) { .dmap .pk { display: none; } }
+.hero-in:has(> .dmapw) { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.1fr); gap: 36px; }
+@media (max-width: 1000px) { .hero-in:has(> .dmapw) { grid-template-columns: 1fr; } }
 
 </style>
 </head>
 <body>
-<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 2 · The Extensions</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" class=cur title="The Extensions">2</a><a href="vol3.html" title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" title="Practice, Economics and Review">16</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><div class="sitelinks"><a href="tracks.html">Tracks</a><a href="lab.html">Lab</a><a href="interviews.html">Interviews</a><a href="playground.html">Playground</a><a href="start.html">Guide</a></div><a class="srclink" href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">Source code on GitHub &#8599;</a><h4>Part I · Finding your way</h4><ol><li><a href="#landscape"><span class="n">1</span><span>The extension landscape</span></a></li><li><a href="#refcore"><span class="n">2</span><span>The reference core</span></a></li></ol><h4>Part II · Integer extensions</h4><ol><li><a href="#mext"><span class="n">3</span><span>M: multiply and divide</span></a></li><li><a href="#aext"><span class="n">4</span><span>A: atomic instructions</span></a></li><li><a href="#rvwmo"><span class="n">5</span><span>RVWMO: the memory model</span></a></li><li><a href="#cext"><span class="n">6</span><span>C: compressed instructions</span></a></li><li><a href="#bext"><span class="n">7</span><span>B: bit manipulation</span></a></li><li><a href="#smallext"><span class="n">8</span><span>Small extensions: Zicond, Zifencei, counters, cache operations, hints</span></a></li><li><a href="#rv64"><span class="n">9</span><span>RV64I and RV32E: other bases</span></a></li></ol><h4>Part III · Floating point</h4><ol><li><a href="#ieee754"><span class="n">10</span><span>IEEE 754 in one chapter</span></a></li><li><a href="#fext"><span class="n">11</span><span>F and D: single and double precision</span></a></li><li><a href="#fpmore"><span class="n">12</span><span>Half precision, Zfa, Zfinx and BFloat16</span></a></li><li><a href="#fpurtl"><span class="n">13</span><span>Building an FPU</span></a></li></ol><h4>Part IV · Vectors</h4><ol><li><a href="#vext"><span class="n">14</span><span>V: the vector extension</span></a></li><li><a href="#vprog"><span class="n">15</span><span>Vector programming by example</span></a></li><li><a href="#vecrtl"><span class="n">16</span><span>Building a vector unit</span></a></li></ol><h4>Part V · Security extensions</h4><ol><li><a href="#crypto"><span class="n">17</span><span>Cryptography: Zk and Zvk</span></a></li><li><a href="#cfi"><span class="n">18</span><span>Control-flow integrity: Zicfilp and Zicfiss</span></a></li><li><a href="#v2-index"><span class="n">A</span><span>Reference: every unprivileged extension</span></a></li><li><a href="#v2-sources"><span class="n">B</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 2 of 0-16</span><h1><span>The</span><span class="gold-text">Extensions</span></h1><p class="sub">M, A, C, B, F, D, V, RV64 and everything ratified since.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">18 <small style="font-size:14px;color:#93a3c0">in 5 parts</small></dd></div><div><dt>Verified</dt><dd>217 riscv-tests, 424 compliance tests against Sail, 4.2 million TestFloat vectors</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Source</dt><dd><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas &#8599;</a></dd></div><div><dt>Checked against</dt><dd>RISC-V ISA manuals 20260120</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v2-part-i"><div class="pn">Part I</div><h2>Finding your way</h2><p>The base ISA is frozen; everything else in RISC-V is an extension. Two chapters: how extensions are named, grouped and ratified, and the reference core that implements most of this volume so that every claim can be tested.</p></div>
+<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 2 · The Extensions</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" class=cur title="The Extensions">2</a><a href="vol3.html" title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" title="Practice, Economics and Review">16</a><a href="vol17.html" title="Design Verification">17</a><a href="vol18.html" title="Protocols">18</a><a href="vol19.html" title="Static Timing Analysis">19</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><div class="sitelinks"><a href="tracks.html">Tracks</a><a href="lab.html">Lab</a><a href="interviews.html">Interviews</a><a href="playground.html">Playground</a><a href="start.html">Guide</a></div><a class="srclink" href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">Source code on GitHub &#8599;</a><h4>Part I · Finding your way</h4><ol><li><a href="#landscape"><span class="n">1</span><span>The extension landscape</span></a></li><li><a href="#refcore"><span class="n">2</span><span>The reference core</span></a></li></ol><h4>Part II · Integer extensions</h4><ol><li><a href="#mext"><span class="n">3</span><span>M: multiply and divide</span></a></li><li><a href="#aext"><span class="n">4</span><span>A: atomic instructions</span></a></li><li><a href="#rvwmo"><span class="n">5</span><span>RVWMO: the memory model</span></a></li><li><a href="#cext"><span class="n">6</span><span>C: compressed instructions</span></a></li><li><a href="#bext"><span class="n">7</span><span>B: bit manipulation</span></a></li><li><a href="#smallext"><span class="n">8</span><span>Small extensions: Zicond, Zifencei, counters, cache operations, hints</span></a></li><li><a href="#rv64"><span class="n">9</span><span>RV64I and RV32E: other bases</span></a></li></ol><h4>Part III · Floating point</h4><ol><li><a href="#ieee754"><span class="n">10</span><span>IEEE 754 in one chapter</span></a></li><li><a href="#fext"><span class="n">11</span><span>F and D: single and double precision</span></a></li><li><a href="#fpmore"><span class="n">12</span><span>Half precision, Zfa, Zfinx and BFloat16</span></a></li><li><a href="#fpurtl"><span class="n">13</span><span>Building an FPU</span></a></li></ol><h4>Part IV · Vectors</h4><ol><li><a href="#vext"><span class="n">14</span><span>V: the vector extension</span></a></li><li><a href="#vprog"><span class="n">15</span><span>Vector programming by example</span></a></li><li><a href="#vecrtl"><span class="n">16</span><span>Building a vector unit</span></a></li></ol><h4>Part V · Security extensions</h4><ol><li><a href="#crypto"><span class="n">17</span><span>Cryptography: Zk and Zvk</span></a></li><li><a href="#cfi"><span class="n">18</span><span>Control-flow integrity: Zicfilp and Zicfiss</span></a></li><li><a href="#v2-index"><span class="n">A</span><span>Reference: every unprivileged extension</span></a></li><li><a href="#v2-sources"><span class="n">B</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 2 of 0-19</span><h1><span>The</span><span class="gold-text">Extensions</span></h1><p class="sub">M, A, C, B, F, D, V, RV64 and everything ratified since.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">18 <small style="font-size:14px;color:#93a3c0">in 5 parts</small></dd></div><div><dt>Verified</dt><dd>217 riscv-tests, 424 compliance tests against Sail, 4.2 million TestFloat vectors</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Source</dt><dd><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas &#8599;</a></dd></div><div><dt>Checked against</dt><dd>RISC-V ISA manuals 20260120</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v2-part-i"><div class="pn">Part I</div><h2>Finding your way</h2><p>The base ISA is frozen; everything else in RISC-V is an extension. Two chapters: how extensions are named, grouped and ratified, and the reference core that implements most of this volume so that every claim can be tested.</p></div>
 
 <section class="ch" id="landscape"><h2><span class="num">1</span>The extension landscape</h2><div class="prereq"><span class="pk">Before you read</span><a href="vol1.html#extensions">Beyond RV32I: the extension system</a><span class="pa">Assumes: The extension naming scheme.</span></div>
 <p class="lede">Volume 1 built a complete computer from 40 instructions. Real chips add dozens of extensions on top. This chapter is the map: what the names mean, how a feature becomes a standard, which extensions a Linux-class processor must have, and where in the 32-bit encoding space each one lives.</p>

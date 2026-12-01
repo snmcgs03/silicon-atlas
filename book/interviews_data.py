@@ -273,3 +273,16 @@ T = [
   ("What does the device tree tell the kernel?", "The hardware the OS cannot discover: memory map, harts, interrupt controller wiring, UART address and clock, timer frequency.")],
  "vol6.html#opensbi", ""),
 ]
+
+from interviews_data2 import T2
+T += T2
+from interviews_data3 import T3
+T += T3
+from interviews_data4 import T4
+T += T4
+from interviews_data5 import T5
+T += T5
+from interviews_data6 import T6
+T += T6
+from interviews_data7 import T7
+T += T7

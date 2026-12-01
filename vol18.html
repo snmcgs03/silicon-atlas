@@ -1,0 +1,2316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silicon Atlas · Volume 18: Protocols</title>
+<meta name="description" content="Silicon Atlas, Volume 18: APB, AHB, AXI4, AXI-Stream, ACE and CHI; UART, SPI and QSPI, I2C and I3C, CAN, JTAG; USB, Ethernet, PCIe transactions, DDR and MIPI. By Shashank Nadig M.">
+<link rel="canonical" href="https://snmcgs03.github.io/silicon-atlas/vol18.html">
+<meta property="og:type" content="book"><meta property="og:site_name" content="Silicon Atlas">
+<meta property="og:title" content="Silicon Atlas · Volume 18: Protocols"><meta property="og:description" content="Silicon Atlas, Volume 18: APB, AHB, AXI4, AXI-Stream, ACE and CHI; UART, SPI and QSPI, I2C and I3C, CAN, JTAG; USB, Ethernet, PCIe transactions, DDR and MIPI. By Shashank Nadig M.">
+<meta property="og:url" content="https://snmcgs03.github.io/silicon-atlas/vol18.html"><meta property="og:image" content="https://snmcgs03.github.io/silicon-atlas/assets/social.png">
+<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image"><meta name="author" content="Shashank Nadig M">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Lato:wght@700;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+/* Silicon Atlas : "navy & iris" theme.
+   Chrome (contents rail, heroes, dark bands) is deep navy with soft blue and iris (violet) glows, glass "HUD" cards
+   with corner brackets and iris gradient accents. The reading surface is a calm off-white page with white
+   cards. Colours keep one meaning everywhere:
+     iris   = structure and emphasis (kickers, numbers, active items)   blue/cyan = links, interaction
+     green  = verified, rules                                           coral     = pitfalls            */
+:root {
+  --bg: #f6f7fb; --surface: #ffffff; --ink: #14223d; --muted: #5a6680; --rule: #e3e7ef; --rule-2: #eef1f6;
+  --accent: #1f6fd1; --accent-soft: #e8f1fd; --cyan: #22b8cf;
+  --warn: #d2513a; --warn-soft: #fdeeea; --good: #12946a; --good-soft: #e3f5ee;
+  --gold-1: #dccfff; --gold-2: #a68bff; --gold-3: #6b4fd8; --gold: #8f6cf5; --gold-soft: #f3efff;
+  --gold-grad: linear-gradient(135deg, #cfc0ff 0%, #9a7cff 45%, #6a46e0 100%);
+  --code-bg: #eef1f6; --code-ink: #1b2a47;
+  /* navy chrome */
+  --n0: #070f1f; --n1: #0b1a33; --n2: #102446; --n3: #17305a; --n-ink: #e6ecf7; --n-muted: #93a3c0;
+  --n-line: rgba(140, 175, 230, .14); --glass: rgba(16, 36, 70, .55);
+  --shadow: 0 1px 2px rgba(16, 35, 66, .05), 0 8px 28px rgba(16, 35, 66, .08);
+  --shadow-lg: 0 2px 6px rgba(16, 35, 66, .06), 0 22px 50px rgba(16, 35, 66, .14);
+  /* instruction-field colours, used the same way in every figure and table */
+  --f-op: #e3e7ee; --f-rd: #cdeedd; --f-f3: #f8e6b8; --f-rs1: #d3e3fb; --f-rs2: #e5d9f9; --f-f7: #fad6ca; --f-imm: #c8ecef;
+  --display: "Lato", "Segoe UI", system-ui, sans-serif;
+  --body: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --r: 14px; --r-sm: 9px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #081226; --surface: #0e1d38; --ink: #e5ebf6; --muted: #9eadc8; --rule: #1f3358; --rule-2: #172a4b;
+    --accent: #74b3ff; --accent-soft: #13284a; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d27;
+    --gold-soft: #211a3a; --code-bg: #0a1730; --code-ink: #d9e3f3;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .35); --shadow-lg: 0 20px 50px rgba(0, 0, 0, .45);
+    --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #081226; --surface: #0e1d38; --ink: #e5ebf6; --muted: #9eadc8; --rule: #1f3358; --rule-2: #172a4b;
+  --accent: #74b3ff; --accent-soft: #13284a; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d27;
+  --gold-soft: #211a3a; --code-bg: #0a1730; --code-ink: #d9e3f3;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .35); --shadow-lg: 0 20px 50px rgba(0, 0, 0, .45);
+  --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 18px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16.5px/1.7 var(--body); -webkit-text-size-adjust: 100%;
+  font-feature-settings: "kern", "liga"; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; border-radius: 4px; }
+::selection { background: rgba(166, 139, 255, .35); }
+.gold-text { background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ---------- shared navy "chrome" background: grid + glows ---------- */
+.navy-bg {
+  background-color: var(--n1);
+  background-image:
+    radial-gradient(ellipse 60% 50% at 85% 0%, rgba(166, 139, 255, .16), transparent 70%),
+    radial-gradient(ellipse 55% 60% at 0% 100%, rgba(31, 111, 209, .30), transparent 70%),
+    radial-gradient(ellipse 40% 40% at 55% 55%, rgba(34, 184, 207, .08), transparent 70%),
+    linear-gradient(var(--n-line) 1px, transparent 1px), linear-gradient(90deg, var(--n-line) 1px, transparent 1px),
+    linear-gradient(180deg, var(--n1), var(--n2));
+  background-size: auto, auto, auto, 32px 32px, 32px 32px, auto;
+}
+/* HUD corner brackets: put .hud on a positioned element */
+.hud { position: relative; }
+.hud::before, .hud::after { content: ""; position: absolute; width: 18px; height: 18px; pointer-events: none; }
+.hud::before { left: 10px; top: 10px; border-left: 2px solid var(--gold-2); border-top: 2px solid var(--gold-2); border-top-left-radius: 4px; }
+.hud::after { right: 10px; bottom: 10px; border-right: 2px solid var(--gold-2); border-bottom: 2px solid var(--gold-2); border-bottom-right-radius: 4px; }
+/* pill kicker with a dot, and the diamond divider */
+.pillk { display: inline-flex; align-items: center; gap: 8px; font: 700 11px/1 var(--display); letter-spacing: .18em; text-transform: uppercase;
+  padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .55); color: var(--gold-3); background: var(--gold-soft); }
+.pillk::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold-2); box-shadow: 0 0 0 3px rgba(166, 139, 255, .25); }
+.on-navy .pillk { color: var(--gold-1); background: rgba(166, 139, 255, .1); }
+.diamond { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px auto 0; width: 120px; }
+.diamond::before, .diamond::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-2)); }
+.diamond::after { background: linear-gradient(90deg, var(--gold-2), transparent); }
+.diamond i { width: 7px; height: 7px; transform: rotate(45deg); background: var(--gold-2); flex: none; }
+.diamond.left { margin-left: 0; justify-content: flex-start; }
+
+/* ---------- shell: the contents rail ---------- */
+.shell { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100%; }
+nav.toc { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 22px 14px 40px 18px; color: var(--n-ink); font-size: 14px;
+  scrollbar-width: thin; scrollbar-color: var(--n3) transparent; border-right: 1px solid rgba(166, 139, 255, .18);
+  background-color: var(--n1);
+  background-image: radial-gradient(ellipse 120% 40% at 0% 0%, rgba(166, 139, 255, .12), transparent 60%),
+    radial-gradient(ellipse 120% 50% at 100% 100%, rgba(31, 111, 209, .22), transparent 60%),
+    linear-gradient(var(--n-line) 1px, transparent 1px), linear-gradient(90deg, var(--n-line) 1px, transparent 1px),
+    linear-gradient(180deg, var(--n1), var(--n2));
+  background-size: auto, auto, 28px 28px, 28px 28px, auto; background-attachment: local; }
+nav.toc .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 900 22px/1.1 var(--display); letter-spacing: .01em; color: #fff; text-decoration: none; }
+nav.toc .brand::before { content: ""; width: 34px; height: 34px; flex: none; background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==") center / contain no-repeat; filter: drop-shadow(0 4px 12px rgba(154, 124, 255, .35)); }
+nav.toc .brand small { flex-basis: 100%; font: 600 11px/1.4 var(--mono); color: var(--n-muted); margin-top: 4px; letter-spacing: .06em; text-transform: uppercase; }
+nav.toc h4 { font: 800 10.5px/1.3 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1); margin: 24px 0 8px 10px; opacity: .9; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; }
+nav.toc li a { display: flex; gap: 10px; padding: 6px 10px; border-radius: 9px; color: var(--n-ink); text-decoration: none; line-height: 1.38; transition: background .15s; }
+nav.toc li a .n { color: var(--n-muted); font: 600 11.5px/1.5 var(--mono); min-width: 20px; }
+nav.toc li a:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+nav.toc li a.cur { background: linear-gradient(90deg, rgba(166, 139, 255, .2), rgba(166, 139, 255, .04)); color: #fff; font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--gold-2); }
+nav.toc li a.cur .n { color: var(--gold-1); }
+nav.toc .vols { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; margin: 16px 0 6px; }
+nav.toc .vols a { text-align: center; font: 700 13px/1 var(--display); padding: 9px 0; border: 1px solid rgba(147, 163, 192, .25); border-radius: 999px;
+  color: var(--n-ink); text-decoration: none; background: rgba(255, 255, 255, .03); transition: all .15s; }
+nav.toc .vols a:hover { border-color: var(--gold-2); color: #fff; }
+nav.toc .vols a.cur { background: var(--gold-grad); border-color: transparent; color: #ffffff; box-shadow: 0 4px 14px rgba(166, 139, 255, .35); }
+main { min-width: 0; padding: 0 clamp(16px, 4vw, 64px) 120px; }
+main > section, main > header, main > .part, main > footer { max-width: 1010px; margin-left: auto; margin-right: auto; }
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 1fr; }
+  nav.toc { position: static; height: auto; max-height: 48vh; border-right: 0; border-bottom: 2px solid var(--gold-2); }
+}
+
+/* ---------- volume hero (top of every volume page) ---------- */
+.vhero { max-width: none !important; margin: 0 calc(-1 * clamp(16px, 4vw, 64px)) !important; padding: 54px clamp(16px, 4vw, 64px) 46px; color: var(--n-ink); border-bottom: 1px solid rgba(166, 139, 255, .3); }
+.vhero-in { max-width: 1010px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 34px; align-items: center; }
+.vhero h1 { font: 900 clamp(40px, 5.6vw, 66px)/1.02 var(--display); margin: 18px 0 12px; letter-spacing: -.01em; color: #fff; }
+.vhero h1 span { display: block; }
+.vhero .sub { font-size: 19px; color: #c9d5ea; max-width: 46ch; margin: 0; }
+.vhero .card { border-radius: var(--r); padding: 26px 26px 22px; background: var(--glass); border: 1px solid rgba(147, 163, 192, .25);
+  backdrop-filter: blur(6px); box-shadow: 0 20px 50px rgba(0, 0, 0, .35); }
+.vhero dl { margin: 0; display: grid; gap: 12px; }
+.vhero dt { font: 700 10.5px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--n-muted); margin-bottom: 4px; }
+.vhero dd { margin: 0; font-size: 15px; color: #fff; font-weight: 600; }
+.vhero dd.big { font: 900 30px/1 var(--display); }
+@media (max-width: 900px) { .vhero-in { grid-template-columns: 1fr; } }
+
+/* ---------- type ---------- */
+h1, h2, h3, h4 { font-family: var(--display); text-wrap: balance; line-height: 1.18; letter-spacing: -.005em; color: var(--ink); }
+.part { margin-top: 90px; padding: 34px 34px 30px; border-radius: 20px; color: var(--n-ink); box-shadow: var(--shadow-lg); overflow: hidden; }
+.part .pn { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--gold-1);
+  padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .5); background: rgba(166, 139, 255, .1); }
+.part h2 { font: 900 clamp(28px, 3.4vw, 38px)/1.12 var(--display); margin: 16px 0 10px; color: #fff; }
+.part p { color: #c6d2e8; max-width: 70ch; margin: 0; }
+section.ch { padding-top: 70px; }
+section.ch > h2 { font: 900 clamp(28px, 3.2vw, 36px)/1.15 var(--display); margin: 0 0 8px; display: flex; gap: 16px; align-items: center; }
+section.ch > h2 .num { flex: none; display: inline-grid; place-items: center; min-width: 46px; height: 46px; padding: 0 8px; border-radius: 12px;
+  font: 800 16px/1 var(--display); color: #ffffff; background: var(--gold-grad); box-shadow: 0 6px 16px rgba(106, 70, 224, .3); }
+section.ch > .lede { font-size: 18.5px; color: var(--muted); max-width: 68ch; margin: 10px 0 26px; line-height: 1.65; }
+h3 { font-size: 24px; font-weight: 800; margin: 50px 0 12px; padding-left: 16px; position: relative; }
+h3::before { content: ""; position: absolute; left: 0; top: .18em; bottom: .18em; width: 4px; border-radius: 4px; background: var(--gold-grad); }
+h4 { font-size: 17.5px; font-weight: 800; margin: 28px 0 6px; }
+p, ul, ol, dl { max-width: 72ch; }
+p { margin: 0 0 14px; }
+li { margin-bottom: 5px; }
+li::marker { color: var(--gold-3); }
+strong { font-weight: 700; }
+code, kbd { font: 500 .86em var(--mono); background: var(--code-bg); color: var(--code-ink); padding: 1px 6px; border-radius: 6px; }
+.goals { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 20px 22px 12px; margin: 0 0 28px; max-width: 72ch;
+  box-shadow: var(--shadow); overflow: hidden; }
+.goals::before { content: ""; position: absolute; left: 22%; right: 22%; top: 0; height: 3px; border-radius: 0 0 4px 4px; background: var(--gold-grad); }
+.goals b { display: inline-flex; font: 800 11px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--gold-3); margin-bottom: 8px; }
+.goals ul { margin: 0; padding: 0; list-style: none; }
+.goals li { position: relative; padding-left: 30px; margin-bottom: 8px; }
+.goals li::before { content: ""; position: absolute; left: 0; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--good-soft);
+  box-shadow: inset 0 0 0 1.5px var(--good); }
+.goals li::after { content: ""; position: absolute; left: 6px; top: 8px; width: 5px; height: 8px; border: solid var(--good); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+/* ---------- callouts ---------- */
+.box { position: relative; border-radius: var(--r); padding: 16px 20px 6px; margin: 22px 0; max-width: 72ch; border: 1px solid var(--rule); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+.box::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; }
+.box > b:first-child { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .16em; text-transform: uppercase;
+  padding: 7px 12px; border-radius: 999px; margin-bottom: 10px; }
+.box.why::before { background: linear-gradient(90deg, var(--accent), var(--cyan)); }
+.box.why > b:first-child { color: var(--accent); background: var(--accent-soft); }
+.box.trap::before { background: linear-gradient(90deg, var(--warn), #f0a35a); }
+.box.trap > b:first-child { color: var(--warn); background: var(--warn-soft); }
+.box.rule::before { background: linear-gradient(90deg, var(--good), #3fc6a0); }
+.box.rule > b:first-child { color: var(--good); background: var(--good-soft); }
+.box.wide { max-width: none; }
+
+/* ---------- code ---------- */
+pre.code { background: linear-gradient(180deg, #0c1a33, #0a1529); color: #dbe5f5; border: 1px solid #0a1428; border-radius: var(--r); padding: 16px 18px; overflow-x: auto;
+  font: 400 13.5px/1.65 var(--mono); margin: 14px 0 22px; position: relative; tab-size: 4; box-shadow: var(--shadow); }
+pre.code .c { color: #7d8eab; font-style: italic; }
+pre.code .k { color: #7cc4ff; font-weight: 600; }
+pre.code .r { color: #7ee2b6; }
+pre.code .l { color: #f3c879; }
+.codewrap { position: relative; }
+.codewrap .cap { font: 600 12px/1 var(--mono); color: #c9d5ea; margin: 18px 0 -14px; display: flex; justify-content: space-between; gap: 10px; align-items: center;
+  background: #12254a; padding: 9px 10px 9px 16px; border-radius: var(--r) var(--r) 0 0; border: 1px solid #0a1428; border-bottom: 1px solid rgba(166, 139, 255, .35); }
+.codewrap .cap::before { content: ""; width: 34px; height: 8px; flex: none; margin-right: 4px;
+  background: radial-gradient(circle at 4px 4px, #f07a6a 3.5px, transparent 4px), radial-gradient(circle at 17px 4px, #f3c879 3.5px, transparent 4px), radial-gradient(circle at 30px 4px, #6fd3a5 3.5px, transparent 4px); }
+.codewrap .cap > :first-child { flex: 1; }
+.codewrap .cap + pre.code, .codewrap .cap ~ pre.code { border-top-left-radius: 0; border-top-right-radius: 0; }
+.codewrap .cap button.copy { background: transparent; color: #c9d5ea; border-color: rgba(255, 255, 255, .2); }
+.codewrap .cap button.copy:hover { border-color: var(--gold-2); color: #fff; }
+button, .btn { font: 600 13.5px/1 var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 8px 14px; cursor: pointer; transition: all .15s; }
+button:hover { border-color: var(--accent); color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { color: #fff; filter: brightness(1.1); }
+button.copy { padding: 5px 10px; font-size: 12px; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 22px; align-items: start; }
+
+/* ---------- tables ---------- */
+.tw { overflow-x: auto; margin: 18px 0 24px; border-radius: var(--r); box-shadow: var(--shadow); }
+table { border-collapse: separate; border-spacing: 0; font-size: 14.5px; background: var(--surface); min-width: 420px; width: max-content; max-width: 100%;
+  border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; }
+.tw > table { width: 100%; }
+th, td { border-bottom: 1px solid var(--rule-2); padding: 9px 13px; text-align: left; vertical-align: top; }
+tr:last-child > td { border-bottom: 0; }
+th { font: 800 11px/1.3 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-1); white-space: nowrap;
+  background: linear-gradient(180deg, var(--n2), var(--n1)); border-bottom: 1px solid rgba(166, 139, 255, .35); }
+tbody tr:nth-child(even) td, table tr:nth-child(even) td { background: color-mix(in srgb, var(--bg) 60%, var(--surface)); }
+tr:hover td { background: var(--accent-soft) !important; }
+td.m, th.m, .m { font-family: var(--mono); font-size: 13px; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+table.tight td, table.tight th { padding: 6px 10px; }
+
+/* ---------- bit-field diagrams ---------- */
+.bits { margin: 16px 0 6px; overflow-x: auto; }
+.bits .grid { display: grid; grid-template-columns: repeat(var(--n, 32), minmax(17px, 1fr)); min-width: 640px; max-width: 900px; font-family: var(--mono); }
+.bits .pos { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; padding: 0 3px 2px; }
+.bits .fld { border: 1.5px solid var(--ink); border-left-width: 0; text-align: center; padding: 7px 2px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.bits .fld.first { border-left-width: 1.5px; border-radius: 8px 0 0 8px; } .bits .fld.last { border-radius: 0 8px 8px 0; }
+.bits .val { font-size: 12.5px; text-align: center; padding-top: 3px; color: var(--muted); letter-spacing: .04em; white-space: nowrap; overflow: hidden; }
+.bits .title { font: 700 12px/1 var(--mono); letter-spacing: .04em; margin-bottom: 7px; }
+.op { background: var(--f-op); } .rd { background: var(--f-rd); } .f3 { background: var(--f-f3); } .rs1 { background: var(--f-rs1); }
+.rs2 { background: var(--f-rs2); } .f7 { background: var(--f-f7); } .imm { background: var(--f-imm); } .zero { background: var(--surface); }
+.chip { font: 600 12.5px/1 var(--mono); padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+figure { margin: 26px 0 30px; }
+figcaption { font-size: 14px; color: var(--muted); max-width: 78ch; margin-top: 12px; padding-left: 14px; border-left: 3px solid var(--gold-2); }
+figcaption b { color: var(--ink); }
+.figwrap { overflow-x: auto; background-color: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 16px; box-shadow: var(--shadow);
+  background-image: radial-gradient(color-mix(in srgb, var(--rule) 90%, transparent) 1px, transparent 1.4px); background-size: 18px 18px; }
+
+/* ---------- SVG figures ---------- */
+svg.fig { display: block; width: 100%; height: auto; min-width: 640px; color: var(--ink); font-family: var(--body); }
+svg.fig .fb { fill: var(--surface); stroke: currentColor; stroke-width: 1.4; }
+svg.fig .fb.st { fill: var(--accent-soft); } svg.fig .fb.isa { fill: var(--good-soft); stroke: var(--good); }
+svg.fig .fb.ghost { stroke-dasharray: 4 3; fill: none; } svg.fig .fb.mux { fill: var(--f-f3); }
+svg.fig .fb.preg { fill: var(--f-rs2); } svg.fig .stage { fill: none; stroke: var(--rule); stroke-dasharray: 5 4; }
+svg.fig .fb.stg.if { fill: var(--f-op); } svg.fig .fb.stg.id { fill: var(--f-rs1); } svg.fig .fb.stg.ex { fill: var(--f-f3); }
+svg.fig .fb.stg.mem { fill: var(--f-f7); } svg.fig .fb.stg.wb { fill: var(--f-rd); }
+svg.fig .fw { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+svg.fig .fw.bus { stroke-width: 2.6; } svg.fig .fw.brace { stroke-width: 3; stroke: var(--rule); }
+svg.fig .fw.acc, svg.fig .fw.fwd { stroke: var(--accent); stroke-width: 2; } svg.fig .fw.fwd2 { stroke: var(--good); stroke-width: 2; }
+svg.fig .fw.red { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 6 3; }
+svg.fig .fw.gold { stroke: var(--gold-3); stroke-width: 2.4; }
+svg.fig .fd { fill: currentColor; }
+svg.fig text { fill: currentColor; font-size: 13px; }
+svg.fig text.b { font-weight: 700; } svg.fig text.s, svg.fig text.t { font-size: 11.5px; fill: var(--muted); }
+svg.fig text.t, svg.fig text.m { font-family: var(--mono); } svg.fig text.m { font-size: 12.5px; }
+svg.fig text.l { font-size: 12px; fill: var(--muted); font-style: italic; }
+svg.fig text.c { font-size: 12px; fill: var(--accent); font-weight: 700; } svg.fig text.c2 { font-size: 12px; fill: var(--good); font-weight: 700; }
+svg.fig text.r { font-size: 12px; fill: var(--warn); font-weight: 700; }
+svg.fig .bitc { fill: var(--bg); stroke: var(--rule); } svg.fig .bitc.hi { fill: var(--f-imm); } svg.fig .bitc.sg { fill: var(--f-f7); stroke: currentColor; }
+svg.fig.sel [data-on] { opacity: .16; transition: opacity .15s; }
+svg.fig.sel [data-on].on { opacity: 1; }
+svg.fig.sel .fw.on { stroke: var(--accent); stroke-width: 2.6; } svg.fig.sel .fd.on { fill: var(--accent); }
+svg.fig.sel .fb.on { stroke: var(--accent); stroke-width: 2.2; }
+
+/* ---------- interactive tools ---------- */
+.tool { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 0 20px 20px; margin: 26px 0 32px; overflow: hidden; box-shadow: var(--shadow); }
+.tool > h4 { margin: 0 -20px 12px; font: 800 12px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1); padding: 14px 20px;
+  background: linear-gradient(180deg, var(--n2), var(--n1)); border-bottom: 1px solid rgba(166, 139, 255, .35); display: flex; align-items: center; gap: 10px; }
+.tool > h4::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #5ee0a8; box-shadow: 0 0 0 3px rgba(94, 224, 168, .25), 0 0 12px #5ee0a8; }
+.tool > p.h { color: var(--muted); font-size: 14.5px; margin-bottom: 12px; max-width: 80ch; }
+.tool .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.tool label { font: 700 12px/1 var(--mono); letter-spacing: .03em; }
+.tool input[type="text"], .tool textarea, .tool select { font: 500 14px/1.5 var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 8px 10px; }
+.tool input[type="text"] { min-width: 0; flex: 1 1 240px; } .tool textarea { width: 100%; min-height: 250px; resize: vertical; tab-size: 4; white-space: pre; }
+.tool .out { font: 500 13.5px/1.6 var(--mono); } .tool .err { color: var(--warn); font-weight: 700; } .tool .ok { color: var(--good); font-weight: 700; }
+.pg { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; } @media (max-width: 1100px) { .pg { grid-template-columns: 1fr; } }
+.regs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font: 500 12px/1.3 var(--mono); }
+.regs div { background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 3px 6px; overflow: hidden; white-space: nowrap; }
+.regs div span { color: var(--muted); display: inline-block; min-width: 34px; } .regs div.chg { background: var(--good-soft); border-color: var(--good); }
+.lst { max-height: 300px; overflow: auto; border: 1px solid var(--rule); border-radius: var(--r-sm); font: 500 12.5px/1.55 var(--mono); background: var(--bg); }
+.lst div { padding: 0 8px; white-space: pre; } .lst div.pc { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.lst div span { color: var(--muted); }
+.pipe { overflow-x: auto; } .pipe table { font: 500 12px/1.2 var(--mono); min-width: 0; }
+.pipe td, .pipe th { padding: 4px 6px; text-align: center; min-width: 38px; } .pipe td.ins { text-align: left; white-space: nowrap; }
+.pipe td.note { text-align: left; white-space: nowrap; color: var(--muted); font-family: var(--body); border: 0; background: var(--bg); }
+.pipe .IF { background: var(--f-op) !important; } .pipe .ID { background: var(--f-rs1) !important; } .pipe .EX { background: var(--f-f3) !important; } .pipe .MEM { background: var(--f-f7) !important; } .pipe .WB { background: var(--f-rd) !important; }
+.pipe tr.sq td.ins { color: var(--muted); text-decoration: line-through; } .pipe tr.sq td.IF, .pipe tr.sq td.ID { background: repeating-linear-gradient(45deg, var(--warn-soft), var(--warn-soft) 4px, var(--surface) 4px, var(--surface) 8px) !important; color: var(--warn); }
+.stat { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 10px 0; font-size: 14px; } .stat b { font: 900 22px/1 var(--display); display: block; color: var(--gold-3); }
+details.ans { margin: 6px 0 10px; max-width: 72ch; } details.ans summary { cursor: pointer; color: var(--accent); font: 700 13px/1.4 var(--body); }
+details.ans > div { border-left: 3px solid var(--good); padding: 8px 0 4px 14px; margin-top: 6px; background: linear-gradient(90deg, var(--good-soft), transparent 70%); border-radius: 0 8px 8px 0; }
+ol.q > li { margin-bottom: 12px; } ol.q > li::marker { font-family: var(--display); font-weight: 800; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 10px 0 16px; }
+footer.end { margin: 90px auto 0; max-width: 1010px; padding-top: 20px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+
+/* ================= catalogue (index.html) ================= */
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 22px; padding: 12px clamp(16px, 4vw, 40px);
+  background: rgba(9, 22, 44, .82); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(166, 139, 255, .18); }
+.topbar .mark { display: flex; align-items: center; gap: 10px; font: 900 18px/1 var(--display); color: #fff; text-decoration: none; margin-right: auto; }
+.topbar .mark::before { content: ""; width: 32px; height: 32px; flex: none; background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==") center / contain no-repeat; filter: drop-shadow(0 4px 12px rgba(154, 124, 255, .35)); }
+.topbar nav { display: flex; gap: 4px; }
+.topbar nav a { color: #d4deef; text-decoration: none; font: 600 14px/1 var(--body); padding: 9px 12px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--gold-1); background: rgba(255, 255, 255, .05); }
+.btn-gold { display: inline-flex; align-items: center; gap: 8px; font: 800 13px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: #ffffff !important;
+  text-decoration: none; padding: 13px 20px; border-radius: 999px; background: var(--gold-grad); box-shadow: 0 8px 22px rgba(166, 139, 255, .35); transition: transform .15s, box-shadow .15s; }
+.btn-gold:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(166, 139, 255, .45); }
+.btn-ghost { display: inline-flex; align-items: center; gap: 8px; font: 700 14px/1 var(--body); color: #e8eef9; text-decoration: none; padding: 12px 18px;
+  border-radius: 999px; border: 1px solid rgba(201, 213, 234, .35); background: rgba(255, 255, 255, .04); }
+.btn-ghost:hover { border-color: var(--gold-2); color: #fff; }
+.topbar .btn-gold { padding: 10px 16px; font-size: 12px; }
+@media (max-width: 760px) { .topbar nav { display: none; } }
+
+.hero { color: var(--n-ink); padding: 70px clamp(16px, 4vw, 40px) 64px; position: relative; overflow: hidden; }
+.hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-2), transparent); }
+.hero-in { position: relative; z-index: 1; max-width: 1220px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 44px; align-items: center; }
+.hero h1 { font: 900 clamp(54px, 8.2vw, 104px)/.95 var(--display); margin: 22px 0 6px; letter-spacing: -.02em; }
+.hero h1 .g1 { display: block; background: linear-gradient(180deg, #ffffff 30%, #a9c6ef); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero h1 .g2 { display: block; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .flow { display: grid; grid-template-columns: auto auto auto; gap: 10px 14px; align-items: center; justify-content: start; margin: 18px 0 18px;
+  font: 800 clamp(18px, 2vw, 23px)/1.1 var(--display); }
+.hero .flow .a { color: #fff; } .hero .flow .b { color: var(--gold-1); }
+.hero .flow i { display: inline-flex; align-items: center; gap: 0; color: var(--n-muted); font-style: normal; }
+.hero .flow i::before { content: ""; width: 34px; height: 1px; background: linear-gradient(90deg, transparent, var(--n-muted)); }
+.hero .flow i::after { content: "→"; font-size: 13px; width: 26px; height: 20px; display: grid; place-items: center; border: 1px solid rgba(147, 163, 192, .4); border-radius: 999px; margin-left: 4px; }
+.hero .tag { font-size: 18px; max-width: 54ch; color: #c9d5ea; margin: 0 0 24px; }
+.hero .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.search { position: relative; max-width: 640px; }
+.search input { width: 100%; font: 500 16px/1.3 var(--body); padding: 16px 18px 16px 48px; border-radius: 999px; border: 1px solid rgba(201, 213, 234, .3);
+  background: rgba(255, 255, 255, .97) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%235a6680' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m13 13 4 4'/%3E%3C/svg%3E") 19px 50% no-repeat;
+  color: #14223d; box-shadow: 0 14px 40px rgba(0, 0, 0, .35); }
+.search input:focus { outline: none; box-shadow: 0 0 0 3px rgba(166, 139, 255, .55), 0 14px 40px rgba(0, 0, 0, .35); }
+#qres { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 30; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--r); box-shadow: var(--shadow-lg); max-height: 60vh; overflow: auto; }
+#qres a { display: flex; gap: 12px; padding: 10px 16px; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule-2); }
+#qres a:last-child { border-bottom: 0; } #qres a.sel, #qres a:hover { background: var(--accent-soft); }
+#qres .v { font: 800 11px/2 var(--display); letter-spacing: .08em; color: var(--gold-3); white-space: nowrap; }
+#qres small { display: block; color: var(--muted); font-size: 12.5px; } #qres .none { padding: 12px 16px; color: var(--muted); }
+/* the HUD card on the right of the hero */
+.hcard { border-radius: 18px; padding: 30px 28px 24px; background: linear-gradient(160deg, rgba(23, 48, 90, .72), rgba(11, 26, 51, .78));
+  border: 1px solid rgba(147, 163, 192, .28); box-shadow: 0 30px 70px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06); backdrop-filter: blur(8px); }
+.hcard .top { text-align: center; font: 800 11px/1 var(--display); letter-spacing: .22em; text-transform: uppercase; color: var(--gold-1); }
+.hcard .top::before, .hcard .top::after { content: "★"; margin: 0 8px; color: var(--gold-2); }
+.hcard h2 { text-align: center; font: 900 25px/1.2 var(--display); color: #fff; margin: 14px 0 4px; }
+.hcard .core { text-align: center; font: 600 12.5px/1.5 var(--mono); color: #7fd9e8; margin: 0 0 16px; }
+.hcard .sep { text-align: center; font: 800 10px/1 var(--display); letter-spacing: .22em; text-transform: uppercase; color: var(--n-muted); margin: 6px 0 14px; display: flex; gap: 10px; align-items: center; }
+.hcard .sep::before, .hcard .sep::after { content: ""; flex: 1; height: 1px; background: rgba(147, 163, 192, .3); }
+.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.theme { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 16px 6px 12px; border-radius: 12px;
+  background: rgba(7, 15, 31, .65); border: 1px solid rgba(147, 163, 192, .2); color: #dbe5f5; text-decoration: none; font: 800 11px/1.25 var(--display);
+  letter-spacing: .04em; text-transform: uppercase; transition: transform .15s, border-color .15s; overflow: hidden; }
+.theme::before { content: ""; position: absolute; left: 22%; right: 22%; top: 0; height: 6px; border-radius: 0 0 8px 8px; background: var(--tc, var(--gold-2)); }
+.theme:hover { transform: translateY(-3px); border-color: var(--tc, var(--gold-2)); }
+.theme svg { width: 30px; height: 30px; stroke: var(--tc, var(--gold-2)); }
+.theme small { font: 700 10px/1 var(--mono); color: var(--n-muted); letter-spacing: .08em; }
+.hcard dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid rgba(147, 163, 192, .25); }
+.hcard dt { font: 800 10px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--n-muted); text-align: center; margin-bottom: 6px; }
+.hcard dd { margin: 0; text-align: center; font: 800 16px/1.2 var(--display); color: #fff; }
+@media (max-width: 1000px) { .hero-in { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .themes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* sections and their centred headers */
+.band { padding: 80px clamp(16px, 4vw, 40px); }
+.band-in { max-width: 1220px; margin: 0 auto; }
+.sechead { text-align: center; max-width: 760px; margin: 0 auto 40px; }
+.sechead h2 { font: 900 clamp(30px, 4vw, 44px)/1.1 var(--display); margin: 16px 0 0; }
+.sechead h2 em { font-style: normal; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sechead p { color: var(--muted); font-size: 17px; margin: 16px auto 0; max-width: 60ch; }
+.on-navy .sechead h2 { color: #fff; } .on-navy .sechead p { color: #b9c7de; }
+/* by the numbers */
+.ncards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+.ncard { position: relative; text-align: center; background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 30px 18px 24px; box-shadow: var(--shadow); }
+.ncard::before { content: ""; position: absolute; left: 25%; right: 25%; top: -1px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--nc, var(--gold-2)), transparent); }
+.ncard svg { width: 30px; height: 30px; stroke: var(--nc, var(--gold-2)); }
+.ncard b { display: block; font: 900 clamp(30px, 3.4vw, 40px)/1 var(--display); margin: 14px 0 12px; color: var(--ink); }
+.ncard span { display: block; font: 800 11px/1.4 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.ncard span::before { content: ""; display: block; width: 26px; height: 2px; margin: 0 auto 12px; background: var(--nc, var(--gold-2)); border-radius: 2px; }
+/* volumes on navy: glass phase cards */
+.vcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+.vcard { position: relative; border-radius: 18px; padding: 26px 26px 22px; color: var(--n-ink); background: linear-gradient(160deg, rgba(23, 48, 90, .65), rgba(9, 20, 40, .8));
+  border: 1px solid rgba(147, 163, 192, .25); box-shadow: 0 20px 50px rgba(0, 0, 0, .3); overflow: hidden; }
+.vcard::before { content: ""; position: absolute; left: 30%; right: 30%; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--vc, var(--gold-2)), transparent); }
+.vcard .vtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vcard .vn { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1);
+  padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .5); background: rgba(166, 139, 255, .08); text-decoration: none; }
+.vcard .vn::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold-2); }
+.vcard .ph { font: 800 12px/1 var(--mono); color: var(--gold-2); letter-spacing: .1em; }
+.vcard h3 { font: 900 25px/1.15 var(--display); margin: 18px 0 8px; padding: 0; color: #fff; } .vcard h3::before { display: none; }
+.vcard h3 a { color: #fff; text-decoration: none; } .vcard h3 a:hover { color: var(--gold-1); }
+.vcard p { color: #b9c7de; font-size: 15px; margin: 0 0 14px; }
+.vcard .tags { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 14px; border-top: 1px solid rgba(147, 163, 192, .2); }
+.vcard .tags span { font: 600 12px/1 var(--body); padding: 7px 11px; border-radius: 999px; border: 1px solid rgba(147, 163, 192, .3); color: #d5dfef; background: rgba(255, 255, 255, .03); }
+.vcard details { margin-top: 12px; } .vcard summary { cursor: pointer; font: 700 13px/1.4 var(--body); color: var(--gold-1); }
+.vcard ol { list-style: none; padding: 0; margin: 10px 0 0; font-size: 14px; columns: 2 200px; column-gap: 18px; }
+.vcard li a { display: flex; gap: 8px; padding: 3px 0; color: #dbe5f5; text-decoration: none; break-inside: avoid; }
+.vcard li a span { font: 600 11.5px/1.9 var(--mono); color: var(--n-muted); min-width: 18px; } .vcard li a:hover { color: var(--gold-1); }
+.vcard.soon { opacity: .7; }
+/* learning paths */
+.paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
+.path { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 24px 22px 16px; box-shadow: var(--shadow); overflow: hidden; }
+.path::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--pc, var(--gold-grad)); }
+.path h4 { margin: 0 0 12px; font: 900 18px/1.25 var(--display); }
+.path ol { margin: 0; padding: 0; list-style: none; counter-reset: s; font-size: 14.5px; }
+.path li { position: relative; padding: 5px 0 5px 34px; counter-increment: s; }
+.path li::before { content: counter(s); position: absolute; left: 0; top: 4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font: 800 11px/1 var(--display); color: var(--gold-3); background: var(--gold-soft); border: 1px solid rgba(166, 139, 255, .5); }
+.path li a { color: var(--ink); text-decoration: none; } .path li a:hover { color: var(--accent); }
+/* the map */
+.lead { color: var(--muted); max-width: 82ch; margin: 0 auto 18px; text-align: center; }
+.filters { position: sticky; top: 58px; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); padding: 12px 0; margin-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.filters .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; justify-content: center; }
+.filters .chip { font: 600 13px/1 var(--body); padding: 9px 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+.filters .chip:hover { border-color: var(--gold-2); } .filters .chip.on { background: var(--n1); color: #fff; border-color: var(--n1); }
+.filters .chip.clear { border-style: dashed; color: var(--muted); }
+.cgroup h3 { font: 800 12px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--gold-3); margin: 34px 0 12px; padding: 0; } .cgroup h3::before { display: none; }
+.cgroup h3 span { font-family: var(--mono); margin-left: 6px; color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.tile { position: relative; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; padding: 16px 16px 12px;
+  color: var(--ink); text-decoration: none; transition: transform .15s, box-shadow .15s, border-color .15s; box-shadow: 0 1px 2px rgba(16, 35, 66, .04); overflow: hidden; }
+.tile::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rule); }
+a.tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: rgba(166, 139, 255, .6); }
+.tile .tn { font: 900 18px/1.15 var(--display); } .tile .tf { font-size: 13.5px; font-weight: 700; margin: 4px 0 4px; color: var(--muted); }
+.tile .tl { font-size: 13.5px; color: var(--muted); flex: 1; line-height: 1.5; }
+.tile .tm { display: flex; flex-wrap: wrap; gap: 5px 8px; margin-top: 10px; font: 600 11px/1.7 var(--mono); color: var(--muted); }
+.tile .loc.soon { color: var(--warn); }
+.tile .ev { padding: 0 7px; border-radius: 999px; } .tile .ev.ok { background: var(--good-soft); color: var(--good); } .tile .ev.bad { background: var(--warn-soft); color: var(--warn); }
+.tile.d-built::before { background: var(--good); } .tile.d-run::before { background: var(--accent); }
+.tile.d-taught::before { background: var(--gold-2); } .tile.d-map::before { background: repeating-linear-gradient(180deg, var(--muted) 0 4px, transparent 4px 8px); }
+.dchip.d-built::before, .dchip.d-run::before, .dchip.d-taught::before, .dchip.d-map::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+.dchip.d-built::before { background: var(--good); } .dchip.d-run::before { background: var(--accent); } .dchip.d-taught::before { background: var(--gold-2); } .dchip.d-map::before { border: 1px dashed var(--muted); }
+.hide { display: none !important; }
+.foot { color: #b9c7de; padding: 40px clamp(16px, 4vw, 40px); text-align: center; font-size: 14px; }
+.foot p { max-width: 80ch; margin: 0 auto; }
+.foot b { color: #fff; }
+@media print {
+  nav.toc, button, .tool, .topbar { display: none !important; } .shell { display: block; } body { background: #fff; } section.ch { break-before: page; }
+  pre.code { background: #f4f4f4; color: #000; box-shadow: none; } th { background: #e8e8e8; color: #000; } .vhero, .part { background: #fff !important; color: #000; }
+}
+/* Before-you-read strip (book/prereq.py) */
+.prereq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0 18px; padding: 10px 14px; background: var(--gold-soft);
+  border: 1px solid var(--rule); border-left: 3px solid var(--gold-2); border-radius: var(--r-sm); font-size: 13.5px; }
+.prereq .pk { font: 800 11px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-3); margin-right: 4px; }
+.prereq a { padding: 3px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--rule); color: var(--accent); text-decoration: none; }
+.prereq a:hover { border-color: var(--gold-2); }
+.prereq .pa { flex-basis: 100%; color: var(--muted); }
+/* extra figure classes for Volumes 0, 4-6 */
+svg.fig .fb.hot { fill: var(--warn-soft); stroke: var(--warn); } svg.fig .fb.ok { fill: var(--good-soft); stroke: var(--good); }
+svg.fig .fb.iris { fill: var(--gold-soft); stroke: var(--gold-3); } svg.fig .fb.blue { fill: var(--accent-soft); stroke: var(--accent); }
+svg.fig .fb.n { fill: var(--f-rd); } svg.fig .fb.p { fill: var(--f-rs1); } svg.fig .fb.ox { fill: var(--f-f3); }
+svg.fig .fw.thin { stroke-width: 1; stroke: var(--muted); } svg.fig .fw.dash { stroke-dasharray: 5 4; }
+svg.fig .fw.wave { stroke: var(--accent); stroke-width: 2; } svg.fig .fw.wave2 { stroke: var(--good); stroke-width: 2; } svg.fig .fw.wave3 { stroke: var(--warn); stroke-width: 2; }
+svg.fig .fill { fill: var(--accent-soft); stroke: none; } svg.fig .fill2 { fill: var(--good-soft); stroke: none; } svg.fig .fill3 { fill: var(--warn-soft); stroke: none; }
+svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
+.paths-who { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: 14px 0 6px; }
+.paths-who div { padding: 14px 16px; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--rule); box-shadow: var(--shadow); }
+.paths-who b { display: block; font: 800 14px/1.3 var(--display); color: var(--ink); margin-bottom: 4px; }
+.paths-who i { display: block; font-style: normal; color: var(--accent); font-size: 13.5px; margin-bottom: 4px; }
+.paths-who span { display: block; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+/* ---------- mind map (index.html#mindmap) ---------- */
+.mm { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: 28px; align-items: start; margin-top: 10px; }
+#mmring { width: 100%; height: auto; overflow: visible; }
+#mmring .br { fill: none; stroke-width: 2.2; opacity: .45; transition: opacity .2s, stroke-width .2s; }
+#mmring .vn { cursor: pointer; outline: none; }
+#mmring .vn circle { fill: #0f1f3a; stroke-width: 2.6; transition: r .2s; }
+#mmring .vn text { fill: #e8eefc; font: 600 21px var(--sans, system-ui); text-anchor: middle; }
+#mmring .vn .num { font: 700 20px var(--sans, system-ui); }
+#mmring .vn:hover circle, #mmring .vn:focus circle { r: 31; }
+#mmring .vn.on circle { fill: var(--vc); r: 33; }
+#mmring .vn.on .num { fill: #0b1426; }
+#mmring .br.on { opacity: 1; stroke-width: 4; }
+#mmring .root circle { fill: url(#mmg); }
+#mmring .root text { fill: #0b1426; font: 800 24px var(--sans, system-ui); text-anchor: middle; }
+#mmring .root .sub { font: 700 10px var(--sans, system-ui); letter-spacing: .1em; }
+.mmtree { --vc: #e2b65a; border-left: 3px solid var(--vc); padding: 4px 0 4px 22px; min-height: 200px; }
+.mmtree h3 { margin: 0 0 4px; color: #fff; font-size: 22px; }
+.mmtree h3 a { color: inherit; text-decoration: none; }
+.mmtree .mmv { color: var(--vc); font: 700 12px var(--sans, system-ui); letter-spacing: .14em; text-transform: uppercase; }
+.mmtree .mmp { position: relative; margin: 16px 0 0 0; padding-left: 18px; }
+.mmtree .mmp::before { content: ""; position: absolute; left: -22px; top: 11px; width: 34px; border-top: 2px solid var(--vc); opacity: .7; }
+.mmtree .mmp > b { display: inline-block; color: var(--vc); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 2px 12px; }
+.mmtree ul { list-style: none; margin: 8px 0 0; padding: 0 0 0 16px; border-left: 1px dashed rgba(255,255,255,.22); }
+.mmtree li { position: relative; padding: 3px 0 3px 14px; }
+.mmtree li::before { content: ""; position: absolute; left: -16px; top: 14px; width: 24px; border-top: 1px dashed rgba(255,255,255,.3); }
+.mmtree li a { color: #dbe4f5; text-decoration: none; font-size: 15px; }
+.mmtree li a:hover { color: #fff; text-decoration: underline; text-decoration-color: var(--vc); }
+.mmtree li span { color: var(--vc); font: 600 12px var(--mono, monospace); margin-right: 8px; }
+.mmtree .mmall { margin-top: 18px; font-size: 13px; color: #9fb0cc; }
+@media (max-width: 820px) { .mm { grid-template-columns: 1fr; } #mmring { max-width: 440px; margin: 0 auto; } }
+@media print { #mmring { display: none; } .mm { display: block; } }
+
+.prereq.next { margin: 26px 0 6px; background: rgba(91,149,245,.08); }
+.prereq.next .pk { color: var(--accent); }
+.prereq .vv { font: 700 10px var(--display); letter-spacing: .08em; color: var(--muted); margin-right: 6px; text-transform: uppercase; }
+.mmtree .mmd { color: #a9b8d3; margin: 2px 0 6px; font-size: 15px; max-width: 60ch; }
+
+/* phone: topic groups folded into one line each (203 tiles would be ~36,000 px of scrolling) */
+@media (max-width: 820px) {
+  #map:not(.filtering) .cgroup:not(.open) .tiles { display: none; }
+  .cgroup h3 { cursor: pointer; display: flex; align-items: center; padding: 14px 0; margin: 0; border-bottom: 1px solid var(--rule); }
+  .cgroup h3::after { content: "+"; margin-left: auto; font: 700 18px var(--mono); color: var(--muted); }
+  .cgroup.open h3::after, #map.filtering .cgroup h3::after { content: "\2212"; }
+  .cgroup.open .tiles, #map.filtering .tiles { margin-top: 12px; }
+}
+
+/* links to the source on GitHub */
+.codewrap .cap a.gh { font: 600 12px/1 var(--mono); color: #c9b8ff; text-decoration: none; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 999px; }
+.codewrap .cap a.gh:hover { border-color: var(--gold-2); color: #fff; }
+a.src { text-decoration: none; } a.src code { border-bottom: 1px dashed var(--accent); }
+a.src:hover code { background: var(--accent-soft); }
+nav.toc a.srclink { display: block; margin: 8px 0 4px; font: 600 12px/1.3 var(--mono); color: #c9b8ff; text-decoration: none; }
+nav.toc a.srclink:hover { color: #fff; }
+
+/* ---------------------------------------------------------------- platform pages */
+.topbar nav a.on { color: #fff; background: rgba(166, 139, 255, .18); }
+.phero { padding: 54px clamp(16px, 4vw, 40px) 46px; }
+.phero .hero-in.one { grid-template-columns: 1fr; max-width: 1220px; }
+.phero h1 { font-size: clamp(44px, 6.4vw, 78px); }
+.phero h1 .g1, .phero h1 .g2 { display: inline; } .phero h1 .g1::after { content: " "; }
+.phero .tag { max-width: 78ch; }
+.pstats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.pstats div { padding: 12px 18px; border: 1px solid rgba(147, 163, 192, .3); border-radius: 14px; background: rgba(16, 36, 70, .45); }
+.pstats b { display: block; font: 900 26px/1 var(--display); color: #fff; } .pstats span { font: 600 12px/1.4 var(--body); color: var(--n-muted); }
+.note { color: var(--muted); font-size: 14px; }
+.chipb { font: 600 13px/1 var(--body); padding: 8px 12px; margin: 0 6px 6px 0; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+.chipb.on, .chipb:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.btn-ghost2 { display: inline-flex; align-items: center; font: 700 14px/1 var(--body); padding: 11px 16px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; }
+.btn-ghost2:hover { border-color: var(--accent); color: var(--accent); }
+button.btn-gold { border: 0; cursor: pointer; } button.btn-gold:disabled { opacity: .55; cursor: wait; }
+/* home-page band */
+.platcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.platcards a { display: block; padding: 22px; border-radius: 16px; background: var(--surface); border: 1px solid var(--rule); text-decoration: none; color: var(--ink); box-shadow: var(--shadow); transition: transform .15s; }
+.platcards a:hover { transform: translateY(-2px); border-color: var(--accent); }
+.platcards b { display: block; font: 900 20px/1.2 var(--display); color: var(--accent); margin-bottom: 6px; } .platcards span { font-size: 14px; color: var(--muted); }
+/* volume sidebar */
+nav.toc .sitelinks { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 10px 0 0; } nav.toc .sitelinks a { font: 600 12px/1.4 var(--body); color: #d4deef; text-decoration: none; } nav.toc .sitelinks a:hover { color: #fff; }
+/* tracks */
+.tcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 50px; }
+.tcard { position: relative; display: block; padding: 18px 18px 22px; border-radius: 14px; background: var(--surface); border: 1px solid var(--rule); border-top: 4px solid var(--tc); text-decoration: none; color: var(--ink); box-shadow: var(--shadow); }
+.tcard b { display: block; font: 900 18px/1.2 var(--display); } .tcard span { display: block; font-size: 13.5px; color: var(--muted); margin: 6px 0 8px; } .tcard small { font: 600 12px var(--mono); color: var(--tc); }
+.tprog { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; border-radius: 0 0 14px 14px; background: linear-gradient(90deg, var(--tc) var(--p, 0%), transparent var(--p, 0%)); }
+.track { margin: 0 0 54px; scroll-margin-top: 80px; } .thead { border-left: 5px solid var(--tc); padding-left: 16px; margin-bottom: 18px; } .thead h2 { font: 900 30px/1.1 var(--display); margin: 0 0 8px; } .thead p { margin: 4px 0; }
+.tmod { display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.tnum { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 900 15px var(--display); color: #fff; background: var(--tc); }
+.tmod h4 { margin: 4px 0 8px; font: 800 16px var(--display); } .tmod ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.tmod li { display: flex; gap: 10px; align-items: baseline; font-size: 14.5px; }
+.kk { flex: none; width: 64px; font: 700 10.5px/1.8 var(--mono); text-transform: uppercase; letter-spacing: .06em; text-align: center; border-radius: 6px; background: var(--rule-2); color: var(--muted); }
+.k-lab .kk { background: var(--accent-soft); color: var(--accent); } .k-iv .kk { background: var(--gold-soft); color: var(--gold); } .k-run .kk { background: var(--good-soft); color: var(--good); }
+.k-lab.done a::after { content: " \2713 solved"; color: var(--good); font-weight: 700; font-size: 12px; }
+/* lab */
+.lab.band { padding-top: 36px; }
+.labgrid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 26px; align-items: start; }
+.lablist { position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow: auto; padding-right: 4px; }
+.lablist input { width: 100%; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); font: 14px var(--body); margin-bottom: 10px; }
+.lfil > div { margin-bottom: 4px; } .lfil .chipb { font-size: 12px; padding: 6px 10px; }
+.lprog { display: flex; align-items: center; gap: 10px; margin: 8px 0 10px; font: 600 12px var(--mono); color: var(--muted); }
+.lprog i { flex: 1; height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--good) var(--p), var(--rule-2) var(--p)); }
+.lablist ol { list-style: none; margin: 0; padding: 0; } .lablist li a { display: block; padding: 9px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); border: 1px solid transparent; }
+.lablist li a b { display: block; font: 700 14px/1.3 var(--body); } .lablist li a span { font: 500 11.5px var(--mono); color: var(--muted); }
+.lablist li a:hover { background: var(--surface); border-color: var(--rule); } .lablist li.cur a { background: var(--accent-soft); border-color: var(--accent); }
+.lablist li.done b::after { content: " \2713"; color: var(--good); }
+.labmain { min-width: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 16px; padding: 26px clamp(16px, 3vw, 32px); box-shadow: var(--shadow); scroll-margin-top: 80px; }
+.labmain h2 { font: 900 28px/1.15 var(--display); margin: 10px 0 12px; }
+.lhead { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font: 700 11.5px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.lhead span { padding: 6px 9px; border-radius: 6px; background: var(--rule-2); color: var(--muted); }
+.lhead .k-implement { background: var(--accent-soft); color: var(--accent); } .lhead .k-fix { background: var(--warn-soft); color: var(--warn); } .lhead .k-optimize { background: var(--gold-soft); color: var(--gold); } .lhead .k-verify { background: var(--good-soft); color: var(--good); }
+.lhead .lok { background: var(--good); color: #fff; }
+.lspec table, .lempty table, .guide table, .pg table { border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+.lspec th, .lspec td, .lempty th, .lempty td, .guide th, .guide td, .pg td { border: 1px solid var(--rule); padding: 6px 10px; text-align: left; vertical-align: top; }
+.lspec th, .lempty th, .guide th { background: var(--rule-2); }
+.ledit { margin: 18px 0 0; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+.lbar { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; background: var(--code-bg); font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--rule); }
+.ledit textarea, .pged textarea { display: block; width: 100%; min-height: 300px; resize: vertical; border: 0; outline: 0; padding: 14px; font: 13.5px/1.55 var(--mono); background: var(--code-bg); color: var(--code-ink); tab-size: 2; }
+.lro { max-height: 260px; overflow: auto; }
+.lbtns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; } .lstat { font: 600 13px var(--mono); color: var(--muted); }
+.lhint { padding: 12px 14px; border-radius: 10px; background: var(--gold-soft); margin-bottom: 12px; }
+.lr { border-radius: 12px; padding: 12px 14px; margin: 10px 0; border: 1px solid var(--rule); }
+.lr.ok { border-color: var(--good); background: var(--good-soft); } .lr.bad { border-color: var(--warn); background: var(--warn-soft); } .lr.err { border-color: var(--warn); }
+.lr p { margin: 6px 0; } .lwin { padding: 14px 18px; border-radius: 12px; background: var(--good); color: #fff; font: 800 16px var(--display); }
+.lerr { white-space: pre-wrap; font: 12.5px/1.5 var(--mono); background: var(--code-bg); color: var(--code-ink); padding: 10px 12px; border-radius: 8px; max-height: 420px; overflow: auto; }
+.trace { overflow-x: auto; } .trace table { border-collapse: collapse; font: 12.5px var(--mono); margin: 8px 0; }
+.trace th, .trace td { border: 1px solid var(--rule); padding: 3px 8px; text-align: center; } .trace td:first-child { text-align: left; white-space: nowrap; font-weight: 700; }
+.trace .tin td { color: var(--muted); } .trace .texp td { background: var(--good-soft); } .trace td.bad { background: var(--warn); color: #fff; font-weight: 700; }
+.tnote { font-size: 12.5px; color: var(--muted); } .lnext { margin-top: 20px; font-weight: 700; }
+@media (max-width: 900px) { .labgrid { grid-template-columns: 1fr; } .lablist { position: static; max-height: 320px; } }
+/* interviews */
+.ivwrap { max-width: 900px; } .ivbar { position: sticky; top: 64px; z-index: 5; background: var(--bg); padding: 12px 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ivbar input { flex: 1 1 260px; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); font: 14px var(--body); }
+.ivmode { font-size: 13px; color: var(--muted); }
+.iv { background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; padding: 18px 22px; margin: 12px 0; box-shadow: var(--shadow); scroll-margin-top: 140px; }
+.iv header { display: flex; gap: 8px; font: 700 11.5px/1 var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+.iv header span { padding: 5px 8px; border-radius: 6px; background: var(--rule-2); color: var(--muted); } .iv .ivn { background: var(--accent-soft); color: var(--accent); }
+.iv h3 { font: 800 19px/1.35 var(--display); margin: 12px 0; }
+.reveal { font: 700 13px var(--body); padding: 9px 14px; border-radius: 999px; border: 1px dashed var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+.ans .ma { padding: 12px 14px; border-left: 4px solid var(--good); background: var(--good-soft); border-radius: 0 10px 10px 0; margin-top: 12px; }
+.ans h4 { font: 800 13px var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 16px 0 6px; }
+.fus { padding-left: 20px; } .fus li { margin: 10px 0; } .fq { font-weight: 700; margin: 0 0 4px; } .fa { color: var(--ink); opacity: .9; }
+.ivlinks { font-size: 13.5px; margin-top: 12px; }
+/* playground */
+.pgbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; } .pgbar label { font: 600 13px var(--body); color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.pgbar select, .pgbar input { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); font: 13px var(--body); } .pgbar input { width: 70px; }
+.pged { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; } .pged > div { border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+.pged textarea { min-height: 340px; }
+/* guide */
+.guide section { margin: 0 0 54px; scroll-margin-top: 80px; } .guide h2 { font: 900 28px/1.1 var(--display); margin: 0 0 16px; }
+.roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.role { display: block; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--rule); background: var(--surface); text-decoration: none; color: var(--ink); }
+.role:hover { border-color: var(--accent); } .role b { display: block; font: 800 15px var(--display); color: var(--accent); } .role span { font-size: 13.5px; color: var(--muted); }
+.inv { width: 100%; } .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.ways > div { padding: 18px; border-radius: 14px; border: 1px solid var(--rule); background: var(--surface); min-width: 0; } .ways h4 { margin: 0 0 8px; font: 900 18px var(--display); }
+.ways pre { overflow-x: auto; font-size: 12px; }
+.course { border: 1px solid var(--rule); border-radius: 12px; padding: 12px 16px; margin: 10px 0; background: var(--surface); }
+.course summary { cursor: pointer; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; } .course summary b { font: 800 17px var(--display); } .course summary span { color: var(--muted); font-size: 13px; }
+.onbs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; } .onb { padding: 16px; border-radius: 12px; border: 1px solid var(--rule); background: var(--surface); }
+.onb h4 { margin: 0 0 8px; font: 800 16px var(--display); color: var(--accent); } .onb ol { padding-left: 18px; margin: 0; font-size: 14px; }
+.guide details:not(.course) { border-bottom: 1px solid var(--rule); padding: 10px 0; } .guide details summary { cursor: pointer; font-weight: 700; }
+@media (max-width: 760px) { .topbar { flex-wrap: wrap; row-gap: 8px; } .topbar nav { display: flex; order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .topbar nav a { padding: 7px 10px; font-size: 13px; white-space: nowrap; } }
+.lspec { overflow-x: auto; }
+/* search palette */
+.ksearch { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 999px; border: 1px solid rgba(147, 163, 192, .35); background: rgba(255, 255, 255, .05); color: #c9d5ea; font: 600 13px var(--body); cursor: pointer; }
+.ksearch kbd { font: 600 11px var(--mono); padding: 3px 6px; border-radius: 6px; background: rgba(255, 255, 255, .1); color: #e6ecf7; }
+.ksearch:hover { border-color: var(--gold-2); color: #fff; }
+.kpal { position: fixed; inset: 0; z-index: 100; background: rgba(7, 15, 31, .55); backdrop-filter: blur(4px); display: grid; place-items: start center; padding-top: 10vh; }
+.kpal[hidden] { display: none; }
+.kbox { width: min(720px, 94vw); background: var(--surface); border-radius: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, .35); overflow: hidden; border: 1px solid var(--rule); }
+.kbox input { width: 100%; padding: 18px 20px; border: 0; border-bottom: 1px solid var(--rule); font: 17px var(--body); background: var(--surface); color: var(--ink); outline: 0; }
+.kbox ol { list-style: none; margin: 0; padding: 6px; max-height: 56vh; overflow: auto; }
+.kbox li a { display: grid; grid-template-columns: 84px 1fr; gap: 2px 12px; padding: 9px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); }
+.kbox li.on a, .kbox li a:hover { background: var(--accent-soft); }
+.kbox .kt { grid-row: span 2; align-self: center; font: 700 10.5px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+.kbox b { font: 700 14.5px var(--body); } .kbox i { font: normal 12.5px var(--body); color: var(--muted); }
+.kbox li.none { padding: 14px; color: var(--muted); } .khelp { margin: 0; padding: 8px 16px; font: 12px var(--mono); color: var(--muted); border-top: 1px solid var(--rule); }
+@media (max-width: 760px) { .ksearch span, .ksearch kbd { display: none; } .ksearch::before { content: "\2315"; font-size: 16px; } }
+/* lessons */
+.domcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 48px; }
+.domcards a { display: block; padding: 16px; border-radius: 14px; border: 1px solid var(--rule); background: var(--surface); text-decoration: none; color: var(--ink); box-shadow: var(--shadow); }
+.domcards a:hover { border-color: var(--accent); } .domcards b { display: block; font: 900 17px var(--display); } .domcards span { display: block; font-size: 13px; color: var(--muted); margin: 4px 0 8px; } .domcards i { font: 700 12px var(--mono); color: var(--accent); font-style: normal; }
+.dom { margin: 0 0 48px; scroll-margin-top: 80px; } .domh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; border-bottom: 2px solid var(--accent); padding-bottom: 8px; margin-bottom: 12px; }
+.domh h2 { font: 900 28px var(--display); margin: 0; } .domh p { margin: 0; color: var(--muted); } .domh b { margin-left: auto; font: 700 13px var(--mono); color: var(--accent); }
+.dom h4 { font: 800 14px var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 6px; }
+.lch { border-bottom: 1px solid var(--rule); } .lch summary { display: flex; justify-content: space-between; gap: 10px; padding: 9px 4px; cursor: pointer; font-weight: 700; }
+.lch summary a { text-decoration: none; color: var(--ink); } .lch summary span { font: 600 12px var(--mono); color: var(--muted); }
+.lch ol { columns: 2 280px; margin: 0 0 12px; font-size: 14px; } .lch li { break-inside: avoid; margin: 3px 0; }
+.dbg { padding: 10px 12px; border-radius: 10px; background: var(--warn-soft); }
+/* the chip */
+.chip3d { position: relative; display: grid; place-items: center; min-height: 480px; perspective: 1400px; }
+.cstage { position: relative; width: 300px; height: 300px; transform-style: preserve-3d; transform: rotateX(58deg) rotateZ(-38deg); margin-top: -40px; }
+.die { position: absolute; inset: 0; border-radius: 18px; background: linear-gradient(145deg, #0b1a33, #050b17); border: 1px solid rgba(166, 139, 255, .5);
+  box-shadow: 0 0 0 6px #0f2140, 0 40px 80px rgba(0, 0, 0, .55), 0 0 60px rgba(154, 124, 255, .25); transform: translateZ(0); }
+.dlabel { position: absolute; right: 18px; bottom: 16px; font: 900 22px/1 var(--display); color: #e6ecf7; text-align: right; }
+.dlabel small { display: block; font: 600 10px var(--mono); color: #7fe3f2; letter-spacing: .14em; margin-top: 6px; text-transform: uppercase; }
+.pins { position: absolute; display: flex; justify-content: space-around; } .pins i { display: block; background: linear-gradient(#c9b8ff, #6b4fd8); border-radius: 2px; }
+.pins.t, .pins.b { left: 18px; right: 18px; height: 14px; } .pins.t { top: -20px; } .pins.b { bottom: -20px; } .pins.t i, .pins.b i { width: 8px; height: 14px; }
+.pins.l, .pins.r { top: 18px; bottom: 18px; width: 14px; flex-direction: column; } .pins.l { left: -20px; } .pins.r { right: -20px; } .pins.l i, .pins.r i { width: 14px; height: 8px; }
+.ly { position: absolute; inset: 14px; border-radius: 12px; border: 1px solid rgba(201, 184, 255, .45); background: rgba(16, 36, 70, .55);
+  box-shadow: 0 0 30px rgba(127, 227, 242, .12) inset; transform: translateZ(calc(var(--i) * 46px)); animation: lyfloat 6s ease-in-out infinite; animation-delay: calc(var(--i) * -.6s); backdrop-filter: blur(1px); }
+.ly svg { width: 100%; height: 100%; display: block; } .ly.l4 { background: rgba(7, 15, 31, .82); } .ly.l3 { background: rgba(11, 26, 51, .7); }
+.lyl { position: absolute; left: -2px; top: -26px; font: 800 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #c9b8ff; }
+@keyframes lyfloat { 0%, 100% { transform: translateZ(calc(var(--i) * 46px)); } 50% { transform: translateZ(calc(var(--i) * 58px)); } }
+.chip3d:hover .ly { animation-play-state: paused; }
+.cstat { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font: 600 13px var(--mono); color: #93a3c0; margin: 0; }
+.cstat b { color: #fff; font-size: 15px; }
+@media (max-width: 1000px) { .chip3d { min-height: 420px; } } @media (max-width: 520px) { .cstage { width: 220px; height: 220px; } .chip3d { min-height: 360px; } }
+@media (prefers-reduced-motion: reduce) { .ly { animation: none; } }
+@media (max-width: 1000px) { .chip3d { padding-top: 150px; min-height: 560px; } } @media (max-width: 520px) { .chip3d { padding-top: 110px; min-height: 470px; } }
+/* phones: wide tables scroll inside themselves instead of widening the page */
+@media (max-width: 760px) { main table, .wrap table, section table, table.inv { display: block; max-width: 100%; min-width: 0 !important; width: auto !important; overflow-x: auto; } }
+/* the home-page die map: one die, twenty volumes */
+.dmapw { position: relative; padding: 14px 14px 10px; border-radius: 22px; background: radial-gradient(120% 90% at 30% 20%, rgba(34, 184, 207, .08), transparent 60%), rgba(7, 15, 31, .55);
+  border: 1px solid var(--n-line); box-shadow: 0 30px 70px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .04); }
+.dhead { display: flex; justify-content: space-between; gap: 10px; font: 700 10.5px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: #7fe3f2; padding: 2px 6px 8px; }
+.dhead span + span { color: var(--n-muted); letter-spacing: .08em; }
+.dmap { display: block; width: 100%; height: auto; overflow: visible; }
+.dmap .coords text { font: 600 12px var(--mono); fill: #5d6f92; }
+.dmap .die { fill: #081428; stroke: rgba(166, 139, 255, .55); stroke-width: 1.4; }
+.dmap .pads rect { fill: #6b4fd8; opacity: .75; }
+.dmap .ring:hover .die, .dmap .ring:focus .die { stroke: #c9b8ff; stroke-width: 2.4; }
+.dmap .ring:hover .pads rect { fill: #c9b8ff; opacity: 1; }
+.dmap .lay { transition: opacity .25s, stroke .25s; }
+.dmap .lay-grid path { stroke: #7fe3f2; stroke-opacity: .07; stroke-width: 1; }
+.dmap .road path { stroke: #13284a; stroke-width: 7; fill: none; stroke-linecap: round; }
+.dmap .lane path { stroke: #ffd08a; stroke-opacity: .35; stroke-width: 1; stroke-dasharray: 4 6; fill: none; }
+.dmap .lay-clock path { stroke: #7fe3f2; stroke-opacity: .16; stroke-width: 1.3; fill: none; }
+.dmap .reg { cursor: pointer; outline: none; }
+.dmap .reg .rf { stroke-width: 1.2; stroke-dasharray: 5 3; stroke-opacity: .7; transition: fill-opacity .2s, stroke-opacity .2s, filter .2s; }
+.dmap .reg:hover .rf, .dmap .reg:focus .rf { stroke-dasharray: none; stroke-opacity: 1; stroke-width: 2; filter: url(#glow); }
+.dmap .reg { transition: opacity .25s; }
+.dmap:has(.reg:not(.ring):hover) .reg:not(:hover):not(.ring) { opacity: .45; }
+.dmap .rn { font: 800 12.5px var(--mono); letter-spacing: .08em; fill: #e6ecf7; pointer-events: none; }
+.dmap .rv { font: 700 11px var(--mono); letter-spacing: .1em; fill: #93a3c0; pointer-events: none; }
+.dmap .reg:hover .rv { fill: #ffd08a; }
+.dmap .ferry { stroke: #22b8cf; stroke-dasharray: 3 4; fill: none; stroke-opacity: .7; }
+.dmap .cr { fill: rgba(16, 36, 70, .6); stroke: #5d6f92; } .dmap .cn { fill: #c9b8ff; } .dmap .ce { fill: #5d6f92; }
+.dmap .compass:hover .cr { stroke: #c9b8ff; } .dmap .compass:hover .cn { fill: #ffd08a; }
+.dmap .pin { pointer-events: none; } .dmap .pin path { fill: #ffd08a; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .5)); }
+.dmap .pint { font: 800 11px var(--mono); letter-spacing: .14em; fill: #ffd08a; paint-order: stroke; stroke: #081428; stroke-width: 3px; }
+.dmapw[data-hl="roads"] .lane path { stroke-opacity: 1; stroke-width: 1.6; } .dmapw[data-hl="roads"] .road path { stroke: #1d3a68; }
+.dmapw[data-hl="clock"] .lay-clock path { stroke-opacity: .9; stroke-width: 2; filter: drop-shadow(0 0 4px #22b8cf); }
+.dmapw[data-hl="grid"] .lay-grid path { stroke-opacity: .45; }
+.dmapw[data-hl] .reg:not(.ring) { opacity: .35; }
+.dtip { position: absolute; z-index: 3; width: 240px; padding: 12px 14px; border-radius: 14px; background: rgba(11, 26, 51, .96); border: 1px solid rgba(166, 139, 255, .45);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .5); pointer-events: none; color: #e6ecf7; }
+.dtip small { display: block; font: 700 10px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #7fe3f2; }
+.dtip b { display: block; font: 800 15px/1.25 var(--display); margin: 3px 0 5px; } .dtip span { display: block; font-size: 12.5px; line-height: 1.45; color: #b9c6dd; }
+.dtip em { display: block; margin-top: 7px; font: 700 11px var(--mono); font-style: normal; color: #ffd08a; }
+.dleg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 2px 6px; }
+.dleg .lg { display: block; padding: 7px 9px; border-radius: 10px; border: 1px solid var(--n-line); text-decoration: none; color: #e6ecf7; background: rgba(255, 255, 255, .02); transition: border-color .2s, background .2s; }
+.dleg .lg:hover, .dleg .lg:focus { border-color: rgba(166, 139, 255, .6); background: rgba(166, 139, 255, .08); }
+.dleg i { display: inline-block; width: 14px; height: 6px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+.lg-roads i { background: repeating-linear-gradient(90deg, #ffd08a 0 4px, transparent 4px 7px), #13284a; } .lg-clock i { background: #22b8cf; }
+.lg-grid i { background: repeating-linear-gradient(90deg, #7fe3f2 0 1px, transparent 1px 4px); } .lg-probe i { background: radial-gradient(circle, #c9b8ff, transparent 70%); }
+.dleg b { font: 800 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; } .dleg span { display: block; margin-top: 3px; font-size: 11px; color: var(--n-muted); line-height: 1.3; }
+.dmapw .cstat { position: static; margin-top: 4px; }
+@media (max-width: 1000px) { .dmapw { margin-top: 10px; } }
+@media (max-width: 560px) { .dleg { grid-template-columns: repeat(2, 1fr); } .dhead span + span { display: none; } .dtip { display: none; } }
+@media (prefers-reduced-motion: reduce) { .dmap .pk { display: none; } }
+.hero-in:has(> .dmapw) { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.1fr); gap: 36px; }
+@media (max-width: 1000px) { .hero-in:has(> .dmapw) { grid-template-columns: 1fr; } }
+
+</style>
+</head>
+<body>
+<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 18 · Protocols</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" title="The Extensions">2</a><a href="vol3.html" title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" title="Practice, Economics and Review">16</a><a href="vol17.html" title="Design Verification">17</a><a href="vol18.html" class=cur title="Protocols">18</a><a href="vol19.html" title="Static Timing Analysis">19</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><div class="sitelinks"><a href="tracks.html">Tracks</a><a href="lab.html">Lab</a><a href="interviews.html">Interviews</a><a href="playground.html">Playground</a><a href="start.html">Guide</a></div><a class="srclink" href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">Source code on GitHub &#8599;</a><h4>Part I · On-chip protocols</h4><ol><li><a href="#prapb"><span class="n">1</span><span>APB: the peripheral bus</span></a></li><li><a href="#prahb"><span class="n">2</span><span>AHB and AHB-Lite</span></a></li><li><a href="#praxi"><span class="n">3</span><span>AXI4 in depth</span></a></li><li><a href="#praxis"><span class="n">4</span><span>AXI-Stream</span></a></li><li><a href="#prcoh"><span class="n">5</span><span>Coherent interconnects: ACE and CHI</span></a></li></ol><h4>Part II · Peripheral and serial protocols</h4><ol><li><a href="#pruart"><span class="n">6</span><span>UART</span></a></li><li><a href="#prspi"><span class="n">7</span><span>SPI, Quad SPI and Octal SPI</span></a></li><li><a href="#pri2c"><span class="n">8</span><span>I2C and I3C</span></a></li><li><a href="#prcan"><span class="n">9</span><span>CAN and CAN FD</span></a></li><li><a href="#prjtag"><span class="n">10</span><span>JTAG</span></a></li></ol><h4>Part III · High-speed and system protocols</h4><ol><li><a href="#prusb"><span class="n">11</span><span>USB</span></a></li><li><a href="#preth"><span class="n">12</span><span>Ethernet MAC and PHY</span></a></li><li><a href="#prpcie"><span class="n">13</span><span>PCIe at the transaction level</span></a></li><li><a href="#prddr"><span class="n">14</span><span>DDR memory protocol</span></a></li><li><a href="#prmipi"><span class="n">15</span><span>MIPI CSI-2 and DSI</span></a></li></ol><h4>Part IV · Die-to-die links and protocol verification</h4><ol><li><a href="#prd2d"><span class="n">16</span><span>Die-to-die: UCIe and chiplet links</span></a></li><li><a href="#prvip"><span class="n">17</span><span>Protocol checkers and verification IP</span></a></li><li><a href="#v18-sources"><span class="n">A</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 18 of 0-19</span><h1><span>Protocols</span></h1><p class="sub">APB, AHB, AXI4, AXI-Stream, ACE and CHI; UART, SPI and QSPI, I2C and I3C, CAN, JTAG; USB, Ethernet, PCIe transactions, DDR and MIPI.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">17 <small style="font-size:14px;color:#93a3c0">in 4 parts</small></dd></div><div><dt>Verified</dt><dd>Signal-level rules for each protocol; the building blocks are Silicon Lab problems graded by formal proof</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Source</dt><dd><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas &#8599;</a></dd></div><div><dt>Checked against</dt><dd>Silicon Lab (Yosys)</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v18-part-i"><div class="pn">Part I</div><h2>On-chip protocols</h2><p>The AMBA family in depth: APB, AHB, AXI4, AXI4-Lite, AXI-Stream, and the coherent protocols ACE and CHI, each with its signals, rules, timing and the bugs that show up in silicon.</p></div>
+
+<section class="ch" id="prapb"><h2><span class="num">1</span>APB: the peripheral bus</h2><div class="prereq"><span class="pk">Before you read</span><a href="vol6.html#buses">Buses: AXI4, AXI4-Lite, APB, AHB and TileLink</a><span class="pa">Assumes: Valid/ready and the SoC&#x27;s buses (Volume 6).</span></div>
+<p class="lede">APB is the simplest AMBA protocol: one transfer at a time, two phases, no bursts, no pipelining. It connects register blocks of slow peripherals behind a bridge. Every engineer writes an APB slave in the first months of a job, so this chapter is complete to the signal.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Draw APB read and write waveforms with and without wait states.</li>
+<li>Write a correct APB slave and list the checks a protocol monitor makes.</li>
+</ul></div>
+
+<h3 id="prapb--signals">Signals</h3>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Driver</th><th>Meaning</th></tr>
+<tr><td>PCLK, PRESETn</td><td>system</td><td>clock; active-low reset</td></tr>
+<tr><td>PSELx</td><td>bridge</td><td>this slave is selected (one per slave)</td></tr>
+<tr><td>PENABLE</td><td>bridge</td><td>second and later cycles of a transfer (access phase)</td></tr>
+<tr><td>PADDR, PWRITE, PWDATA</td><td>bridge</td><td>address, direction, write data</td></tr>
+<tr><td>PSTRB (APB4)</td><td>bridge</td><td>write byte strobes</td></tr>
+<tr><td>PPROT (APB4)</td><td>bridge</td><td>privileged, secure, instruction/data</td></tr>
+<tr><td>PRDATA, PREADY, PSLVERR</td><td>slave</td><td>read data, end of transfer, error</td></tr>
+</table></div>
+
+<h3 id="prapb--the-two-phases">The two phases</h3>
+<div class="tw"><table class="tight">
+<tr><th>Phase</th><th>PSEL</th><th>PENABLE</th><th>Length</th></tr>
+<tr><td>Setup</td><td>1</td><td>0</td><td>exactly one cycle</td></tr>
+<tr><td>Access</td><td>1</td><td>1</td><td>one or more cycles, until PREADY = 1</td></tr>
+<tr><td>Idle</td><td>0</td><td>0</td><td>between transfers (or straight to the next setup)</td></tr>
+</table></div>
+
+<h3 id="prapb--wait-states">Wait states</h3>
+<p>A slave holds PREADY low in the access phase to extend it; address, data and controls must stay stable until the cycle with PREADY high. A slave that never needs wait states ties PREADY to 1.</p>
+
+<h3 id="prapb--errors">Errors</h3>
+<p>PSLVERR is only valid in the last access cycle (PREADY high). The bridge converts it to SLVERR on AXI, and the core usually takes an access-fault exception. An APB slave should raise it for unmapped offsets or writes to read-only registers only if the specification says so: many blocks silently ignore them.</p>
+
+<h3 id="prapb--writing-a-slave">Writing a slave</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>Write in the access phase: <code>psel &amp;&amp; penable &amp;&amp; pwrite &amp;&amp; pready</code></td><td>writing in setup double-writes FIFOs and W1C registers</td></tr>
+<tr><td>Drive PRDATA from the address combinationally (or register it with PREADY delayed)</td><td>read data must be valid in the PREADY cycle</td></tr>
+<tr><td>Read side effects (clear-on-read, FIFO pop) only in the access phase with PREADY</td><td>a read must have exactly one side effect</td></tr>
+<tr><td>Decode only the address bits you own</td><td>the bridge already decoded the slave</td></tr>
+</table></div>
+<p>The Silicon Lab problem <a href="lab.html#apbregs">APB register block</a> grades exactly these rules by proof.</p>
+
+<h3 id="prapb--apb-versions">APB versions</h3>
+<div class="tw"><table class="tight">
+<tr><th>Version</th><th>Added</th></tr>
+<tr><td>APB2 (AMBA 2)</td><td>basic: no PREADY, no PSLVERR</td></tr>
+<tr><td>APB3</td><td>PREADY (wait states), PSLVERR</td></tr>
+<tr><td>APB4</td><td>PSTRB, PPROT</td></tr>
+<tr><td>APB5</td><td>wake-up signal, user signals, parity protection options</td></tr>
+</table></div>
+
+<h3 id="prapb--monitor-checks">Monitor checks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Property</th></tr>
+<tr><td>Setup lasts one cycle</td><td><code>psel &amp;&amp; !penable |=&gt; penable</code></td></tr>
+<tr><td>Stable during access</td><td><code>psel &amp;&amp; penable &amp;&amp; !pready |=&gt; $stable({paddr, pwrite, pwdata})</code></td></tr>
+<tr><td>PENABLE only with PSEL</td><td><code>penable |-&gt; psel</code></td></tr>
+<tr><td>PENABLE drops after a transfer</td><td><code>psel &amp;&amp; penable &amp;&amp; pready |=&gt; !penable</code></td></tr>
+</table></div>
+
+<h3 id="prapb--the-bridge">The bridge</h3>
+<p>An AXI-to-APB bridge accepts one AXI transaction, performs one APB transfer per beat (APB has no bursts), and returns the response. It serialises everything: the APB side is never the place for bandwidth. The SoC of Volume 6 has one: <a href="vol6.html#buses">Buses</a>.</p>
+<h3 id="prapb--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>A slave writes its register in the setup phase. What breaks?
+<details class="ans"><summary>Answer</summary><div><p>With wait states the setup and access phases are distinct cycles; a write that also happens in access (or a FIFO push) happens twice, and side effects occur before the transfer is committed.</p></div></details></li>
+<li>What is the minimum number of cycles for an APB transfer?
+<details class="ans"><summary>Answer</summary><div><p>Two: one setup and one access cycle with PREADY high.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="prahb"><h2><span class="num">2</span>AHB and AHB-Lite</h2><div class="prereq"><span class="pk">Before you read</span><a href="#prapb">APB: the peripheral bus</a></div>
+<p class="lede">AHB pipelines the address of the next transfer with the data of the current one, supports bursts, and was the high-performance AMBA bus before AXI. AHB-Lite (one master) remains common in microcontrollers and as the system bus of small RISC-V cores.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Draw AHB pipelined transfers with wait states and bursts.</li>
+<li>Write an AHB-Lite slave that handles HREADY correctly.</li>
+</ul></div>
+
+<h3 id="prahb--signals">Signals</h3>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Meaning</th></tr>
+<tr><td>HADDR, HWRITE, HSIZE, HBURST, HPROT</td><td>address-phase controls</td></tr>
+<tr><td>HTRANS</td><td>IDLE, BUSY, NONSEQ (first beat), SEQ (later beats)</td></tr>
+<tr><td>HWDATA</td><td>write data, in the data phase (one cycle after its address)</td></tr>
+<tr><td>HRDATA, HREADYOUT, HRESP</td><td>slave outputs</td></tr>
+<tr><td>HREADY</td><td>slave input: the previous transfer on the bus has completed</td></tr>
+<tr><td>HSELx</td><td>decoder output</td></tr>
+</table></div>
+
+<h3 id="prahb--the-pipeline">The pipeline</h3>
+<div class="tw"><table class="tight">
+<tr><th>Cycle</th><th>Address phase</th><th>Data phase</th></tr>
+<tr><td>1</td><td>A</td><td>-</td></tr>
+<tr><td>2</td><td>B</td><td>A</td></tr>
+<tr><td>3</td><td>C</td><td>B</td></tr>
+</table></div>
+<p>A slave samples the address-phase signals only when HSEL and HREADY are both high: HREADY low means the previous data phase is still stretching, so the address phase on the bus is not yet accepted.</p>
+
+<h3 id="prahb--wait-states">Wait states</h3>
+<p>The selected slave drives HREADYOUT low to extend its data phase; the multiplexor turns it into HREADY for everybody. During the extension, the next address phase is held on the bus.</p>
+
+<h3 id="prahb--bursts">Bursts</h3>
+<div class="tw"><table class="tight">
+<tr><th>HBURST</th><th>Meaning</th></tr>
+<tr><td>SINGLE</td><td>one beat</td></tr>
+<tr><td>INCR</td><td>undefined length incrementing</td></tr>
+<tr><td>INCR4/8/16</td><td>fixed-length incrementing</td></tr>
+<tr><td>WRAP4/8/16</td><td>fixed-length wrapping (cache line fills)</td></tr>
+</table></div>
+<p>A burst must not cross a 1 KB boundary. BUSY lets a master insert idle cycles inside a burst.</p>
+
+<h3 id="prahb--responses">Responses</h3>
+<p>OKAY is one cycle. ERROR takes two cycles: the first with HREADY low and HRESP high, the second with both high, giving the master time to cancel its next transfer. (AHB2's SPLIT and RETRY are gone from AHB-Lite.)</p>
+
+<h3 id="prahb--ahb-lite-slave-rules">AHB-Lite slave rules</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Bug if missed</th></tr>
+<tr><td>Register address-phase controls when HSEL &amp;&amp; HREADY &amp;&amp; HTRANS[1]</td><td>slave reacts to an address that was not accepted, or to IDLE</td></tr>
+<tr><td>Use the registered address and HWDATA in the data phase</td><td>write goes to the next transfer's address</td></tr>
+<tr><td>Respond OKAY with zero wait states to IDLE and BUSY</td><td>bus hangs</td></tr>
+<tr><td>Handle back-to-back write then read to the same address</td><td>read returns stale data (needs forwarding or a wait state)</td></tr>
+</table></div>
+
+<h3 id="prahb--multi-layer-ahb">Multi-layer AHB</h3>
+<p>A crossbar of AHB layers lets several masters reach different slaves in parallel, with arbitration only per slave: the step before AXI interconnects.</p>
+<h3 id="prahb--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why must a slave look at HREADY before sampling the address phase?
+<details class="ans"><summary>Answer</summary><div><p>When HREADY is low the previous data phase is being extended and the address on the bus has not been accepted; sampling it would start the transfer early or twice.</p></div></details></li>
+<li>Why is the ERROR response two cycles long?
+<details class="ans"><summary>Answer</summary><div><p>Because of the pipeline: the master has already put the next address on the bus. The first cycle tells it about the error so it can replace the next transfer with IDLE.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="praxi"><h2><span class="num">3</span>AXI4 in depth</h2><div class="prereq"><span class="pk">Before you read</span><a href="#prahb">AHB and AHB-Lite</a></div>
+<p class="lede">AXI4 is the high-performance standard: five independent channels, each a valid/ready handshake, multiple outstanding transactions, out-of-order completion by ID, bursts up to 256 beats. Most SoC interconnects, DMA engines and memory controllers speak it.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name every AXI4 signal and its rules.</li>
+<li>Explain ordering, IDs, bursts, exclusive access and the common interoperability bugs.</li>
+</ul></div>
+
+<h3 id="praxi--the-five-channels">The five channels</h3>
+<div class="tw"><table class="tight">
+<tr><th>Channel</th><th>Direction</th><th>Key signals</th></tr>
+<tr><td>AW (write address)</td><td>master &#8594; slave</td><td>AWID, AWADDR, AWLEN, AWSIZE, AWBURST, AWLOCK, AWCACHE, AWPROT, AWQOS</td></tr>
+<tr><td>W (write data)</td><td>master &#8594; slave</td><td>WDATA, WSTRB, WLAST (no WID in AXI4)</td></tr>
+<tr><td>B (write response)</td><td>slave &#8594; master</td><td>BID, BRESP</td></tr>
+<tr><td>AR (read address)</td><td>master &#8594; slave</td><td>ARID, ARADDR, ARLEN, ARSIZE, ARBURST, ...</td></tr>
+<tr><td>R (read data)</td><td>slave &#8594; master</td><td>RID, RDATA, RRESP, RLAST</td></tr>
+</table></div>
+
+<h3 id="praxi--handshake-rules">Handshake rules</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Detail</th></tr>
+<tr><td>Transfer</td><td>on a cycle with VALID and READY both high</td></tr>
+<tr><td>VALID must not wait for READY</td><td>otherwise two blocks waiting on each other deadlock</td></tr>
+<tr><td>Once VALID, hold it and the payload until the transfer</td><td>no withdrawing a request</td></tr>
+<tr><td>READY may wait for VALID, and may drop freely</td><td>slave controls its own flow</td></tr>
+<tr><td>No combinational path from input to output handshake signals required or forbidden, but loops must be avoided</td><td>register slices break long paths</td></tr>
+</table></div>
+
+<h3 id="praxi--bursts">Bursts</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td>AxLEN</td><td>beats - 1 (INCR 1-256; WRAP 2, 4, 8, 16; FIXED 1-16)</td></tr>
+<tr><td>AxSIZE</td><td>bytes per beat = 2<sup>AxSIZE</sup>, up to the bus width</td></tr>
+<tr><td>AxBURST</td><td>FIXED (same address), INCR, WRAP (aligned block)</td></tr>
+<tr><td>4 KB rule</td><td>a burst must not cross a 4 KB boundary</td></tr>
+<tr><td>Narrow transfers</td><td>AxSIZE smaller than the bus: byte lanes move with the address</td></tr>
+<tr><td>Unaligned start</td><td>allowed for INCR; WSTRB masks the unused bytes of the first beat</td></tr>
+</table></div>
+<p>Lab: <a href="lab.html#cross4k">4 KB boundary check</a>, <a href="lab.html#wrapaddr">WRAP addresses</a>, <a href="lab.html#strbmerge">strobe merge</a>.</p>
+
+<h3 id="praxi--ids-and-ordering">IDs and ordering</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Consequence</th></tr>
+<tr><td>Same ID, same direction: responses in request order</td><td>a master needing order uses one ID</td></tr>
+<tr><td>Different IDs: any order</td><td>a slow slave does not block a fast one</td></tr>
+<tr><td>Reads and writes: no ordering between them</td><td>read-after-write to the same address needs the B response first</td></tr>
+<tr><td>Write data order = write address order</td><td>W beats belong to AW requests in order</td></tr>
+<tr><td>Interconnect ID widening</td><td>it appends master bits to IDs, so slaves see wider IDs</td></tr>
+</table></div>
+
+<h3 id="praxi--write-data-before-address">Write data before address</h3>
+<p>W may arrive before its AW. A slave must not deadlock waiting for AW while refusing W, and an interconnect must route W after it knows the AW's destination. Lab: <a href="lab.html#axilw">AXI4-Lite write slave</a>.</p>
+
+<h3 id="praxi--responses">Responses</h3>
+<div class="tw"><table class="tight">
+<tr><th>xRESP</th><th>Meaning</th></tr>
+<tr><td>OKAY</td><td>normal success (or exclusive failure)</td></tr>
+<tr><td>EXOKAY</td><td>exclusive access succeeded</td></tr>
+<tr><td>SLVERR</td><td>slave error</td></tr>
+<tr><td>DECERR</td><td>no slave at this address (from the interconnect's default slave)</td></tr>
+</table></div>
+
+<h3 id="praxi--exclusive-access">Exclusive access</h3>
+<p>An exclusive read (AxLOCK = 1) sets a monitor on the address; an exclusive write succeeds (EXOKAY) only if nothing else wrote it since. It implements LR/SC and other atomics across masters.</p>
+
+<h3 id="praxi--cache-and-protection-attributes">Cache and protection attributes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td>AxCACHE</td><td>bufferable, modifiable, read/write allocate: what caches and buffers in the path may do</td></tr>
+<tr><td>AxPROT</td><td>privileged, non-secure, instruction</td></tr>
+<tr><td>AxQOS, AxREGION</td><td>priority hint; region index for multi-region slaves</td></tr>
+</table></div>
+
+<h3 id="praxi--axi4-lite">AXI4-Lite</h3>
+<p>Single-beat, full-width, no IDs (all in order), no bursts, no exclusive access: for register interfaces. It keeps the five channels and handshakes, so the write-data-before-address case still applies.</p>
+
+<h3 id="praxi--common-interoperability-bugs">Common interoperability bugs</h3>
+<div class="tw"><table class="tight">
+<tr><th>Bug</th><th>Symptom</th></tr>
+<tr><td>Master waits for READY before VALID</td><td>deadlock with a slave that waits for VALID</td></tr>
+<tr><td>Slave requires AW before W</td><td>deadlock with masters that send W first</td></tr>
+<tr><td>Wrong WLAST or RLAST count</td><td>interconnect hangs or mis-routes</td></tr>
+<tr><td>Burst crossing 4 KB</td><td>half the burst goes to the wrong slave</td></tr>
+<tr><td>Response ID not equal to request ID</td><td>master matches the wrong transaction</td></tr>
+</table></div>
+<h3 id="praxi--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>A DMA issues two reads with different IDs to two slaves. The second returns first. Legal?
+<details class="ans"><summary>Answer</summary><div><p>Yes: different IDs may complete out of order. With the same ID it would be illegal.</p></div></details></li>
+<li>How many bytes does AWLEN = 7, AWSIZE = 2 transfer?
+<details class="ans"><summary>Answer</summary><div><p>8 beats of 4 bytes: 32 bytes.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="praxis"><h2><span class="num">4</span>AXI-Stream</h2><div class="prereq"><span class="pk">Before you read</span><a href="#praxi">AXI4 in depth</a></div>
+<p class="lede">AXI-Stream carries data with no addresses: from a producer to a consumer, beat by beat, with packet boundaries and side-band. It connects DMA engines to accelerators, camera pipelines to encoders, and every stage of a streaming DSP chain.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Use every AXI-Stream signal correctly, including TKEEP and TLAST.</li>
+<li>Build register slices, width converters and packet FIFOs.</li>
+</ul></div>
+
+<h3 id="praxis--signals">Signals</h3>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Meaning</th></tr>
+<tr><td>TVALID, TREADY</td><td>handshake (same rules as AXI)</td></tr>
+<tr><td>TDATA</td><td>payload, a multiple of 8 bits</td></tr>
+<tr><td>TSTRB</td><td>byte is data (1) or position byte (0)</td></tr>
+<tr><td>TKEEP</td><td>byte is part of the stream (0 = null byte, removable)</td></tr>
+<tr><td>TLAST</td><td>last beat of a packet</td></tr>
+<tr><td>TID, TDEST</td><td>stream identifier, routing destination</td></tr>
+<tr><td>TUSER</td><td>user side-band (start of frame, errors)</td></tr>
+</table></div>
+
+<h3 id="praxis--handshake">Handshake</h3>
+<p>Identical to AXI: a beat moves when TVALID and TREADY are high; TVALID must not depend on TREADY, and must be held with its payload until accepted. Lab: <a href="lab.html#slice">register slice</a>, <a href="lab.html#skid">skid buffer</a>.</p>
+
+<h3 id="praxis--packets">Packets</h3>
+<p>A packet is the beats up to and including TLAST. Video uses TUSER[0] as start of frame and TLAST as end of line; networking uses TLAST as end of frame and TUSER for errors.</p>
+
+<h3 id="praxis--width-conversion">Width conversion</h3>
+<div class="tw"><table class="tight">
+<tr><th>Direction</th><th>Work</th></tr>
+<tr><td>Narrow to wide</td><td>collect N beats into one; a TLAST in the middle ends the wide beat early with TKEEP marking the valid bytes</td></tr>
+<tr><td>Wide to narrow</td><td>split a beat into N, skipping null bytes; TLAST on the last narrow beat</td></tr>
+</table></div>
+<p>Lab: <a href="lab.html#up816">8 to 16 converter</a>.</p>
+
+<h3 id="praxis--packet-fifo">Packet FIFO</h3>
+<p>A FIFO that releases a packet only after its last beat arrived (store and forward), and can drop a packet marked bad by TUSER: networking needs both.</p>
+
+<h3 id="praxis--throughput">Throughput</h3>
+<p>Full throughput needs TREADY high every cycle; any stage with a combinational TREADY path to its input lengthens timing paths across the chain, so long chains use skid buffers every few stages.</p>
+
+<h3 id="praxis--monitor-checks">Monitor checks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Property</th></tr>
+<tr><td>Hold while stalled</td><td><code>tvalid &amp;&amp; !tready |=&gt; tvalid &amp;&amp; $stable({tdata, tlast, tkeep})</code></td></tr>
+<tr><td>No X on valid</td><td><code>!$isunknown(tvalid)</code> after reset</td></tr>
+<tr><td>Packet length limit</td><td>count beats between TLASTs</td></tr>
+</table></div>
+<p>Lab: <a href="lab.html#pktcnt">packet counter</a>, <a href="lab.html#vhs">valid must wait for ready</a>.</p>
+<h3 id="praxis--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>What is the difference between TKEEP = 0 and TSTRB = 0 on a byte?
+<details class="ans"><summary>Answer</summary><div><p>TKEEP = 0: the byte is null and may be removed from the stream. TKEEP = 1, TSTRB = 0: a position byte that must be kept but carries no data.</p></div></details></li>
+<li>Why does a long streaming pipeline need skid buffers?
+<details class="ans"><summary>Answer</summary><div><p>TREADY would otherwise ripple combinationally from the end of the chain to the start, limiting frequency; skid buffers register TREADY without losing throughput.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="prcoh"><h2><span class="num">5</span>Coherent interconnects: ACE and CHI</h2><div class="prereq"><span class="pk">Before you read</span><a href="#praxis">AXI-Stream</a> <a href="vol5.html#coherence">Cache coherence: invariants and protocols</a><span class="pa">Assumes: MESI and directories (Volume 5).</span></div>
+<p class="lede">When several caches share memory, the interconnect must keep them coherent. ACE extends AXI with snoop channels for a few clusters; CHI is a packet-based protocol for meshes of many cores. Both encode the MOESI-style states of Volume 5 in transactions.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the ACE extensions and CHI's nodes and channels.</li>
+<li>Trace a read miss that hits in another core's cache through CHI.</li>
+</ul></div>
+
+<h3 id="prcoh--ace-additions-to-axi">ACE additions to AXI</h3>
+<div class="tw"><table class="tight">
+<tr><th>Addition</th><th>Purpose</th></tr>
+<tr><td>AxSNOOP, AxDOMAIN, AxBAR</td><td>coherent transaction type, shareability domain, barriers</td></tr>
+<tr><td>AC channel</td><td>snoop address from interconnect to master</td></tr>
+<tr><td>CR channel</td><td>snoop response (data present, dirty, shared)</td></tr>
+<tr><td>CD channel</td><td>snoop data</td></tr>
+<tr><td>RACK, WACK</td><td>master acknowledges completion to the interconnect</td></tr>
+<tr><td>ACE-Lite</td><td>IO-coherent masters (DMA): issue coherent transactions, have no cache to snoop</td></tr>
+</table></div>
+
+<h3 id="prcoh--cache-states-in-ace">Cache states in ACE</h3>
+<div class="tw"><table class="tight">
+<tr><th>ACE state</th><th>MOESI</th></tr>
+<tr><td>UniqueClean</td><td>E</td></tr>
+<tr><td>UniqueDirty</td><td>M</td></tr>
+<tr><td>SharedClean</td><td>S</td></tr>
+<tr><td>SharedDirty</td><td>O</td></tr>
+<tr><td>Invalid</td><td>I</td></tr>
+</table></div>
+
+<h3 id="prcoh--chi-nodes">CHI nodes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Node</th><th>Role</th></tr>
+<tr><td>RN-F</td><td>fully coherent requester (a CPU cluster with caches)</td></tr>
+<tr><td>RN-I, RN-D</td><td>IO-coherent requester (DMA, PCIe)</td></tr>
+<tr><td>HN-F</td><td>home node for normal memory: point of coherence, snoop filter or directory, often a slice of the system cache</td></tr>
+<tr><td>HN-I</td><td>home node for IO space</td></tr>
+<tr><td>SN-F</td><td>subordinate: the memory controller</td></tr>
+<tr><td>MN</td><td>miscellaneous node: DVM (TLB maintenance) and barriers</td></tr>
+</table></div>
+
+<h3 id="prcoh--chi-channels-and-layers">CHI channels and layers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Channel</th><th>Carries</th></tr>
+<tr><td>REQ</td><td>requests (ReadShared, ReadUnique, WriteBack, ...)</td></tr>
+<tr><td>SNP</td><td>snoops from home to requesters</td></tr>
+<tr><td>RSP</td><td>responses without data (Comp, SnpResp, CompAck)</td></tr>
+<tr><td>DAT</td><td>data (CompData, SnpRespData, write data)</td></tr>
+</table></div>
+<p>Protocol layer (transactions), network layer (node IDs, routing), link layer (flits, credits): CHI runs on any topology, typically a mesh.</p>
+
+<h3 id="prcoh--a-read-that-hits-another-cache">A read that hits another cache</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Message</th></tr>
+<tr><td>1</td><td>RN-F A sends ReadShared to the HN-F</td></tr>
+<tr><td>2</td><td>HN-F snoop filter: line is UniqueDirty in RN-F B; sends SnpShared to B</td></tr>
+<tr><td>3</td><td>B forwards data directly to A (DCT, direct cache transfer) and responds to HN-F; B moves to SharedDirty</td></tr>
+<tr><td>4</td><td>A receives CompData, sends CompAck to HN-F; A is SharedClean</td></tr>
+</table></div>
+
+<h3 id="prcoh--why-direct-transfers">Why direct transfers</h3>
+<p>DCT (cache to requester) and DMT (memory to requester, skipping the home) save a hop of latency on every miss: decisive in a 100-core mesh.</p>
+
+<h3 id="prcoh--deadlock-avoidance">Deadlock avoidance</h3>
+<p>Separate channels per message class and credits per channel mean responses never wait behind requests, and retry (RetryAck plus a later credit grant) lets a full home node refuse a request without blocking the network.</p>
+<p>Coherence protocols themselves: <a href="vol5.html#coherence">Volume 5, coherence</a>. The SoC's directory L2: <a href="vol6.html#l2dir">the shared L2</a>.</p>
+<h3 id="prcoh--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why does a DMA use ACE-Lite rather than full ACE?
+<details class="ans"><summary>Answer</summary><div><p>It has no cache that others could need to snoop; it only needs its reads and writes to be coherent with the caches, which ACE-Lite transactions provide.</p></div></details></li>
+<li>What does the snoop filter in an HN-F save?
+<details class="ans"><summary>Answer</summary><div><p>Broadcast snoops: it knows which requesters may hold a line, so it snoops only those, or none.</p></div></details></li>
+</ol>
+</section>
+
+<div class="part navy-bg hud" id="v18-part-ii"><div class="pn">Part II</div><h2>Peripheral and serial protocols</h2><p>The everyday chip-to-chip links: UART, SPI and its quad and octal forms, I2C and I3C, CAN and CAN FD, and JTAG, each with framing, timing and the controller you would build.</p></div>
+
+<section class="ch" id="pruart"><h2><span class="num">6</span>UART</h2><div class="prereq"><span class="pk">Before you read</span><a href="#prcoh">Coherent interconnects: ACE and CHI</a> <a href="vol6.html#periph">Peripherals: 16550 UART, SPI NOR flash with XIP, GPIO, watchdog</a><span class="pa">Assumes: The SoC&#x27;s UART (Volume 6).</span></div>
+<p class="lede">The universal asynchronous receiver-transmitter is the first peripheral every chip brings up: two wires, no clock, a frame of start bit, data and stop bit. It is also where most engineers first meet oversampling and framing errors.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Draw a UART frame and compute baud-rate divisors and tolerance.</li>
+<li>Design a transmitter and an oversampling receiver.</li>
+</ul></div>
+
+<h3 id="pruart--frame">Frame</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Value</th></tr>
+<tr><td>Idle</td><td>line high (mark)</td></tr>
+<tr><td>Start bit</td><td>one bit low</td></tr>
+<tr><td>Data</td><td>5-9 bits, LSB first</td></tr>
+<tr><td>Parity (optional)</td><td>even, odd, mark, space</td></tr>
+<tr><td>Stop</td><td>1, 1.5 or 2 bits high</td></tr>
+</table></div>
+<p>"8N1" is 8 data, no parity, 1 stop: 10 bit times per byte, so 115200 baud moves 11,520 bytes/s.</p>
+
+<h3 id="pruart--baud-rate-generation">Baud-rate generation</h3>
+<p>Divisor = f<sub>clk</sub> / (oversampling &#215; baud). At 50 MHz, 16&#215; oversampling, 115200 baud: 27.13, rounded to 27, an error of 0.47 %. Fractional dividers (as in the 16550's successors) reduce the error further.</p>
+
+<h3 id="pruart--tolerance">Tolerance</h3>
+<p>The receiver re-synchronises on each start bit and samples the middle of each bit. By the stop bit (bit 10 of 8N1) the sample point may drift by at most about half a bit: roughly &#177;4.5 % total mismatch between both ends, in practice a budget of &#177;2 % per side.</p>
+
+<h3 id="pruart--transmitter">Transmitter</h3>
+<p>A shift register of {stop, data, start} and a bit-time counter. Lab: <a href="lab.html#uarttx">UART transmitter</a>.</p>
+
+<h3 id="pruart--receiver">Receiver</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Detail</th></tr>
+<tr><td>Synchronise RX</td><td>two flops: RX is asynchronous</td></tr>
+<tr><td>Detect start</td><td>falling edge, then check the line is still low at half a bit (glitch rejection)</td></tr>
+<tr><td>Sample bits</td><td>every bit time at the bit centre; optionally majority of three samples</td></tr>
+<tr><td>Stop bit</td><td>must be high, otherwise framing error</td></tr>
+<tr><td>Break</td><td>line low for longer than a whole frame</td></tr>
+</table></div>
+<p>Lab: <a href="lab.html#uartrx">UART receiver</a>.</p>
+
+<h3 id="pruart--flow-control">Flow control</h3>
+<p>Hardware: RTS/CTS lines pause the sender when the receiver's FIFO is nearly full. Software: XON/XOFF characters. FIFOs (the 16550's 16 bytes) cut interrupt rates.</p>
+
+<h3 id="pruart--registers-of-a-16550-compatible-uart">Registers of a 16550-compatible UART</h3>
+<div class="tw"><table class="tight">
+<tr><th>Register</th><th>Use</th></tr>
+<tr><td>RBR/THR</td><td>receive / transmit data</td></tr>
+<tr><td>IER, IIR, FCR</td><td>interrupt enable, identification, FIFO control</td></tr>
+<tr><td>LCR, MCR</td><td>line format (and divisor latch access), modem control</td></tr>
+<tr><td>LSR, MSR</td><td>line status (data ready, errors, THR empty), modem status</td></tr>
+<tr><td>DLL/DLM</td><td>divisor latch</td></tr>
+</table></div>
+<p>The SoC's UART is 16550-compatible: <a href="vol6.html#periph">Peripherals</a>.</p>
+<h3 id="pruart--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>How long does 1 kB take at 115200 baud, 8N1?
+<details class="ans"><summary>Answer</summary><div><p>1024 &#215; 10 bits / 115200 = 89 ms.</p></div></details></li>
+<li>Why check the start bit at half a bit time?
+<details class="ans"><summary>Answer</summary><div><p>To reject glitches: noise that pulls the line low briefly must not start a frame. It also positions all later samples at bit centres.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="prspi"><h2><span class="num">7</span>SPI, Quad SPI and Octal SPI</h2><div class="prereq"><span class="pk">Before you read</span><a href="#pruart">UART</a></div>
+<p class="lede">SPI is a synchronous master-slave link with a clock, data lines and a chip select per device. It is the bus of flash memories, displays, ADCs and sensors. Its quad and octal forms carry the boot code of most SoCs.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Use the four SPI modes and compute throughput.</li>
+<li>Read a flash datasheet's command sequence and design a controller with XIP.</li>
+</ul></div>
+
+<h3 id="prspi--signals">Signals</h3>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Meaning</th></tr>
+<tr><td>SCLK</td><td>clock from the master</td></tr>
+<tr><td>MOSI / COPI</td><td>master out, slave in</td></tr>
+<tr><td>MISO / CIPO</td><td>master in, slave out (tri-stated when not selected)</td></tr>
+<tr><td>CS_n</td><td>chip select, active low, one per slave</td></tr>
+</table></div>
+
+<h3 id="prspi--modes">Modes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mode</th><th>CPOL</th><th>CPHA</th><th>Sample on</th></tr>
+<tr><td>0</td><td>0 (idle low)</td><td>0</td><td>rising edge</td></tr>
+<tr><td>1</td><td>0</td><td>1</td><td>falling edge</td></tr>
+<tr><td>2</td><td>1 (idle high)</td><td>0</td><td>falling edge</td></tr>
+<tr><td>3</td><td>1</td><td>1</td><td>rising edge</td></tr>
+</table></div>
+<p>Lab: <a href="lab.html#spitx">mode-0 transmitter</a>, <a href="lab.html#spis">slave receiver</a>.</p>
+
+<h3 id="prspi--multi-line-modes">Multi-line modes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mode</th><th>Data lines</th><th>Notation</th></tr>
+<tr><td>Standard</td><td>1 out, 1 in</td><td>1-1-1 (command-address-data)</td></tr>
+<tr><td>Dual</td><td>2 bidirectional</td><td>1-1-2, 1-2-2</td></tr>
+<tr><td>Quad (QSPI)</td><td>4 bidirectional (IO0-IO3)</td><td>1-1-4, 1-4-4, 4-4-4 (QPI)</td></tr>
+<tr><td>Octal (xSPI, JESD251)</td><td>8, often DDR, with a data strobe</td><td>8D-8D-8D</td></tr>
+</table></div>
+
+<h3 id="prspi--a-flash-read">A flash read</h3>
+<div class="tw"><table class="tight">
+<tr><th>Phase</th><th>Example (Quad I/O fast read, EBh)</th></tr>
+<tr><td>Command</td><td>EB on one line, 8 clocks</td></tr>
+<tr><td>Address</td><td>24 bits on four lines, 6 clocks</td></tr>
+<tr><td>Mode / dummy</td><td>2 + 4 clocks: the flash fetches internally</td></tr>
+<tr><td>Data</td><td>2 clocks per byte, continues while CS_n is low</td></tr>
+</table></div>
+
+<h3 id="prspi--execute-in-place-xip">Execute in place (XIP)</h3>
+<p>The controller maps the flash into the address space: a CPU read becomes a flash read command; sequential reads continue the open command; a prefetch buffer or cache hides the command overhead. The SoC boots this way: <a href="vol6.html#bootflow">Boot</a>.</p>
+
+<h3 id="prspi--throughput">Throughput</h3>
+<p>Quad at 100 MHz SDR: 4 bits &#215; 100 MHz = 50 MB/s peak. Octal DDR at 200 MHz: 400 MB/s.</p>
+
+<h3 id="prspi--timing-at-high-speed">Timing at high speed</h3>
+<p>MISO returns a round trip after SCLK leaves the master: pad, board and flash output delays. Above ~50 MHz the master samples later (a delay line or a sampling-clock adjustment) or, in xSPI, uses the flash's data strobe.</p>
+
+<h3 id="prspi--other-uses">Other uses</h3>
+<p>Daisy chains (shift through several slaves on one CS), 3-wire SPI (shared data line), and SPI slaves inside FPGAs for configuration.</p>
+<h3 id="prspi--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>A device samples on the rising edge and idles SCLK high. Which mode?
+<details class="ans"><summary>Answer</summary><div><p>Mode 3 (CPOL = 1, CPHA = 1).</p></div></details></li>
+<li>Why do flash reads need dummy cycles?
+<details class="ans"><summary>Answer</summary><div><p>After receiving the address the flash needs time to access its array before driving data; dummy clocks give that time at high SCLK rates.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="pri2c"><h2><span class="num">8</span>I2C and I3C</h2><div class="prereq"><span class="pk">Before you read</span><a href="#prspi">SPI, Quad SPI and Octal SPI</a></div>
+<p class="lede">I2C connects many slow devices on two wires with addresses, acknowledgements and multi-master arbitration. I3C keeps the two wires but adds push-pull speed, in-band interrupts and dynamic addresses for modern sensors.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Decode an I2C transaction from a waveform, including repeated start and clock stretching.</li>
+<li>Explain what I3C adds and how it coexists with I2C.</li>
+</ul></div>
+
+<h3 id="pri2c--electrical">Electrical</h3>
+<p>SCL and SDA are open-drain with pull-up resistors: devices only pull low. The bus capacitance (max 400 pF) and pull-up set the rise time, which limits speed: Standard 100 kHz, Fast 400 kHz, Fast-mode Plus 1 MHz, High-speed 3.4 MHz.</p>
+
+<h3 id="pri2c--conditions">Conditions</h3>
+<div class="tw"><table class="tight">
+<tr><th>Condition</th><th>Definition</th></tr>
+<tr><td>START</td><td>SDA falls while SCL high</td></tr>
+<tr><td>STOP</td><td>SDA rises while SCL high</td></tr>
+<tr><td>Repeated START</td><td>START without a preceding STOP (keeps the bus)</td></tr>
+<tr><td>Data</td><td>SDA changes only while SCL is low; sampled while SCL high</td></tr>
+</table></div>
+<p>Lab: <a href="lab.html#i2cdet">start and stop detector</a>.</p>
+
+<h3 id="pri2c--a-register-read">A register read</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Bits</th></tr>
+<tr><td>START, address + W</td><td>7-bit address, R/W = 0, slave ACKs</td></tr>
+<tr><td>Register index</td><td>8 bits, ACK</td></tr>
+<tr><td>Repeated START, address + R</td><td>R/W = 1, ACK</td></tr>
+<tr><td>Data</td><td>slave sends bytes; master ACKs each, NACKs the last</td></tr>
+<tr><td>STOP</td><td></td></tr>
+</table></div>
+
+<h3 id="pri2c--clock-stretching">Clock stretching</h3>
+<p>A slave holds SCL low to make the master wait; the master must read SCL back and wait for it to go high. Masters that cannot do this break with slow slaves.</p>
+
+<h3 id="pri2c--arbitration">Arbitration</h3>
+<p>Two masters start together; each compares SDA with what it drives. The first to send 1 while reading 0 has lost and stops. The winner never notices: the transfer is not corrupted.</p>
+
+<h3 id="pri2c--addressing">Addressing</h3>
+<p>7-bit addresses (112 usable), 10-bit extension, reserved addresses (general call 0x00, high-speed master code). Address conflicts between identical devices are solved with address pins or bus multiplexers.</p>
+
+<h3 id="pri2c--bus-recovery">Bus recovery</h3>
+<p>If a slave was reset mid-byte it may hold SDA low; the master clocks SCL up to nine times until SDA is released, then sends STOP.</p>
+
+<h3 id="pri2c--i3c">I3C</h3>
+<div class="tw"><table class="tight">
+<tr><th>Feature</th><th>I3C</th></tr>
+<tr><td>Speed</td><td>12.5 MHz SDR push-pull; HDR modes higher</td></tr>
+<tr><td>Addresses</td><td>dynamic, assigned by the controller (ENTDAA)</td></tr>
+<tr><td>Interrupts</td><td>in-band: a target starts its own address arbitration, no extra wire</td></tr>
+<tr><td>Commands</td><td>common command codes (CCC) for broadcast and direct control</td></tr>
+<tr><td>Legacy</td><td>I2C devices can share the bus (with a spike filter)</td></tr>
+</table></div>
+<h3 id="pri2c--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why can I2C not simply run at 10 MHz with stronger pull-ups?
+<details class="ans"><summary>Answer</summary><div><p>Devices must sink the pull-up current (limited, e.g. 3 mA), and the open-drain rise time with bus capacitance still limits edges; I3C switches to push-pull to go faster.</p></div></details></li>
+<li>Why does the master NACK the last byte of a read?
+<details class="ans"><summary>Answer</summary><div><p>To tell the slave to stop driving SDA so the master can generate STOP.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="prcan"><h2><span class="num">9</span>CAN and CAN FD</h2><div class="prereq"><span class="pk">Before you read</span><a href="#pri2c">I2C and I3C</a></div>
+<p class="lede">CAN connects the electronic control units of a car (and industrial machines) on one differential pair, with priority-based arbitration, strong error detection and fault confinement. CAN FD raises the data rate and payload.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain dominant/recessive arbitration and bit stuffing.</li>
+<li>Describe the error handling that makes CAN safe.</li>
+</ul></div>
+
+<h3 id="prcan--physical-layer">Physical layer</h3>
+<p>Differential CAN_H/CAN_L, terminated with 120 &#937; at both ends. Dominant (0) drives the pair apart; recessive (1) lets it float together: a wired-AND, so any dominant node wins.</p>
+
+<h3 id="prcan--frame-classic-base-format">Frame (classic, base format)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Bits</th></tr>
+<tr><td>SOF</td><td>1 dominant</td></tr>
+<tr><td>Identifier</td><td>11 (29 in extended format)</td></tr>
+<tr><td>RTR, IDE, r0</td><td>3</td></tr>
+<tr><td>DLC</td><td>4: data length 0-8 bytes</td></tr>
+<tr><td>Data</td><td>0-64 bits</td></tr>
+<tr><td>CRC</td><td>15 + delimiter</td></tr>
+<tr><td>ACK</td><td>slot + delimiter: any receiver drives dominant</td></tr>
+<tr><td>EOF</td><td>7 recessive</td></tr>
+</table></div>
+
+<h3 id="prcan--arbitration">Arbitration</h3>
+<p>All nodes send their identifier bit by bit and read the bus; a node sending recessive that reads dominant stops transmitting. The lowest identifier wins without destroying the frame: identifiers are priorities.</p>
+
+<h3 id="prcan--bit-stuffing">Bit stuffing</h3>
+<p>After five equal bits the transmitter inserts one opposite bit, guaranteeing edges for resynchronisation. Lab: <a href="lab.html#bitstuff">bit stuffer</a>.</p>
+
+<h3 id="prcan--bit-timing">Bit timing</h3>
+<p>A bit is divided into time quanta: sync segment, propagation, phase 1, phase 2; the sample point (around 75-87.5 %) and the resynchronisation jump width are programmed so the propagation delay of the whole bus fits inside one bit (this limits 1 Mb/s to about 40 m).</p>
+
+<h3 id="prcan--error-handling">Error handling</h3>
+<div class="tw"><table class="tight">
+<tr><th>Detection</th><th>Fault confinement</th></tr>
+<tr><td>bit, stuff, CRC, form and ACK errors</td><td>transmit and receive error counters</td></tr>
+<tr><td>an error flag (6 dominant bits) destroys the frame for everyone</td><td>error active &#8594; error passive (counter &gt; 127) &#8594; bus off (&gt; 255)</td></tr>
+</table></div>
+<p>A faulty node takes itself off the bus instead of jamming it.</p>
+
+<h3 id="prcan--can-fd">CAN FD</h3>
+<p>Two bit rates: arbitration at the nominal rate (to keep the bus delay rule), then a faster data phase (up to 5-8 Mb/s), payload up to 64 bytes, stronger CRC (17 or 21 bits). CAN XL extends payload to 2048 bytes and 10-20 Mb/s.</p>
+<h3 id="prcan--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Two nodes send IDs 0x123 and 0x120 simultaneously. Who wins?
+<details class="ans"><summary>Answer</summary><div><p>0x120: they agree on the first 9 bits; at bit 1 (counting from 0), 0x120 sends 0 (dominant) and 0x123 sends 1, sees dominant, and backs off.</p></div></details></li>
+<li>Why is the data phase of CAN FD allowed to be faster than arbitration?
+<details class="ans"><summary>Answer</summary><div><p>During arbitration every node must see every bit within one bit time (round-trip bus delay); during the data phase only one transmitter drives, so that constraint no longer applies.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="prjtag"><h2><span class="num">10</span>JTAG</h2><div class="prereq"><span class="pk">Before you read</span><a href="#prcan">CAN and CAN FD</a> <a href="vol6.html#jtagdebug">Debug: JTAG, the Debug Module, triggers and GDB</a><span class="pa">Assumes: RISC-V debug on the SoC (Volume 6).</span></div>
+<p class="lede">IEEE 1149.1 JTAG was designed to test solder joints on boards; it became the universal debug and programming port. Four wires, a 16-state controller and a chain of registers reach boundary scan, debug modules, flash programmers and test logic.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Walk the TAP state machine and shift an instruction and data.</li>
+<li>Explain how a RISC-V debugger reaches a core through JTAG.</li>
+</ul></div>
+
+<h3 id="prjtag--signals">Signals</h3>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Meaning</th></tr>
+<tr><td>TCK</td><td>test clock</td></tr>
+<tr><td>TMS</td><td>mode select: steers the TAP state machine</td></tr>
+<tr><td>TDI, TDO</td><td>serial data in and out (TDO changes on the falling edge)</td></tr>
+<tr><td>TRST_n (optional)</td><td>asynchronous TAP reset</td></tr>
+</table></div>
+
+<h3 id="prjtag--the-tap-controller">The TAP controller</h3>
+<div class="tw"><table class="tight">
+<tr><th>Path</th><th>States</th></tr>
+<tr><td>Reset</td><td>Test-Logic-Reset (TMS high for 5 clocks from anywhere)</td></tr>
+<tr><td>Instruction</td><td>Select-IR, Capture-IR, Shift-IR, Exit1-IR, Pause-IR, Exit2-IR, Update-IR</td></tr>
+<tr><td>Data</td><td>Select-DR, Capture-DR, Shift-DR, Exit1-DR, Pause-DR, Exit2-DR, Update-DR</td></tr>
+<tr><td>Idle</td><td>Run-Test/Idle</td></tr>
+</table></div>
+
+<h3 id="prjtag--registers">Registers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Register</th><th>Use</th></tr>
+<tr><td>IR</td><td>selects which data register is between TDI and TDO</td></tr>
+<tr><td>BYPASS (1 bit)</td><td>skips a chip in a chain</td></tr>
+<tr><td>IDCODE (32 bits)</td><td>manufacturer and part: the first thing a debugger reads</td></tr>
+<tr><td>Boundary scan</td><td>one cell per pin: drive and capture pins for board test (EXTEST, SAMPLE)</td></tr>
+<tr><td>User registers</td><td>e.g. the RISC-V DTM's DTMCS and DMI</td></tr>
+</table></div>
+
+<h3 id="prjtag--risc-v-debug-path">RISC-V debug path</h3>
+<p>Debugger &#8594; OpenOCD &#8594; JTAG adapter &#8594; TAP &#8594; Debug Transport Module (DMI register) &#8594; Debug Module &#8594; halts harts, reads registers, accesses memory. Walkthrough with the SoC: <a href="vol6.html#jtagdebug">Debug</a>.</p>
+
+<h3 id="prjtag--chains">Chains</h3>
+<p>Several TAPs share TCK/TMS with TDO of one feeding TDI of the next; unused TAPs are put in BYPASS so their register adds one bit to the path.</p>
+
+<h3 id="prjtag--security">Security</h3>
+<p>JTAG gives deep access: production parts lock it with fuses or require authentication. See <a href="vol11.html#hwsec">Hardware security</a>.</p>
+
+<h3 id="prjtag--alternatives">Alternatives</h3>
+<p>cJTAG (IEEE 1149.7, two pins), ARM SWD (two pins), and debug over USB or PCIe for in-system use.</p>
+<h3 id="prjtag--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>How does a debugger find out what is on a JTAG chain?
+<details class="ans"><summary>Answer</summary><div><p>After Test-Logic-Reset, every TAP selects IDCODE (or BYPASS); shifting DR reads each device's 32-bit IDCODE (devices without one contribute a single 0 bit).</p></div></details></li>
+<li>Why does TDO change on the falling edge of TCK?
+<details class="ans"><summary>Answer</summary><div><p>So the next device (or the adapter) samples it on the rising edge with half a clock of setup time.</p></div></details></li>
+</ol>
+</section>
+
+<div class="part navy-bg hud" id="v18-part-iii"><div class="pn">Part III</div><h2>High-speed and system protocols</h2><p>USB, Ethernet, PCIe at the transaction level, DDR memory and MIPI camera and display links: what each layer does and what an SoC has to build.</p></div>
+
+<section class="ch" id="prusb"><h2><span class="num">11</span>USB</h2><div class="prereq"><span class="pk">Before you read</span><a href="#prjtag">JTAG</a> <a href="vol10.html#periphbus">Everyday interfaces: USB, Ethernet, MIPI, I2C/I3C, SPI, CAN</a><span class="pa">Assumes: Everyday interfaces (Volume 10).</span></div>
+<p class="lede">USB is a host-centred tiered star: the host schedules every transfer, devices describe themselves with descriptors, and four transfer types serve every class of device from keyboards to cameras. USB4 then tunnels everything over one fast link.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Trace enumeration and pick the right transfer type.</li>
+<li>Name the layers of a USB device controller and its PHY interface.</li>
+</ul></div>
+
+<h3 id="prusb--generations">Generations</h3>
+<div class="tw"><table class="tight">
+<tr><th>Name</th><th>Rate</th><th>Signalling</th></tr>
+<tr><td>Low / Full speed</td><td>1.5 / 12 Mb/s</td><td>half-duplex differential, NRZI, bit stuffing</td></tr>
+<tr><td>High speed (USB 2.0)</td><td>480 Mb/s</td><td>same pair, faster</td></tr>
+<tr><td>SuperSpeed (USB 3.x)</td><td>5, 10, 20 Gb/s</td><td>extra full-duplex pairs, 8b/10b then 128b/132b</td></tr>
+<tr><td>USB4</td><td>20-80 Gb/s</td><td>Thunderbolt-based, tunnels USB, PCIe, DisplayPort</td></tr>
+</table></div>
+
+<h3 id="prusb--line-coding-usb-2-0">Line coding (USB 2.0)</h3>
+<p>NRZI (0 = transition) with a stuffed 0 after six 1s. Lab: <a href="lab.html#nrzi">NRZI encoder</a>, <a href="lab.html#bitstuff">bit stuffer</a>.</p>
+
+<h3 id="prusb--packets">Packets</h3>
+<div class="tw"><table class="tight">
+<tr><th>Type</th><th>Examples</th></tr>
+<tr><td>Token</td><td>SETUP, IN, OUT, SOF (start of frame, every 1 ms or 125 &#181;s)</td></tr>
+<tr><td>Data</td><td>DATA0/DATA1 (toggle detects lost ACKs), CRC16</td></tr>
+<tr><td>Handshake</td><td>ACK, NAK (busy, retry), STALL (error)</td></tr>
+</table></div>
+
+<h3 id="prusb--transfer-types">Transfer types</h3>
+<div class="tw"><table class="tight">
+<tr><th>Type</th><th>Guarantee</th><th>Use</th></tr>
+<tr><td>Control</td><td>reliable, reserved bandwidth</td><td>enumeration, configuration (endpoint 0)</td></tr>
+<tr><td>Bulk</td><td>reliable, leftover bandwidth</td><td>storage, printers</td></tr>
+<tr><td>Interrupt</td><td>reliable, bounded latency (polled)</td><td>keyboards, mice</td></tr>
+<tr><td>Isochronous</td><td>reserved bandwidth, no retry</td><td>audio, video</td></tr>
+</table></div>
+
+<h3 id="prusb--enumeration">Enumeration</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Action</th></tr>
+<tr><td>Attach</td><td>pull-up on D+ (full/high speed) signals presence</td></tr>
+<tr><td>Reset</td><td>host drives SE0; high-speed chirp negotiation</td></tr>
+<tr><td>Get device descriptor</td><td>at address 0, endpoint 0</td></tr>
+<tr><td>Set address</td><td>unique 7-bit address</td></tr>
+<tr><td>Get configuration</td><td>interfaces, endpoints, class</td></tr>
+<tr><td>Set configuration</td><td>driver loads; endpoints active</td></tr>
+</table></div>
+
+<h3 id="prusb--device-controller">Device controller</h3>
+<p>PHY (analog) behind UTMI or ULPI, a serial interface engine (packet encode/decode, CRC, handshakes), endpoint buffers or DMA, and registers for the firmware's USB stack.</p>
+
+<h3 id="prusb--classes">Classes</h3>
+<p>HID, mass storage, CDC (virtual serial port), audio, video (UVC): a device in a standard class needs no custom host driver.</p>
+<h3 id="prusb--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>A USB microphone must never stall the audio stream. Which transfer type?
+<details class="ans"><summary>Answer</summary><div><p>Isochronous: reserved bandwidth and timing; a lost packet is better than a late one.</p></div></details></li>
+<li>What is the DATA0/DATA1 toggle for?
+<details class="ans"><summary>Answer</summary><div><p>If an ACK is lost the sender retransmits; the toggle lets the receiver recognise the duplicate and discard it.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="preth"><h2><span class="num">12</span>Ethernet MAC and PHY</h2><div class="prereq"><span class="pk">Before you read</span><a href="#prusb">USB</a></div>
+<p class="lede">Ethernet frames carry almost all network traffic. In an SoC, a MAC builds and checks frames and moves them by DMA; a PHY (on or off chip) does the line coding. The interface between them, and the timing features on top, are what an SoC designer integrates.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Lay out an Ethernet frame and the MAC's duties.</li>
+<li>Pick the MAC-PHY interface for a speed and name what PTP and TSN add.</li>
+</ul></div>
+
+<h3 id="preth--frame">Frame</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Bytes</th></tr>
+<tr><td>Preamble + SFD</td><td>7 + 1</td></tr>
+<tr><td>Destination, source MAC</td><td>6 + 6</td></tr>
+<tr><td>VLAN tag (optional)</td><td>4</td></tr>
+<tr><td>EtherType / length</td><td>2</td></tr>
+<tr><td>Payload</td><td>46-1500 (jumbo up to ~9000)</td></tr>
+<tr><td>FCS (CRC-32)</td><td>4</td></tr>
+<tr><td>Inter-frame gap</td><td>12 byte times</td></tr>
+</table></div>
+
+<h3 id="preth--mac-duties">MAC duties</h3>
+<div class="tw"><table class="tight">
+<tr><th>Transmit</th><th>Receive</th></tr>
+<tr><td>preamble, padding to 64 bytes, CRC-32</td><td>preamble strip, CRC check, length check</td></tr>
+<tr><td>inter-frame gap, pause frames</td><td>address filtering (unicast, multicast hash, promiscuous)</td></tr>
+<tr><td>checksum offload (TCP/UDP/IP)</td><td>statistics counters, pause handling</td></tr>
+</table></div>
+
+<h3 id="preth--mac-phy-interfaces">MAC-PHY interfaces</h3>
+<div class="tw"><table class="tight">
+<tr><th>Interface</th><th>Speed</th><th>Width</th></tr>
+<tr><td>MII / RMII</td><td>10/100</td><td>4 bits at 25 MHz / 2 bits at 50 MHz</td></tr>
+<tr><td>GMII / RGMII</td><td>1G</td><td>8 bits at 125 MHz / 4 bits DDR at 125 MHz</td></tr>
+<tr><td>SGMII</td><td>1G</td><td>serial, 1.25 Gb/s</td></tr>
+<tr><td>XGMII / USXGMII / 10GBASE-R</td><td>10G</td><td>32 bits DDR / serial 10.3125 Gb/s with 64b/66b</td></tr>
+</table></div>
+
+<h3 id="preth--management">Management</h3>
+<p>MDIO/MDC: a two-wire bus to read and write PHY registers (link status, speed, auto-negotiation).</p>
+
+<h3 id="preth--dma-and-descriptors">DMA and descriptors</h3>
+<p>The MAC reads transmit descriptors (buffer address, length, flags) from rings in memory and writes receive descriptors back with status; the driver refills the rings. Coherency and memory barriers matter: <a href="vol6.html#dmaio">DMA and I/O coherence</a>.</p>
+
+<h3 id="preth--time-ptp-and-tsn">Time: PTP and TSN</h3>
+<p>IEEE 1588 PTP timestamps frames in hardware at the MAC to synchronise clocks to sub-microsecond; TSN (802.1Qbv scheduled traffic, 802.1Qbu pre-emption, 802.1AS time sync) gives bounded latency for automotive and industrial networks.</p>
+<h3 id="preth--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why is the minimum frame 64 bytes?
+<details class="ans"><summary>Answer</summary><div><p>In half-duplex shared Ethernet, a sender had to still be transmitting when a collision from the far end of the cable returned; 512 bit times covers the round trip. The minimum stayed for compatibility.</p></div></details></li>
+<li>Where should PTP timestamps be taken, and why?
+<details class="ans"><summary>Answer</summary><div><p>As close to the wire as possible (MAC/PHY boundary) in hardware, so software and queueing delays do not add jitter to the timestamp.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="prpcie"><h2><span class="num">13</span>PCIe at the transaction level</h2><div class="prereq"><span class="pk">Before you read</span><a href="#preth">Ethernet MAC and PHY</a> <a href="vol10.html#pcie">PCIe, CXL and UCIe</a><span class="pa">Assumes: The PCIe physical layer (Volume 10).</span></div>
+<p class="lede">PCIe is a layered, packet-switched point-to-point protocol: the transaction layer moves memory, I/O, configuration and message requests as TLPs; the data link layer guarantees delivery; the physical layer trains and runs the lanes. This chapter is the transaction view an SoC designer integrates; the lanes are in <a href="vol10.html#pcie">Volume 10</a>.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read a TLP header and match requests with completions.</li>
+<li>Explain flow-control credits, ordering rules, BARs and MSI.</li>
+</ul></div>
+
+<h3 id="prpcie--layers">Layers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Layer</th><th>Does</th></tr>
+<tr><td>Transaction</td><td>TLPs, flow-control credits, ordering, completions</td></tr>
+<tr><td>Data link</td><td>sequence numbers, LCRC, ACK/NAK replay, DLLPs</td></tr>
+<tr><td>Physical</td><td>encoding, scrambling, LTSSM link training, lanes</td></tr>
+</table></div>
+
+<h3 id="prpcie--tlp-types">TLP types</h3>
+<div class="tw"><table class="tight">
+<tr><th>Type</th><th>Posted?</th><th>Use</th></tr>
+<tr><td>Memory write (MWr)</td><td>posted (no completion)</td><td>data to memory or a register</td></tr>
+<tr><td>Memory read (MRd)</td><td>non-posted</td><td>returns completions with data (CplD)</td></tr>
+<tr><td>Configuration read/write</td><td>non-posted</td><td>enumeration and setup</td></tr>
+<tr><td>Message</td><td>posted</td><td>interrupts (legacy INTx), errors, power management</td></tr>
+<tr><td>Completion</td><td>-</td><td>answer to non-posted requests</td></tr>
+</table></div>
+
+<h3 id="prpcie--header-fields">Header fields</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td>Fmt, Type</td><td>3DW or 4DW header, with or without data; request kind</td></tr>
+<tr><td>Length</td><td>payload in DW (4 bytes)</td></tr>
+<tr><td>Requester ID</td><td>bus:device.function of the sender</td></tr>
+<tr><td>Tag</td><td>matches completions to requests</td></tr>
+<tr><td>First/Last DW byte enables</td><td>partial words</td></tr>
+<tr><td>Address</td><td>32 or 64 bit</td></tr>
+<tr><td>TC, attributes</td><td>traffic class; relaxed ordering, no-snoop, ID-based ordering</td></tr>
+</table></div>
+
+<h3 id="prpcie--flow-control">Flow control</h3>
+<p>Credits per category (posted, non-posted, completion) for headers and data. The receiver advertises buffer space in DLLPs; the transmitter sends only with enough credits. Lab: <a href="lab.html#credit">credit counter</a>.</p>
+
+<h3 id="prpcie--ordering">Ordering</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>Posted writes must not pass posted writes</td><td>producer-consumer: data then flag</td></tr>
+<tr><td>Reads must not pass posted writes</td><td>a read flushes earlier writes</td></tr>
+<tr><td>Posted writes may pass reads and completions (to avoid deadlock)</td><td>keeps the fabric moving</td></tr>
+<tr><td>Relaxed ordering relaxes write-write order when the software allows</td><td>performance</td></tr>
+</table></div>
+
+<h3 id="prpcie--configuration-and-bars">Configuration and BARs</h3>
+<p>Each function has a 4 KB configuration space: IDs, command/status, capability list. BARs (base address registers) request address windows: software writes all ones, reads back the size mask, then assigns an address.</p>
+
+<h3 id="prpcie--interrupts">Interrupts</h3>
+<p>MSI and MSI-X: an interrupt is a memory write of a vector to a host address, so it is ordered behind the data it announces. Legacy INTx messages emulate pins.</p>
+
+<h3 id="prpcie--errors">Errors</h3>
+<p>Correctable (replayed by the link layer), non-fatal and fatal uncorrectable; AER (advanced error reporting) logs them in configuration space.</p>
+
+<h3 id="prpcie--completer-and-requester-in-an-soc">Completer and requester in an SoC</h3>
+<p>An endpoint controller bridges TLPs to AXI: inbound memory requests become AXI transactions (with address translation), outbound AXI becomes TLPs; tags and outstanding-read limits set the read bandwidth over a long-latency link.</p>
+<h3 id="prpcie--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>How many tags are needed to keep a link busy with 512-byte reads if completions return after 1 &#181;s at 4 GB/s?
+<details class="ans"><summary>Answer</summary><div><p>4 GB/s &#215; 1 &#181;s = 4 KB in flight, so at least 8 outstanding 512-byte reads; more in practice for margin.</p></div></details></li>
+<li>Why are MSI interrupts memory writes?
+<details class="ans"><summary>Answer</summary><div><p>Posted writes are ordered: the interrupt write cannot overtake the data writes before it, so when the CPU sees the interrupt the data is in memory.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="prddr"><h2><span class="num">14</span>DDR memory protocol</h2><div class="prereq"><span class="pk">Before you read</span><a href="#prpcie">PCIe at the transaction level</a> <a href="vol10.html#ddrphy">DRAM interfaces: controllers and PHYs</a><span class="pa">Assumes: DRAM interfaces (Volume 10).</span></div>
+<p class="lede">DRAM is the largest, cheapest memory and the hardest to drive: rows must be opened before columns are read, every bank has timing constraints, cells must be refreshed, and the data bus is a source-synchronous DDR link trained at start-up. A controller turns AXI requests into this command stream efficiently.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Sequence commands for a read and a write and name the key timings.</li>
+<li>Explain how a controller schedules for bandwidth and what the PHY does.</li>
+</ul></div>
+
+<h3 id="prddr--organisation">Organisation</h3>
+<div class="tw"><table class="tight">
+<tr><th>Unit</th><th>Typical</th></tr>
+<tr><td>Channel</td><td>independent command/data bus</td></tr>
+<tr><td>Rank</td><td>chips sharing a chip select</td></tr>
+<tr><td>Bank group / bank</td><td>4 groups &#215; 4 banks (DDR4); each bank has one open row</td></tr>
+<tr><td>Row</td><td>~1-8 KB page, opened into the sense amplifiers</td></tr>
+<tr><td>Column</td><td>burst of 8 (DDR4) or 16 (DDR5) beats</td></tr>
+</table></div>
+
+<h3 id="prddr--commands">Commands</h3>
+<div class="tw"><table class="tight">
+<tr><th>Command</th><th>Effect</th></tr>
+<tr><td>ACT</td><td>open a row in a bank</td></tr>
+<tr><td>RD / WR</td><td>column burst from the open row</td></tr>
+<tr><td>PRE</td><td>close the row (precharge)</td></tr>
+<tr><td>REF</td><td>refresh</td></tr>
+<tr><td>MRS</td><td>mode register set (latencies, ODT, drive)</td></tr>
+</table></div>
+
+<h3 id="prddr--key-timings">Key timings</h3>
+<div class="tw"><table class="tight">
+<tr><th>Timing</th><th>Meaning</th></tr>
+<tr><td>tRCD</td><td>ACT to RD/WR</td></tr>
+<tr><td>CL (tCAS)</td><td>RD to first data</td></tr>
+<tr><td>tRP</td><td>PRE to next ACT in the bank</td></tr>
+<tr><td>tRAS</td><td>ACT to PRE minimum</td></tr>
+<tr><td>tRRD, tFAW</td><td>spacing of ACTs across banks; at most four ACTs per window</td></tr>
+<tr><td>tWR, tWTR</td><td>write recovery; write-to-read turnaround</td></tr>
+<tr><td>tREFI, tRFC</td><td>refresh interval (~7.8 &#181;s); refresh duration</td></tr>
+</table></div>
+
+<h3 id="prddr--row-hits-and-misses">Row hits and misses</h3>
+<p>A hit (row already open) costs CL; a miss costs tRP + tRCD + CL. Controllers keep rows open when locality is good (open page) or close them early (close page) for random traffic.</p>
+
+<h3 id="prddr--scheduling">Scheduling</h3>
+<p>FR-FCFS: serve row hits first, then oldest. Group reads and writes to limit bus turnarounds; interleave banks to hide ACT/PRE; respect tFAW; insert refresh; enforce QoS and starvation limits. <a href="vol10.html#ddrphy">Volume 10</a> covers the PHY.</p>
+
+<h3 id="prddr--the-phy-and-training">The PHY and training</h3>
+<p>DQ is source-synchronous with DQS per byte. At start-up the PHY trains: write leveling, read gate, DQ/DQS eye centring, Vref. DDR5 adds on-die ECC, two sub-channels per DIMM and decision-feedback equalisation.</p>
+
+<h3 id="prddr--generations">Generations</h3>
+<div class="tw"><table class="tight">
+<tr><th>Standard</th><th>Data rate per pin</th><th>Note</th></tr>
+<tr><td>DDR4</td><td>1.6-3.2 Gb/s</td><td>bank groups</td></tr>
+<tr><td>DDR5</td><td>4.8-8.8 Gb/s</td><td>two 32-bit sub-channels, on-die ECC, PMIC on DIMM</td></tr>
+<tr><td>LPDDR5/5X</td><td>6.4-9.6 Gb/s</td><td>mobile, low voltage, many power states</td></tr>
+<tr><td>HBM3</td><td>~6.4 Gb/s on 1024 pins</td><td>stacked on an interposer: TB/s bandwidth</td></tr>
+</table></div>
+<h3 id="prddr--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why does random access to DRAM give much lower bandwidth than streaming?
+<details class="ans"><summary>Answer</summary><div><p>Each random access may need PRE and ACT (row miss), and tFAW/tRRD limit how fast rows can open; streaming stays in open rows.</p></div></details></li>
+<li>What does tFAW protect?
+<details class="ans"><summary>Answer</summary><div><p>The power delivery of the DRAM: activating rows draws large current, so no more than four activations may happen in a rolling window.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="prmipi"><h2><span class="num">15</span>MIPI CSI-2 and DSI</h2><div class="prereq"><span class="pk">Before you read</span><a href="#prddr">DDR memory protocol</a></div>
+<p class="lede">Camera sensors and displays in phones, cars and drones connect over MIPI: CSI-2 for cameras, DSI for displays, both on the D-PHY or C-PHY. An SoC's camera pipeline starts with a CSI-2 receiver that turns lanes of packets back into pixels.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Describe the D-PHY lane modes and CSI-2 packet structure.</li>
+<li>Size lanes and rates for a resolution and frame rate.</li>
+</ul></div>
+
+<h3 id="prmipi--physical-layers">Physical layers</h3>
+<div class="tw"><table class="tight">
+<tr><th>PHY</th><th>Lanes</th><th>Rate</th></tr>
+<tr><td>D-PHY</td><td>1 clock lane + 1-4 data lanes, differential</td><td>up to ~4.5 Gb/s per lane</td></tr>
+<tr><td>C-PHY</td><td>3-wire trios, 3-phase symbols</td><td>~2.28 bits per symbol, up to ~6 Gsym/s</td></tr>
+<tr><td>A-PHY</td><td>long-reach automotive serial</td><td>up to 16 Gb/s, 15 m</td></tr>
+</table></div>
+
+<h3 id="prmipi--d-phy-modes">D-PHY modes</h3>
+<p>High-speed (HS) differential bursts for data; low-power (LP) single-ended 1.2 V states between bursts for control and escape sequences. Each burst starts with an LP-to-HS transition sequence and a sync byte.</p>
+
+<h3 id="prmipi--csi-2-packets">CSI-2 packets</h3>
+<div class="tw"><table class="tight">
+<tr><th>Packet</th><th>Content</th></tr>
+<tr><td>Short</td><td>frame start/end, line start/end: data ID + 16-bit value + ECC</td></tr>
+<tr><td>Long</td><td>header (data ID, word count, ECC), one line of pixels, CRC-16 footer</td></tr>
+<tr><td>Data ID</td><td>virtual channel (several streams on one link) + data type (RAW10, YUV422, ...)</td></tr>
+</table></div>
+
+<h3 id="prmipi--lane-distribution">Lane distribution</h3>
+<p>Bytes are spread round-robin over the data lanes; the receiver deskews and merges them, checks the header ECC (corrects one bit) and the payload CRC, then unpacks pixels (RAW10 packs 4 pixels in 5 bytes).</p>
+
+<h3 id="prmipi--bandwidth-sizing">Bandwidth sizing</h3>
+<p>4K (3840&#215;2160) at 30 fps, RAW10: 3840 &#215; 2160 &#215; 30 &#215; 10 = 2.49 Gb/s plus blanking and overhead: two D-PHY lanes at 1.5 Gb/s, or four at 0.8 Gb/s.</p>
+
+<h3 id="prmipi--dsi">DSI</h3>
+<p>The display counterpart: command mode (display has a frame buffer, host sends updates) or video mode (continuous pixel stream with sync packets), on the same PHYs.</p>
+
+<h3 id="prmipi--receiver-in-an-soc">Receiver in an SoC</h3>
+<p>PHY, lane merger, packet decoder, pixel unpacker, then the ISP (demosaic, white balance, noise reduction) and a DMA writer: the front of the camera pipeline.</p>
+<h3 id="prmipi--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why does CSI-2 use virtual channels?
+<details class="ans"><summary>Answer</summary><div><p>To carry several streams (two cameras through a bridge, or image plus metadata) on one physical link, separated by the data ID.</p></div></details></li>
+<li>Why is the header protected by ECC rather than only CRC?
+<details class="ans"><summary>Answer</summary><div><p>The header decides how the rest is parsed; ECC corrects single-bit errors so one flipped bit does not lose a whole line.</p></div></details></li>
+</ol>
+</section>
+
+
+
+<div class="part navy-bg hud" id="v18-part-iv"><div class="pn">Part IV</div><h2>Die-to-die links and protocol verification</h2><p>Chiplet interconnects, and how protocol rules are turned into checkers and verification IP.</p></div>
+
+<section class="ch" id="prd2d"><h2><span class="num">16</span>Die-to-die: UCIe and chiplet links</h2><div class="prereq"><span class="pk">Before you read</span><a href="#prmipi">MIPI CSI-2 and DSI</a> <a href="vol16.html#economics">Chip economics: wafers, yield and chiplets</a><span class="pa">Assumes: Chiplet economics (Volume 16).</span></div>
+<p class="lede">When a system is split into chiplets, the links between dies must be short, wide, low-energy and standard so dies from different vendors can be combined. UCIe defines the physical layer, the adapter and how PCIe, CXL or raw streams run over it.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Compare die-to-die links with off-package SerDes on bandwidth density and energy.</li>
+<li>Name UCIe's layers, package options and what a chiplet integrator must provide.</li>
+</ul></div>
+
+<h3 id="prd2d--why-chiplets-need-their-own-links">Why chiplets need their own links</h3>
+<p>Package traces between dies are millimetres long, not centimetres: no need for heavy equalisation or line coding. A wide parallel interface at moderate rates gives far more bandwidth per millimetre of die edge at a fraction of the energy per bit.</p>
+
+<h3 id="prd2d--figures-of-merit">Figures of merit</h3>
+<div class="tw"><table class="tight">
+<tr><th>Metric</th><th>Off-package SerDes</th><th>Die-to-die (advanced package)</th></tr>
+<tr><td>Energy</td><td>5-10 pJ/bit</td><td>0.3-0.5 pJ/bit</td></tr>
+<tr><td>Bandwidth density</td><td>tens of Gb/s per mm of edge</td><td>Tb/s per mm of edge</td></tr>
+<tr><td>Latency</td><td>tens of ns (FEC, coding)</td><td>a few ns</td></tr>
+</table></div>
+
+<h3 id="prd2d--package-options">Package options</h3>
+<div class="tw"><table class="tight">
+<tr><th>Package</th><th>Bump pitch</th><th>Use</th></tr>
+<tr><td>Standard (organic substrate)</td><td>~100-130 &#181;m</td><td>low cost, fewer lanes</td></tr>
+<tr><td>Advanced (silicon interposer, bridge)</td><td>~25-55 &#181;m</td><td>high density (CoWoS, EMIB)</td></tr>
+<tr><td>Hybrid bonding (3D)</td><td>&lt; 10 &#181;m</td><td>stacked dies, UCIe-3D</td></tr>
+</table></div>
+
+<h3 id="prd2d--ucie-layers">UCIe layers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Layer</th><th>Does</th></tr>
+<tr><td>Physical</td><td>modules of 16 (standard) or 64 (advanced) data lanes, forwarded clock, valid, sideband; 4-32 GT/s</td></tr>
+<tr><td>Die-to-die adapter</td><td>link initialisation, CRC and retry, flit formatting, parameter negotiation</td></tr>
+<tr><td>Protocol</td><td>PCIe, CXL, streaming (raw) mapped onto flits</td></tr>
+</table></div>
+
+<h3 id="prd2d--sideband-and-management">Sideband and management</h3>
+<p>A low-speed sideband channel carries link training, register access and management; UCIe also defines a manageability architecture for multi-vendor packages.</p>
+
+<h3 id="prd2d--redundancy-and-repair">Redundancy and repair</h3>
+<p>Spare lanes repair defective bumps found at test: lane remapping is part of link training, essential at thousands of bumps.</p>
+
+<h3 id="prd2d--other-links">Other links</h3>
+<div class="tw"><table class="tight">
+<tr><th>Link</th><th>Note</th></tr>
+<tr><td>BoW (Bunch of Wires, OCP)</td><td>simple parallel interface, open specification</td></tr>
+<tr><td>AIB (Intel, CHIPS Alliance)</td><td>predecessor used in FPGAs</td></tr>
+<tr><td>Proprietary (NVLink-C2C, Infinity Fabric)</td><td>vendor-internal chiplet links</td></tr>
+</table></div>
+
+<h3 id="prd2d--integration-checklist">Integration checklist</h3>
+<p>Bump map and floorplan at the die edge, power delivery for the PHY, test access to each die before assembly (known-good die), thermal coupling between dies, and a system-level protocol (CXL or a custom NoC extension) across the link. Economics of splitting: <a href="vol16.html#economics">Chip economics</a>; the NoC side: <a href="vol6.html#noc">Beyond one bus</a>.</p>
+<h3 id="prd2d--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why can a die-to-die link skip the heavy equalisation of a PCIe SerDes?
+<details class="ans"><summary>Answer</summary><div><p>Its channel is millimetres long in a package, with little loss and reflection, so a simple driver and receiver with a forwarded clock suffice.</p></div></details></li>
+<li>Why is "known-good die" important for chiplets?
+<details class="ans"><summary>Answer</summary><div><p>A package combines several dies; one bad die scraps the whole assembly, so each die must be tested before packaging.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="prvip"><h2><span class="num">17</span>Protocol checkers and verification IP</h2><div class="prereq"><span class="pk">Before you read</span><a href="#prd2d">Die-to-die: UCIe and chiplet links</a> <a href="vol17.html#dvuvm">UVM: the architecture</a><span class="pa">Assumes: UVM agents (Volume 17).</span></div>
+<p class="lede">Every protocol in this volume becomes, in a verification environment, a set of assertions and an agent that can drive and monitor it. Verification IP (VIP) packages that knowledge so each team does not re-learn the rules from the specification.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Turn protocol rules into a checker and a coverage model.</li>
+<li>Decide whether to build or buy VIP and how to qualify it.</li>
+</ul></div>
+
+<h3 id="prvip--what-vip-contains">What VIP contains</h3>
+<div class="tw"><table class="tight">
+<tr><th>Part</th><th>Use</th></tr>
+<tr><td>Active agent (master or slave)</td><td>drives the protocol with legal and error traffic</td></tr>
+<tr><td>Passive monitor</td><td>reconstructs transactions at any point in the SoC</td></tr>
+<tr><td>Protocol checker</td><td>assertions for every rule</td></tr>
+<tr><td>Coverage model</td><td>burst types, lengths, responses, ordering cases</td></tr>
+<tr><td>Sequences</td><td>libraries of directed and random scenarios</td></tr>
+<tr><td>Memory or device models</td><td>DDR, flash, USB device, Ethernet PHY</td></tr>
+</table></div>
+
+<h3 id="prvip--from-rules-to-assertions">From rules to assertions</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Assertion</th></tr>
+<tr><td>AXI: hold VALID until READY</td><td><code>valid &amp;&amp; !ready |=&gt; valid &amp;&amp; $stable(payload)</code></td></tr>
+<tr><td>AXI: WLAST on beat AWLEN+1</td><td>count W beats per AW; check WLAST position</td></tr>
+<tr><td>APB: setup lasts one cycle</td><td><code>psel &amp;&amp; !penable |=&gt; penable</code></td></tr>
+<tr><td>AHB: OKAY with zero waits to IDLE</td><td><code>htrans == IDLE (data phase) |-&gt; hreadyout &amp;&amp; hresp == OKAY</code></td></tr>
+<tr><td>I2C: data changes only while SCL low</td><td>SDA change with SCL high must be START or STOP</td></tr>
+</table></div>
+
+<h3 id="prvip--checkers-on-every-clock">Checkers on every clock</h3>
+<p>The SoC of Volume 6 runs eight bus checkers on every clock in every test; any violation stops the simulation at the cycle it happens: <a href="vol6.html#signoff">Sign-off</a>.</p>
+
+<h3 id="prvip--coverage-for-protocols">Coverage for protocols</h3>
+<p>Crosses of transaction type &#215; burst type &#215; length &#215; alignment &#215; response, plus ordering scenarios (out-of-order IDs, write data before address, back-to-back with back-pressure).</p>
+
+<h3 id="prvip--formal-protocol-checking">Formal protocol checking</h3>
+<p>The same assertions become properties: as assumptions on a slave's inputs and assertions on its outputs, a formal tool proves the slave obeys the protocol for every legal master. Lab: <a href="lab.html#vhs">Valid must wait for ready</a>.</p>
+
+<h3 id="prvip--build-or-buy">Build or buy</h3>
+<div class="tw"><table class="tight">
+<tr><th>Build</th><th>Buy</th></tr>
+<tr><td>simple protocols (APB, AXI-Lite, UART, SPI)</td><td>complex protocols (PCIe, USB, DDR, CHI, Ethernet)</td></tr>
+<tr><td>full control, no licence</td><td>compliance test suites, maintained with the specification</td></tr>
+</table></div>
+
+<h3 id="prvip--qualifying-vip">Qualifying VIP</h3>
+<p>Run it against a known-good model, check its error injection is detected by your design's error handling, and review its coverage model against your configuration; VIP bugs look exactly like design bugs.</p>
+
+<h3 id="prvip--compliance">Compliance</h3>
+<p>Standards bodies run interoperability and compliance programmes (PCI-SIG, USB-IF); pre-silicon compliance test suites in VIP reduce surprises at certification.</p>
+<h3 id="prvip--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why use a passive monitor at SoC level instead of the active agent?
+<details class="ans"><summary>Answer</summary><div><p>Inside the SoC real RTL drives the bus; the monitor observes and checks without driving, reusing the IP-level VIP's checks and coverage.</p></div></details></li>
+<li>Your design passes with a bought PCIe VIP. What else must you check before trusting it?
+<details class="ans"><summary>Answer</summary><div><p>That the VIP's configuration matches your device (lanes, speeds, features), its error injection is enabled, and its coverage shows the scenarios you care about actually ran.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="v18-sources"><h2><span class="num">A</span>Sources and further reading</h2>
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>For</th></tr>
+<tr><td>Arm AMBA specifications: APB (IHI 0024), AHB (IHI 0033), AXI and ACE (IHI 0022), AXI-Stream (IHI 0051), CHI (IHI 0050)</td><td>the on-chip protocols</td></tr>
+<tr><td>NXP UM10204, I2C-bus specification; MIPI I3C Basic</td><td>I2C and I3C</td></tr>
+<tr><td>ISO 11898-1 (CAN, CAN FD)</td><td>CAN</td></tr>
+<tr><td>IEEE 1149.1</td><td>JTAG</td></tr>
+<tr><td>USB 2.0, USB 3.2 and USB4 specifications</td><td>USB</td></tr>
+<tr><td>IEEE 802.3, IEEE 1588, IEEE 802.1 TSN</td><td>Ethernet and time</td></tr>
+<tr><td>PCI Express Base Specification</td><td>PCIe</td></tr>
+<tr><td>JEDEC JESD79-4 (DDR4), JESD79-5 (DDR5), JESD209 (LPDDR)</td><td>DRAM</td></tr>
+<tr><td>MIPI CSI-2, DSI, D-PHY, C-PHY</td><td>camera and display</td></tr>
+<tr><td>JESD251 (xSPI); flash vendors' datasheets</td><td>SPI flash</td></tr>
+</table></div>
+</section>
+</main></div>
+<script>
+/* rv.js : a small RV32I assembler, disassembler, simulator and pipeline scheduler.
+   Runs in the browser (window.RV) and in Node (module.exports). */
+(function (root) {
+  "use strict";
+  var ABI = ["zero","ra","sp","gp","tp","t0","t1","t2","s0","s1","a0","a1","a2","a3","a4","a5","a6","a7",
+             "s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","t3","t4","t5","t6"];
+  var REG = {}; ABI.forEach(function (n, i) { REG[n] = i; REG["x" + i] = i; }); REG.fp = 8;
+
+  // name: [format, opcode, funct3, funct7]
+  var I = {
+    lui:["U",0x37], auipc:["U",0x17], jal:["J",0x6f], jalr:["I",0x67,0],
+    beq:["B",0x63,0], bne:["B",0x63,1], blt:["B",0x63,4], bge:["B",0x63,5], bltu:["B",0x63,6], bgeu:["B",0x63,7],
+    lb:["L",0x03,0], lh:["L",0x03,1], lw:["L",0x03,2], lbu:["L",0x03,4], lhu:["L",0x03,5],
+    sb:["S",0x23,0], sh:["S",0x23,1], sw:["S",0x23,2],
+    addi:["I",0x13,0], slti:["I",0x13,2], sltiu:["I",0x13,3], xori:["I",0x13,4], ori:["I",0x13,6], andi:["I",0x13,7],
+    slli:["SH",0x13,1,0x00], srli:["SH",0x13,5,0x00], srai:["SH",0x13,5,0x20],
+    add:["R",0x33,0,0x00], sub:["R",0x33,0,0x20], sll:["R",0x33,1,0x00], slt:["R",0x33,2,0x00], sltu:["R",0x33,3,0x00],
+    xor:["R",0x33,4,0x00], srl:["R",0x33,5,0x00], sra:["R",0x33,5,0x20], or:["R",0x33,6,0x00], and:["R",0x33,7,0x00],
+    ecall:["SYS",0x73,0,0], ebreak:["SYS",0x73,0,1], fence:["FENCE",0x0f]
+  };
+
+  function AsmError(msg, line) { this.message = msg; this.line = line; }
+  function reg(tok, ln) {
+    var r = REG[(tok || "").toLowerCase()];
+    if (r === undefined) throw new AsmError("'" + tok + "' is not a register (use x0-x31 or ABI names such as a0, sp, ra)", ln);
+    return r;
+  }
+  function num(tok, ln) {
+    var t = (tok || "").trim(), m;
+    if ((m = /^'(.)'$/.exec(t))) return m[1].charCodeAt(0);
+    if (/^[-+]?(0x[0-9a-f]+|0b[01]+|\d+)$/i.test(t)) {
+      var neg = t[0] === "-"; t = t.replace(/^[-+]/, "");
+      var v = /^0b/i.test(t) ? parseInt(t.slice(2), 2) : Number(t);
+      return neg ? -v : v;
+    }
+    throw new AsmError("'" + tok + "' is not a number", ln);
+  }
+  function isNum(tok) { try { num(tok, 0); return true; } catch (e) { return false; } }
+  function fits(v, bits, ln, what) {
+    var lo = -Math.pow(2, bits - 1), hi = Math.pow(2, bits - 1) - 1;
+    if (v < lo || v > hi) throw new AsmError(what + " " + v + " does not fit in " + bits + " signed bits (" + lo + " to " + hi + ")", ln);
+    return v;
+  }
+  function mem(tok, ln) {           // "imm(reg)"  ->  [imm, reg]
+    var m = /^(.*)\(\s*([\w]+)\s*\)$/.exec(tok || "");
+    if (!m) throw new AsmError("expected offset(register), for example 8(sp)", ln);
+    return [m[1].trim() === "" ? 0 : num(m[1], ln), reg(m[2], ln)];
+  }
+
+  function enc(name, a, ln, pc, labels) {
+    var d = I[name], f = d[0], op = d[1], f3 = d[2] || 0, f7 = d[3] || 0, w, imm, r;
+    function target(tok) {
+      if (labels && labels[tok] !== undefined) return labels[tok] - pc;
+      if (isNum(tok)) return num(tok, ln);
+      throw new AsmError("unknown label '" + tok + "'", ln);
+    }
+    function need(n) { if (a.length !== n) throw new AsmError(name + " takes " + n + " operand" + (n === 1 ? "" : "s"), ln); }
+    switch (f) {
+      case "R": need(3); w = (f7 << 25) | (reg(a[2], ln) << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "I":
+        if (name === "jalr" && a.length === 2 && /\(/.test(a[1])) { r = mem(a[1], ln); a = [a[0], "x" + r[1], String(r[0])]; }
+        need(3); imm = fits(num(a[2], ln), 12, ln, "immediate");
+        w = ((imm & 0xfff) << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "SH": need(3); imm = num(a[2], ln);
+        if (imm < 0 || imm > 31) throw new AsmError("shift amount must be 0 to 31", ln);
+        w = (f7 << 25) | (imm << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "L": need(2); r = mem(a[1], ln); imm = fits(r[0], 12, ln, "offset");
+        w = ((imm & 0xfff) << 20) | (r[1] << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "S": need(2); r = mem(a[1], ln); imm = fits(r[0], 12, ln, "offset") & 0xfff;
+        w = ((imm >> 5) << 25) | (reg(a[0], ln) << 20) | (r[1] << 15) | (f3 << 12) | ((imm & 31) << 7) | op; break;
+      case "B": need(3); imm = fits(target(a[2]), 13, ln, "branch offset");
+        if (imm & 1) throw new AsmError("branch offset must be even", ln);
+        w = (((imm >> 12) & 1) << 31) | (((imm >> 5) & 0x3f) << 25) | (reg(a[1], ln) << 20) | (reg(a[0], ln) << 15) |
+            (f3 << 12) | (((imm >> 1) & 0xf) << 8) | (((imm >> 11) & 1) << 7) | op; break;
+      case "U": need(2); imm = num(a[1], ln);
+        if (imm < 0 || imm > 0xfffff) throw new AsmError("upper immediate must be 0 to 0xfffff", ln);
+        w = (imm << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "J":
+        if (a.length === 1) a = ["ra", a[0]];
+        need(2); imm = fits(target(a[1]), 21, ln, "jump offset");
+        if (imm & 1) throw new AsmError("jump offset must be even", ln);
+        w = (((imm >> 20) & 1) << 31) | (((imm >> 1) & 0x3ff) << 21) | (((imm >> 11) & 1) << 20) |
+            (((imm >> 12) & 0xff) << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "SYS": need(0); w = (f7 << 20) | op; break;
+      case "FENCE": w = 0x0ff0000f; break;
+    }
+    return w >>> 0;
+  }
+
+  // Pseudo-instructions: return a list of [name, operands] real instructions.
+  function expand(name, a, ln) {
+    var z = "x0";
+    function hiLo(v) { v = v | 0; var lo = (v << 20) >> 20; return [((v - lo) >>> 12) & 0xfffff, lo]; }
+    switch (name) {
+      case "nop":  return [["addi", [z, z, "0"]]];
+      case "mv":   return [["addi", [a[0], a[1], "0"]]];
+      case "not":  return [["xori", [a[0], a[1], "-1"]]];
+      case "neg":  return [["sub",  [a[0], z, a[1]]]];
+      case "seqz": return [["sltiu",[a[0], a[1], "1"]]];
+      case "snez": return [["sltu", [a[0], z, a[1]]]];
+      case "sltz": return [["slt",  [a[0], a[1], z]]];
+      case "sgtz": return [["slt",  [a[0], z, a[1]]]];
+      case "beqz": return [["beq", [a[0], z, a[1]]]];
+      case "bnez": return [["bne", [a[0], z, a[1]]]];
+      case "bgez": return [["bge", [a[0], z, a[1]]]];
+      case "bltz": return [["blt", [a[0], z, a[1]]]];
+      case "blez": return [["bge", [z, a[0], a[1]]]];
+      case "bgtz": return [["blt", [z, a[0], a[1]]]];
+      case "bgt":  return [["blt", [a[1], a[0], a[2]]]];
+      case "ble":  return [["bge", [a[1], a[0], a[2]]]];
+      case "bgtu": return [["bltu",[a[1], a[0], a[2]]]];
+      case "bleu": return [["bgeu",[a[1], a[0], a[2]]]];
+      case "j":    return [["jal", [z, a[0]]]];
+      case "call": return [["jal", ["ra", a[0]]]];
+      case "jr":   return [["jalr",[z, a[0], "0"]]];
+      case "ret":  return [["jalr",[z, "ra", "0"]]];
+      case "li":
+        if (a.length !== 2) throw new AsmError("li takes a register and a number", ln);
+        var v = num(a[1], ln);
+        if (v < -2147483648 || v > 4294967295) throw new AsmError("li value does not fit in 32 bits", ln);
+        v = v | 0;
+        if (v >= -2048 && v <= 2047) return [["addi", [a[0], z, String(v)]]];
+        var p = hiLo(v), out = [["lui", [a[0], String(p[0])]]];
+        if (p[1] !== 0) out.push(["addi", [a[0], a[0], String(p[1])]]);
+        return out;
+      case "la":   return [["__la_hi", a], ["__la_lo", a]];
+    }
+    if (name === "jalr" && a.length === 1) return [["jalr", ["ra", a[0], "0"]]];
+    return null;
+  }
+
+  function assemble(src, base) {
+    base = base || 0;
+    var items = [], labels = {}, errors = [], pc = base;
+    src.split("\n").forEach(function (raw, idx) {
+      var ln = idx + 1, line = raw.replace(/(#|\/\/).*$/, "").trim(), m;
+      try {
+        while ((m = /^([A-Za-z_.][\w.]*):\s*/.exec(line))) {
+          if (labels[m[1]] !== undefined) throw new AsmError("label '" + m[1] + "' is defined twice", ln);
+          labels[m[1]] = pc; line = line.slice(m[0].length);
+        }
+        if (!line) return;
+        var sp = line.search(/\s/), name = (sp < 0 ? line : line.slice(0, sp)).toLowerCase();
+        var rest = sp < 0 ? "" : line.slice(sp).trim();
+        var args = rest === "" ? [] : rest.split(",").map(function (s) { return s.trim(); });
+        if (name === ".word") { args.forEach(function (t) { items.push({ pc: pc, ln: ln, src: raw.trim(), word: num(t, ln) >>> 0 }); pc += 4; }); return; }
+        if (name[0] === ".") return;                       // other directives are accepted and ignored
+        var list = expand(name, args, ln) || (I[name] ? [[name, args]] : null);
+        if (!list) throw new AsmError("unknown instruction '" + name + "'", ln);
+        list.forEach(function (it, k) { items.push({ pc: pc, ln: ln, src: k === 0 ? raw.trim() : "", name: it[0], args: it[1] }); pc += 4; });
+      } catch (e) { if (e instanceof AsmError) errors.push(e); else throw e; }
+    });
+    items.forEach(function (it) {
+      if (it.word !== undefined) return;
+      try {
+        if (it.name === "__la_hi" || it.name === "__la_lo") {
+          var t = labels[it.args[1]];
+          if (t === undefined) throw new AsmError("unknown label '" + it.args[1] + "'", it.ln);
+          var anchor = it.name === "__la_hi" ? it.pc : it.pc - 4, off = (t - anchor) | 0, lo = (off << 20) >> 20;
+          it.word = it.name === "__la_hi" ? enc("auipc", [it.args[0], String(((off - lo) >>> 12) & 0xfffff)], it.ln, it.pc, labels)
+                                          : enc("addi", [it.args[0], it.args[0], String(lo)], it.ln, it.pc, labels);
+        } else it.word = enc(it.name, it.args.slice(), it.ln, it.pc, labels);
+      } catch (e) { if (e instanceof AsmError) { errors.push(e); it.word = 0x13; } else throw e; }
+    });
+    return { items: items, labels: labels, errors: errors, base: base, end: pc };
+  }
+
+  // ---------- decode ----------
+  function sx(v, bits) { return (v << (32 - bits)) >> (32 - bits); }
+  function decode(w) {
+    w = w >>> 0;
+    var op = w & 0x7f, rd = (w >>> 7) & 31, f3 = (w >>> 12) & 7, rs1 = (w >>> 15) & 31, rs2 = (w >>> 20) & 31, f7 = w >>> 25;
+    var d = { word: w, opcode: op, rd: rd, funct3: f3, rs1: rs1, rs2: rs2, funct7: f7, fmt: "?", name: "illegal", imm: 0, uses: [], writes: 0 };
+    var x = function (r) { return ABI[r]; }, k;
+    function find(fmt, f7m) { for (k in I) if (I[k][0] === fmt && I[k][1] === op && I[k][2] === f3 && (f7m === undefined || I[k][3] === f7m)) return k; return null; }
+    switch (op) {
+      case 0x33: d.fmt = "R"; d.name = find("R", f7) || "illegal"; d.uses = [rs1, rs2]; d.writes = rd;
+        d.text = d.name + " " + x(rd) + ", " + x(rs1) + ", " + x(rs2); break;
+      case 0x13: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.uses = [rs1]; d.writes = rd;
+        if (f3 === 1 || f3 === 5) { d.name = find("SH", f7) || "illegal"; d.imm = rs2; }
+        else d.name = find("I");
+        d.text = d.name + " " + x(rd) + ", " + x(rs1) + ", " + d.imm; break;
+      case 0x03: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.name = find("L") || "illegal"; d.uses = [rs1]; d.writes = rd; d.load = true;
+        d.text = d.name + " " + x(rd) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x67: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.name = f3 === 0 ? "jalr" : "illegal"; d.uses = [rs1]; d.writes = rd;
+        d.text = "jalr " + x(rd) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x23: d.fmt = "S"; d.imm = sx((f7 << 5) | rd, 12); d.name = find("S") || "illegal"; d.uses = [rs1, rs2]; d.store = true;
+        d.text = d.name + " " + x(rs2) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x63: d.fmt = "B"; d.name = find("B") || "illegal"; d.uses = [rs1, rs2];
+        d.imm = sx(((w >>> 31) << 12) | (((w >>> 7) & 1) << 11) | (((w >>> 25) & 0x3f) << 5) | (((w >>> 8) & 0xf) << 1), 13);
+        d.text = d.name + " " + x(rs1) + ", " + x(rs2) + ", " + (d.imm >= 0 ? "+" : "") + d.imm; break;
+      case 0x37: case 0x17: d.fmt = "U"; d.name = op === 0x37 ? "lui" : "auipc"; d.imm = (w & 0xfffff000) | 0; d.writes = rd;
+        d.text = d.name + " " + x(rd) + ", 0x" + (w >>> 12).toString(16); break;
+      case 0x6f: d.fmt = "J"; d.name = "jal"; d.writes = rd;
+        d.imm = sx(((w >>> 31) << 20) | (((w >>> 12) & 0xff) << 12) | (((w >>> 20) & 1) << 11) | (((w >>> 21) & 0x3ff) << 1), 21);
+        d.text = "jal " + x(rd) + ", " + (d.imm >= 0 ? "+" : "") + d.imm; break;
+      case 0x73: d.fmt = "I"; if (w === 0x73) d.name = "ecall"; else if (w === 0x100073) d.name = "ebreak"; d.text = d.name; break;
+      case 0x0f: d.fmt = "I"; d.name = "fence"; d.text = "fence"; break;
+    }
+    if (d.name === "illegal") { d.text = "illegal"; d.uses = []; d.writes = 0; }
+    if (!d.name) { d.name = "illegal"; d.text = "illegal"; }
+    d.uses = d.uses.filter(function (r, i, arr) { return r !== 0 && arr.indexOf(r) === i; });
+    return d;
+  }
+
+  // ---------- simulate ----------
+  function Machine(prog, memBytes) {
+    this.size = memBytes || 65536;
+    this.mem = new Uint8Array(this.size);
+    this.x = new Int32Array(32);
+    this.base = prog.base; this.end = prog.end; this.pc = prog.base;
+    this.halted = false; this.reason = ""; this.steps = 0; this.trace = [];
+    this.lastReg = -1; this.lastMem = -1;
+    var m = this;
+    prog.items.forEach(function (it) { m.write(it.pc, it.word, 4); });
+    this.x[2] = this.size;                               // sp starts at the top of memory
+    this.lastMem = -1;
+  }
+  Machine.prototype.read = function (a, n) {
+    a = a >>> 0; if (a + n > this.size) throw new Error("load from address 0x" + a.toString(16) + " is outside the " + this.size + "-byte memory");
+    var v = 0; for (var i = 0; i < n; i++) v |= this.mem[a + i] << (8 * i); return v;
+  };
+  Machine.prototype.write = function (a, v, n) {
+    a = a >>> 0; if (a + n > this.size) throw new Error("store to address 0x" + a.toString(16) + " is outside the " + this.size + "-byte memory");
+    for (var i = 0; i < n; i++) this.mem[a + i] = (v >>> (8 * i)) & 0xff; this.lastMem = a;
+  };
+  Machine.prototype.step = function () {
+    if (this.halted) return false;
+    var pc = this.pc, x = this.x;
+    if (pc < this.base || pc >= this.end) { this.halted = true; this.reason = "pc left the program (0x" + (pc >>> 0).toString(16) + ")"; return false; }
+    var w = this.read(pc, 4) >>> 0, d = decode(w), a = x[d.rs1], b = x[d.rs2], imm = d.imm, next = pc + 4, res, wr = false, taken = false;
+    this.lastReg = -1; this.lastMem = -1;
+    try {
+      switch (d.name) {
+        case "add": res = a + b; wr = true; break;      case "sub": res = a - b; wr = true; break;
+        case "sll": res = a << (b & 31); wr = true; break; case "srl": res = a >>> (b & 31); wr = true; break;
+        case "sra": res = a >> (b & 31); wr = true; break; case "slt": res = a < b ? 1 : 0; wr = true; break;
+        case "sltu": res = (a >>> 0) < (b >>> 0) ? 1 : 0; wr = true; break;
+        case "xor": res = a ^ b; wr = true; break; case "or": res = a | b; wr = true; break; case "and": res = a & b; wr = true; break;
+        case "addi": res = a + imm; wr = true; break;   case "slti": res = a < imm ? 1 : 0; wr = true; break;
+        case "sltiu": res = (a >>> 0) < (imm >>> 0) ? 1 : 0; wr = true; break;
+        case "xori": res = a ^ imm; wr = true; break; case "ori": res = a | imm; wr = true; break; case "andi": res = a & imm; wr = true; break;
+        case "slli": res = a << imm; wr = true; break; case "srli": res = a >>> imm; wr = true; break; case "srai": res = a >> imm; wr = true; break;
+        case "lui": res = imm; wr = true; break;        case "auipc": res = pc + imm; wr = true; break;
+        case "jal": res = pc + 4; wr = true; next = pc + imm; taken = true; break;
+        case "jalr": res = pc + 4; wr = true; next = (a + imm) & ~1; taken = true; break;
+        case "beq": taken = a === b; break; case "bne": taken = a !== b; break;
+        case "blt": taken = a < b; break;   case "bge": taken = a >= b; break;
+        case "bltu": taken = (a >>> 0) < (b >>> 0); break; case "bgeu": taken = (a >>> 0) >= (b >>> 0); break;
+        case "lb": res = (this.read(a + imm, 1) << 24) >> 24; wr = true; break;
+        case "lh": res = (this.read(a + imm, 2) << 16) >> 16; wr = true; break;
+        case "lw": res = this.read(a + imm, 4); wr = true; break;
+        case "lbu": res = this.read(a + imm, 1); wr = true; break;
+        case "lhu": res = this.read(a + imm, 2); wr = true; break;
+        case "sb": this.write(a + imm, b, 1); break; case "sh": this.write(a + imm, b, 2); break; case "sw": this.write(a + imm, b, 4); break;
+        case "fence": break;
+        case "ecall": this.halted = true; this.reason = "ecall: program finished"; break;
+        case "ebreak": this.halted = true; this.reason = "ebreak: breakpoint"; break;
+        default: this.halted = true; this.reason = "illegal instruction 0x" + w.toString(16).padStart(8, "0") + " at pc 0x" + pc.toString(16); return false;
+      }
+    } catch (e) { this.halted = true; this.reason = e.message; return false; }
+    if (d.fmt === "B" && taken) next = pc + imm;
+    if (wr && d.rd !== 0) { x[d.rd] = res | 0; this.lastReg = d.rd; }
+    this.trace.push({ pc: pc, d: d, taken: taken });
+    this.pc = next | 0; this.steps++;
+    return !this.halted;
+  };
+  Machine.prototype.run = function (max) { var n = 0; while (n < (max || 100000) && this.step()) n++; return n; };
+
+  // ---------- pipeline timing ----------
+  // Given the executed instruction trace, place each instruction in the five stages.
+  // opts.forward: forwarding paths present. Branches and jumps resolve in EX.
+  function schedule(trace, opts, fetchAt) {
+    var fw = opts.forward, rows = [], lastWriter = {}, prev = null;
+    trace.forEach(function (t) {
+      var r = { text: t.d.text, pc: t.pc, notes: [], squashed: false };
+      r.IF = prev ? (prev.redirect ? prev.EX + 1 : prev.IDs) : 1;
+      r.IDs = Math.max(r.IF + 1, prev && !prev.redirect ? prev.IDe + 1 : 0);
+      var need = r.IDs;
+      t.d.uses.forEach(function (reg) {
+        var p = lastWriter[reg]; if (!p) return;
+        if (fw) { if (p.load && p.MEM > need) { need = p.MEM; r.notes.push("load-use stall on " + ABI[reg]); } }
+        else if (p.WB > need) { need = p.WB; r.notes.push("waits for " + ABI[reg] + " to be written"); }
+      });
+      r.IDe = need; r.EX = r.IDe + 1; r.MEM = r.EX + 1; r.WB = r.MEM + 1;
+      if (fw) t.d.uses.forEach(function (reg) {
+        var p = lastWriter[reg]; if (!p) return;
+        if (r.EX === p.MEM && !p.load) r.notes.push(ABI[reg] + " forwarded from EX/MEM");
+        else if (r.EX === p.WB) r.notes.push(ABI[reg] + " forwarded from MEM/WB");
+      });
+      r.load = !!t.d.load;
+      r.redirect = t.taken;
+      rows.push(r);
+      if (t.taken) {                                    // two wrong-path fetches get squashed
+        var a1 = { text: fetchAt ? fetchAt(t.pc + 4) : "", squashed: true, IF: r.IDs, IDs: r.EX, IDe: r.EX, kill: r.EX + 1, notes: ["flushed"] };
+        var a2 = { text: fetchAt ? fetchAt(t.pc + 8) : "", squashed: true, IF: r.EX, IDs: r.EX + 1, IDe: r.EX, kill: r.EX + 1, notes: ["flushed"] };
+        rows.push(a1, a2);
+      }
+      if (t.d.writes) lastWriter[t.d.writes] = r;
+      prev = r;
+    });
+    var total = 0; rows.forEach(function (r) { if (!r.squashed) total = Math.max(total, r.WB); });
+    return { rows: rows, cycles: total };
+  }
+  function stageAt(r, c) {
+    if (r.squashed) { if (c < r.IF || c >= r.kill) return ""; return c < r.IDs ? "IF" : "ID"; }
+    if (c < r.IF || c > r.WB) return "";
+    if (c < r.IDs) return "IF"; if (c <= r.IDe) return "ID";
+    return c === r.EX ? "EX" : c === r.MEM ? "MEM" : "WB";
+  }
+
+  var api = { ABI: ABI, REG: REG, assemble: assemble, decode: decode, Machine: Machine, schedule: schedule, stageAt: stageAt, INSTR: I };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.RV = api;
+})(typeof window !== "undefined" ? window : this);
+
+/* app.js : page behaviour. Everything degrades to a readable static page without it. */
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
+  function hex(v, n) { return (v >>> 0).toString(16).padStart(n || 8, "0"); }
+  function bin(v, n) { return (v >>> 0).toString(2).padStart(n || 32, "0"); }
+
+  // ----- contents rail: mark the chapter in view -----
+  var links = $$("nav.toc a[href^='#']"), secs = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
+  function mark() {
+    var cur = 0, y = window.scrollY + 120;
+    secs.forEach(function (s, i) { if (s && s.offsetTop <= y) cur = i; });
+    links.forEach(function (a, i) { a.classList.toggle("cur", i === cur); });
+  }
+  window.addEventListener("scroll", mark, { passive: true }); mark();
+
+  // ----- copy buttons -----
+  $$("button.copy").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var pre = b.closest(".codewrap").querySelector("pre");
+      try { navigator.clipboard.writeText(pre.textContent).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1400); }, function () { b.textContent = "Select and copy"; }); }
+      catch (e) { b.textContent = "Select and copy"; }
+    });
+  });
+
+  // ----- field layout per format, msb first: [name, hi, lo, css class] -----
+  var LAYOUT = {
+    R: [["funct7", 31, 25, "f7"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    I: [["imm[11:0]", 31, 20, "imm"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    S: [["imm[11:5]", 31, 25, "imm"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["imm[4:0]", 11, 7, "imm"], ["opcode", 6, 0, "op"]],
+    B: [["imm[12|10:5]", 31, 25, "imm"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["imm[4:1|11]", 11, 7, "imm"], ["opcode", 6, 0, "op"]],
+    U: [["imm[31:12]", 31, 12, "imm"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    J: [["imm[20|10:1|11|19:12]", 31, 12, "imm"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]]
+  };
+  function bitsHTML(w, fmt) {
+    var L = LAYOUT[fmt] || LAYOUT.I, h = '<div class="bits"><div class="grid" style="--n:32">';
+    L.forEach(function (f) { h += '<div class="pos" style="grid-column:span ' + (f[1] - f[2] + 1) + '"><span>' + f[1] + "</span><span>" + (f[1] === f[2] ? "" : f[2]) + "</span></div>"; });
+    L.forEach(function (f, i) { h += '<div class="fld ' + f[3] + (i === 0 ? " first" : "") + (i === L.length - 1 ? " last" : "") + '" style="grid-column:span ' + (f[1] - f[2] + 1) + '">' + f[0] + "</div>"; });
+    L.forEach(function (f) { h += '<div class="val" style="grid-column:span ' + (f[1] - f[2] + 1) + '">' + bin(w, 32).slice(31 - f[1], 32 - f[2]) + "</div>"; });
+    return h + "</div></div>";
+  }
+  function explain(d) {
+    var R = RV.ABI, p = [];
+    p.push("Format <b>" + d.fmt + "</b>, opcode <code>" + bin(d.opcode, 7) + "</code>.");
+    if (d.fmt === "R") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), rs2 = x" + d.rs2 + " (" + R[d.rs2] + "). funct3 and funct7 together select <b>" + d.name + "</b>.");
+    if (d.fmt === "I") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), immediate = " + d.imm + " (0x" + hex(d.imm & 0xfff, 3) + " before sign extension).");
+    if (d.fmt === "S") p.push("Base rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), data rs2 = x" + d.rs2 + " (" + R[d.rs2] + "), offset = " + d.imm + ", split across bits 31:25 and 11:7.");
+    if (d.fmt === "B") p.push("Compares x" + d.rs1 + " (" + R[d.rs1] + ") with x" + d.rs2 + " (" + R[d.rs2] + "). Offset = " + d.imm + " bytes from this instruction; bit 0 is not stored because it is always 0.");
+    if (d.fmt === "U") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), upper 20 bits = 0x" + hex(d.imm >>> 12, 5) + ", so the value is 0x" + hex(d.imm) + ".");
+    if (d.fmt === "J") p.push("rd = x" + d.rd + " (" + R[d.rd] + ") receives pc + 4. Offset = " + d.imm + " bytes from this instruction.");
+    return p.join(" ");
+  }
+
+  // ----- tool: encoder / decoder -----
+  (function () {
+    var box = $("#tool-enc"); if (!box) return;
+    var ia = $("#enc-asm"), ih = $("#enc-hex"), out = $("#enc-out");
+    function show(w, note) {
+      var d = RV.decode(w);
+      out.innerHTML = '<div class="out">' + (note || "") + "<b>0x" + hex(w) + "</b> &nbsp; " + esc(d.text) + "</div>" + bitsHTML(w, d.fmt) +
+        (d.name === "illegal" ? '<p class="err">These 32 bits are not an RV32I instruction.</p>' : "<p>" + explain(d) + "</p>");
+    }
+    function fromAsm() {
+      var p = RV.assemble(ia.value);
+      if (p.errors.length) { out.innerHTML = '<p class="err">' + esc(p.errors[0].message) + "</p>"; return; }
+      if (!p.items.length) { out.innerHTML = '<p class="err">Type one instruction, for example: addi a0, a0, 1</p>'; return; }
+      ih.value = "0x" + hex(p.items[0].word);
+      show(p.items[0].word, p.items.length > 1 ? "This pseudo-instruction expands to " + p.items.length + " instructions; showing the first. " : "");
+    }
+    function fromHex() {
+      var t = ih.value.trim().replace(/^0x/i, "").replace(/_/g, "");
+      if (!/^[0-9a-f]{1,8}$/i.test(t)) { out.innerHTML = '<p class="err">Enter up to 8 hex digits, for example 00b50533</p>'; return; }
+      var w = parseInt(t, 16) >>> 0; ia.value = RV.decode(w).text.replace(/, \+/, ", "); show(w);
+    }
+    $("#enc-go").addEventListener("click", fromAsm); $("#dec-go").addEventListener("click", fromHex);
+    ia.addEventListener("keydown", function (e) { if (e.key === "Enter") fromAsm(); });
+    ih.addEventListener("keydown", function (e) { if (e.key === "Enter") fromHex(); });
+    $$("[data-enc]", box).forEach(function (b) { b.addEventListener("click", function () { ia.value = b.getAttribute("data-enc"); fromAsm(); }); });
+    fromAsm();
+  })();
+
+  // ----- tool: number converter -----
+  (function () {
+    var i = $("#num-in"); if (!i) return; var out = $("#num-out");
+    function go() {
+      var t = i.value.trim().replace(/_/g, ""), v;
+      if (/^-?\d+$/.test(t)) v = Number(t); else if (/^0x[0-9a-f]+$/i.test(t)) v = parseInt(t.slice(2), 16); else if (/^0b[01]+$/i.test(t)) v = parseInt(t.slice(2), 2);
+      else { out.innerHTML = '<p class="err">Enter a decimal (-42), hex (0xFFD6) or binary (0b1010) number.</p>'; return; }
+      if (v < -2147483648 || v > 4294967295) { out.innerHTML = '<p class="err">That does not fit in 32 bits.</p>'; return; }
+      var w = v >>> 0, s = w | 0, b = bin(w).replace(/(.{4})(?=.)/g, "$1 ");
+      var fit = s >= -2048 && s <= 2047;
+      out.innerHTML = '<div class="tw"><table class="tight"><tr><th>32-bit pattern</th><td class="m">' + b + "</td></tr><tr><th>Hex</th><td class=\"m\">0x" + hex(w).toUpperCase() +
+        "</td></tr><tr><th>Read as unsigned</th><td class=\"m\">" + w + "</td></tr><tr><th>Read as signed (two's complement)</th><td class=\"m\">" + s +
+        "</td></tr><tr><th>Fits a 12-bit immediate?</th><td>" + (fit ? '<span class="ok">Yes</span>: one <code>addi</code> can produce it.' : '<span class="err">No</span>: needs <code>lui</code> + <code>addi</code> (upper = 0x' +
+        hex(((s - ((s << 20) >> 20)) >>> 12) & 0xfffff, 5) + ", lower = " + ((s << 20) >> 20) + ").") + "</td></tr></table></div>";
+    }
+    i.addEventListener("input", go); go();
+  })();
+
+  // ----- tool: playground -----
+  var EX = {
+    sum: "# Sum the integers 1..10. Result in a1 (expect 55).\n    li   a0, 10          # counter\n    li   a1, 0           # running total\nloop:\n    add  a1, a1, a0      # total += counter\n    addi a0, a0, -1      # counter--\n    bnez a0, loop        # repeat until counter is 0\n    ecall                # stop\n",
+    array: "# Find the largest element of an array. Result in a0 (expect 88).\n    la   t0, nums        # t0 = address of the array\n    li   t1, 6           # elements left\n    lw   a0, 0(t0)       # best so far = first element\nnext:\n    addi t1, t1, -1\n    beqz t1, done\n    addi t0, t0, 4       # each int is 4 bytes\n    lw   t2, 0(t0)\n    bge  a0, t2, next    # keep the old best\n    mv   a0, t2          # new best\n    j    next\ndone:\n    ecall\nnums: .word 17, 3, 88, -5, 42, 60\n",
+    call: "# A function call. square_plus_one(7): result in a0 (expect 50).\n    li   a0, 7           # first argument goes in a0\n    call f               # ra = address of the next line, pc = f\n    ecall\n\nf:                       # returns a0*a0 + 1 (multiply by repeated add: RV32I has no mul)\n    mv   t0, a0          # t0 = n (loop count)\n    mv   t1, a0          # t1 = n (addend)\n    li   a0, 1           # result starts at 1\nmul:\n    add  a0, a0, t1\n    addi t0, t0, -1\n    bnez t0, mul\n    ret                  # pc = ra\n",
+    fact: "# Recursive factorial: fact(5) in a0 (expect 120). Watch sp and ra.\n    li   a0, 5\n    call fact\n    ecall\n\nfact:\n    addi sp, sp, -8      # make a frame\n    sw   ra, 4(sp)       # this function calls another, so ra must be saved\n    sw   a0, 0(sp)       # n is needed after the call\n    li   t0, 2\n    bge  a0, t0, recurse\n    li   a0, 1           # fact(0) = fact(1) = 1\n    addi sp, sp, 8\n    ret\nrecurse:\n    addi a0, a0, -1\n    call fact            # a0 = fact(n-1)\n    lw   t1, 0(sp)       # t1 = n\n    lw   ra, 4(sp)\n    addi sp, sp, 8\n    mv   t2, a0          # multiply a0 = t2 * t1 by repeated addition\n    li   a0, 0\nm:  add  a0, a0, t2\n    addi t1, t1, -1\n    bnez t1, m\n    ret\n",
+    hazard: "# Pipeline demo: dependencies, a load-use pair and a taken branch.\n    li   t0, 64\n    sw   t0, 0(t0)\n    lw   t1, 0(t0)       # load ...\n    add  t2, t1, t1      # ... used immediately: one stall even with forwarding\n    sub  t3, t2, t0      # needs t2 from the instruction before: forwarded\n    beq  t3, t0, skip    # 64 == 64: taken\n    addi a0, a0, 1       # wrong path\n    addi a0, a0, 2       # wrong path\nskip:\n    or   a1, t3, t2\n    ecall\n"
+  };
+  (function () {
+    var box = $("#tool-pg"); if (!box) return;
+    var src = $("#pg-src"), lst = $("#pg-lst"), regs = $("#pg-regs"), msg = $("#pg-msg"), sel = $("#pg-ex"), M = null, P = null;
+    function drawRegs() {
+      var h = "";
+      for (var i = 0; i < 32; i++) h += '<div class="' + (M && M.lastReg === i ? "chg" : "") + '"><span>' + RV.ABI[i] + "</span>" + (M ? hex(M.x[i]) : "00000000") + "</div>";
+      regs.innerHTML = h;
+    }
+    function drawLst() {
+      if (!P) { lst.innerHTML = ""; return; }
+      lst.innerHTML = P.items.map(function (it) {
+        return '<div class="' + (M && !M.halted && it.pc === M.pc ? "pc" : "") + '" data-pc="' + it.pc + '"><span>' + hex(it.pc, 4) + "  " + hex(it.word) + "</span>  " + esc(it.src || "") + "</div>";
+      }).join("");
+      var cur = $(".pc", lst); if (cur) lst.scrollTop = Math.max(0, cur.offsetTop - lst.clientHeight / 2);
+    }
+    function status() {
+      if (!M) return;
+      var t = "pc = 0x" + hex(M.pc) + " &nbsp; instructions executed: " + M.steps;
+      if (M.halted) t = '<span class="ok">Stopped</span> (' + esc(M.reason) + "). a0 = " + M.x[10] + ", a1 = " + M.x[11] + ". " + t;
+      else if (M.lastMem >= 0) t += " &nbsp; last store: memory[0x" + hex(M.lastMem, 4) + "]";
+      msg.innerHTML = t;
+    }
+    function build() {
+      P = RV.assemble(src.value);
+      if (P.errors.length) { M = null; msg.innerHTML = '<span class="err">Line ' + P.errors[0].line + ": " + esc(P.errors[0].message) + "</span>"; lst.innerHTML = ""; drawRegs(); return false; }
+      M = new RV.Machine(P); drawLst(); drawRegs(); status(); return true;
+    }
+    $("#pg-asm").addEventListener("click", build);
+    $("#pg-step").addEventListener("click", function () { if (!M && !build()) return; M.step(); drawLst(); drawRegs(); status(); });
+    $("#pg-run").addEventListener("click", function () { if (!build()) return; var n = M.run(200000); if (!M.halted) { M.halted = true; M.reason = "stopped after " + n + " instructions: is there an ecall?"; } M.lastReg = -1; drawLst(); drawRegs(); status(); });
+    sel.addEventListener("change", function () { src.value = EX[sel.value]; build(); });
+    src.value = EX.sum; build();
+  })();
+
+  // ----- tool: pipeline chart -----
+  (function () {
+    var box = $("#tool-pipe"); if (!box) return;
+    var src = $("#pipe-src"), out = $("#pipe-out"), fw = true;
+    function draw() {
+      var P = RV.assemble(src.value);
+      if (P.errors.length) { out.innerHTML = '<p class="err">Line ' + P.errors[0].line + ": " + esc(P.errors[0].message) + "</p>"; return; }
+      var M = new RV.Machine(P); M.run(40);
+      var tr = M.trace.slice(0, 24), byPc = {}; P.items.forEach(function (it) { byPc[it.pc] = RV.decode(it.word).text; });
+      var S = RV.schedule(tr, { forward: fw }, function (pc) { return byPc[pc] || "(nothing)"; });
+      var n = Math.min(S.cycles, 60), h = '<div class="pipe"><table><tr><th style="text-align:left">instruction</th>';
+      for (var c = 1; c <= n; c++) h += "<th>" + c + "</th>";
+      h += "<th style=\"border:0;background:none\"></th></tr>";
+      S.rows.forEach(function (r) {
+        h += '<tr class="' + (r.squashed ? "sq" : "") + '"><td class="ins">' + esc(r.text) + "</td>";
+        for (var c = 1; c <= n; c++) { var s = RV.stageAt(r, c); h += '<td class="' + s + '">' + s + "</td>"; }
+        h += '<td class="note">' + esc(r.notes.join("; ")) + "</td></tr>";
+      });
+      h += "</table></div>";
+      var ideal = tr.length + 4;
+      out.innerHTML = '<div class="stat"><div><b>' + tr.length + "</b>instructions completed</div><div><b>" + S.cycles + "</b>cycles</div><div><b>" + (S.cycles - ideal) +
+        "</b>cycles lost to hazards</div><div><b>" + ((S.cycles - 4) / tr.length).toFixed(2) + "</b>cycles per instruction</div></div>" + h;
+    }
+    $("#pipe-go").addEventListener("click", draw);
+    $$("[data-fw]", box).forEach(function (b) { b.addEventListener("click", function () { fw = b.getAttribute("data-fw") === "1"; $$("[data-fw]", box).forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); draw(); }); });
+    src.value = EX.hazard; draw();
+  })();
+
+  // ----- datapath: highlight the wires one instruction class uses -----
+  (function () {
+    var svg = $("#fig-dp"), bar = $("#dp-bar"); if (!svg || !bar) return;
+    var info = $("#dp-info"), rows = $$("#dp-ctl tbody tr");
+    function pick(k) {
+      $$("button", bar).forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-k") === k ? "true" : "false"); });
+      svg.classList.toggle("sel", !!k);
+      $$("[data-on]", svg).forEach(function (el) { el.classList.toggle("on", !!k && (" " + el.getAttribute("data-on") + " ").indexOf(" " + k + " ") >= 0); });
+      rows.forEach(function (r) { r.style.background = r.getAttribute("data-k") === k ? "var(--accent-soft)" : ""; });
+      var b = $('button[data-k="' + k + '"]', bar); info.textContent = b ? b.getAttribute("data-info") : "";
+    }
+    $$("button", bar).forEach(function (b) { b.addEventListener("click", function () { pick(b.getAttribute("data-k")); }); });
+    pick("");
+  })();
+})();
+
+</script>
+</body>
+</html>

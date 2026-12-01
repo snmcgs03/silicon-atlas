@@ -1,0 +1,593 @@
+<part n="II" title="Peripheral and serial protocols">
+The everyday chip-to-chip links: UART, SPI and its quad and octal forms, I2C and I3C, CAN and CAN FD, and JTAG, each with framing, timing and the controller you would build.
+</part>
+
+<chapter id="pruart" title="UART">
+<p class="lede">The universal asynchronous receiver-transmitter is the first peripheral every chip brings up: two wires, no clock, a frame of start bit, data and stop bit. It is also where most engineers first meet oversampling and framing errors.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Draw a UART frame and compute baud-rate divisors and tolerance.</li>
+<li>Design a transmitter and an oversampling receiver.</li>
+</ul></div>
+
+<h3>Frame</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Value</th></tr>
+<tr><td>Idle</td><td>line high (mark)</td></tr>
+<tr><td>Start bit</td><td>one bit low</td></tr>
+<tr><td>Data</td><td>5-9 bits, LSB first</td></tr>
+<tr><td>Parity (optional)</td><td>even, odd, mark, space</td></tr>
+<tr><td>Stop</td><td>1, 1.5 or 2 bits high</td></tr>
+</table></div>
+<p>"8N1" is 8 data, no parity, 1 stop: 10 bit times per byte, so 115200 baud moves 11,520 bytes/s.</p>
+
+<h3>Baud-rate generation</h3>
+<p>Divisor = f<sub>clk</sub> / (oversampling &#215; baud). At 50 MHz, 16&#215; oversampling, 115200 baud: 27.13, rounded to 27, an error of 0.47 %. Fractional dividers (as in the 16550's successors) reduce the error further.</p>
+
+<h3>Tolerance</h3>
+<p>The receiver re-synchronises on each start bit and samples the middle of each bit. By the stop bit (bit 10 of 8N1) the sample point may drift by at most about half a bit: roughly &#177;4.5 % total mismatch between both ends, in practice a budget of &#177;2 % per side.</p>
+
+<h3>Transmitter</h3>
+<p>A shift register of {stop, data, start} and a bit-time counter. Lab: <a href="lab.html#uarttx">UART transmitter</a>.</p>
+
+<h3>Receiver</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Detail</th></tr>
+<tr><td>Synchronise RX</td><td>two flops: RX is asynchronous</td></tr>
+<tr><td>Detect start</td><td>falling edge, then check the line is still low at half a bit (glitch rejection)</td></tr>
+<tr><td>Sample bits</td><td>every bit time at the bit centre; optionally majority of three samples</td></tr>
+<tr><td>Stop bit</td><td>must be high, otherwise framing error</td></tr>
+<tr><td>Break</td><td>line low for longer than a whole frame</td></tr>
+</table></div>
+<p>Lab: <a href="lab.html#uartrx">UART receiver</a>.</p>
+
+<h3>Flow control</h3>
+<p>Hardware: RTS/CTS lines pause the sender when the receiver's FIFO is nearly full. Software: XON/XOFF characters. FIFOs (the 16550's 16 bytes) cut interrupt rates.</p>
+
+<h3>Registers of a 16550-compatible UART</h3>
+<div class="tw"><table class="tight">
+<tr><th>Register</th><th>Use</th></tr>
+<tr><td>RBR/THR</td><td>receive / transmit data</td></tr>
+<tr><td>IER, IIR, FCR</td><td>interrupt enable, identification, FIFO control</td></tr>
+<tr><td>LCR, MCR</td><td>line format (and divisor latch access), modem control</td></tr>
+<tr><td>LSR, MSR</td><td>line status (data ready, errors, THR empty), modem status</td></tr>
+<tr><td>DLL/DLM</td><td>divisor latch</td></tr>
+</table></div>
+<p>The SoC's UART is 16550-compatible: <a href="@periph">Peripherals</a>.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How long does 1 kB take at 115200 baud, 8N1?
+<details class="ans"><summary>Answer</summary><div><p>1024 &#215; 10 bits / 115200 = 89 ms.</p></div></details></li>
+<li>Why check the start bit at half a bit time?
+<details class="ans"><summary>Answer</summary><div><p>To reject glitches: noise that pulls the line low briefly must not start a frame. It also positions all later samples at bit centres.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="prspi" title="SPI, Quad SPI and Octal SPI">
+<p class="lede">SPI is a synchronous master-slave link with a clock, data lines and a chip select per device. It is the bus of flash memories, displays, ADCs and sensors. Its quad and octal forms carry the boot code of most SoCs.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Use the four SPI modes and compute throughput.</li>
+<li>Read a flash datasheet's command sequence and design a controller with XIP.</li>
+</ul></div>
+
+<h3>Signals</h3>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Meaning</th></tr>
+<tr><td>SCLK</td><td>clock from the master</td></tr>
+<tr><td>MOSI / COPI</td><td>master out, slave in</td></tr>
+<tr><td>MISO / CIPO</td><td>master in, slave out (tri-stated when not selected)</td></tr>
+<tr><td>CS_n</td><td>chip select, active low, one per slave</td></tr>
+</table></div>
+
+<h3>Modes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mode</th><th>CPOL</th><th>CPHA</th><th>Sample on</th></tr>
+<tr><td>0</td><td>0 (idle low)</td><td>0</td><td>rising edge</td></tr>
+<tr><td>1</td><td>0</td><td>1</td><td>falling edge</td></tr>
+<tr><td>2</td><td>1 (idle high)</td><td>0</td><td>falling edge</td></tr>
+<tr><td>3</td><td>1</td><td>1</td><td>rising edge</td></tr>
+</table></div>
+<p>Lab: <a href="lab.html#spitx">mode-0 transmitter</a>, <a href="lab.html#spis">slave receiver</a>.</p>
+
+<h3>Multi-line modes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mode</th><th>Data lines</th><th>Notation</th></tr>
+<tr><td>Standard</td><td>1 out, 1 in</td><td>1-1-1 (command-address-data)</td></tr>
+<tr><td>Dual</td><td>2 bidirectional</td><td>1-1-2, 1-2-2</td></tr>
+<tr><td>Quad (QSPI)</td><td>4 bidirectional (IO0-IO3)</td><td>1-1-4, 1-4-4, 4-4-4 (QPI)</td></tr>
+<tr><td>Octal (xSPI, JESD251)</td><td>8, often DDR, with a data strobe</td><td>8D-8D-8D</td></tr>
+</table></div>
+
+<h3>A flash read</h3>
+<div class="tw"><table class="tight">
+<tr><th>Phase</th><th>Example (Quad I/O fast read, EBh)</th></tr>
+<tr><td>Command</td><td>EB on one line, 8 clocks</td></tr>
+<tr><td>Address</td><td>24 bits on four lines, 6 clocks</td></tr>
+<tr><td>Mode / dummy</td><td>2 + 4 clocks: the flash fetches internally</td></tr>
+<tr><td>Data</td><td>2 clocks per byte, continues while CS_n is low</td></tr>
+</table></div>
+
+<h3>Execute in place (XIP)</h3>
+<p>The controller maps the flash into the address space: a CPU read becomes a flash read command; sequential reads continue the open command; a prefetch buffer or cache hides the command overhead. The SoC boots this way: <a href="@bootflow">Boot</a>.</p>
+
+<h3>Throughput</h3>
+<p>Quad at 100 MHz SDR: 4 bits &#215; 100 MHz = 50 MB/s peak. Octal DDR at 200 MHz: 400 MB/s.</p>
+
+<h3>Timing at high speed</h3>
+<p>MISO returns a round trip after SCLK leaves the master: pad, board and flash output delays. Above ~50 MHz the master samples later (a delay line or a sampling-clock adjustment) or, in xSPI, uses the flash's data strobe.</p>
+
+<h3>Other uses</h3>
+<p>Daisy chains (shift through several slaves on one CS), 3-wire SPI (shared data line), and SPI slaves inside FPGAs for configuration.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A device samples on the rising edge and idles SCLK high. Which mode?
+<details class="ans"><summary>Answer</summary><div><p>Mode 3 (CPOL = 1, CPHA = 1).</p></div></details></li>
+<li>Why do flash reads need dummy cycles?
+<details class="ans"><summary>Answer</summary><div><p>After receiving the address the flash needs time to access its array before driving data; dummy clocks give that time at high SCLK rates.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="pri2c" title="I2C and I3C">
+<p class="lede">I2C connects many slow devices on two wires with addresses, acknowledgements and multi-master arbitration. I3C keeps the two wires but adds push-pull speed, in-band interrupts and dynamic addresses for modern sensors.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Decode an I2C transaction from a waveform, including repeated start and clock stretching.</li>
+<li>Explain what I3C adds and how it coexists with I2C.</li>
+</ul></div>
+
+<h3>Electrical</h3>
+<p>SCL and SDA are open-drain with pull-up resistors: devices only pull low. The bus capacitance (max 400 pF) and pull-up set the rise time, which limits speed: Standard 100 kHz, Fast 400 kHz, Fast-mode Plus 1 MHz, High-speed 3.4 MHz.</p>
+
+<h3>Conditions</h3>
+<div class="tw"><table class="tight">
+<tr><th>Condition</th><th>Definition</th></tr>
+<tr><td>START</td><td>SDA falls while SCL high</td></tr>
+<tr><td>STOP</td><td>SDA rises while SCL high</td></tr>
+<tr><td>Repeated START</td><td>START without a preceding STOP (keeps the bus)</td></tr>
+<tr><td>Data</td><td>SDA changes only while SCL is low; sampled while SCL high</td></tr>
+</table></div>
+<p>Lab: <a href="lab.html#i2cdet">start and stop detector</a>.</p>
+
+<h3>A register read</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Bits</th></tr>
+<tr><td>START, address + W</td><td>7-bit address, R/W = 0, slave ACKs</td></tr>
+<tr><td>Register index</td><td>8 bits, ACK</td></tr>
+<tr><td>Repeated START, address + R</td><td>R/W = 1, ACK</td></tr>
+<tr><td>Data</td><td>slave sends bytes; master ACKs each, NACKs the last</td></tr>
+<tr><td>STOP</td><td></td></tr>
+</table></div>
+
+<h3>Clock stretching</h3>
+<p>A slave holds SCL low to make the master wait; the master must read SCL back and wait for it to go high. Masters that cannot do this break with slow slaves.</p>
+
+<h3>Arbitration</h3>
+<p>Two masters start together; each compares SDA with what it drives. The first to send 1 while reading 0 has lost and stops. The winner never notices: the transfer is not corrupted.</p>
+
+<h3>Addressing</h3>
+<p>7-bit addresses (112 usable), 10-bit extension, reserved addresses (general call 0x00, high-speed master code). Address conflicts between identical devices are solved with address pins or bus multiplexers.</p>
+
+<h3>Bus recovery</h3>
+<p>If a slave was reset mid-byte it may hold SDA low; the master clocks SCL up to nine times until SDA is released, then sends STOP.</p>
+
+<h3>I3C</h3>
+<div class="tw"><table class="tight">
+<tr><th>Feature</th><th>I3C</th></tr>
+<tr><td>Speed</td><td>12.5 MHz SDR push-pull; HDR modes higher</td></tr>
+<tr><td>Addresses</td><td>dynamic, assigned by the controller (ENTDAA)</td></tr>
+<tr><td>Interrupts</td><td>in-band: a target starts its own address arbitration, no extra wire</td></tr>
+<tr><td>Commands</td><td>common command codes (CCC) for broadcast and direct control</td></tr>
+<tr><td>Legacy</td><td>I2C devices can share the bus (with a spike filter)</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why can I2C not simply run at 10 MHz with stronger pull-ups?
+<details class="ans"><summary>Answer</summary><div><p>Devices must sink the pull-up current (limited, e.g. 3 mA), and the open-drain rise time with bus capacitance still limits edges; I3C switches to push-pull to go faster.</p></div></details></li>
+<li>Why does the master NACK the last byte of a read?
+<details class="ans"><summary>Answer</summary><div><p>To tell the slave to stop driving SDA so the master can generate STOP.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="prcan" title="CAN and CAN FD">
+<p class="lede">CAN connects the electronic control units of a car (and industrial machines) on one differential pair, with priority-based arbitration, strong error detection and fault confinement. CAN FD raises the data rate and payload.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain dominant/recessive arbitration and bit stuffing.</li>
+<li>Describe the error handling that makes CAN safe.</li>
+</ul></div>
+
+<h3>Physical layer</h3>
+<p>Differential CAN_H/CAN_L, terminated with 120 &#937; at both ends. Dominant (0) drives the pair apart; recessive (1) lets it float together: a wired-AND, so any dominant node wins.</p>
+
+<h3>Frame (classic, base format)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Bits</th></tr>
+<tr><td>SOF</td><td>1 dominant</td></tr>
+<tr><td>Identifier</td><td>11 (29 in extended format)</td></tr>
+<tr><td>RTR, IDE, r0</td><td>3</td></tr>
+<tr><td>DLC</td><td>4: data length 0-8 bytes</td></tr>
+<tr><td>Data</td><td>0-64 bits</td></tr>
+<tr><td>CRC</td><td>15 + delimiter</td></tr>
+<tr><td>ACK</td><td>slot + delimiter: any receiver drives dominant</td></tr>
+<tr><td>EOF</td><td>7 recessive</td></tr>
+</table></div>
+
+<h3>Arbitration</h3>
+<p>All nodes send their identifier bit by bit and read the bus; a node sending recessive that reads dominant stops transmitting. The lowest identifier wins without destroying the frame: identifiers are priorities.</p>
+
+<h3>Bit stuffing</h3>
+<p>After five equal bits the transmitter inserts one opposite bit, guaranteeing edges for resynchronisation. Lab: <a href="lab.html#bitstuff">bit stuffer</a>.</p>
+
+<h3>Bit timing</h3>
+<p>A bit is divided into time quanta: sync segment, propagation, phase 1, phase 2; the sample point (around 75-87.5 %) and the resynchronisation jump width are programmed so the propagation delay of the whole bus fits inside one bit (this limits 1 Mb/s to about 40 m).</p>
+
+<h3>Error handling</h3>
+<div class="tw"><table class="tight">
+<tr><th>Detection</th><th>Fault confinement</th></tr>
+<tr><td>bit, stuff, CRC, form and ACK errors</td><td>transmit and receive error counters</td></tr>
+<tr><td>an error flag (6 dominant bits) destroys the frame for everyone</td><td>error active &#8594; error passive (counter &gt; 127) &#8594; bus off (&gt; 255)</td></tr>
+</table></div>
+<p>A faulty node takes itself off the bus instead of jamming it.</p>
+
+<h3>CAN FD</h3>
+<p>Two bit rates: arbitration at the nominal rate (to keep the bus delay rule), then a faster data phase (up to 5-8 Mb/s), payload up to 64 bytes, stronger CRC (17 or 21 bits). CAN XL extends payload to 2048 bytes and 10-20 Mb/s.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Two nodes send IDs 0x123 and 0x120 simultaneously. Who wins?
+<details class="ans"><summary>Answer</summary><div><p>0x120: they agree on the first 9 bits; at bit 1 (counting from 0), 0x120 sends 0 (dominant) and 0x123 sends 1, sees dominant, and backs off.</p></div></details></li>
+<li>Why is the data phase of CAN FD allowed to be faster than arbitration?
+<details class="ans"><summary>Answer</summary><div><p>During arbitration every node must see every bit within one bit time (round-trip bus delay); during the data phase only one transmitter drives, so that constraint no longer applies.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="prjtag" title="JTAG">
+<p class="lede">IEEE 1149.1 JTAG was designed to test solder joints on boards; it became the universal debug and programming port. Four wires, a 16-state controller and a chain of registers reach boundary scan, debug modules, flash programmers and test logic.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Walk the TAP state machine and shift an instruction and data.</li>
+<li>Explain how a RISC-V debugger reaches a core through JTAG.</li>
+</ul></div>
+
+<h3>Signals</h3>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Meaning</th></tr>
+<tr><td>TCK</td><td>test clock</td></tr>
+<tr><td>TMS</td><td>mode select: steers the TAP state machine</td></tr>
+<tr><td>TDI, TDO</td><td>serial data in and out (TDO changes on the falling edge)</td></tr>
+<tr><td>TRST_n (optional)</td><td>asynchronous TAP reset</td></tr>
+</table></div>
+
+<h3>The TAP controller</h3>
+<div class="tw"><table class="tight">
+<tr><th>Path</th><th>States</th></tr>
+<tr><td>Reset</td><td>Test-Logic-Reset (TMS high for 5 clocks from anywhere)</td></tr>
+<tr><td>Instruction</td><td>Select-IR, Capture-IR, Shift-IR, Exit1-IR, Pause-IR, Exit2-IR, Update-IR</td></tr>
+<tr><td>Data</td><td>Select-DR, Capture-DR, Shift-DR, Exit1-DR, Pause-DR, Exit2-DR, Update-DR</td></tr>
+<tr><td>Idle</td><td>Run-Test/Idle</td></tr>
+</table></div>
+
+<h3>Registers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Register</th><th>Use</th></tr>
+<tr><td>IR</td><td>selects which data register is between TDI and TDO</td></tr>
+<tr><td>BYPASS (1 bit)</td><td>skips a chip in a chain</td></tr>
+<tr><td>IDCODE (32 bits)</td><td>manufacturer and part: the first thing a debugger reads</td></tr>
+<tr><td>Boundary scan</td><td>one cell per pin: drive and capture pins for board test (EXTEST, SAMPLE)</td></tr>
+<tr><td>User registers</td><td>e.g. the RISC-V DTM's DTMCS and DMI</td></tr>
+</table></div>
+
+<h3>RISC-V debug path</h3>
+<p>Debugger &#8594; OpenOCD &#8594; JTAG adapter &#8594; TAP &#8594; Debug Transport Module (DMI register) &#8594; Debug Module &#8594; halts harts, reads registers, accesses memory. Walkthrough with the SoC: <a href="@jtagdebug">Debug</a>.</p>
+
+<h3>Chains</h3>
+<p>Several TAPs share TCK/TMS with TDO of one feeding TDI of the next; unused TAPs are put in BYPASS so their register adds one bit to the path.</p>
+
+<h3>Security</h3>
+<p>JTAG gives deep access: production parts lock it with fuses or require authentication. See <a href="@hwsec">Hardware security</a>.</p>
+
+<h3>Alternatives</h3>
+<p>cJTAG (IEEE 1149.7, two pins), ARM SWD (two pins), and debug over USB or PCIe for in-system use.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How does a debugger find out what is on a JTAG chain?
+<details class="ans"><summary>Answer</summary><div><p>After Test-Logic-Reset, every TAP selects IDCODE (or BYPASS); shifting DR reads each device's 32-bit IDCODE (devices without one contribute a single 0 bit).</p></div></details></li>
+<li>Why does TDO change on the falling edge of TCK?
+<details class="ans"><summary>Answer</summary><div><p>So the next device (or the adapter) samples it on the rising edge with half a clock of setup time.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="III" title="High-speed and system protocols">
+USB, Ethernet, PCIe at the transaction level, DDR memory and MIPI camera and display links: what each layer does and what an SoC has to build.
+</part>
+
+<chapter id="prusb" title="USB">
+<p class="lede">USB is a host-centred tiered star: the host schedules every transfer, devices describe themselves with descriptors, and four transfer types serve every class of device from keyboards to cameras. USB4 then tunnels everything over one fast link.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Trace enumeration and pick the right transfer type.</li>
+<li>Name the layers of a USB device controller and its PHY interface.</li>
+</ul></div>
+
+<h3>Generations</h3>
+<div class="tw"><table class="tight">
+<tr><th>Name</th><th>Rate</th><th>Signalling</th></tr>
+<tr><td>Low / Full speed</td><td>1.5 / 12 Mb/s</td><td>half-duplex differential, NRZI, bit stuffing</td></tr>
+<tr><td>High speed (USB 2.0)</td><td>480 Mb/s</td><td>same pair, faster</td></tr>
+<tr><td>SuperSpeed (USB 3.x)</td><td>5, 10, 20 Gb/s</td><td>extra full-duplex pairs, 8b/10b then 128b/132b</td></tr>
+<tr><td>USB4</td><td>20-80 Gb/s</td><td>Thunderbolt-based, tunnels USB, PCIe, DisplayPort</td></tr>
+</table></div>
+
+<h3>Line coding (USB 2.0)</h3>
+<p>NRZI (0 = transition) with a stuffed 0 after six 1s. Lab: <a href="lab.html#nrzi">NRZI encoder</a>, <a href="lab.html#bitstuff">bit stuffer</a>.</p>
+
+<h3>Packets</h3>
+<div class="tw"><table class="tight">
+<tr><th>Type</th><th>Examples</th></tr>
+<tr><td>Token</td><td>SETUP, IN, OUT, SOF (start of frame, every 1 ms or 125 &#181;s)</td></tr>
+<tr><td>Data</td><td>DATA0/DATA1 (toggle detects lost ACKs), CRC16</td></tr>
+<tr><td>Handshake</td><td>ACK, NAK (busy, retry), STALL (error)</td></tr>
+</table></div>
+
+<h3>Transfer types</h3>
+<div class="tw"><table class="tight">
+<tr><th>Type</th><th>Guarantee</th><th>Use</th></tr>
+<tr><td>Control</td><td>reliable, reserved bandwidth</td><td>enumeration, configuration (endpoint 0)</td></tr>
+<tr><td>Bulk</td><td>reliable, leftover bandwidth</td><td>storage, printers</td></tr>
+<tr><td>Interrupt</td><td>reliable, bounded latency (polled)</td><td>keyboards, mice</td></tr>
+<tr><td>Isochronous</td><td>reserved bandwidth, no retry</td><td>audio, video</td></tr>
+</table></div>
+
+<h3>Enumeration</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Action</th></tr>
+<tr><td>Attach</td><td>pull-up on D+ (full/high speed) signals presence</td></tr>
+<tr><td>Reset</td><td>host drives SE0; high-speed chirp negotiation</td></tr>
+<tr><td>Get device descriptor</td><td>at address 0, endpoint 0</td></tr>
+<tr><td>Set address</td><td>unique 7-bit address</td></tr>
+<tr><td>Get configuration</td><td>interfaces, endpoints, class</td></tr>
+<tr><td>Set configuration</td><td>driver loads; endpoints active</td></tr>
+</table></div>
+
+<h3>Device controller</h3>
+<p>PHY (analog) behind UTMI or ULPI, a serial interface engine (packet encode/decode, CRC, handshakes), endpoint buffers or DMA, and registers for the firmware's USB stack.</p>
+
+<h3>Classes</h3>
+<p>HID, mass storage, CDC (virtual serial port), audio, video (UVC): a device in a standard class needs no custom host driver.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A USB microphone must never stall the audio stream. Which transfer type?
+<details class="ans"><summary>Answer</summary><div><p>Isochronous: reserved bandwidth and timing; a lost packet is better than a late one.</p></div></details></li>
+<li>What is the DATA0/DATA1 toggle for?
+<details class="ans"><summary>Answer</summary><div><p>If an ACK is lost the sender retransmits; the toggle lets the receiver recognise the duplicate and discard it.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="preth" title="Ethernet MAC and PHY">
+<p class="lede">Ethernet frames carry almost all network traffic. In an SoC, a MAC builds and checks frames and moves them by DMA; a PHY (on or off chip) does the line coding. The interface between them, and the timing features on top, are what an SoC designer integrates.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Lay out an Ethernet frame and the MAC's duties.</li>
+<li>Pick the MAC-PHY interface for a speed and name what PTP and TSN add.</li>
+</ul></div>
+
+<h3>Frame</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Bytes</th></tr>
+<tr><td>Preamble + SFD</td><td>7 + 1</td></tr>
+<tr><td>Destination, source MAC</td><td>6 + 6</td></tr>
+<tr><td>VLAN tag (optional)</td><td>4</td></tr>
+<tr><td>EtherType / length</td><td>2</td></tr>
+<tr><td>Payload</td><td>46-1500 (jumbo up to ~9000)</td></tr>
+<tr><td>FCS (CRC-32)</td><td>4</td></tr>
+<tr><td>Inter-frame gap</td><td>12 byte times</td></tr>
+</table></div>
+
+<h3>MAC duties</h3>
+<div class="tw"><table class="tight">
+<tr><th>Transmit</th><th>Receive</th></tr>
+<tr><td>preamble, padding to 64 bytes, CRC-32</td><td>preamble strip, CRC check, length check</td></tr>
+<tr><td>inter-frame gap, pause frames</td><td>address filtering (unicast, multicast hash, promiscuous)</td></tr>
+<tr><td>checksum offload (TCP/UDP/IP)</td><td>statistics counters, pause handling</td></tr>
+</table></div>
+
+<h3>MAC-PHY interfaces</h3>
+<div class="tw"><table class="tight">
+<tr><th>Interface</th><th>Speed</th><th>Width</th></tr>
+<tr><td>MII / RMII</td><td>10/100</td><td>4 bits at 25 MHz / 2 bits at 50 MHz</td></tr>
+<tr><td>GMII / RGMII</td><td>1G</td><td>8 bits at 125 MHz / 4 bits DDR at 125 MHz</td></tr>
+<tr><td>SGMII</td><td>1G</td><td>serial, 1.25 Gb/s</td></tr>
+<tr><td>XGMII / USXGMII / 10GBASE-R</td><td>10G</td><td>32 bits DDR / serial 10.3125 Gb/s with 64b/66b</td></tr>
+</table></div>
+
+<h3>Management</h3>
+<p>MDIO/MDC: a two-wire bus to read and write PHY registers (link status, speed, auto-negotiation).</p>
+
+<h3>DMA and descriptors</h3>
+<p>The MAC reads transmit descriptors (buffer address, length, flags) from rings in memory and writes receive descriptors back with status; the driver refills the rings. Coherency and memory barriers matter: <a href="@dmaio">DMA and I/O coherence</a>.</p>
+
+<h3>Time: PTP and TSN</h3>
+<p>IEEE 1588 PTP timestamps frames in hardware at the MAC to synchronise clocks to sub-microsecond; TSN (802.1Qbv scheduled traffic, 802.1Qbu pre-emption, 802.1AS time sync) gives bounded latency for automotive and industrial networks.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is the minimum frame 64 bytes?
+<details class="ans"><summary>Answer</summary><div><p>In half-duplex shared Ethernet, a sender had to still be transmitting when a collision from the far end of the cable returned; 512 bit times covers the round trip. The minimum stayed for compatibility.</p></div></details></li>
+<li>Where should PTP timestamps be taken, and why?
+<details class="ans"><summary>Answer</summary><div><p>As close to the wire as possible (MAC/PHY boundary) in hardware, so software and queueing delays do not add jitter to the timestamp.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="prpcie" title="PCIe at the transaction level">
+<p class="lede">PCIe is a layered, packet-switched point-to-point protocol: the transaction layer moves memory, I/O, configuration and message requests as TLPs; the data link layer guarantees delivery; the physical layer trains and runs the lanes. This chapter is the transaction view an SoC designer integrates; the lanes are in <a href="@pcie">Volume 10</a>.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read a TLP header and match requests with completions.</li>
+<li>Explain flow-control credits, ordering rules, BARs and MSI.</li>
+</ul></div>
+
+<h3>Layers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Layer</th><th>Does</th></tr>
+<tr><td>Transaction</td><td>TLPs, flow-control credits, ordering, completions</td></tr>
+<tr><td>Data link</td><td>sequence numbers, LCRC, ACK/NAK replay, DLLPs</td></tr>
+<tr><td>Physical</td><td>encoding, scrambling, LTSSM link training, lanes</td></tr>
+</table></div>
+
+<h3>TLP types</h3>
+<div class="tw"><table class="tight">
+<tr><th>Type</th><th>Posted?</th><th>Use</th></tr>
+<tr><td>Memory write (MWr)</td><td>posted (no completion)</td><td>data to memory or a register</td></tr>
+<tr><td>Memory read (MRd)</td><td>non-posted</td><td>returns completions with data (CplD)</td></tr>
+<tr><td>Configuration read/write</td><td>non-posted</td><td>enumeration and setup</td></tr>
+<tr><td>Message</td><td>posted</td><td>interrupts (legacy INTx), errors, power management</td></tr>
+<tr><td>Completion</td><td>-</td><td>answer to non-posted requests</td></tr>
+</table></div>
+
+<h3>Header fields</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td>Fmt, Type</td><td>3DW or 4DW header, with or without data; request kind</td></tr>
+<tr><td>Length</td><td>payload in DW (4 bytes)</td></tr>
+<tr><td>Requester ID</td><td>bus:device.function of the sender</td></tr>
+<tr><td>Tag</td><td>matches completions to requests</td></tr>
+<tr><td>First/Last DW byte enables</td><td>partial words</td></tr>
+<tr><td>Address</td><td>32 or 64 bit</td></tr>
+<tr><td>TC, attributes</td><td>traffic class; relaxed ordering, no-snoop, ID-based ordering</td></tr>
+</table></div>
+
+<h3>Flow control</h3>
+<p>Credits per category (posted, non-posted, completion) for headers and data. The receiver advertises buffer space in DLLPs; the transmitter sends only with enough credits. Lab: <a href="lab.html#credit">credit counter</a>.</p>
+
+<h3>Ordering</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>Posted writes must not pass posted writes</td><td>producer-consumer: data then flag</td></tr>
+<tr><td>Reads must not pass posted writes</td><td>a read flushes earlier writes</td></tr>
+<tr><td>Posted writes may pass reads and completions (to avoid deadlock)</td><td>keeps the fabric moving</td></tr>
+<tr><td>Relaxed ordering relaxes write-write order when the software allows</td><td>performance</td></tr>
+</table></div>
+
+<h3>Configuration and BARs</h3>
+<p>Each function has a 4 KB configuration space: IDs, command/status, capability list. BARs (base address registers) request address windows: software writes all ones, reads back the size mask, then assigns an address.</p>
+
+<h3>Interrupts</h3>
+<p>MSI and MSI-X: an interrupt is a memory write of a vector to a host address, so it is ordered behind the data it announces. Legacy INTx messages emulate pins.</p>
+
+<h3>Errors</h3>
+<p>Correctable (replayed by the link layer), non-fatal and fatal uncorrectable; AER (advanced error reporting) logs them in configuration space.</p>
+
+<h3>Completer and requester in an SoC</h3>
+<p>An endpoint controller bridges TLPs to AXI: inbound memory requests become AXI transactions (with address translation), outbound AXI becomes TLPs; tags and outstanding-read limits set the read bandwidth over a long-latency link.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How many tags are needed to keep a link busy with 512-byte reads if completions return after 1 &#181;s at 4 GB/s?
+<details class="ans"><summary>Answer</summary><div><p>4 GB/s &#215; 1 &#181;s = 4 KB in flight, so at least 8 outstanding 512-byte reads; more in practice for margin.</p></div></details></li>
+<li>Why are MSI interrupts memory writes?
+<details class="ans"><summary>Answer</summary><div><p>Posted writes are ordered: the interrupt write cannot overtake the data writes before it, so when the CPU sees the interrupt the data is in memory.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="prddr" title="DDR memory protocol">
+<p class="lede">DRAM is the largest, cheapest memory and the hardest to drive: rows must be opened before columns are read, every bank has timing constraints, cells must be refreshed, and the data bus is a source-synchronous DDR link trained at start-up. A controller turns AXI requests into this command stream efficiently.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Sequence commands for a read and a write and name the key timings.</li>
+<li>Explain how a controller schedules for bandwidth and what the PHY does.</li>
+</ul></div>
+
+<h3>Organisation</h3>
+<div class="tw"><table class="tight">
+<tr><th>Unit</th><th>Typical</th></tr>
+<tr><td>Channel</td><td>independent command/data bus</td></tr>
+<tr><td>Rank</td><td>chips sharing a chip select</td></tr>
+<tr><td>Bank group / bank</td><td>4 groups &#215; 4 banks (DDR4); each bank has one open row</td></tr>
+<tr><td>Row</td><td>~1-8 KB page, opened into the sense amplifiers</td></tr>
+<tr><td>Column</td><td>burst of 8 (DDR4) or 16 (DDR5) beats</td></tr>
+</table></div>
+
+<h3>Commands</h3>
+<div class="tw"><table class="tight">
+<tr><th>Command</th><th>Effect</th></tr>
+<tr><td>ACT</td><td>open a row in a bank</td></tr>
+<tr><td>RD / WR</td><td>column burst from the open row</td></tr>
+<tr><td>PRE</td><td>close the row (precharge)</td></tr>
+<tr><td>REF</td><td>refresh</td></tr>
+<tr><td>MRS</td><td>mode register set (latencies, ODT, drive)</td></tr>
+</table></div>
+
+<h3>Key timings</h3>
+<div class="tw"><table class="tight">
+<tr><th>Timing</th><th>Meaning</th></tr>
+<tr><td>tRCD</td><td>ACT to RD/WR</td></tr>
+<tr><td>CL (tCAS)</td><td>RD to first data</td></tr>
+<tr><td>tRP</td><td>PRE to next ACT in the bank</td></tr>
+<tr><td>tRAS</td><td>ACT to PRE minimum</td></tr>
+<tr><td>tRRD, tFAW</td><td>spacing of ACTs across banks; at most four ACTs per window</td></tr>
+<tr><td>tWR, tWTR</td><td>write recovery; write-to-read turnaround</td></tr>
+<tr><td>tREFI, tRFC</td><td>refresh interval (~7.8 &#181;s); refresh duration</td></tr>
+</table></div>
+
+<h3>Row hits and misses</h3>
+<p>A hit (row already open) costs CL; a miss costs tRP + tRCD + CL. Controllers keep rows open when locality is good (open page) or close them early (close page) for random traffic.</p>
+
+<h3>Scheduling</h3>
+<p>FR-FCFS: serve row hits first, then oldest. Group reads and writes to limit bus turnarounds; interleave banks to hide ACT/PRE; respect tFAW; insert refresh; enforce QoS and starvation limits. <a href="@ddrphy">Volume 10</a> covers the PHY.</p>
+
+<h3>The PHY and training</h3>
+<p>DQ is source-synchronous with DQS per byte. At start-up the PHY trains: write leveling, read gate, DQ/DQS eye centring, Vref. DDR5 adds on-die ECC, two sub-channels per DIMM and decision-feedback equalisation.</p>
+
+<h3>Generations</h3>
+<div class="tw"><table class="tight">
+<tr><th>Standard</th><th>Data rate per pin</th><th>Note</th></tr>
+<tr><td>DDR4</td><td>1.6-3.2 Gb/s</td><td>bank groups</td></tr>
+<tr><td>DDR5</td><td>4.8-8.8 Gb/s</td><td>two 32-bit sub-channels, on-die ECC, PMIC on DIMM</td></tr>
+<tr><td>LPDDR5/5X</td><td>6.4-9.6 Gb/s</td><td>mobile, low voltage, many power states</td></tr>
+<tr><td>HBM3</td><td>~6.4 Gb/s on 1024 pins</td><td>stacked on an interposer: TB/s bandwidth</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does random access to DRAM give much lower bandwidth than streaming?
+<details class="ans"><summary>Answer</summary><div><p>Each random access may need PRE and ACT (row miss), and tFAW/tRRD limit how fast rows can open; streaming stays in open rows.</p></div></details></li>
+<li>What does tFAW protect?
+<details class="ans"><summary>Answer</summary><div><p>The power delivery of the DRAM: activating rows draws large current, so no more than four activations may happen in a rolling window.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="prmipi" title="MIPI CSI-2 and DSI">
+<p class="lede">Camera sensors and displays in phones, cars and drones connect over MIPI: CSI-2 for cameras, DSI for displays, both on the D-PHY or C-PHY. An SoC's camera pipeline starts with a CSI-2 receiver that turns lanes of packets back into pixels.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Describe the D-PHY lane modes and CSI-2 packet structure.</li>
+<li>Size lanes and rates for a resolution and frame rate.</li>
+</ul></div>
+
+<h3>Physical layers</h3>
+<div class="tw"><table class="tight">
+<tr><th>PHY</th><th>Lanes</th><th>Rate</th></tr>
+<tr><td>D-PHY</td><td>1 clock lane + 1-4 data lanes, differential</td><td>up to ~4.5 Gb/s per lane</td></tr>
+<tr><td>C-PHY</td><td>3-wire trios, 3-phase symbols</td><td>~2.28 bits per symbol, up to ~6 Gsym/s</td></tr>
+<tr><td>A-PHY</td><td>long-reach automotive serial</td><td>up to 16 Gb/s, 15 m</td></tr>
+</table></div>
+
+<h3>D-PHY modes</h3>
+<p>High-speed (HS) differential bursts for data; low-power (LP) single-ended 1.2 V states between bursts for control and escape sequences. Each burst starts with an LP-to-HS transition sequence and a sync byte.</p>
+
+<h3>CSI-2 packets</h3>
+<div class="tw"><table class="tight">
+<tr><th>Packet</th><th>Content</th></tr>
+<tr><td>Short</td><td>frame start/end, line start/end: data ID + 16-bit value + ECC</td></tr>
+<tr><td>Long</td><td>header (data ID, word count, ECC), one line of pixels, CRC-16 footer</td></tr>
+<tr><td>Data ID</td><td>virtual channel (several streams on one link) + data type (RAW10, YUV422, ...)</td></tr>
+</table></div>
+
+<h3>Lane distribution</h3>
+<p>Bytes are spread round-robin over the data lanes; the receiver deskews and merges them, checks the header ECC (corrects one bit) and the payload CRC, then unpacks pixels (RAW10 packs 4 pixels in 5 bytes).</p>
+
+<h3>Bandwidth sizing</h3>
+<p>4K (3840&#215;2160) at 30 fps, RAW10: 3840 &#215; 2160 &#215; 30 &#215; 10 = 2.49 Gb/s plus blanking and overhead: two D-PHY lanes at 1.5 Gb/s, or four at 0.8 Gb/s.</p>
+
+<h3>DSI</h3>
+<p>The display counterpart: command mode (display has a frame buffer, host sends updates) or video mode (continuous pixel stream with sync packets), on the same PHYs.</p>
+
+<h3>Receiver in an SoC</h3>
+<p>PHY, lane merger, packet decoder, pixel unpacker, then the ISP (demosaic, white balance, noise reduction) and a DMA writer: the front of the camera pipeline.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does CSI-2 use virtual channels?
+<details class="ans"><summary>Answer</summary><div><p>To carry several streams (two cameras through a bridge, or image plus metadata) on one physical link, separated by the data ID.</p></div></details></li>
+<li>Why is the header protected by ECC rather than only CRC?
+<details class="ans"><summary>Answer</summary><div><p>The header decides how the rest is parsed; ECC corrects single-bit errors so one flipped bit does not lose a whole line.</p></div></details></li>
+</ol>
+</chapter>
+
+

@@ -1,0 +1,2124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silicon Atlas · Volume 19: Static Timing Analysis</title>
+<meta name="description" content="Silicon Atlas, Volume 19: The timing graph, cell and wire delay, every timing check, clocks and I/O in SDC, exceptions, corners and on-chip variation, signal integrity, modes, latches and multiple clocks, reading reports, closure and sign-off. By Shashank Nadig M.">
+<link rel="canonical" href="https://snmcgs03.github.io/silicon-atlas/vol19.html">
+<meta property="og:type" content="book"><meta property="og:site_name" content="Silicon Atlas">
+<meta property="og:title" content="Silicon Atlas · Volume 19: Static Timing Analysis"><meta property="og:description" content="Silicon Atlas, Volume 19: The timing graph, cell and wire delay, every timing check, clocks and I/O in SDC, exceptions, corners and on-chip variation, signal integrity, modes, latches and multiple clocks, reading reports, closure and sign-off. By Shashank Nadig M.">
+<meta property="og:url" content="https://snmcgs03.github.io/silicon-atlas/vol19.html"><meta property="og:image" content="https://snmcgs03.github.io/silicon-atlas/assets/social.png">
+<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image"><meta name="author" content="Shashank Nadig M">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Lato:wght@700;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+/* Silicon Atlas : "navy & iris" theme.
+   Chrome (contents rail, heroes, dark bands) is deep navy with soft blue and iris (violet) glows, glass "HUD" cards
+   with corner brackets and iris gradient accents. The reading surface is a calm off-white page with white
+   cards. Colours keep one meaning everywhere:
+     iris   = structure and emphasis (kickers, numbers, active items)   blue/cyan = links, interaction
+     green  = verified, rules                                           coral     = pitfalls            */
+:root {
+  --bg: #f6f7fb; --surface: #ffffff; --ink: #14223d; --muted: #5a6680; --rule: #e3e7ef; --rule-2: #eef1f6;
+  --accent: #1f6fd1; --accent-soft: #e8f1fd; --cyan: #22b8cf;
+  --warn: #d2513a; --warn-soft: #fdeeea; --good: #12946a; --good-soft: #e3f5ee;
+  --gold-1: #dccfff; --gold-2: #a68bff; --gold-3: #6b4fd8; --gold: #8f6cf5; --gold-soft: #f3efff;
+  --gold-grad: linear-gradient(135deg, #cfc0ff 0%, #9a7cff 45%, #6a46e0 100%);
+  --code-bg: #eef1f6; --code-ink: #1b2a47;
+  /* navy chrome */
+  --n0: #070f1f; --n1: #0b1a33; --n2: #102446; --n3: #17305a; --n-ink: #e6ecf7; --n-muted: #93a3c0;
+  --n-line: rgba(140, 175, 230, .14); --glass: rgba(16, 36, 70, .55);
+  --shadow: 0 1px 2px rgba(16, 35, 66, .05), 0 8px 28px rgba(16, 35, 66, .08);
+  --shadow-lg: 0 2px 6px rgba(16, 35, 66, .06), 0 22px 50px rgba(16, 35, 66, .14);
+  /* instruction-field colours, used the same way in every figure and table */
+  --f-op: #e3e7ee; --f-rd: #cdeedd; --f-f3: #f8e6b8; --f-rs1: #d3e3fb; --f-rs2: #e5d9f9; --f-f7: #fad6ca; --f-imm: #c8ecef;
+  --display: "Lato", "Segoe UI", system-ui, sans-serif;
+  --body: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --r: 14px; --r-sm: 9px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #081226; --surface: #0e1d38; --ink: #e5ebf6; --muted: #9eadc8; --rule: #1f3358; --rule-2: #172a4b;
+    --accent: #74b3ff; --accent-soft: #13284a; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d27;
+    --gold-soft: #211a3a; --code-bg: #0a1730; --code-ink: #d9e3f3;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .35); --shadow-lg: 0 20px 50px rgba(0, 0, 0, .45);
+    --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #081226; --surface: #0e1d38; --ink: #e5ebf6; --muted: #9eadc8; --rule: #1f3358; --rule-2: #172a4b;
+  --accent: #74b3ff; --accent-soft: #13284a; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d27;
+  --gold-soft: #211a3a; --code-bg: #0a1730; --code-ink: #d9e3f3;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .35); --shadow-lg: 0 20px 50px rgba(0, 0, 0, .45);
+  --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 18px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16.5px/1.7 var(--body); -webkit-text-size-adjust: 100%;
+  font-feature-settings: "kern", "liga"; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; border-radius: 4px; }
+::selection { background: rgba(166, 139, 255, .35); }
+.gold-text { background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ---------- shared navy "chrome" background: grid + glows ---------- */
+.navy-bg {
+  background-color: var(--n1);
+  background-image:
+    radial-gradient(ellipse 60% 50% at 85% 0%, rgba(166, 139, 255, .16), transparent 70%),
+    radial-gradient(ellipse 55% 60% at 0% 100%, rgba(31, 111, 209, .30), transparent 70%),
+    radial-gradient(ellipse 40% 40% at 55% 55%, rgba(34, 184, 207, .08), transparent 70%),
+    linear-gradient(var(--n-line) 1px, transparent 1px), linear-gradient(90deg, var(--n-line) 1px, transparent 1px),
+    linear-gradient(180deg, var(--n1), var(--n2));
+  background-size: auto, auto, auto, 32px 32px, 32px 32px, auto;
+}
+/* HUD corner brackets: put .hud on a positioned element */
+.hud { position: relative; }
+.hud::before, .hud::after { content: ""; position: absolute; width: 18px; height: 18px; pointer-events: none; }
+.hud::before { left: 10px; top: 10px; border-left: 2px solid var(--gold-2); border-top: 2px solid var(--gold-2); border-top-left-radius: 4px; }
+.hud::after { right: 10px; bottom: 10px; border-right: 2px solid var(--gold-2); border-bottom: 2px solid var(--gold-2); border-bottom-right-radius: 4px; }
+/* pill kicker with a dot, and the diamond divider */
+.pillk { display: inline-flex; align-items: center; gap: 8px; font: 700 11px/1 var(--display); letter-spacing: .18em; text-transform: uppercase;
+  padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .55); color: var(--gold-3); background: var(--gold-soft); }
+.pillk::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold-2); box-shadow: 0 0 0 3px rgba(166, 139, 255, .25); }
+.on-navy .pillk { color: var(--gold-1); background: rgba(166, 139, 255, .1); }
+.diamond { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px auto 0; width: 120px; }
+.diamond::before, .diamond::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-2)); }
+.diamond::after { background: linear-gradient(90deg, var(--gold-2), transparent); }
+.diamond i { width: 7px; height: 7px; transform: rotate(45deg); background: var(--gold-2); flex: none; }
+.diamond.left { margin-left: 0; justify-content: flex-start; }
+
+/* ---------- shell: the contents rail ---------- */
+.shell { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100%; }
+nav.toc { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 22px 14px 40px 18px; color: var(--n-ink); font-size: 14px;
+  scrollbar-width: thin; scrollbar-color: var(--n3) transparent; border-right: 1px solid rgba(166, 139, 255, .18);
+  background-color: var(--n1);
+  background-image: radial-gradient(ellipse 120% 40% at 0% 0%, rgba(166, 139, 255, .12), transparent 60%),
+    radial-gradient(ellipse 120% 50% at 100% 100%, rgba(31, 111, 209, .22), transparent 60%),
+    linear-gradient(var(--n-line) 1px, transparent 1px), linear-gradient(90deg, var(--n-line) 1px, transparent 1px),
+    linear-gradient(180deg, var(--n1), var(--n2));
+  background-size: auto, auto, 28px 28px, 28px 28px, auto; background-attachment: local; }
+nav.toc .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 900 22px/1.1 var(--display); letter-spacing: .01em; color: #fff; text-decoration: none; }
+nav.toc .brand::before { content: ""; width: 34px; height: 34px; flex: none; background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==") center / contain no-repeat; filter: drop-shadow(0 4px 12px rgba(154, 124, 255, .35)); }
+nav.toc .brand small { flex-basis: 100%; font: 600 11px/1.4 var(--mono); color: var(--n-muted); margin-top: 4px; letter-spacing: .06em; text-transform: uppercase; }
+nav.toc h4 { font: 800 10.5px/1.3 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1); margin: 24px 0 8px 10px; opacity: .9; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; }
+nav.toc li a { display: flex; gap: 10px; padding: 6px 10px; border-radius: 9px; color: var(--n-ink); text-decoration: none; line-height: 1.38; transition: background .15s; }
+nav.toc li a .n { color: var(--n-muted); font: 600 11.5px/1.5 var(--mono); min-width: 20px; }
+nav.toc li a:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+nav.toc li a.cur { background: linear-gradient(90deg, rgba(166, 139, 255, .2), rgba(166, 139, 255, .04)); color: #fff; font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--gold-2); }
+nav.toc li a.cur .n { color: var(--gold-1); }
+nav.toc .vols { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; margin: 16px 0 6px; }
+nav.toc .vols a { text-align: center; font: 700 13px/1 var(--display); padding: 9px 0; border: 1px solid rgba(147, 163, 192, .25); border-radius: 999px;
+  color: var(--n-ink); text-decoration: none; background: rgba(255, 255, 255, .03); transition: all .15s; }
+nav.toc .vols a:hover { border-color: var(--gold-2); color: #fff; }
+nav.toc .vols a.cur { background: var(--gold-grad); border-color: transparent; color: #ffffff; box-shadow: 0 4px 14px rgba(166, 139, 255, .35); }
+main { min-width: 0; padding: 0 clamp(16px, 4vw, 64px) 120px; }
+main > section, main > header, main > .part, main > footer { max-width: 1010px; margin-left: auto; margin-right: auto; }
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 1fr; }
+  nav.toc { position: static; height: auto; max-height: 48vh; border-right: 0; border-bottom: 2px solid var(--gold-2); }
+}
+
+/* ---------- volume hero (top of every volume page) ---------- */
+.vhero { max-width: none !important; margin: 0 calc(-1 * clamp(16px, 4vw, 64px)) !important; padding: 54px clamp(16px, 4vw, 64px) 46px; color: var(--n-ink); border-bottom: 1px solid rgba(166, 139, 255, .3); }
+.vhero-in { max-width: 1010px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 34px; align-items: center; }
+.vhero h1 { font: 900 clamp(40px, 5.6vw, 66px)/1.02 var(--display); margin: 18px 0 12px; letter-spacing: -.01em; color: #fff; }
+.vhero h1 span { display: block; }
+.vhero .sub { font-size: 19px; color: #c9d5ea; max-width: 46ch; margin: 0; }
+.vhero .card { border-radius: var(--r); padding: 26px 26px 22px; background: var(--glass); border: 1px solid rgba(147, 163, 192, .25);
+  backdrop-filter: blur(6px); box-shadow: 0 20px 50px rgba(0, 0, 0, .35); }
+.vhero dl { margin: 0; display: grid; gap: 12px; }
+.vhero dt { font: 700 10.5px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--n-muted); margin-bottom: 4px; }
+.vhero dd { margin: 0; font-size: 15px; color: #fff; font-weight: 600; }
+.vhero dd.big { font: 900 30px/1 var(--display); }
+@media (max-width: 900px) { .vhero-in { grid-template-columns: 1fr; } }
+
+/* ---------- type ---------- */
+h1, h2, h3, h4 { font-family: var(--display); text-wrap: balance; line-height: 1.18; letter-spacing: -.005em; color: var(--ink); }
+.part { margin-top: 90px; padding: 34px 34px 30px; border-radius: 20px; color: var(--n-ink); box-shadow: var(--shadow-lg); overflow: hidden; }
+.part .pn { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--gold-1);
+  padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .5); background: rgba(166, 139, 255, .1); }
+.part h2 { font: 900 clamp(28px, 3.4vw, 38px)/1.12 var(--display); margin: 16px 0 10px; color: #fff; }
+.part p { color: #c6d2e8; max-width: 70ch; margin: 0; }
+section.ch { padding-top: 70px; }
+section.ch > h2 { font: 900 clamp(28px, 3.2vw, 36px)/1.15 var(--display); margin: 0 0 8px; display: flex; gap: 16px; align-items: center; }
+section.ch > h2 .num { flex: none; display: inline-grid; place-items: center; min-width: 46px; height: 46px; padding: 0 8px; border-radius: 12px;
+  font: 800 16px/1 var(--display); color: #ffffff; background: var(--gold-grad); box-shadow: 0 6px 16px rgba(106, 70, 224, .3); }
+section.ch > .lede { font-size: 18.5px; color: var(--muted); max-width: 68ch; margin: 10px 0 26px; line-height: 1.65; }
+h3 { font-size: 24px; font-weight: 800; margin: 50px 0 12px; padding-left: 16px; position: relative; }
+h3::before { content: ""; position: absolute; left: 0; top: .18em; bottom: .18em; width: 4px; border-radius: 4px; background: var(--gold-grad); }
+h4 { font-size: 17.5px; font-weight: 800; margin: 28px 0 6px; }
+p, ul, ol, dl { max-width: 72ch; }
+p { margin: 0 0 14px; }
+li { margin-bottom: 5px; }
+li::marker { color: var(--gold-3); }
+strong { font-weight: 700; }
+code, kbd { font: 500 .86em var(--mono); background: var(--code-bg); color: var(--code-ink); padding: 1px 6px; border-radius: 6px; }
+.goals { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 20px 22px 12px; margin: 0 0 28px; max-width: 72ch;
+  box-shadow: var(--shadow); overflow: hidden; }
+.goals::before { content: ""; position: absolute; left: 22%; right: 22%; top: 0; height: 3px; border-radius: 0 0 4px 4px; background: var(--gold-grad); }
+.goals b { display: inline-flex; font: 800 11px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--gold-3); margin-bottom: 8px; }
+.goals ul { margin: 0; padding: 0; list-style: none; }
+.goals li { position: relative; padding-left: 30px; margin-bottom: 8px; }
+.goals li::before { content: ""; position: absolute; left: 0; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--good-soft);
+  box-shadow: inset 0 0 0 1.5px var(--good); }
+.goals li::after { content: ""; position: absolute; left: 6px; top: 8px; width: 5px; height: 8px; border: solid var(--good); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+/* ---------- callouts ---------- */
+.box { position: relative; border-radius: var(--r); padding: 16px 20px 6px; margin: 22px 0; max-width: 72ch; border: 1px solid var(--rule); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+.box::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; }
+.box > b:first-child { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .16em; text-transform: uppercase;
+  padding: 7px 12px; border-radius: 999px; margin-bottom: 10px; }
+.box.why::before { background: linear-gradient(90deg, var(--accent), var(--cyan)); }
+.box.why > b:first-child { color: var(--accent); background: var(--accent-soft); }
+.box.trap::before { background: linear-gradient(90deg, var(--warn), #f0a35a); }
+.box.trap > b:first-child { color: var(--warn); background: var(--warn-soft); }
+.box.rule::before { background: linear-gradient(90deg, var(--good), #3fc6a0); }
+.box.rule > b:first-child { color: var(--good); background: var(--good-soft); }
+.box.wide { max-width: none; }
+
+/* ---------- code ---------- */
+pre.code { background: linear-gradient(180deg, #0c1a33, #0a1529); color: #dbe5f5; border: 1px solid #0a1428; border-radius: var(--r); padding: 16px 18px; overflow-x: auto;
+  font: 400 13.5px/1.65 var(--mono); margin: 14px 0 22px; position: relative; tab-size: 4; box-shadow: var(--shadow); }
+pre.code .c { color: #7d8eab; font-style: italic; }
+pre.code .k { color: #7cc4ff; font-weight: 600; }
+pre.code .r { color: #7ee2b6; }
+pre.code .l { color: #f3c879; }
+.codewrap { position: relative; }
+.codewrap .cap { font: 600 12px/1 var(--mono); color: #c9d5ea; margin: 18px 0 -14px; display: flex; justify-content: space-between; gap: 10px; align-items: center;
+  background: #12254a; padding: 9px 10px 9px 16px; border-radius: var(--r) var(--r) 0 0; border: 1px solid #0a1428; border-bottom: 1px solid rgba(166, 139, 255, .35); }
+.codewrap .cap::before { content: ""; width: 34px; height: 8px; flex: none; margin-right: 4px;
+  background: radial-gradient(circle at 4px 4px, #f07a6a 3.5px, transparent 4px), radial-gradient(circle at 17px 4px, #f3c879 3.5px, transparent 4px), radial-gradient(circle at 30px 4px, #6fd3a5 3.5px, transparent 4px); }
+.codewrap .cap > :first-child { flex: 1; }
+.codewrap .cap + pre.code, .codewrap .cap ~ pre.code { border-top-left-radius: 0; border-top-right-radius: 0; }
+.codewrap .cap button.copy { background: transparent; color: #c9d5ea; border-color: rgba(255, 255, 255, .2); }
+.codewrap .cap button.copy:hover { border-color: var(--gold-2); color: #fff; }
+button, .btn { font: 600 13.5px/1 var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 8px 14px; cursor: pointer; transition: all .15s; }
+button:hover { border-color: var(--accent); color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { color: #fff; filter: brightness(1.1); }
+button.copy { padding: 5px 10px; font-size: 12px; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 22px; align-items: start; }
+
+/* ---------- tables ---------- */
+.tw { overflow-x: auto; margin: 18px 0 24px; border-radius: var(--r); box-shadow: var(--shadow); }
+table { border-collapse: separate; border-spacing: 0; font-size: 14.5px; background: var(--surface); min-width: 420px; width: max-content; max-width: 100%;
+  border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; }
+.tw > table { width: 100%; }
+th, td { border-bottom: 1px solid var(--rule-2); padding: 9px 13px; text-align: left; vertical-align: top; }
+tr:last-child > td { border-bottom: 0; }
+th { font: 800 11px/1.3 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-1); white-space: nowrap;
+  background: linear-gradient(180deg, var(--n2), var(--n1)); border-bottom: 1px solid rgba(166, 139, 255, .35); }
+tbody tr:nth-child(even) td, table tr:nth-child(even) td { background: color-mix(in srgb, var(--bg) 60%, var(--surface)); }
+tr:hover td { background: var(--accent-soft) !important; }
+td.m, th.m, .m { font-family: var(--mono); font-size: 13px; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+table.tight td, table.tight th { padding: 6px 10px; }
+
+/* ---------- bit-field diagrams ---------- */
+.bits { margin: 16px 0 6px; overflow-x: auto; }
+.bits .grid { display: grid; grid-template-columns: repeat(var(--n, 32), minmax(17px, 1fr)); min-width: 640px; max-width: 900px; font-family: var(--mono); }
+.bits .pos { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; padding: 0 3px 2px; }
+.bits .fld { border: 1.5px solid var(--ink); border-left-width: 0; text-align: center; padding: 7px 2px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.bits .fld.first { border-left-width: 1.5px; border-radius: 8px 0 0 8px; } .bits .fld.last { border-radius: 0 8px 8px 0; }
+.bits .val { font-size: 12.5px; text-align: center; padding-top: 3px; color: var(--muted); letter-spacing: .04em; white-space: nowrap; overflow: hidden; }
+.bits .title { font: 700 12px/1 var(--mono); letter-spacing: .04em; margin-bottom: 7px; }
+.op { background: var(--f-op); } .rd { background: var(--f-rd); } .f3 { background: var(--f-f3); } .rs1 { background: var(--f-rs1); }
+.rs2 { background: var(--f-rs2); } .f7 { background: var(--f-f7); } .imm { background: var(--f-imm); } .zero { background: var(--surface); }
+.chip { font: 600 12.5px/1 var(--mono); padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+figure { margin: 26px 0 30px; }
+figcaption { font-size: 14px; color: var(--muted); max-width: 78ch; margin-top: 12px; padding-left: 14px; border-left: 3px solid var(--gold-2); }
+figcaption b { color: var(--ink); }
+.figwrap { overflow-x: auto; background-color: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 16px; box-shadow: var(--shadow);
+  background-image: radial-gradient(color-mix(in srgb, var(--rule) 90%, transparent) 1px, transparent 1.4px); background-size: 18px 18px; }
+
+/* ---------- SVG figures ---------- */
+svg.fig { display: block; width: 100%; height: auto; min-width: 640px; color: var(--ink); font-family: var(--body); }
+svg.fig .fb { fill: var(--surface); stroke: currentColor; stroke-width: 1.4; }
+svg.fig .fb.st { fill: var(--accent-soft); } svg.fig .fb.isa { fill: var(--good-soft); stroke: var(--good); }
+svg.fig .fb.ghost { stroke-dasharray: 4 3; fill: none; } svg.fig .fb.mux { fill: var(--f-f3); }
+svg.fig .fb.preg { fill: var(--f-rs2); } svg.fig .stage { fill: none; stroke: var(--rule); stroke-dasharray: 5 4; }
+svg.fig .fb.stg.if { fill: var(--f-op); } svg.fig .fb.stg.id { fill: var(--f-rs1); } svg.fig .fb.stg.ex { fill: var(--f-f3); }
+svg.fig .fb.stg.mem { fill: var(--f-f7); } svg.fig .fb.stg.wb { fill: var(--f-rd); }
+svg.fig .fw { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+svg.fig .fw.bus { stroke-width: 2.6; } svg.fig .fw.brace { stroke-width: 3; stroke: var(--rule); }
+svg.fig .fw.acc, svg.fig .fw.fwd { stroke: var(--accent); stroke-width: 2; } svg.fig .fw.fwd2 { stroke: var(--good); stroke-width: 2; }
+svg.fig .fw.red { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 6 3; }
+svg.fig .fw.gold { stroke: var(--gold-3); stroke-width: 2.4; }
+svg.fig .fd { fill: currentColor; }
+svg.fig text { fill: currentColor; font-size: 13px; }
+svg.fig text.b { font-weight: 700; } svg.fig text.s, svg.fig text.t { font-size: 11.5px; fill: var(--muted); }
+svg.fig text.t, svg.fig text.m { font-family: var(--mono); } svg.fig text.m { font-size: 12.5px; }
+svg.fig text.l { font-size: 12px; fill: var(--muted); font-style: italic; }
+svg.fig text.c { font-size: 12px; fill: var(--accent); font-weight: 700; } svg.fig text.c2 { font-size: 12px; fill: var(--good); font-weight: 700; }
+svg.fig text.r { font-size: 12px; fill: var(--warn); font-weight: 700; }
+svg.fig .bitc { fill: var(--bg); stroke: var(--rule); } svg.fig .bitc.hi { fill: var(--f-imm); } svg.fig .bitc.sg { fill: var(--f-f7); stroke: currentColor; }
+svg.fig.sel [data-on] { opacity: .16; transition: opacity .15s; }
+svg.fig.sel [data-on].on { opacity: 1; }
+svg.fig.sel .fw.on { stroke: var(--accent); stroke-width: 2.6; } svg.fig.sel .fd.on { fill: var(--accent); }
+svg.fig.sel .fb.on { stroke: var(--accent); stroke-width: 2.2; }
+
+/* ---------- interactive tools ---------- */
+.tool { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 0 20px 20px; margin: 26px 0 32px; overflow: hidden; box-shadow: var(--shadow); }
+.tool > h4 { margin: 0 -20px 12px; font: 800 12px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1); padding: 14px 20px;
+  background: linear-gradient(180deg, var(--n2), var(--n1)); border-bottom: 1px solid rgba(166, 139, 255, .35); display: flex; align-items: center; gap: 10px; }
+.tool > h4::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #5ee0a8; box-shadow: 0 0 0 3px rgba(94, 224, 168, .25), 0 0 12px #5ee0a8; }
+.tool > p.h { color: var(--muted); font-size: 14.5px; margin-bottom: 12px; max-width: 80ch; }
+.tool .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.tool label { font: 700 12px/1 var(--mono); letter-spacing: .03em; }
+.tool input[type="text"], .tool textarea, .tool select { font: 500 14px/1.5 var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 8px 10px; }
+.tool input[type="text"] { min-width: 0; flex: 1 1 240px; } .tool textarea { width: 100%; min-height: 250px; resize: vertical; tab-size: 4; white-space: pre; }
+.tool .out { font: 500 13.5px/1.6 var(--mono); } .tool .err { color: var(--warn); font-weight: 700; } .tool .ok { color: var(--good); font-weight: 700; }
+.pg { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; } @media (max-width: 1100px) { .pg { grid-template-columns: 1fr; } }
+.regs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font: 500 12px/1.3 var(--mono); }
+.regs div { background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 3px 6px; overflow: hidden; white-space: nowrap; }
+.regs div span { color: var(--muted); display: inline-block; min-width: 34px; } .regs div.chg { background: var(--good-soft); border-color: var(--good); }
+.lst { max-height: 300px; overflow: auto; border: 1px solid var(--rule); border-radius: var(--r-sm); font: 500 12.5px/1.55 var(--mono); background: var(--bg); }
+.lst div { padding: 0 8px; white-space: pre; } .lst div.pc { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.lst div span { color: var(--muted); }
+.pipe { overflow-x: auto; } .pipe table { font: 500 12px/1.2 var(--mono); min-width: 0; }
+.pipe td, .pipe th { padding: 4px 6px; text-align: center; min-width: 38px; } .pipe td.ins { text-align: left; white-space: nowrap; }
+.pipe td.note { text-align: left; white-space: nowrap; color: var(--muted); font-family: var(--body); border: 0; background: var(--bg); }
+.pipe .IF { background: var(--f-op) !important; } .pipe .ID { background: var(--f-rs1) !important; } .pipe .EX { background: var(--f-f3) !important; } .pipe .MEM { background: var(--f-f7) !important; } .pipe .WB { background: var(--f-rd) !important; }
+.pipe tr.sq td.ins { color: var(--muted); text-decoration: line-through; } .pipe tr.sq td.IF, .pipe tr.sq td.ID { background: repeating-linear-gradient(45deg, var(--warn-soft), var(--warn-soft) 4px, var(--surface) 4px, var(--surface) 8px) !important; color: var(--warn); }
+.stat { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 10px 0; font-size: 14px; } .stat b { font: 900 22px/1 var(--display); display: block; color: var(--gold-3); }
+details.ans { margin: 6px 0 10px; max-width: 72ch; } details.ans summary { cursor: pointer; color: var(--accent); font: 700 13px/1.4 var(--body); }
+details.ans > div { border-left: 3px solid var(--good); padding: 8px 0 4px 14px; margin-top: 6px; background: linear-gradient(90deg, var(--good-soft), transparent 70%); border-radius: 0 8px 8px 0; }
+ol.q > li { margin-bottom: 12px; } ol.q > li::marker { font-family: var(--display); font-weight: 800; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 10px 0 16px; }
+footer.end { margin: 90px auto 0; max-width: 1010px; padding-top: 20px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+
+/* ================= catalogue (index.html) ================= */
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 22px; padding: 12px clamp(16px, 4vw, 40px);
+  background: rgba(9, 22, 44, .82); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(166, 139, 255, .18); }
+.topbar .mark { display: flex; align-items: center; gap: 10px; font: 900 18px/1 var(--display); color: #fff; text-decoration: none; margin-right: auto; }
+.topbar .mark::before { content: ""; width: 32px; height: 32px; flex: none; background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==") center / contain no-repeat; filter: drop-shadow(0 4px 12px rgba(154, 124, 255, .35)); }
+.topbar nav { display: flex; gap: 4px; }
+.topbar nav a { color: #d4deef; text-decoration: none; font: 600 14px/1 var(--body); padding: 9px 12px; border-radius: 999px; }
+.topbar nav a:hover { color: var(--gold-1); background: rgba(255, 255, 255, .05); }
+.btn-gold { display: inline-flex; align-items: center; gap: 8px; font: 800 13px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: #ffffff !important;
+  text-decoration: none; padding: 13px 20px; border-radius: 999px; background: var(--gold-grad); box-shadow: 0 8px 22px rgba(166, 139, 255, .35); transition: transform .15s, box-shadow .15s; }
+.btn-gold:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(166, 139, 255, .45); }
+.btn-ghost { display: inline-flex; align-items: center; gap: 8px; font: 700 14px/1 var(--body); color: #e8eef9; text-decoration: none; padding: 12px 18px;
+  border-radius: 999px; border: 1px solid rgba(201, 213, 234, .35); background: rgba(255, 255, 255, .04); }
+.btn-ghost:hover { border-color: var(--gold-2); color: #fff; }
+.topbar .btn-gold { padding: 10px 16px; font-size: 12px; }
+@media (max-width: 760px) { .topbar nav { display: none; } }
+
+.hero { color: var(--n-ink); padding: 70px clamp(16px, 4vw, 40px) 64px; position: relative; overflow: hidden; }
+.hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-2), transparent); }
+.hero-in { position: relative; z-index: 1; max-width: 1220px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 44px; align-items: center; }
+.hero h1 { font: 900 clamp(54px, 8.2vw, 104px)/.95 var(--display); margin: 22px 0 6px; letter-spacing: -.02em; }
+.hero h1 .g1 { display: block; background: linear-gradient(180deg, #ffffff 30%, #a9c6ef); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero h1 .g2 { display: block; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .flow { display: grid; grid-template-columns: auto auto auto; gap: 10px 14px; align-items: center; justify-content: start; margin: 18px 0 18px;
+  font: 800 clamp(18px, 2vw, 23px)/1.1 var(--display); }
+.hero .flow .a { color: #fff; } .hero .flow .b { color: var(--gold-1); }
+.hero .flow i { display: inline-flex; align-items: center; gap: 0; color: var(--n-muted); font-style: normal; }
+.hero .flow i::before { content: ""; width: 34px; height: 1px; background: linear-gradient(90deg, transparent, var(--n-muted)); }
+.hero .flow i::after { content: "→"; font-size: 13px; width: 26px; height: 20px; display: grid; place-items: center; border: 1px solid rgba(147, 163, 192, .4); border-radius: 999px; margin-left: 4px; }
+.hero .tag { font-size: 18px; max-width: 54ch; color: #c9d5ea; margin: 0 0 24px; }
+.hero .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.search { position: relative; max-width: 640px; }
+.search input { width: 100%; font: 500 16px/1.3 var(--body); padding: 16px 18px 16px 48px; border-radius: 999px; border: 1px solid rgba(201, 213, 234, .3);
+  background: rgba(255, 255, 255, .97) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%235a6680' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m13 13 4 4'/%3E%3C/svg%3E") 19px 50% no-repeat;
+  color: #14223d; box-shadow: 0 14px 40px rgba(0, 0, 0, .35); }
+.search input:focus { outline: none; box-shadow: 0 0 0 3px rgba(166, 139, 255, .55), 0 14px 40px rgba(0, 0, 0, .35); }
+#qres { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 30; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--r); box-shadow: var(--shadow-lg); max-height: 60vh; overflow: auto; }
+#qres a { display: flex; gap: 12px; padding: 10px 16px; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule-2); }
+#qres a:last-child { border-bottom: 0; } #qres a.sel, #qres a:hover { background: var(--accent-soft); }
+#qres .v { font: 800 11px/2 var(--display); letter-spacing: .08em; color: var(--gold-3); white-space: nowrap; }
+#qres small { display: block; color: var(--muted); font-size: 12.5px; } #qres .none { padding: 12px 16px; color: var(--muted); }
+/* the HUD card on the right of the hero */
+.hcard { border-radius: 18px; padding: 30px 28px 24px; background: linear-gradient(160deg, rgba(23, 48, 90, .72), rgba(11, 26, 51, .78));
+  border: 1px solid rgba(147, 163, 192, .28); box-shadow: 0 30px 70px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06); backdrop-filter: blur(8px); }
+.hcard .top { text-align: center; font: 800 11px/1 var(--display); letter-spacing: .22em; text-transform: uppercase; color: var(--gold-1); }
+.hcard .top::before, .hcard .top::after { content: "★"; margin: 0 8px; color: var(--gold-2); }
+.hcard h2 { text-align: center; font: 900 25px/1.2 var(--display); color: #fff; margin: 14px 0 4px; }
+.hcard .core { text-align: center; font: 600 12.5px/1.5 var(--mono); color: #7fd9e8; margin: 0 0 16px; }
+.hcard .sep { text-align: center; font: 800 10px/1 var(--display); letter-spacing: .22em; text-transform: uppercase; color: var(--n-muted); margin: 6px 0 14px; display: flex; gap: 10px; align-items: center; }
+.hcard .sep::before, .hcard .sep::after { content: ""; flex: 1; height: 1px; background: rgba(147, 163, 192, .3); }
+.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.theme { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 16px 6px 12px; border-radius: 12px;
+  background: rgba(7, 15, 31, .65); border: 1px solid rgba(147, 163, 192, .2); color: #dbe5f5; text-decoration: none; font: 800 11px/1.25 var(--display);
+  letter-spacing: .04em; text-transform: uppercase; transition: transform .15s, border-color .15s; overflow: hidden; }
+.theme::before { content: ""; position: absolute; left: 22%; right: 22%; top: 0; height: 6px; border-radius: 0 0 8px 8px; background: var(--tc, var(--gold-2)); }
+.theme:hover { transform: translateY(-3px); border-color: var(--tc, var(--gold-2)); }
+.theme svg { width: 30px; height: 30px; stroke: var(--tc, var(--gold-2)); }
+.theme small { font: 700 10px/1 var(--mono); color: var(--n-muted); letter-spacing: .08em; }
+.hcard dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid rgba(147, 163, 192, .25); }
+.hcard dt { font: 800 10px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--n-muted); text-align: center; margin-bottom: 6px; }
+.hcard dd { margin: 0; text-align: center; font: 800 16px/1.2 var(--display); color: #fff; }
+@media (max-width: 1000px) { .hero-in { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .themes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* sections and their centred headers */
+.band { padding: 80px clamp(16px, 4vw, 40px); }
+.band-in { max-width: 1220px; margin: 0 auto; }
+.sechead { text-align: center; max-width: 760px; margin: 0 auto 40px; }
+.sechead h2 { font: 900 clamp(30px, 4vw, 44px)/1.1 var(--display); margin: 16px 0 0; }
+.sechead h2 em { font-style: normal; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sechead p { color: var(--muted); font-size: 17px; margin: 16px auto 0; max-width: 60ch; }
+.on-navy .sechead h2 { color: #fff; } .on-navy .sechead p { color: #b9c7de; }
+/* by the numbers */
+.ncards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+.ncard { position: relative; text-align: center; background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 30px 18px 24px; box-shadow: var(--shadow); }
+.ncard::before { content: ""; position: absolute; left: 25%; right: 25%; top: -1px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--nc, var(--gold-2)), transparent); }
+.ncard svg { width: 30px; height: 30px; stroke: var(--nc, var(--gold-2)); }
+.ncard b { display: block; font: 900 clamp(30px, 3.4vw, 40px)/1 var(--display); margin: 14px 0 12px; color: var(--ink); }
+.ncard span { display: block; font: 800 11px/1.4 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.ncard span::before { content: ""; display: block; width: 26px; height: 2px; margin: 0 auto 12px; background: var(--nc, var(--gold-2)); border-radius: 2px; }
+/* volumes on navy: glass phase cards */
+.vcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+.vcard { position: relative; border-radius: 18px; padding: 26px 26px 22px; color: var(--n-ink); background: linear-gradient(160deg, rgba(23, 48, 90, .65), rgba(9, 20, 40, .8));
+  border: 1px solid rgba(147, 163, 192, .25); box-shadow: 0 20px 50px rgba(0, 0, 0, .3); overflow: hidden; }
+.vcard::before { content: ""; position: absolute; left: 30%; right: 30%; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--vc, var(--gold-2)), transparent); }
+.vcard .vtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vcard .vn { display: inline-flex; align-items: center; gap: 8px; font: 800 11px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1);
+  padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(166, 139, 255, .5); background: rgba(166, 139, 255, .08); text-decoration: none; }
+.vcard .vn::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold-2); }
+.vcard .ph { font: 800 12px/1 var(--mono); color: var(--gold-2); letter-spacing: .1em; }
+.vcard h3 { font: 900 25px/1.15 var(--display); margin: 18px 0 8px; padding: 0; color: #fff; } .vcard h3::before { display: none; }
+.vcard h3 a { color: #fff; text-decoration: none; } .vcard h3 a:hover { color: var(--gold-1); }
+.vcard p { color: #b9c7de; font-size: 15px; margin: 0 0 14px; }
+.vcard .tags { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 14px; border-top: 1px solid rgba(147, 163, 192, .2); }
+.vcard .tags span { font: 600 12px/1 var(--body); padding: 7px 11px; border-radius: 999px; border: 1px solid rgba(147, 163, 192, .3); color: #d5dfef; background: rgba(255, 255, 255, .03); }
+.vcard details { margin-top: 12px; } .vcard summary { cursor: pointer; font: 700 13px/1.4 var(--body); color: var(--gold-1); }
+.vcard ol { list-style: none; padding: 0; margin: 10px 0 0; font-size: 14px; columns: 2 200px; column-gap: 18px; }
+.vcard li a { display: flex; gap: 8px; padding: 3px 0; color: #dbe5f5; text-decoration: none; break-inside: avoid; }
+.vcard li a span { font: 600 11.5px/1.9 var(--mono); color: var(--n-muted); min-width: 18px; } .vcard li a:hover { color: var(--gold-1); }
+.vcard.soon { opacity: .7; }
+/* learning paths */
+.paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
+.path { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 24px 22px 16px; box-shadow: var(--shadow); overflow: hidden; }
+.path::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--pc, var(--gold-grad)); }
+.path h4 { margin: 0 0 12px; font: 900 18px/1.25 var(--display); }
+.path ol { margin: 0; padding: 0; list-style: none; counter-reset: s; font-size: 14.5px; }
+.path li { position: relative; padding: 5px 0 5px 34px; counter-increment: s; }
+.path li::before { content: counter(s); position: absolute; left: 0; top: 4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font: 800 11px/1 var(--display); color: var(--gold-3); background: var(--gold-soft); border: 1px solid rgba(166, 139, 255, .5); }
+.path li a { color: var(--ink); text-decoration: none; } .path li a:hover { color: var(--accent); }
+/* the map */
+.lead { color: var(--muted); max-width: 82ch; margin: 0 auto 18px; text-align: center; }
+.filters { position: sticky; top: 58px; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); padding: 12px 0; margin-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.filters .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; justify-content: center; }
+.filters .chip { font: 600 13px/1 var(--body); padding: 9px 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+.filters .chip:hover { border-color: var(--gold-2); } .filters .chip.on { background: var(--n1); color: #fff; border-color: var(--n1); }
+.filters .chip.clear { border-style: dashed; color: var(--muted); }
+.cgroup h3 { font: 800 12px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--gold-3); margin: 34px 0 12px; padding: 0; } .cgroup h3::before { display: none; }
+.cgroup h3 span { font-family: var(--mono); margin-left: 6px; color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.tile { position: relative; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; padding: 16px 16px 12px;
+  color: var(--ink); text-decoration: none; transition: transform .15s, box-shadow .15s, border-color .15s; box-shadow: 0 1px 2px rgba(16, 35, 66, .04); overflow: hidden; }
+.tile::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rule); }
+a.tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: rgba(166, 139, 255, .6); }
+.tile .tn { font: 900 18px/1.15 var(--display); } .tile .tf { font-size: 13.5px; font-weight: 700; margin: 4px 0 4px; color: var(--muted); }
+.tile .tl { font-size: 13.5px; color: var(--muted); flex: 1; line-height: 1.5; }
+.tile .tm { display: flex; flex-wrap: wrap; gap: 5px 8px; margin-top: 10px; font: 600 11px/1.7 var(--mono); color: var(--muted); }
+.tile .loc.soon { color: var(--warn); }
+.tile .ev { padding: 0 7px; border-radius: 999px; } .tile .ev.ok { background: var(--good-soft); color: var(--good); } .tile .ev.bad { background: var(--warn-soft); color: var(--warn); }
+.tile.d-built::before { background: var(--good); } .tile.d-run::before { background: var(--accent); }
+.tile.d-taught::before { background: var(--gold-2); } .tile.d-map::before { background: repeating-linear-gradient(180deg, var(--muted) 0 4px, transparent 4px 8px); }
+.dchip.d-built::before, .dchip.d-run::before, .dchip.d-taught::before, .dchip.d-map::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+.dchip.d-built::before { background: var(--good); } .dchip.d-run::before { background: var(--accent); } .dchip.d-taught::before { background: var(--gold-2); } .dchip.d-map::before { border: 1px dashed var(--muted); }
+.hide { display: none !important; }
+.foot { color: #b9c7de; padding: 40px clamp(16px, 4vw, 40px); text-align: center; font-size: 14px; }
+.foot p { max-width: 80ch; margin: 0 auto; }
+.foot b { color: #fff; }
+@media print {
+  nav.toc, button, .tool, .topbar { display: none !important; } .shell { display: block; } body { background: #fff; } section.ch { break-before: page; }
+  pre.code { background: #f4f4f4; color: #000; box-shadow: none; } th { background: #e8e8e8; color: #000; } .vhero, .part { background: #fff !important; color: #000; }
+}
+/* Before-you-read strip (book/prereq.py) */
+.prereq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0 18px; padding: 10px 14px; background: var(--gold-soft);
+  border: 1px solid var(--rule); border-left: 3px solid var(--gold-2); border-radius: var(--r-sm); font-size: 13.5px; }
+.prereq .pk { font: 800 11px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-3); margin-right: 4px; }
+.prereq a { padding: 3px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--rule); color: var(--accent); text-decoration: none; }
+.prereq a:hover { border-color: var(--gold-2); }
+.prereq .pa { flex-basis: 100%; color: var(--muted); }
+/* extra figure classes for Volumes 0, 4-6 */
+svg.fig .fb.hot { fill: var(--warn-soft); stroke: var(--warn); } svg.fig .fb.ok { fill: var(--good-soft); stroke: var(--good); }
+svg.fig .fb.iris { fill: var(--gold-soft); stroke: var(--gold-3); } svg.fig .fb.blue { fill: var(--accent-soft); stroke: var(--accent); }
+svg.fig .fb.n { fill: var(--f-rd); } svg.fig .fb.p { fill: var(--f-rs1); } svg.fig .fb.ox { fill: var(--f-f3); }
+svg.fig .fw.thin { stroke-width: 1; stroke: var(--muted); } svg.fig .fw.dash { stroke-dasharray: 5 4; }
+svg.fig .fw.wave { stroke: var(--accent); stroke-width: 2; } svg.fig .fw.wave2 { stroke: var(--good); stroke-width: 2; } svg.fig .fw.wave3 { stroke: var(--warn); stroke-width: 2; }
+svg.fig .fill { fill: var(--accent-soft); stroke: none; } svg.fig .fill2 { fill: var(--good-soft); stroke: none; } svg.fig .fill3 { fill: var(--warn-soft); stroke: none; }
+svg.fig .grid { stroke: var(--rule); stroke-width: 1; fill: none; }
+.paths-who { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: 14px 0 6px; }
+.paths-who div { padding: 14px 16px; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--rule); box-shadow: var(--shadow); }
+.paths-who b { display: block; font: 800 14px/1.3 var(--display); color: var(--ink); margin-bottom: 4px; }
+.paths-who i { display: block; font-style: normal; color: var(--accent); font-size: 13.5px; margin-bottom: 4px; }
+.paths-who span { display: block; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+/* ---------- mind map (index.html#mindmap) ---------- */
+.mm { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: 28px; align-items: start; margin-top: 10px; }
+#mmring { width: 100%; height: auto; overflow: visible; }
+#mmring .br { fill: none; stroke-width: 2.2; opacity: .45; transition: opacity .2s, stroke-width .2s; }
+#mmring .vn { cursor: pointer; outline: none; }
+#mmring .vn circle { fill: #0f1f3a; stroke-width: 2.6; transition: r .2s; }
+#mmring .vn text { fill: #e8eefc; font: 600 21px var(--sans, system-ui); text-anchor: middle; }
+#mmring .vn .num { font: 700 20px var(--sans, system-ui); }
+#mmring .vn:hover circle, #mmring .vn:focus circle { r: 31; }
+#mmring .vn.on circle { fill: var(--vc); r: 33; }
+#mmring .vn.on .num { fill: #0b1426; }
+#mmring .br.on { opacity: 1; stroke-width: 4; }
+#mmring .root circle { fill: url(#mmg); }
+#mmring .root text { fill: #0b1426; font: 800 24px var(--sans, system-ui); text-anchor: middle; }
+#mmring .root .sub { font: 700 10px var(--sans, system-ui); letter-spacing: .1em; }
+.mmtree { --vc: #e2b65a; border-left: 3px solid var(--vc); padding: 4px 0 4px 22px; min-height: 200px; }
+.mmtree h3 { margin: 0 0 4px; color: #fff; font-size: 22px; }
+.mmtree h3 a { color: inherit; text-decoration: none; }
+.mmtree .mmv { color: var(--vc); font: 700 12px var(--sans, system-ui); letter-spacing: .14em; text-transform: uppercase; }
+.mmtree .mmp { position: relative; margin: 16px 0 0 0; padding-left: 18px; }
+.mmtree .mmp::before { content: ""; position: absolute; left: -22px; top: 11px; width: 34px; border-top: 2px solid var(--vc); opacity: .7; }
+.mmtree .mmp > b { display: inline-block; color: var(--vc); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 2px 12px; }
+.mmtree ul { list-style: none; margin: 8px 0 0; padding: 0 0 0 16px; border-left: 1px dashed rgba(255,255,255,.22); }
+.mmtree li { position: relative; padding: 3px 0 3px 14px; }
+.mmtree li::before { content: ""; position: absolute; left: -16px; top: 14px; width: 24px; border-top: 1px dashed rgba(255,255,255,.3); }
+.mmtree li a { color: #dbe4f5; text-decoration: none; font-size: 15px; }
+.mmtree li a:hover { color: #fff; text-decoration: underline; text-decoration-color: var(--vc); }
+.mmtree li span { color: var(--vc); font: 600 12px var(--mono, monospace); margin-right: 8px; }
+.mmtree .mmall { margin-top: 18px; font-size: 13px; color: #9fb0cc; }
+@media (max-width: 820px) { .mm { grid-template-columns: 1fr; } #mmring { max-width: 440px; margin: 0 auto; } }
+@media print { #mmring { display: none; } .mm { display: block; } }
+
+.prereq.next { margin: 26px 0 6px; background: rgba(91,149,245,.08); }
+.prereq.next .pk { color: var(--accent); }
+.prereq .vv { font: 700 10px var(--display); letter-spacing: .08em; color: var(--muted); margin-right: 6px; text-transform: uppercase; }
+.mmtree .mmd { color: #a9b8d3; margin: 2px 0 6px; font-size: 15px; max-width: 60ch; }
+
+/* phone: topic groups folded into one line each (203 tiles would be ~36,000 px of scrolling) */
+@media (max-width: 820px) {
+  #map:not(.filtering) .cgroup:not(.open) .tiles { display: none; }
+  .cgroup h3 { cursor: pointer; display: flex; align-items: center; padding: 14px 0; margin: 0; border-bottom: 1px solid var(--rule); }
+  .cgroup h3::after { content: "+"; margin-left: auto; font: 700 18px var(--mono); color: var(--muted); }
+  .cgroup.open h3::after, #map.filtering .cgroup h3::after { content: "\2212"; }
+  .cgroup.open .tiles, #map.filtering .tiles { margin-top: 12px; }
+}
+
+/* links to the source on GitHub */
+.codewrap .cap a.gh { font: 600 12px/1 var(--mono); color: #c9b8ff; text-decoration: none; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 999px; }
+.codewrap .cap a.gh:hover { border-color: var(--gold-2); color: #fff; }
+a.src { text-decoration: none; } a.src code { border-bottom: 1px dashed var(--accent); }
+a.src:hover code { background: var(--accent-soft); }
+nav.toc a.srclink { display: block; margin: 8px 0 4px; font: 600 12px/1.3 var(--mono); color: #c9b8ff; text-decoration: none; }
+nav.toc a.srclink:hover { color: #fff; }
+
+/* ---------------------------------------------------------------- platform pages */
+.topbar nav a.on { color: #fff; background: rgba(166, 139, 255, .18); }
+.phero { padding: 54px clamp(16px, 4vw, 40px) 46px; }
+.phero .hero-in.one { grid-template-columns: 1fr; max-width: 1220px; }
+.phero h1 { font-size: clamp(44px, 6.4vw, 78px); }
+.phero h1 .g1, .phero h1 .g2 { display: inline; } .phero h1 .g1::after { content: " "; }
+.phero .tag { max-width: 78ch; }
+.pstats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.pstats div { padding: 12px 18px; border: 1px solid rgba(147, 163, 192, .3); border-radius: 14px; background: rgba(16, 36, 70, .45); }
+.pstats b { display: block; font: 900 26px/1 var(--display); color: #fff; } .pstats span { font: 600 12px/1.4 var(--body); color: var(--n-muted); }
+.note { color: var(--muted); font-size: 14px; }
+.chipb { font: 600 13px/1 var(--body); padding: 8px 12px; margin: 0 6px 6px 0; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+.chipb.on, .chipb:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.btn-ghost2 { display: inline-flex; align-items: center; font: 700 14px/1 var(--body); padding: 11px 16px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; }
+.btn-ghost2:hover { border-color: var(--accent); color: var(--accent); }
+button.btn-gold { border: 0; cursor: pointer; } button.btn-gold:disabled { opacity: .55; cursor: wait; }
+/* home-page band */
+.platcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.platcards a { display: block; padding: 22px; border-radius: 16px; background: var(--surface); border: 1px solid var(--rule); text-decoration: none; color: var(--ink); box-shadow: var(--shadow); transition: transform .15s; }
+.platcards a:hover { transform: translateY(-2px); border-color: var(--accent); }
+.platcards b { display: block; font: 900 20px/1.2 var(--display); color: var(--accent); margin-bottom: 6px; } .platcards span { font-size: 14px; color: var(--muted); }
+/* volume sidebar */
+nav.toc .sitelinks { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 10px 0 0; } nav.toc .sitelinks a { font: 600 12px/1.4 var(--body); color: #d4deef; text-decoration: none; } nav.toc .sitelinks a:hover { color: #fff; }
+/* tracks */
+.tcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 50px; }
+.tcard { position: relative; display: block; padding: 18px 18px 22px; border-radius: 14px; background: var(--surface); border: 1px solid var(--rule); border-top: 4px solid var(--tc); text-decoration: none; color: var(--ink); box-shadow: var(--shadow); }
+.tcard b { display: block; font: 900 18px/1.2 var(--display); } .tcard span { display: block; font-size: 13.5px; color: var(--muted); margin: 6px 0 8px; } .tcard small { font: 600 12px var(--mono); color: var(--tc); }
+.tprog { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; border-radius: 0 0 14px 14px; background: linear-gradient(90deg, var(--tc) var(--p, 0%), transparent var(--p, 0%)); }
+.track { margin: 0 0 54px; scroll-margin-top: 80px; } .thead { border-left: 5px solid var(--tc); padding-left: 16px; margin-bottom: 18px; } .thead h2 { font: 900 30px/1.1 var(--display); margin: 0 0 8px; } .thead p { margin: 4px 0; }
+.tmod { display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.tnum { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 900 15px var(--display); color: #fff; background: var(--tc); }
+.tmod h4 { margin: 4px 0 8px; font: 800 16px var(--display); } .tmod ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.tmod li { display: flex; gap: 10px; align-items: baseline; font-size: 14.5px; }
+.kk { flex: none; width: 64px; font: 700 10.5px/1.8 var(--mono); text-transform: uppercase; letter-spacing: .06em; text-align: center; border-radius: 6px; background: var(--rule-2); color: var(--muted); }
+.k-lab .kk { background: var(--accent-soft); color: var(--accent); } .k-iv .kk { background: var(--gold-soft); color: var(--gold); } .k-run .kk { background: var(--good-soft); color: var(--good); }
+.k-lab.done a::after { content: " \2713 solved"; color: var(--good); font-weight: 700; font-size: 12px; }
+/* lab */
+.lab.band { padding-top: 36px; }
+.labgrid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 26px; align-items: start; }
+.lablist { position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow: auto; padding-right: 4px; }
+.lablist input { width: 100%; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); font: 14px var(--body); margin-bottom: 10px; }
+.lfil > div { margin-bottom: 4px; } .lfil .chipb { font-size: 12px; padding: 6px 10px; }
+.lprog { display: flex; align-items: center; gap: 10px; margin: 8px 0 10px; font: 600 12px var(--mono); color: var(--muted); }
+.lprog i { flex: 1; height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--good) var(--p), var(--rule-2) var(--p)); }
+.lablist ol { list-style: none; margin: 0; padding: 0; } .lablist li a { display: block; padding: 9px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); border: 1px solid transparent; }
+.lablist li a b { display: block; font: 700 14px/1.3 var(--body); } .lablist li a span { font: 500 11.5px var(--mono); color: var(--muted); }
+.lablist li a:hover { background: var(--surface); border-color: var(--rule); } .lablist li.cur a { background: var(--accent-soft); border-color: var(--accent); }
+.lablist li.done b::after { content: " \2713"; color: var(--good); }
+.labmain { min-width: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 16px; padding: 26px clamp(16px, 3vw, 32px); box-shadow: var(--shadow); scroll-margin-top: 80px; }
+.labmain h2 { font: 900 28px/1.15 var(--display); margin: 10px 0 12px; }
+.lhead { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font: 700 11.5px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.lhead span { padding: 6px 9px; border-radius: 6px; background: var(--rule-2); color: var(--muted); }
+.lhead .k-implement { background: var(--accent-soft); color: var(--accent); } .lhead .k-fix { background: var(--warn-soft); color: var(--warn); } .lhead .k-optimize { background: var(--gold-soft); color: var(--gold); } .lhead .k-verify { background: var(--good-soft); color: var(--good); }
+.lhead .lok { background: var(--good); color: #fff; }
+.lspec table, .lempty table, .guide table, .pg table { border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+.lspec th, .lspec td, .lempty th, .lempty td, .guide th, .guide td, .pg td { border: 1px solid var(--rule); padding: 6px 10px; text-align: left; vertical-align: top; }
+.lspec th, .lempty th, .guide th { background: var(--rule-2); }
+.ledit { margin: 18px 0 0; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+.lbar { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; background: var(--code-bg); font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--rule); }
+.ledit textarea, .pged textarea { display: block; width: 100%; min-height: 300px; resize: vertical; border: 0; outline: 0; padding: 14px; font: 13.5px/1.55 var(--mono); background: var(--code-bg); color: var(--code-ink); tab-size: 2; }
+.lro { max-height: 260px; overflow: auto; }
+.lbtns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; } .lstat { font: 600 13px var(--mono); color: var(--muted); }
+.lhint { padding: 12px 14px; border-radius: 10px; background: var(--gold-soft); margin-bottom: 12px; }
+.lr { border-radius: 12px; padding: 12px 14px; margin: 10px 0; border: 1px solid var(--rule); }
+.lr.ok { border-color: var(--good); background: var(--good-soft); } .lr.bad { border-color: var(--warn); background: var(--warn-soft); } .lr.err { border-color: var(--warn); }
+.lr p { margin: 6px 0; } .lwin { padding: 14px 18px; border-radius: 12px; background: var(--good); color: #fff; font: 800 16px var(--display); }
+.lerr { white-space: pre-wrap; font: 12.5px/1.5 var(--mono); background: var(--code-bg); color: var(--code-ink); padding: 10px 12px; border-radius: 8px; max-height: 420px; overflow: auto; }
+.trace { overflow-x: auto; } .trace table { border-collapse: collapse; font: 12.5px var(--mono); margin: 8px 0; }
+.trace th, .trace td { border: 1px solid var(--rule); padding: 3px 8px; text-align: center; } .trace td:first-child { text-align: left; white-space: nowrap; font-weight: 700; }
+.trace .tin td { color: var(--muted); } .trace .texp td { background: var(--good-soft); } .trace td.bad { background: var(--warn); color: #fff; font-weight: 700; }
+.tnote { font-size: 12.5px; color: var(--muted); } .lnext { margin-top: 20px; font-weight: 700; }
+@media (max-width: 900px) { .labgrid { grid-template-columns: 1fr; } .lablist { position: static; max-height: 320px; } }
+/* interviews */
+.ivwrap { max-width: 900px; } .ivbar { position: sticky; top: 64px; z-index: 5; background: var(--bg); padding: 12px 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ivbar input { flex: 1 1 260px; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); font: 14px var(--body); }
+.ivmode { font-size: 13px; color: var(--muted); }
+.iv { background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; padding: 18px 22px; margin: 12px 0; box-shadow: var(--shadow); scroll-margin-top: 140px; }
+.iv header { display: flex; gap: 8px; font: 700 11.5px/1 var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+.iv header span { padding: 5px 8px; border-radius: 6px; background: var(--rule-2); color: var(--muted); } .iv .ivn { background: var(--accent-soft); color: var(--accent); }
+.iv h3 { font: 800 19px/1.35 var(--display); margin: 12px 0; }
+.reveal { font: 700 13px var(--body); padding: 9px 14px; border-radius: 999px; border: 1px dashed var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+.ans .ma { padding: 12px 14px; border-left: 4px solid var(--good); background: var(--good-soft); border-radius: 0 10px 10px 0; margin-top: 12px; }
+.ans h4 { font: 800 13px var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 16px 0 6px; }
+.fus { padding-left: 20px; } .fus li { margin: 10px 0; } .fq { font-weight: 700; margin: 0 0 4px; } .fa { color: var(--ink); opacity: .9; }
+.ivlinks { font-size: 13.5px; margin-top: 12px; }
+/* playground */
+.pgbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; } .pgbar label { font: 600 13px var(--body); color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.pgbar select, .pgbar input { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); font: 13px var(--body); } .pgbar input { width: 70px; }
+.pged { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; } .pged > div { border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+.pged textarea { min-height: 340px; }
+/* guide */
+.guide section { margin: 0 0 54px; scroll-margin-top: 80px; } .guide h2 { font: 900 28px/1.1 var(--display); margin: 0 0 16px; }
+.roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.role { display: block; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--rule); background: var(--surface); text-decoration: none; color: var(--ink); }
+.role:hover { border-color: var(--accent); } .role b { display: block; font: 800 15px var(--display); color: var(--accent); } .role span { font-size: 13.5px; color: var(--muted); }
+.inv { width: 100%; } .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.ways > div { padding: 18px; border-radius: 14px; border: 1px solid var(--rule); background: var(--surface); min-width: 0; } .ways h4 { margin: 0 0 8px; font: 900 18px var(--display); }
+.ways pre { overflow-x: auto; font-size: 12px; }
+.course { border: 1px solid var(--rule); border-radius: 12px; padding: 12px 16px; margin: 10px 0; background: var(--surface); }
+.course summary { cursor: pointer; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; } .course summary b { font: 800 17px var(--display); } .course summary span { color: var(--muted); font-size: 13px; }
+.onbs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; } .onb { padding: 16px; border-radius: 12px; border: 1px solid var(--rule); background: var(--surface); }
+.onb h4 { margin: 0 0 8px; font: 800 16px var(--display); color: var(--accent); } .onb ol { padding-left: 18px; margin: 0; font-size: 14px; }
+.guide details:not(.course) { border-bottom: 1px solid var(--rule); padding: 10px 0; } .guide details summary { cursor: pointer; font-weight: 700; }
+@media (max-width: 760px) { .topbar { flex-wrap: wrap; row-gap: 8px; } .topbar nav { display: flex; order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .topbar nav a { padding: 7px 10px; font-size: 13px; white-space: nowrap; } }
+.lspec { overflow-x: auto; }
+/* search palette */
+.ksearch { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 999px; border: 1px solid rgba(147, 163, 192, .35); background: rgba(255, 255, 255, .05); color: #c9d5ea; font: 600 13px var(--body); cursor: pointer; }
+.ksearch kbd { font: 600 11px var(--mono); padding: 3px 6px; border-radius: 6px; background: rgba(255, 255, 255, .1); color: #e6ecf7; }
+.ksearch:hover { border-color: var(--gold-2); color: #fff; }
+.kpal { position: fixed; inset: 0; z-index: 100; background: rgba(7, 15, 31, .55); backdrop-filter: blur(4px); display: grid; place-items: start center; padding-top: 10vh; }
+.kpal[hidden] { display: none; }
+.kbox { width: min(720px, 94vw); background: var(--surface); border-radius: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, .35); overflow: hidden; border: 1px solid var(--rule); }
+.kbox input { width: 100%; padding: 18px 20px; border: 0; border-bottom: 1px solid var(--rule); font: 17px var(--body); background: var(--surface); color: var(--ink); outline: 0; }
+.kbox ol { list-style: none; margin: 0; padding: 6px; max-height: 56vh; overflow: auto; }
+.kbox li a { display: grid; grid-template-columns: 84px 1fr; gap: 2px 12px; padding: 9px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); }
+.kbox li.on a, .kbox li a:hover { background: var(--accent-soft); }
+.kbox .kt { grid-row: span 2; align-self: center; font: 700 10.5px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+.kbox b { font: 700 14.5px var(--body); } .kbox i { font: normal 12.5px var(--body); color: var(--muted); }
+.kbox li.none { padding: 14px; color: var(--muted); } .khelp { margin: 0; padding: 8px 16px; font: 12px var(--mono); color: var(--muted); border-top: 1px solid var(--rule); }
+@media (max-width: 760px) { .ksearch span, .ksearch kbd { display: none; } .ksearch::before { content: "\2315"; font-size: 16px; } }
+/* lessons */
+.domcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 48px; }
+.domcards a { display: block; padding: 16px; border-radius: 14px; border: 1px solid var(--rule); background: var(--surface); text-decoration: none; color: var(--ink); box-shadow: var(--shadow); }
+.domcards a:hover { border-color: var(--accent); } .domcards b { display: block; font: 900 17px var(--display); } .domcards span { display: block; font-size: 13px; color: var(--muted); margin: 4px 0 8px; } .domcards i { font: 700 12px var(--mono); color: var(--accent); font-style: normal; }
+.dom { margin: 0 0 48px; scroll-margin-top: 80px; } .domh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; border-bottom: 2px solid var(--accent); padding-bottom: 8px; margin-bottom: 12px; }
+.domh h2 { font: 900 28px var(--display); margin: 0; } .domh p { margin: 0; color: var(--muted); } .domh b { margin-left: auto; font: 700 13px var(--mono); color: var(--accent); }
+.dom h4 { font: 800 14px var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 6px; }
+.lch { border-bottom: 1px solid var(--rule); } .lch summary { display: flex; justify-content: space-between; gap: 10px; padding: 9px 4px; cursor: pointer; font-weight: 700; }
+.lch summary a { text-decoration: none; color: var(--ink); } .lch summary span { font: 600 12px var(--mono); color: var(--muted); }
+.lch ol { columns: 2 280px; margin: 0 0 12px; font-size: 14px; } .lch li { break-inside: avoid; margin: 3px 0; }
+.dbg { padding: 10px 12px; border-radius: 10px; background: var(--warn-soft); }
+/* the chip */
+.chip3d { position: relative; display: grid; place-items: center; min-height: 480px; perspective: 1400px; }
+.cstage { position: relative; width: 300px; height: 300px; transform-style: preserve-3d; transform: rotateX(58deg) rotateZ(-38deg); margin-top: -40px; }
+.die { position: absolute; inset: 0; border-radius: 18px; background: linear-gradient(145deg, #0b1a33, #050b17); border: 1px solid rgba(166, 139, 255, .5);
+  box-shadow: 0 0 0 6px #0f2140, 0 40px 80px rgba(0, 0, 0, .55), 0 0 60px rgba(154, 124, 255, .25); transform: translateZ(0); }
+.dlabel { position: absolute; right: 18px; bottom: 16px; font: 900 22px/1 var(--display); color: #e6ecf7; text-align: right; }
+.dlabel small { display: block; font: 600 10px var(--mono); color: #7fe3f2; letter-spacing: .14em; margin-top: 6px; text-transform: uppercase; }
+.pins { position: absolute; display: flex; justify-content: space-around; } .pins i { display: block; background: linear-gradient(#c9b8ff, #6b4fd8); border-radius: 2px; }
+.pins.t, .pins.b { left: 18px; right: 18px; height: 14px; } .pins.t { top: -20px; } .pins.b { bottom: -20px; } .pins.t i, .pins.b i { width: 8px; height: 14px; }
+.pins.l, .pins.r { top: 18px; bottom: 18px; width: 14px; flex-direction: column; } .pins.l { left: -20px; } .pins.r { right: -20px; } .pins.l i, .pins.r i { width: 14px; height: 8px; }
+.ly { position: absolute; inset: 14px; border-radius: 12px; border: 1px solid rgba(201, 184, 255, .45); background: rgba(16, 36, 70, .55);
+  box-shadow: 0 0 30px rgba(127, 227, 242, .12) inset; transform: translateZ(calc(var(--i) * 46px)); animation: lyfloat 6s ease-in-out infinite; animation-delay: calc(var(--i) * -.6s); backdrop-filter: blur(1px); }
+.ly svg { width: 100%; height: 100%; display: block; } .ly.l4 { background: rgba(7, 15, 31, .82); } .ly.l3 { background: rgba(11, 26, 51, .7); }
+.lyl { position: absolute; left: -2px; top: -26px; font: 800 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #c9b8ff; }
+@keyframes lyfloat { 0%, 100% { transform: translateZ(calc(var(--i) * 46px)); } 50% { transform: translateZ(calc(var(--i) * 58px)); } }
+.chip3d:hover .ly { animation-play-state: paused; }
+.cstat { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font: 600 13px var(--mono); color: #93a3c0; margin: 0; }
+.cstat b { color: #fff; font-size: 15px; }
+@media (max-width: 1000px) { .chip3d { min-height: 420px; } } @media (max-width: 520px) { .cstage { width: 220px; height: 220px; } .chip3d { min-height: 360px; } }
+@media (prefers-reduced-motion: reduce) { .ly { animation: none; } }
+@media (max-width: 1000px) { .chip3d { padding-top: 150px; min-height: 560px; } } @media (max-width: 520px) { .chip3d { padding-top: 110px; min-height: 470px; } }
+/* phones: wide tables scroll inside themselves instead of widening the page */
+@media (max-width: 760px) { main table, .wrap table, section table, table.inv { display: block; max-width: 100%; min-width: 0 !important; width: auto !important; overflow-x: auto; } }
+/* the home-page die map: one die, twenty volumes */
+.dmapw { position: relative; padding: 14px 14px 10px; border-radius: 22px; background: radial-gradient(120% 90% at 30% 20%, rgba(34, 184, 207, .08), transparent 60%), rgba(7, 15, 31, .55);
+  border: 1px solid var(--n-line); box-shadow: 0 30px 70px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .04); }
+.dhead { display: flex; justify-content: space-between; gap: 10px; font: 700 10.5px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: #7fe3f2; padding: 2px 6px 8px; }
+.dhead span + span { color: var(--n-muted); letter-spacing: .08em; }
+.dmap { display: block; width: 100%; height: auto; overflow: visible; }
+.dmap .coords text { font: 600 12px var(--mono); fill: #5d6f92; }
+.dmap .die { fill: #081428; stroke: rgba(166, 139, 255, .55); stroke-width: 1.4; }
+.dmap .pads rect { fill: #6b4fd8; opacity: .75; }
+.dmap .ring:hover .die, .dmap .ring:focus .die { stroke: #c9b8ff; stroke-width: 2.4; }
+.dmap .ring:hover .pads rect { fill: #c9b8ff; opacity: 1; }
+.dmap .lay { transition: opacity .25s, stroke .25s; }
+.dmap .lay-grid path { stroke: #7fe3f2; stroke-opacity: .07; stroke-width: 1; }
+.dmap .road path { stroke: #13284a; stroke-width: 7; fill: none; stroke-linecap: round; }
+.dmap .lane path { stroke: #ffd08a; stroke-opacity: .35; stroke-width: 1; stroke-dasharray: 4 6; fill: none; }
+.dmap .lay-clock path { stroke: #7fe3f2; stroke-opacity: .16; stroke-width: 1.3; fill: none; }
+.dmap .reg { cursor: pointer; outline: none; }
+.dmap .reg .rf { stroke-width: 1.2; stroke-dasharray: 5 3; stroke-opacity: .7; transition: fill-opacity .2s, stroke-opacity .2s, filter .2s; }
+.dmap .reg:hover .rf, .dmap .reg:focus .rf { stroke-dasharray: none; stroke-opacity: 1; stroke-width: 2; filter: url(#glow); }
+.dmap .reg { transition: opacity .25s; }
+.dmap:has(.reg:not(.ring):hover) .reg:not(:hover):not(.ring) { opacity: .45; }
+.dmap .rn { font: 800 12.5px var(--mono); letter-spacing: .08em; fill: #e6ecf7; pointer-events: none; }
+.dmap .rv { font: 700 11px var(--mono); letter-spacing: .1em; fill: #93a3c0; pointer-events: none; }
+.dmap .reg:hover .rv { fill: #ffd08a; }
+.dmap .ferry { stroke: #22b8cf; stroke-dasharray: 3 4; fill: none; stroke-opacity: .7; }
+.dmap .cr { fill: rgba(16, 36, 70, .6); stroke: #5d6f92; } .dmap .cn { fill: #c9b8ff; } .dmap .ce { fill: #5d6f92; }
+.dmap .compass:hover .cr { stroke: #c9b8ff; } .dmap .compass:hover .cn { fill: #ffd08a; }
+.dmap .pin { pointer-events: none; } .dmap .pin path { fill: #ffd08a; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .5)); }
+.dmap .pint { font: 800 11px var(--mono); letter-spacing: .14em; fill: #ffd08a; paint-order: stroke; stroke: #081428; stroke-width: 3px; }
+.dmapw[data-hl="roads"] .lane path { stroke-opacity: 1; stroke-width: 1.6; } .dmapw[data-hl="roads"] .road path { stroke: #1d3a68; }
+.dmapw[data-hl="clock"] .lay-clock path { stroke-opacity: .9; stroke-width: 2; filter: drop-shadow(0 0 4px #22b8cf); }
+.dmapw[data-hl="grid"] .lay-grid path { stroke-opacity: .45; }
+.dmapw[data-hl] .reg:not(.ring) { opacity: .35; }
+.dtip { position: absolute; z-index: 3; width: 240px; padding: 12px 14px; border-radius: 14px; background: rgba(11, 26, 51, .96); border: 1px solid rgba(166, 139, 255, .45);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .5); pointer-events: none; color: #e6ecf7; }
+.dtip small { display: block; font: 700 10px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #7fe3f2; }
+.dtip b { display: block; font: 800 15px/1.25 var(--display); margin: 3px 0 5px; } .dtip span { display: block; font-size: 12.5px; line-height: 1.45; color: #b9c6dd; }
+.dtip em { display: block; margin-top: 7px; font: 700 11px var(--mono); font-style: normal; color: #ffd08a; }
+.dleg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 2px 6px; }
+.dleg .lg { display: block; padding: 7px 9px; border-radius: 10px; border: 1px solid var(--n-line); text-decoration: none; color: #e6ecf7; background: rgba(255, 255, 255, .02); transition: border-color .2s, background .2s; }
+.dleg .lg:hover, .dleg .lg:focus { border-color: rgba(166, 139, 255, .6); background: rgba(166, 139, 255, .08); }
+.dleg i { display: inline-block; width: 14px; height: 6px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+.lg-roads i { background: repeating-linear-gradient(90deg, #ffd08a 0 4px, transparent 4px 7px), #13284a; } .lg-clock i { background: #22b8cf; }
+.lg-grid i { background: repeating-linear-gradient(90deg, #7fe3f2 0 1px, transparent 1px 4px); } .lg-probe i { background: radial-gradient(circle, #c9b8ff, transparent 70%); }
+.dleg b { font: 800 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; } .dleg span { display: block; margin-top: 3px; font-size: 11px; color: var(--n-muted); line-height: 1.3; }
+.dmapw .cstat { position: static; margin-top: 4px; }
+@media (max-width: 1000px) { .dmapw { margin-top: 10px; } }
+@media (max-width: 560px) { .dleg { grid-template-columns: repeat(2, 1fr); } .dhead span + span { display: none; } .dtip { display: none; } }
+@media (prefers-reduced-motion: reduce) { .dmap .pk { display: none; } }
+.hero-in:has(> .dmapw) { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.1fr); gap: 36px; }
+@media (max-width: 1000px) { .hero-in:has(> .dmapw) { grid-template-columns: 1fr; } }
+
+</style>
+</head>
+<body>
+<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 19 · Static Timing Analysis</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" title="The Extensions">2</a><a href="vol3.html" title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" title="Practice, Economics and Review">16</a><a href="vol17.html" title="Design Verification">17</a><a href="vol18.html" title="Protocols">18</a><a href="vol19.html" class=cur title="Static Timing Analysis">19</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><div class="sitelinks"><a href="tracks.html">Tracks</a><a href="lab.html">Lab</a><a href="interviews.html">Interviews</a><a href="playground.html">Playground</a><a href="start.html">Guide</a></div><a class="srclink" href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">Source code on GitHub &#8599;</a><h4>Part I · The timing model</h4><ol><li><a href="#stamodel"><span class="n">1</span><span>Paths, arcs and the timing graph</span></a></li><li><a href="#stadelay"><span class="n">2</span><span>Cell and wire delay</span></a></li><li><a href="#stachecks"><span class="n">3</span><span>Setup, hold and every other check</span></a></li><li><a href="#staclocks"><span class="n">4</span><span>Clocks in SDC</span></a></li><li><a href="#staio"><span class="n">5</span><span>Constraining inputs and outputs</span></a></li><li><a href="#staexcept"><span class="n">6</span><span>Timing exceptions</span></a></li></ol><h4>Part II · Variation, integrity and scenarios</h4><ol><li><a href="#staocv"><span class="n">7</span><span>Corners and on-chip variation</span></a></li><li><a href="#stasi"><span class="n">8</span><span>Signal integrity in timing</span></a></li><li><a href="#stammmc"><span class="n">9</span><span>Modes, corners and sign-off scenarios</span></a></li><li><a href="#stamulti"><span class="n">10</span><span>Multiple clocks, latches and asynchronous paths</span></a></li></ol><h4>Part III · Closing timing</h4><ol><li><a href="#staread"><span class="n">11</span><span>Reading a timing report</span></a></li><li><a href="#staclose"><span class="n">12</span><span>Timing closure techniques</span></a></li><li><a href="#staflow"><span class="n">13</span><span>STA in the flow and sign-off</span></a></li></ol><h4>Part IV · Timing in practice</h4><ol><li><a href="#stalowv"><span class="n">14</span><span>Timing at low voltage and across DVFS</span></a></li><li><a href="#stasoc"><span class="n">15</span><span>Writing the constraints for an SoC</span></a></li><li><a href="#stamacro"><span class="n">16</span><span>Timing macros, memories and I/O pads</span></a></li><li><a href="#v19-sources"><span class="n">A</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 19 of 0-19</span><h1><span>Static</span><span class="gold-text">Timing Analysis</span></h1><p class="sub">The timing graph, cell and wire delay, every timing check, clocks and I/O in SDC, exceptions, corners and on-chip variation, signal integrity, modes, latches and multiple clocks, reading reports, closure and sign-off.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">16 <small style="font-size:14px;color:#93a3c0">in 4 parts</small></dd></div><div><dt>Verified</dt><dd>Worked reports and constraints; the STA algorithm itself runs in Volume 13 and on SKY130 in Volume 12</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Source</dt><dd><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas &#8599;</a></dd></div><div><dt>Checked against</dt><dd>OpenSTA (Volume 12), Python (Volume 13)</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v19-part-i"><div class="pn">Part I</div><h2>The timing model</h2><p>How a static timing analyser sees a design: a graph of timing arcs, delays computed from libraries and parasitics, and the checks applied at every endpoint.</p></div>
+
+<section class="ch" id="stamodel"><h2><span class="num">1</span>Paths, arcs and the timing graph</h2><div class="prereq"><span class="pk">Before you read</span><a href="vol0.html#timing">Static timing: how fast can it clock</a> <a href="vol13.html#statiming">Inside static timing analysis</a><span class="pa">Assumes: Setup and hold (Volume 0); the STA algorithm (Volume 13).</span></div>
+<p class="lede">Static timing analysis checks every path of a design against its clocks without simulation: it propagates the earliest and latest arrival times through a graph and compares them with what each endpoint requires. This volume is the working reference for STA, from the model to sign-off; <a href="vol13.html#statiming">Inside static timing analysis</a> implements the core algorithm in Python.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the four path groups and identify start and end points.</li>
+<li>Explain arrival, required time and slack, and why STA is pessimistic but complete.</li>
+</ul></div>
+
+<h3 id="stamodel--why-static">Why static</h3>
+<p>Simulation checks timing only for the vectors it runs. STA checks every structural path for the worst case, independent of data, in minutes for millions of instances. Its price is pessimism: it may report a path that can never be sensitised (a false path), which the engineer must then declare.</p>
+
+<h3 id="stamodel--start-points-and-end-points">Start points and end points</h3>
+<div class="tw"><table class="tight">
+<tr><th>Start points</th><th>End points</th></tr>
+<tr><td>clock pins of flip-flops and latches</td><td>data pins of flip-flops and latches</td></tr>
+<tr><td>primary inputs</td><td>primary outputs</td></tr>
+<tr><td>clock-gating cell enables are end points too</td><td>macro (SRAM) inputs with timing checks</td></tr>
+</table></div>
+
+<h3 id="stamodel--path-groups">Path groups</h3>
+<div class="tw"><table class="tight">
+<tr><th>Group</th><th>From</th><th>To</th></tr>
+<tr><td>reg-to-reg</td><td>flop clock</td><td>flop data</td></tr>
+<tr><td>in-to-reg</td><td>input port</td><td>flop data</td></tr>
+<tr><td>reg-to-out</td><td>flop clock</td><td>output port</td></tr>
+<tr><td>in-to-out</td><td>input port</td><td>output port (combinational feed-through)</td></tr>
+</table></div>
+
+<h3 id="stamodel--timing-arcs">Timing arcs</h3>
+<div class="tw"><table class="tight">
+<tr><th>Arc</th><th>Example</th></tr>
+<tr><td>Combinational cell arc</td><td>NAND2 A &#8594; Y, negative unate</td></tr>
+<tr><td>Sequential arc</td><td>DFF CK &#8594; Q (clock-to-Q)</td></tr>
+<tr><td>Check arc</td><td>DFF D relative to CK: setup, hold</td></tr>
+<tr><td>Net arc</td><td>driver pin to each load pin (wire delay)</td></tr>
+</table></div>
+
+<h3 id="stamodel--unateness">Unateness</h3>
+<p>Positive unate: output moves in the same direction as the input (buffer, AND). Negative unate: opposite (inverter, NAND). Non-unate: either (XOR, mux select). STA propagates rise and fall separately along these rules.</p>
+
+<h3 id="stamodel--arrival-required-slack">Arrival, required, slack</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Meaning</th></tr>
+<tr><td>Arrival time (AT)</td><td>when data reaches a pin, latest (max) and earliest (min)</td></tr>
+<tr><td>Required time (RT)</td><td>latest allowed (setup) or earliest allowed (hold)</td></tr>
+<tr><td>Setup slack</td><td>RT<sub>max</sub> - AT<sub>max</sub></td></tr>
+<tr><td>Hold slack</td><td>AT<sub>min</sub> - RT<sub>min</sub></td></tr>
+</table></div>
+
+<h3 id="stamodel--graph-based-and-path-based-analysis">Graph-based and path-based analysis</h3>
+<p>Graph-based analysis (GBA) keeps the worst slew and arrival per pin: fast, pessimistic (a slow slew from one input is combined with the arrival from another). Path-based analysis (PBA) re-times the actual path with its own slews: slower, removes that pessimism; used on the worst paths before sign-off.</p>
+
+<h3 id="stamodel--levels-of-logic">Levels of logic</h3>
+<p>The number of cells on a path is a quick proxy for timing at RTL: a 1 GHz design in a 7 nm-class process allows roughly 20-30 gate levels per cycle, a 100 MHz design in 130 nm far fewer of its slower gates.</p>
+
+<h3 id="stamodel--what-sta-does-not-check">What STA does not check</h3>
+<div class="tw"><table class="tight">
+<tr><th>Not checked</th><th>Covered by</th></tr>
+<tr><td>Function</td><td>simulation, formal, equivalence</td></tr>
+<tr><td>Asynchronous crossings</td><td>CDC tools (STA sees false paths or excluded clock groups)</td></tr>
+<tr><td>Dynamic IR drop effects</td><td>IR-aware timing, power integrity tools</td></tr>
+<tr><td>Wrong constraints</td><td>constraint checks and reviews</td></tr>
+</table></div>
+<h3 id="stamodel--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why is STA called pessimistic?
+<details class="ans"><summary>Answer</summary><div><p>It assumes worst-case combinations without checking they can happen together: worst slews merged in GBA, paths that cannot be sensitised, worst variation on every cell.</p></div></details></li>
+<li>An XOR sits on a path. How does STA treat its input-to-output arc?
+<details class="ans"><summary>Answer</summary><div><p>As non-unate: a rising input can produce a rising or falling output, so both are propagated.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="stadelay"><h2><span class="num">2</span>Cell and wire delay</h2><div class="prereq"><span class="pk">Before you read</span><a href="#stamodel">Paths, arcs and the timing graph</a> <a href="vol12.html#pdkintro">The PDK and the standard-cell library</a><span class="pa">Assumes: Standard-cell libraries (Volume 12).</span></div>
+<p class="lede">Every number in a timing report comes from two models: the cell's characterised delay as a function of its input slew and output load, and the wire's resistance and capacitance extracted from layout. Knowing how they are computed explains why fixes work.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Look up a cell delay in an NLDM table and explain slew propagation.</li>
+<li>Estimate wire delay with the Elmore model and name what CCS adds.</li>
+</ul></div>
+
+<h3 id="stadelay--nldm-tables">NLDM tables</h3>
+<p>For each arc, Liberty gives delay and output transition as 2-D tables indexed by input transition and output load capacitance; the tool interpolates. Typical axes: 7 slews &#215; 7 loads.</p>
+
+<h3 id="stadelay--slew-propagation">Slew propagation</h3>
+<p>The output transition of one cell is the input transition of the next. A weak driver with a large load gives a slow slew, which slows the next stage too: delay errors compound along a path.</p>
+
+<h3 id="stadelay--effective-capacitance">Effective capacitance</h3>
+<p>Resistive wires shield the far capacitance from the driver: the driver "sees" an effective capacitance smaller than the total, so lumped-C delay is pessimistic for long wires. Tools iterate to find C<sub>eff</sub>.</p>
+
+<h3 id="stadelay--ccs-and-ecsm">CCS and ECSM</h3>
+<p>Current-source models describe the output current waveform instead of a single delay, giving accurate waveforms with resistive loads, noise and the Miller effect at advanced nodes.</p>
+
+<h3 id="stadelay--wire-parasitics">Wire parasitics</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Wire model</th></tr>
+<tr><td>Synthesis</td><td>wire-load models (fan-out tables) or none</td></tr>
+<tr><td>Physical synthesis / placement</td><td>estimated from placement (Steiner trees)</td></tr>
+<tr><td>Post-route</td><td>extracted RC networks in SPEF</td></tr>
+</table></div>
+
+<h3 id="stadelay--elmore-delay">Elmore delay</h3>
+<p>For an RC tree, the delay to a node is the sum over each resistance of R times all capacitance downstream of it. For a uniform wire of length L: about 0.5 &#183; r &#183; c &#183; L<sup>2</sup>: quadratic in length, which is why long wires get repeaters.</p>
+
+<h3 id="stadelay--repeaters">Repeaters</h3>
+<p>Breaking a wire into k buffered segments turns quadratic delay into linear: the optimal segment length depends on the buffer's drive and the wire's r and c, roughly a few hundred micrometres on lower metals at advanced nodes.</p>
+
+<h3 id="stadelay--multi-input-switching">Multi-input switching</h3>
+<p>When several inputs of a gate switch at nearly the same time, the delay differs from the single-input characterisation (faster or slower); sign-off tools model this at advanced nodes.</p>
+
+<h3 id="stadelay--interconnect-corners">Interconnect corners</h3>
+<div class="tw"><table class="tight">
+<tr><th>Corner</th><th>Use</th></tr>
+<tr><td>Cmax / Cmin</td><td>maximum or minimum capacitance</td></tr>
+<tr><td>RCmax / RCmin</td><td>maximum or minimum RC product: long wires</td></tr>
+<tr><td>Typical</td><td>nominal</td></tr>
+</table></div>
+
+<h3 id="stadelay--where-delay-goes">Where delay goes</h3>
+<p>At 180-130 nm, cells dominated; at 7 nm and below, wire resistance of thin lower metals often dominates long paths, which is why routing layer assignment and via resistance appear in timing fixes.</p>
+<h3 id="stadelay--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Doubling a wire's length roughly does what to its unbuffered delay?
+<details class="ans"><summary>Answer</summary><div><p>Quadruples it (Elmore, r&#183;c&#183;L&#178;); with repeaters it roughly doubles.</p></div></details></li>
+<li>Why can upsizing a gate slow the path?
+<details class="ans"><summary>Answer</summary><div><p>Its larger input capacitance loads the previous stage, slowing it; the net effect depends on the whole chain (logical effort).</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="stachecks"><h2><span class="num">3</span>Setup, hold and every other check</h2><div class="prereq"><span class="pk">Before you read</span><a href="#stadelay">Cell and wire delay</a></div>
+<p class="lede">Setup and hold are the famous checks, but a sign-off STA run evaluates many more: recovery and removal for asynchronous resets, clock-gating checks, minimum pulse width, data-to-data checks, and design rules on transition, capacitance and fan-out.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write the setup and hold inequalities with skew and uncertainty.</li>
+<li>Name each non-setup/hold check and what it protects.</li>
+</ul></div>
+
+<h3 id="stachecks--setup">Setup</h3>
+<p>t<sub>launch</sub> + t<sub>clk-q,max</sub> + t<sub>comb,max</sub> &#8804; t<sub>capture</sub> + T - t<sub>setup</sub> - t<sub>uncertainty</sub>, where launch and capture are the clock arrival times at the two flops.</p>
+
+<h3 id="stachecks--hold">Hold</h3>
+<p>t<sub>launch</sub> + t<sub>clk-q,min</sub> + t<sub>comb,min</sub> &#8805; t<sub>capture</sub> + t<sub>hold</sub> + t<sub>uncertainty,hold</sub>: checked against the same edge, so independent of the period.</p>
+
+<h3 id="stachecks--which-edges">Which edges</h3>
+<div class="tw"><table class="tight">
+<tr><th>Launch / capture</th><th>Setup checks against</th><th>Hold checks against</th></tr>
+<tr><td>rise / rise, same clock</td><td>next edge (one period)</td><td>same edge</td></tr>
+<tr><td>rise / fall (negative-edge capture)</td><td>half a period</td><td>the fall before</td></tr>
+<tr><td>different clocks</td><td>closest pair of edges</td><td>derived from the setup pair</td></tr>
+</table></div>
+
+<h3 id="stachecks--recovery-and-removal">Recovery and removal</h3>
+<p>For asynchronous resets: recovery is the setup-like requirement for de-asserting reset before a clock edge, removal the hold-like one after it. Violations make flops leave reset in different cycles.</p>
+
+<h3 id="stachecks--clock-gating-checks">Clock-gating checks</h3>
+<p>The enable of a gating cell (or an AND on a clock) must be stable while the clock is high (for AND-type): setup and hold checks on the enable relative to the clock edges, inferred automatically for ICG cells.</p>
+
+<h3 id="stachecks--minimum-pulse-width-and-period">Minimum pulse width and period</h3>
+<p>Flops and memories need clock high and low phases longer than a minimum; clock dividers, muxes and duty-cycle distortion in the tree can violate it.</p>
+
+<h3 id="stachecks--data-to-data-checks">Data-to-data checks</h3>
+<p>Constraints between two data signals (for example a strobe and its data in a custom interface) defined with set_data_check.</p>
+
+<h3 id="stachecks--design-rule-checks">Design rule checks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>max_transition</td><td>library tables are characterised only up to a slew; slow edges add power and noise sensitivity</td></tr>
+<tr><td>max_capacitance</td><td>driver characterisation range; electromigration</td></tr>
+<tr><td>max_fanout</td><td>proxy for load in early stages</td></tr>
+</table></div>
+
+<h3 id="stachecks--latch-checks">Latch checks</h3>
+<p>A latch captures at its closing edge but passes data while open: STA allows time borrowing from the next stage (covered in <a href="#stamulti">multi-clock and latches</a>).</p>
+
+<h3 id="stachecks--memory-and-macro-checks">Memory and macro checks</h3>
+<p>SRAMs have their own setup/hold on address, data and enables relative to their clock, and access time as a clock-to-output arc, all from the memory compiler's Liberty.</p>
+
+<h3 id="stachecks--unconstrained-paths">Unconstrained paths</h3>
+<p>Endpoints with no clock reaching them are not checked at all: every sign-off flow reports unconstrained endpoints and requires zero (or reviewed) ones.</p>
+<h3 id="stachecks--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>A path launches on a rising edge and is captured on the falling edge of the same 1 GHz clock. How much time does setup allow?
+<details class="ans"><summary>Answer</summary><div><p>Half a period, 500 ps, minus setup time and uncertainty.</p></div></details></li>
+<li>Why are recovery/removal violations dangerous even though reset is asynchronous?
+<details class="ans"><summary>Answer</summary><div><p>The release of reset is effectively synchronous: if it is too close to a clock edge, some flops leave reset this cycle and others next, or go metastable.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="staclocks"><h2><span class="num">4</span>Clocks in SDC</h2><div class="prereq"><span class="pk">Before you read</span><a href="#stachecks">Setup, hold and every other check</a></div>
+<p class="lede">Every STA result depends on the clock definitions. A missing generated clock, a wrong waveform or an ideal clock where a propagated one was needed makes clean reports meaningless. This chapter covers every clock command and when to use it.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Define primary, generated and virtual clocks with latency and uncertainty.</li>
+<li>Explain ideal versus propagated clocks and what changes after CTS.</li>
+</ul></div>
+
+<h3 id="staclocks--create-clock">create_clock</h3>
+<p><code>create_clock -name core -period 2.0 -waveform {0 1.0} [get_ports clk]</code>: a 500 MHz clock entering at a port, rising at 0, falling at 1 ns.</p>
+
+<h3 id="staclocks--generated-clocks">Generated clocks</h3>
+<p><code>create_generated_clock -name div2 -source [get_ports clk] -divide_by 2 [get_pins u_div/q_reg/Q]</code>: the tool computes its waveform and the latency through the divider. Also -multiply_by, -edges, -invert, -combinational (for muxes).</p>
+
+<h3 id="staclocks--virtual-clocks">Virtual clocks</h3>
+<p>A clock with no source pin, used as the reference for input and output delays of an external device: <code>create_clock -name vclk -period 2.0</code>.</p>
+
+<h3 id="staclocks--latency">Latency</h3>
+<div class="tw"><table class="tight">
+<tr><th>Kind</th><th>Meaning</th></tr>
+<tr><td>Source latency</td><td>from the clock's origin (PLL, off chip) to its definition point</td></tr>
+<tr><td>Network latency</td><td>from the definition point to the flops: estimated before CTS, computed after</td></tr>
+</table></div>
+
+<h3 id="staclocks--ideal-and-propagated-clocks">Ideal and propagated clocks</h3>
+<p>Before CTS, clocks are ideal: zero network delay and an estimated skew in the uncertainty. After CTS, <code>set_propagated_clock</code> makes the tool compute real arrival times through the clock tree, and the pre-CTS skew allowance is removed from the uncertainty.</p>
+
+<h3 id="staclocks--uncertainty">Uncertainty</h3>
+<p><code>set_clock_uncertainty -setup 0.10 core</code>: jitter plus (before CTS) expected skew plus margin. Separate values for setup and hold; inter-clock uncertainty with -from/-to.</p>
+
+<h3 id="staclocks--transition">Transition</h3>
+<p><code>set_clock_transition</code> sets the clock slew for ideal clocks, which affects clock-to-Q and setup/hold values from the tables.</p>
+
+<h3 id="staclocks--clock-groups">Clock groups</h3>
+<p><code>set_clock_groups -asynchronous -group {core} -group {uart_clk}</code>: no timing between them (CDC tools take over). <code>-logically_exclusive</code> for clocks that are never active together (mux inputs), <code>-physically_exclusive</code> when they cannot even coexist.</p>
+
+<h3 id="staclocks--clock-muxes">Clock muxes</h3>
+<p>Both input clocks propagate through a mux unless the select is constrained with set_case_analysis or the clocks are made exclusive; otherwise STA times impossible paths between them.</p>
+
+<h3 id="staclocks--checking-clock-definitions">Checking clock definitions</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Finds</th></tr>
+<tr><td>Unclocked registers</td><td>missing clock definitions</td></tr>
+<tr><td>Clocks with no path to flops</td><td>wrong definition point</td></tr>
+<tr><td>Unexpected clock reconvergence</td><td>muxes needing case analysis</td></tr>
+<tr><td>Generated clock source mismatch</td><td>dividers defined on the wrong pin</td></tr>
+</table></div>
+<p>The SoC's constraints file: <a class="src" href="https://github.com/snmcgs03/silicon-atlas/blob/main/constraints/soc_top.sdc" target="_blank" rel="noopener" title="Open on GitHub"><code>constraints/soc_top.sdc</code></a>, discussed in <a href="vol6.html#soclead">The SoC lead's checks</a>.</p>
+<h3 id="staclocks--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>After CTS a design suddenly fails hold everywhere. One likely constraint cause?
+<details class="ans"><summary>Answer</summary><div><p>The clocks are still ideal (no set_propagated_clock), or the pre-CTS skew in hold uncertainty was not removed or real skew is now added on top of an estimate.</p></div></details></li>
+<li>Why define a divided clock as a generated clock instead of a new create_clock?
+<details class="ans"><summary>Answer</summary><div><p>A generated clock keeps the phase relationship and latency to its source, so paths between the two domains are timed correctly; an independent create_clock loses that relationship.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="staio"><h2><span class="num">5</span>Constraining inputs and outputs</h2><div class="prereq"><span class="pk">Before you read</span><a href="#staclocks">Clocks in SDC</a></div>
+<p class="lede">A block or chip boundary is half of a path: the other half is outside. Input and output delays tell STA how much of the cycle the outside world consumes, so the inside gets the right budget. Wrong I/O constraints are a classic cause of chips that pass STA and fail on the board.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Derive input and output delays from an external device's datasheet.</li>
+<li>Constrain source-synchronous interfaces and budget block boundaries.</li>
+</ul></div>
+
+<h3 id="staio--input-delay">Input delay</h3>
+<p><code>set_input_delay -clock vclk -max 1.2 [get_ports din]</code>: data arrives 1.2 ns after the clock edge at the latest (external clock-to-out plus board delay); -min for hold.</p>
+
+<h3 id="staio--output-delay">Output delay</h3>
+<p><code>set_output_delay -clock vclk -max 0.8 [get_ports dout]</code>: the external device needs the data 0.8 ns before its capturing edge (its setup plus board delay); -min from its hold requirement (often negative).</p>
+
+<h3 id="staio--from-a-datasheet">From a datasheet</h3>
+<div class="tw"><table class="tight">
+<tr><th>External parameter</th><th>Becomes</th></tr>
+<tr><td>Device t<sub>co,max</sub> + board delay</td><td>input delay max</td></tr>
+<tr><td>Device t<sub>co,min</sub> + board delay min</td><td>input delay min</td></tr>
+<tr><td>Device t<sub>su</sub> + board delay</td><td>output delay max</td></tr>
+<tr><td>-(device t<sub>h</sub>) + board delay min</td><td>output delay min</td></tr>
+</table></div>
+
+<h3 id="staio--driving-cells-and-loads">Driving cells and loads</h3>
+<p><code>set_driving_cell</code> (or set_input_transition) models what drives an input; <code>set_load</code> models the pin and board capacitance on outputs. Without them input slews are ideal and output loads zero: optimistic.</p>
+
+<h3 id="staio--source-synchronous-interfaces">Source-synchronous interfaces</h3>
+<p>The clock travels with the data (DDR, RGMII, CSI-2). Constrain relative to the forwarded clock: input delays against a clock defined on the clock input pin, and outputs with a generated clock on the clock output; the requirement is the skew between data and clock, not a full cycle.</p>
+
+<h3 id="staio--block-budgeting">Block budgeting</h3>
+<p>In hierarchical design each block gets I/O constraints from a budget: typically 30-60 % of the cycle for the logic inside each block, the rest for the parent's routing and the other block. Re-budget as the top level converges.</p>
+
+<h3 id="staio--feed-through-paths">Feed-through paths</h3>
+<p>in-to-out paths need both an input and an output delay; combinational feed-throughs across blocks are budgeted at both ends.</p>
+
+<h3 id="staio--common-mistakes">Common mistakes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mistake</th><th>Effect</th></tr>
+<tr><td>Input delay relative to the internal clock instead of a virtual clock with board latency</td><td>wrong phase, optimistic or pessimistic</td></tr>
+<tr><td>Missing -min</td><td>hold at the boundary never checked</td></tr>
+<tr><td>Output delay with the wrong sign for hold</td><td>board hold failures</td></tr>
+<tr><td>Same constraint copied for all ports</td><td>slow interfaces over-constrained, fast ones under</td></tr>
+</table></div>
+<h3 id="staio--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>An external flash drives data 7 ns after its clock (max), board delay 1 ns, cycle 20 ns. How much time does the chip get?
+<details class="ans"><summary>Answer</summary><div><p>Input delay max 8 ns, so 12 ns minus the chip's internal setup and uncertainty.</p></div></details></li>
+<li>Why use a virtual clock for I/O constraints?
+<details class="ans"><summary>Answer</summary><div><p>The external device's clock has its own latency and phase; a virtual clock models it without attaching it to an internal pin, so internal clock latency is not wrongly applied to the external side.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="staexcept"><h2><span class="num">6</span>Timing exceptions</h2><div class="prereq"><span class="pk">Before you read</span><a href="#staio">Constraining inputs and outputs</a></div>
+<p class="lede">Some paths are not single-cycle: never exercised, allowed several cycles, or crossing between clocks handled by synchronisers. Exceptions tell STA so; every exception is also a place where a real bug can hide, so they are written narrowly and reviewed.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write false paths, multicycle paths and max/min delays correctly, including the hold adjustment.</li>
+<li>Review exceptions for safety.</li>
+</ul></div>
+
+<h3 id="staexcept--false-paths">False paths</h3>
+<p><code>set_false_path -from [get_cells cfg_reg*] -to [get_cells core/*]</code>: never timed. Legitimate for static configuration registers written only when the logic is idle, or test-only paths in functional mode.</p>
+
+<h3 id="staexcept--multicycle-paths">Multicycle paths</h3>
+<p><code>set_multicycle_path -setup 2 -from A -to B</code> moves the setup check one cycle later. Always add <code>set_multicycle_path -hold 1 -from A -to B</code>, otherwise the hold check moves too and demands an enormous delay.</p>
+
+<h3 id="staexcept--why-the-hold-adjustment">Why the hold adjustment</h3>
+<p>Hold is checked against the edge one cycle before the setup edge. Moving setup to edge 2 moves hold to edge 1; -hold 1 moves it back to edge 0, its normal place.</p>
+
+<h3 id="staexcept--max-and-min-delay">Max and min delay</h3>
+<p><code>set_max_delay 3.0 -from A -to B</code> overrides the clock-based requirement with an absolute bound, often with -datapath_only for CDC buses where only the skew between bits matters.</p>
+
+<h3 id="staexcept--clock-groups-versus-false-paths">Clock groups versus false paths</h3>
+<p>set_clock_groups removes all paths between clocks (and is cleaner); false paths between clocks are equivalent but scattered. Neither checks the synchroniser: the CDC tool does.</p>
+
+<h3 id="staexcept--case-analysis">Case analysis</h3>
+<p><code>set_case_analysis 0 [get_ports test_mode]</code>: propagates a constant, disabling arcs that cannot be active in this mode (scan muxes, clock muxes).</p>
+
+<h3 id="staexcept--disable-timing">disable_timing</h3>
+<p>Breaks specific arcs (for example a combinational loop in a ring oscillator). Use sparingly: it hides everything through the arc.</p>
+
+<h3 id="staexcept--exception-precedence">Exception precedence</h3>
+<div class="tw"><table class="tight">
+<tr><th>Priority (high to low)</th></tr>
+<tr><td>set_false_path</td></tr>
+<tr><td>set_max_delay / set_min_delay</td></tr>
+<tr><td>set_multicycle_path</td></tr>
+<tr><td>more specific -from/-through/-to wins over less specific</td></tr>
+</table></div>
+
+<h3 id="staexcept--reviewing-exceptions">Reviewing exceptions</h3>
+<div class="tw"><table class="tight">
+<tr><th>Question</th><th>Why</th></tr>
+<tr><td>Is it as narrow as possible?</td><td>wildcards catch paths added later</td></tr>
+<tr><td>Is it justified by the design (enable logic, synchroniser, quasi-static)?</td><td>an unjustified exception hides a bug</td></tr>
+<tr><td>Is a multicycle path enforced by hardware?</td><td>the destination must only sample every N cycles</td></tr>
+<tr><td>Is it checked by another tool (CDC, formal)?</td><td>STA no longer protects it</td></tr>
+</table></div>
+<h3 id="staexcept--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>A divider's result is sampled every 4 cycles, enforced by an enable. Write the constraints.
+<details class="ans"><summary>Answer</summary><div><p><code>set_multicycle_path -setup 4 -from div/* -to res_reg*</code> and <code>set_multicycle_path -hold 3 -from div/* -to res_reg*</code>.</p></div></details></li>
+<li>Why is set_false_path -from [all_registers] -to [all_outputs] dangerous?
+<details class="ans"><summary>Answer</summary><div><p>It removes every reg-to-out check, including real interfaces; the chip can pass STA and fail on the board.</p></div></details></li>
+</ol>
+</section>
+
+<div class="part navy-bg hud" id="v19-part-ii"><div class="pn">Part II</div><h2>Variation, integrity and scenarios</h2><p>Why one timing number is not enough: process, voltage and temperature corners, on-chip variation, crosstalk, and the modes a chip runs in.</p></div>
+
+<section class="ch" id="staocv"><h2><span class="num">7</span>Corners and on-chip variation</h2><div class="prereq"><span class="pk">Before you read</span><a href="#staexcept">Timing exceptions</a></div>
+<p class="lede">Transistors on one die differ from those on another (global variation) and from each other (local variation); voltage droops and temperature varies across the die. STA covers the first with corners and the second with derates or statistical models, then removes the pessimism that this would add to shared clock paths.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Choose corners for setup and hold sign-off.</li>
+<li>Explain OCV, AOCV, POCV/LVF and CRPR with numbers.</li>
+</ul></div>
+
+<h3 id="staocv--process-corners">Process corners</h3>
+<div class="tw"><table class="tight">
+<tr><th>Corner</th><th>NMOS / PMOS</th><th>Use</th></tr>
+<tr><td>SS</td><td>slow / slow</td><td>setup (with low voltage, and temperature per inversion)</td></tr>
+<tr><td>FF</td><td>fast / fast</td><td>hold, leakage</td></tr>
+<tr><td>TT</td><td>typical</td><td>power estimates</td></tr>
+<tr><td>SF, FS</td><td>skewed</td><td>ratioed circuits, memories, analog</td></tr>
+</table></div>
+
+<h3 id="staocv--voltage-and-temperature">Voltage and temperature</h3>
+<p>Supply corners are usually nominal &#177;10 % (or the regulator tolerance plus IR drop). Temperature spans -40 to 125 &#176;C (automotive up to 150 &#176;C junction).</p>
+
+<h3 id="staocv--temperature-inversion">Temperature inversion</h3>
+<p>At low supply voltages in advanced nodes, cells get faster when hot (mobility loss is outweighed by the lower threshold voltage), so the worst setup corner may be cold. Sign-off includes both temperatures.</p>
+
+<h3 id="staocv--why-ocv">Why OCV</h3>
+<p>Within a die, the launch clock path, data path and capture clock path use different transistors. If the launch side is slow and the capture side fast, setup gets worse; corners alone assume all are equally slow.</p>
+
+<h3 id="staocv--flat-ocv-derates">Flat OCV derates</h3>
+<p><code>set_timing_derate -late 1.08 -early 0.92</code>: late paths 8 % slower, early paths 8 % faster. Simple but pessimistic on long paths, where random variation averages out.</p>
+
+<h3 id="staocv--aocv">AOCV</h3>
+<p>Advanced OCV: derate tables indexed by path depth (and distance): a 20-stage path gets a smaller derate than a 2-stage path, since random variation partly cancels.</p>
+
+<h3 id="staocv--pocv-socv-and-lvf">POCV / SOCV and LVF</h3>
+<p>Each cell arc carries a mean and sigma (Liberty Variation Format); sigmas add in quadrature along a path and the check uses mean &#177; n&#183;sigma (typically 3). The standard at 16 nm and below.</p>
+
+<h3 id="staocv--crpr">CRPR</h3>
+<p>Clock reconvergence pessimism removal: the common part of the launch and capture clock paths cannot be fast and slow at once. With derates, STA adds back the difference over the shared segment. Example: a shared 400 ps clock trunk with &#177;5 % derates would otherwise cost 40 ps of fake skew.</p>
+
+<h3 id="staocv--aging-and-margins">Aging and margins</h3>
+<p>Transistors slow over years (BTI, HCI): sign-off adds an aging derate or uses aged libraries; see <a href="vol11.html#aging">Reliability</a>.</p>
+
+<h3 id="staocv--corner-counts">Corner counts</h3>
+<p>Process &#215; voltage &#215; temperature &#215; RC extraction corners &#215; modes easily exceeds 50 scenarios at advanced nodes; teams prune dominated ones from experience and run the rest in parallel.</p>
+<h3 id="staocv--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why is hold usually checked at the FF corner?
+<details class="ans"><summary>Answer</summary><div><p>Hold fails when data arrives too early: fast data paths. (With OCV, the capture clock is also made late.)</p></div></details></li>
+<li>Two flops share 80 % of their clock path. What does CRPR do?
+<details class="ans"><summary>Answer</summary><div><p>It removes the derate difference on that shared 80 %, so only the 20 % that differs contributes OCV skew.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="stasi"><h2><span class="num">8</span>Signal integrity in timing</h2><div class="prereq"><span class="pk">Before you read</span><a href="#staocv">Corners and on-chip variation</a></div>
+<p class="lede">Neighbouring wires couple capacitively. When an aggressor switches at the same time as a victim, the victim's delay changes; when the victim is quiet, a glitch appears on it. Sign-off STA computes both, using timing windows to decide which aggressors can actually switch together.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain crosstalk delta delay and noise glitches.</li>
+<li>Name the fixes and how timing windows reduce pessimism.</li>
+</ul></div>
+
+<h3 id="stasi--coupling">Coupling</h3>
+<p>At advanced nodes, coupling capacitance to neighbours is more than half of a wire's total capacitance: tall thin wires side by side.</p>
+
+<h3 id="stasi--delta-delay">Delta delay</h3>
+<p>Aggressor switching in the opposite direction effectively doubles the coupling capacitance (Miller): the victim slows (bad for setup). Same direction: the victim speeds up (bad for hold).</p>
+
+<h3 id="stasi--noise-glitches">Noise glitches</h3>
+<p>A quiet victim gets a bump when an aggressor switches. If it exceeds the receiver's noise margin and reaches a flop or a clock pin, state can flip. Tools check glitch height and width against library noise immunity curves.</p>
+
+<h3 id="stasi--timing-windows">Timing windows</h3>
+<p>Aggressors only matter if they switch while the victim switches. STA computes each net's earliest and latest switching times and counts only overlapping aggressors, cutting pessimism greatly.</p>
+
+<h3 id="stasi--fixes">Fixes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Fix</th><th>Effect</th></tr>
+<tr><td>Increase spacing (non-default rule)</td><td>less coupling</td></tr>
+<tr><td>Shield with grounded wires</td><td>near-zero coupling; costs tracks (used on clocks)</td></tr>
+<tr><td>Upsize the victim's driver</td><td>stronger, less affected</td></tr>
+<tr><td>Downsize the aggressor or slow its edge</td><td>less injected charge</td></tr>
+<tr><td>Insert a buffer to split a long parallel run</td><td>shorter coupled length</td></tr>
+<tr><td>Change layer</td><td>different neighbours</td></tr>
+</table></div>
+
+<h3 id="stasi--clocks">Clocks</h3>
+<p>Crosstalk on clock nets becomes jitter and skew for many flops at once, so clock nets are routed with double spacing or shields from the start.</p>
+
+<h3 id="stasi--iteration">Iteration</h3>
+<p>SI fixes change routing, which changes timing windows, which changes SI: sign-off ECO loops run until both converge.</p>
+<h3 id="stasi--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why can crosstalk cause a hold violation?
+<details class="ans"><summary>Answer</summary><div><p>An aggressor switching in the same direction speeds the victim up, making the early (min) path faster than computed without SI.</p></div></details></li>
+<li>Why are timing windows important for SI analysis?
+<details class="ans"><summary>Answer</summary><div><p>Without them every neighbour is assumed to switch at the worst moment; most cannot, so windows remove large pessimism.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="stammmc"><h2><span class="num">9</span>Modes, corners and sign-off scenarios</h2><div class="prereq"><span class="pk">Before you read</span><a href="#stasi">Signal integrity in timing</a> <a href="vol12.html#scanatpg">Design for test: scan and ATPG</a><span class="pa">Assumes: Scan (Volume 12).</span></div>
+<p class="lede">A chip runs in several modes (functional at full speed, low-power states, scan shift and capture, test of memories) and must meet timing in each, at every relevant corner. A scenario is a mode with a corner; sign-off is all scenarios clean.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>List the modes of a typical SoC and their constraint differences.</li>
+<li>Build a scenario matrix and prune it safely.</li>
+</ul></div>
+
+<h3 id="stammmc--typical-modes">Typical modes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mode</th><th>Constraint differences</th></tr>
+<tr><td>Functional, nominal voltage</td><td>full frequency</td></tr>
+<tr><td>Functional, low-voltage (DVFS point)</td><td>lower frequency, different libraries</td></tr>
+<tr><td>Scan shift</td><td>slow shift clock, scan chains enabled (case analysis on scan_en = 1)</td></tr>
+<tr><td>Scan capture (at-speed)</td><td>functional clocks from the PLL or test clocks; transition-fault paths</td></tr>
+<tr><td>MBIST</td><td>memory test clocks and paths</td></tr>
+<tr><td>Power-down states</td><td>switched domains excluded; isolation paths checked</td></tr>
+</table></div>
+
+<h3 id="stammmc--scenario-matrix">Scenario matrix</h3>
+<p>Rows are modes, columns are corners (process, voltage, temperature, RC), cells say which checks (setup, hold, DRV, SI) run there. A typical sign-off: setup at slow corners in every functional mode, hold at fast and slow corners in every mode including test.</p>
+
+<h3 id="stammmc--pruning">Pruning</h3>
+<p>Drop a scenario only when another dominates it for every path (same constraints, strictly worse delays). Keep any scenario that was ever the worst for some path.</p>
+
+<h3 id="stammmc--why-hold-in-test-mode-matters">Why hold in test mode matters</h3>
+<p>Scan shift paths are flop-to-flop with no logic: the shortest paths in the chip, and clocked by test clocks with their own skew. Many hold fixes are for scan.</p>
+
+<h3 id="stammmc--mode-merging">Mode merging</h3>
+<p>Tools can merge compatible modes into one superset constraint set to save runs, if no exception in one mode contradicts another.</p>
+
+<h3 id="stammmc--constraint-management">Constraint management</h3>
+<p>One SDC per mode generated from a common source, reviewed and checked (unclocked registers, unconstrained ports, exception coverage) before every sign-off run.</p>
+
+<h3 id="stammmc--low-power-scenarios">Low-power scenarios</h3>
+<p>With UPF, each power state has domains on or off at their voltages: paths into a powered-off domain are not timed, level shifters and isolation cells add delay, and each voltage combination is a corner.</p>
+<h3 id="stammmc--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why do scan shift paths dominate hold fixing?
+<details class="ans"><summary>Answer</summary><div><p>They connect a flop's output directly to the next flop's scan input with almost no logic, so data arrives very early relative to clock skew.</p></div></details></li>
+<li>When is it unsafe to drop a corner from sign-off?
+<details class="ans"><summary>Answer</summary><div><p>When some path could be worst there, for example the cold corner under temperature inversion, or a corner with different RC extraction where wire-dominated paths are worst.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="stamulti"><h2><span class="num">10</span>Multiple clocks, latches and asynchronous paths</h2><div class="prereq"><span class="pk">Before you read</span><a href="#stammmc">Modes, corners and sign-off scenarios</a> <a href="vol6.html#clkrst">Clocks, resets and domain crossings</a><span class="pa">Assumes: Clocks and resets of the SoC (Volume 6).</span></div>
+<p class="lede">Real chips have many clocks: related (divided, multiplied), unrelated, gated, multiplexed. STA times related clocks by finding the tightest edge pairs, ignores unrelated ones when told, and handles latches by letting paths borrow time.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Find the setup and hold relationships between related clocks.</li>
+<li>Explain time borrowing through latches and how STA reports it.</li>
+</ul></div>
+
+<h3 id="stamulti--related-clocks">Related clocks</h3>
+<p>For clocks with periods that are rational multiples, STA expands both waveforms over their common period and uses the closest launch-capture edge pair for setup. Example: 10 ns and 15 ns clocks: common period 30 ns; the tightest setup relationship is 5 ns.</p>
+
+<h3 id="stamulti--fast-to-slow-and-slow-to-fast">Fast to slow and slow to fast</h3>
+<p>From a fast clock to a slow one, the data must usually be held for several fast cycles (or a multicycle path declared, enforced by an enable); slow to fast, the capture side samples several times, so data must be stable or qualified.</p>
+
+<h3 id="stamulti--unrelated-clocks">Unrelated clocks</h3>
+<p>Clocks from different oscillators have no fixed phase: timing them is meaningless. Declare them asynchronous groups and verify the crossings with CDC tools.</p>
+
+<h3 id="stamulti--latches">Latches</h3>
+<p>A positive latch is transparent while the clock is high and closes on the falling edge. Data can arrive after the opening edge and still be captured: the path borrows time from the next stage.</p>
+
+<h3 id="stamulti--time-borrowing">Time borrowing</h3>
+<p>STA allows a path into a latch to arrive late by up to the transparency window (minus setup), and starts the next path from the actual arrival. The report shows "time borrowed"; total must not exceed what the next stage can give.</p>
+
+<h3 id="stamulti--why-latches">Why latches</h3>
+<p>Borrowing balances uneven pipeline stages automatically, and latches are smaller than flops: high-performance CPUs and register files use them; most SoC logic avoids them because they complicate STA, DFT and CDC.</p>
+
+<h3 id="stamulti--clock-gating">Clock gating</h3>
+<p>Gated clocks are clocks too: the ICG output carries the clock's waveform with added latency; enable paths get clock-gating checks.</p>
+
+<h3 id="stamulti--clock-domain-crossing-in-sta">Clock domain crossing in STA</h3>
+<div class="tw"><table class="tight">
+<tr><th>Crossing</th><th>STA treatment</th></tr>
+<tr><td>Single-bit synchroniser</td><td>asynchronous group; maybe max_delay on the first stage</td></tr>
+<tr><td>Gray-coded pointers</td><td>max_delay -datapath_only to bound skew between bits</td></tr>
+<tr><td>Handshake with stable bus</td><td>max_delay on the bus relative to the control</td></tr>
+</table></div>
+
+<h3 id="stamulti--asynchronous-resets">Asynchronous resets</h3>
+<p>Reset assertion paths are untimed or false (asynchronous); de-assertion is timed by recovery/removal at every flop, which a reset synchroniser makes possible.</p>
+<h3 id="stamulti--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>A 400 MHz clock launches to a 100 MHz clock derived from it. What setup requirement does STA use by default?
+<details class="ans"><summary>Answer</summary><div><p>The closest pair: 2.5 ns (one fast cycle), unless a multicycle path says the capture only samples data held for the full slow cycle.</p></div></details></li>
+<li>Why does max_delay -datapath_only suit Gray-coded pointer buses?
+<details class="ans"><summary>Answer</summary><div><p>The clocks are asynchronous, so clock latency is meaningless; what matters is that all bits arrive within about one destination period of each other.</p></div></details></li>
+</ol>
+</section>
+
+<div class="part navy-bg hud" id="v19-part-iii"><div class="pn">Part III</div><h2>Closing timing</h2><p>Reading reports, fixing paths, and STA's place in the flow from synthesis to sign-off.</p></div>
+
+<section class="ch" id="staread"><h2><span class="num">11</span>Reading a timing report</h2><div class="prereq"><span class="pk">Before you read</span><a href="#stamulti">Multiple clocks, latches and asynchronous paths</a></div>
+<p class="lede">Every timing discussion starts from a path report. Reading it fluently, line by line, tells you whether the problem is the clock, the logic, a wire, a constraint or a slew, and which fix to try first.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read a setup path report from start to slack.</li>
+<li>Diagnose the cause of a violation from its report.</li>
+</ul></div>
+
+<h3 id="staread--anatomy">Anatomy</h3>
+<div class="tw"><table class="tight">
+<tr><th>Section</th><th>Content</th></tr>
+<tr><td>Header</td><td>startpoint, endpoint, path group, path type (max/min), scenario</td></tr>
+<tr><td>Launch clock path</td><td>clock source latency and network delay to the start flop</td></tr>
+<tr><td>Data path</td><td>each pin: incremental delay, cumulative arrival, slew, load, fan-out</td></tr>
+<tr><td>Capture clock path</td><td>clock edge, network delay to the end flop, CRPR, uncertainty, setup</td></tr>
+<tr><td>Slack</td><td>required minus arrival</td></tr>
+</table></div>
+
+<h3 id="staread--a-worked-example">A worked example</h3>
+<div class="tw"><table class="tight">
+<tr><th>Point</th><th>Incr (ns)</th><th>Path (ns)</th></tr>
+<tr><td>clock core (rise edge)</td><td>0.00</td><td>0.00</td></tr>
+<tr><td>clock network delay (propagated)</td><td>0.42</td><td>0.42</td></tr>
+<tr><td>u_alu/a_reg/CK &#8594; Q</td><td>0.11</td><td>0.53</td></tr>
+<tr><td>u_alu/add/U12 (FA)</td><td>0.09</td><td>0.62</td></tr>
+<tr><td>... 14 more cells ...</td><td>1.21</td><td>1.83</td></tr>
+<tr><td>net to u_wb/res_reg/D (long, 600 &#181;m)</td><td>0.22</td><td>2.05</td></tr>
+<tr><td>data arrival time</td><td></td><td>2.05</td></tr>
+<tr><td>clock core (rise edge)</td><td>2.00</td><td>2.00</td></tr>
+<tr><td>clock network delay</td><td>0.45</td><td>2.45</td></tr>
+<tr><td>clock reconvergence pessimism</td><td>0.02</td><td>2.47</td></tr>
+<tr><td>clock uncertainty</td><td>-0.05</td><td>2.42</td></tr>
+<tr><td>library setup</td><td>-0.04</td><td>2.38</td></tr>
+<tr><td>data required time</td><td></td><td>2.38</td></tr>
+<tr><td>slack</td><td></td><td>0.33 (MET)</td></tr>
+</table></div>
+
+<h3 id="staread--what-to-look-at-first">What to look at first</h3>
+<div class="tw"><table class="tight">
+<tr><th>Symptom in the report</th><th>Likely cause</th></tr>
+<tr><td>Many cells, each small delay</td><td>logic depth: restructure or pipeline</td></tr>
+<tr><td>One huge cell delay with large slew</td><td>weak driver or high fan-out: upsize or buffer</td></tr>
+<tr><td>Large net delay</td><td>long wire: placement, buffering, higher layer</td></tr>
+<tr><td>Launch and capture clock latencies very different</td><td>clock tree skew</td></tr>
+<tr><td>Requirement much smaller than a period</td><td>clock relationship or missing multicycle</td></tr>
+<tr><td>Path through test or configuration logic</td><td>missing case analysis or false path</td></tr>
+</table></div>
+
+<h3 id="staread--summary-reports">Summary reports</h3>
+<p>WNS (worst negative slack), TNS (total negative slack), number of violating endpoints per group and scenario; histograms of slack show whether a fix needs a few paths or the architecture.</p>
+
+<h3 id="staread--hold-reports">Hold reports</h3>
+<p>Same structure, min delays, compared against the hold requirement: a negative hold slack with a near-zero data path and large capture clock latency points to skew.</p>
+<h3 id="staread--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>A failing path has 3 cells but a 1.5 ns net delay. First fix?
+<details class="ans"><summary>Answer</summary><div><p>Not logic: the wire. Move the cells closer (placement), insert a repeater, or route on a higher, less resistive layer.</p></div></details></li>
+<li>Why does CRPR appear as a positive number on the capture side?
+<details class="ans"><summary>Answer</summary><div><p>It credits back the pessimism of treating the shared clock segment as both fast and slow, which increases the required time.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="staclose"><h2><span class="num">12</span>Timing closure techniques</h2><div class="prereq"><span class="pk">Before you read</span><a href="#staread">Reading a timing report</a></div>
+<p class="lede">Closing timing is a sequence of fixes ordered by cost: architecture changes are cheap early and expensive late; cell-level fixes are cheap late. Knowing the menu and its side effects keeps a project converging instead of oscillating.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Pick a fix for a violation by stage of the project.</li>
+<li>Avoid fixes that create new violations elsewhere.</li>
+</ul></div>
+
+<h3 id="staclose--architecture-and-rtl">Architecture and RTL</h3>
+<div class="tw"><table class="tight">
+<tr><th>Fix</th><th>Note</th></tr>
+<tr><td>Pipeline (add a register)</td><td>changes latency: needs the micro-architecture to allow it</td></tr>
+<tr><td>Retiming</td><td>moves registers, same latency</td></tr>
+<tr><td>Restructure logic</td><td>move late-arriving signals closer to the output; precompute</td></tr>
+<tr><td>Duplicate registers</td><td>cut high fan-out</td></tr>
+<tr><td>One-hot instead of encoded state</td><td>shorter decode</td></tr>
+</table></div>
+
+<h3 id="staclose--synthesis">Synthesis</h3>
+<p>Correct constraints first; then path groups with weights, critical-range optimisation, ungrouping hierarchy for cross-boundary optimisation, and retiming options.</p>
+
+<h3 id="staclose--cell-level">Cell-level</h3>
+<div class="tw"><table class="tight">
+<tr><th>Fix</th><th>Cost</th></tr>
+<tr><td>Upsize</td><td>area, input load on the previous stage</td></tr>
+<tr><td>Low-V<sub>t</sub> swap</td><td>leakage</td></tr>
+<tr><td>Buffer insertion / splitting fan-out</td><td>area, placement space</td></tr>
+<tr><td>Pin swapping</td><td>free: put the late signal on the fastest input pin</td></tr>
+</table></div>
+
+<h3 id="staclose--placement-and-routing">Placement and routing</h3>
+<p>Region constraints or bounds pull related cells together; layer promotion routes critical nets on thick upper metal; non-default rules lower resistance and coupling.</p>
+
+<h3 id="staclose--clock-tree">Clock tree</h3>
+<p>Useful skew delays the capture clock of a critical path (lending time from the next stage); clock tree balancing and reduced insertion delay lower uncertainty.</p>
+
+<h3 id="staclose--hold-fixing">Hold fixing</h3>
+<p>Insert delay cells on the short path's branch only, after CTS and in the hold corner, checking setup in the setup corner after each change.</p>
+
+<h3 id="staclose--order-of-attack">Order of attack</h3>
+<div class="tw"><table class="tight">
+<tr><th>Project stage</th><th>Prefer</th></tr>
+<tr><td>RTL</td><td>architecture: pipelining, restructuring</td></tr>
+<tr><td>Synthesis</td><td>constraints, optimisation settings</td></tr>
+<tr><td>Placement</td><td>placement guidance, buffering</td></tr>
+<tr><td>Post-route ECO</td><td>sizing, Vt swaps, small buffer insertions, metal-only spare cells late</td></tr>
+</table></div>
+
+<h3 id="staclose--convergence">Convergence</h3>
+<p>Fix setup with margin, keep hold for after CTS, avoid fixing in one scenario what breaks another (multi-scenario optimisation), and freeze RTL before the final timing closure loop.</p>
+<p>Practise the RTL side in the Lab: <a href="lab.html#absdiff">Absolute difference, smaller</a>, <a href="lab.html#cla4">carry-lookahead</a>.</p>
+<h3 id="staclose--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>WNS is -300 ps on 5,000 paths through one adder late in the project. What do you do?
+<details class="ans"><summary>Answer</summary><div><p>Cell fixes will not recover 300 ps on 5,000 paths: change the adder architecture (prefix adder), pipeline, or relax the target; then re-synthesise that block.</p></div></details></li>
+<li>Why fix hold after CTS rather than at synthesis?
+<details class="ans"><summary>Answer</summary><div><p>Hold depends on real clock skew, unknown before CTS; early fixes insert buffers in the wrong places and cost area and setup.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="staflow"><h2><span class="num">13</span>STA in the flow and sign-off</h2><div class="prereq"><span class="pk">Before you read</span><a href="#staclose">Timing closure techniques</a> <a href="vol12.html#pdsignoff">Physical sign-off</a><span class="pa">Assumes: Physical sign-off (Volume 12).</span></div>
+<p class="lede">STA runs from synthesis to the final GDS, with models that get more accurate at each step. Knowing what each stage's numbers mean, and what the final sign-off run must show, is what lets a team tape out with confidence.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Describe STA at each stage of the flow and its accuracy.</li>
+<li>Run the sign-off checklist.</li>
+</ul></div>
+
+<h3 id="staflow--stages">Stages</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Clocks</th><th>Wires</th><th>Trust</th></tr>
+<tr><td>RTL / synthesis</td><td>ideal, skew in uncertainty</td><td>wire-load or none</td><td>logic depth trends</td></tr>
+<tr><td>Physical synthesis / placement</td><td>ideal</td><td>placement estimates</td><td>good for logic and big wires</td></tr>
+<tr><td>Post-CTS</td><td>propagated</td><td>estimates or global routes</td><td>hold becomes meaningful</td></tr>
+<tr><td>Post-route</td><td>propagated</td><td>extracted RC, SI</td><td>sign-off quality</td></tr>
+<tr><td>Sign-off STA</td><td>propagated, all scenarios</td><td>sign-off extraction, SI, POCV</td><td>the release decision</td></tr>
+</table></div>
+
+<h3 id="staflow--correlation">Correlation</h3>
+<p>The implementation tool's internal timer and the sign-off timer must agree within a small margin; teams measure correlation on every block and add margin where they differ.</p>
+
+<h3 id="staflow--eco-loop">ECO loop</h3>
+<p>Sign-off STA writes fixes (sizing, buffers, Vt) as an ECO; P&amp;R applies them incrementally; extraction and STA rerun until clean in every scenario.</p>
+
+<h3 id="staflow--sign-off-checklist">Sign-off checklist</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Requirement</th></tr>
+<tr><td>Setup, hold</td><td>no violations in any scenario (or waived with reason)</td></tr>
+<tr><td>DRV</td><td>max transition, capacitance, fan-out clean</td></tr>
+<tr><td>Constraints</td><td>no unclocked registers, no unconstrained endpoints, exceptions reviewed</td></tr>
+<tr><td>Clocks</td><td>minimum pulse width, clock-gating checks clean</td></tr>
+<tr><td>SI</td><td>delta delay included; noise glitches clean</td></tr>
+<tr><td>Variation</td><td>POCV/AOCV per the foundry's sign-off recipe, aging included</td></tr>
+<tr><td>Hierarchy</td><td>block budgets met; top-level with block models or flat</td></tr>
+<tr><td>Correlation</td><td>implementation versus sign-off within margin</td></tr>
+</table></div>
+
+<h3 id="staflow--hierarchical-sta">Hierarchical STA</h3>
+<p>Large chips time blocks separately with interface logic models or extracted timing models (ETM), then the top with the models; a final flat run on the biggest machines confirms.</p>
+
+<h3 id="staflow--open-source-sta">Open-source STA</h3>
+<p>OpenSTA (used by OpenROAD) reads Liberty, SPEF and SDC and supports MCMM and OCV: the open flow of Volume 12 runs it on SKY130: <a href="vol12.html#synthasic">Synthesis to standard cells, and timing it</a>.</p>
+<h3 id="staflow--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Post-placement STA is clean but post-route fails by 150 ps. Name two likely causes.
+<details class="ans"><summary>Answer</summary><div><p>Detours and congestion making real routes longer than estimated, and crosstalk delta delay that placement-stage timing did not include.</p></div></details></li>
+<li>Why is "no unconstrained endpoints" on the sign-off list?
+<details class="ans"><summary>Answer</summary><div><p>An endpoint with no timing requirement is never checked; a clean report would hide it.</p></div></details></li>
+</ol>
+</section>
+
+
+
+<div class="part navy-bg hud" id="v19-part-iv"><div class="pn">Part IV</div><h2>Timing in practice</h2><p>Timing at low voltage and across DVFS points, and a complete constraint set for an SoC written step by step.</p></div>
+
+<section class="ch" id="stalowv"><h2><span class="num">14</span>Timing at low voltage and across DVFS</h2><div class="prereq"><span class="pk">Before you read</span><a href="#staflow">STA in the flow and sign-off</a> <a href="vol11.html#upf">Power intent: UPF for this SoC</a><span class="pa">Assumes: UPF (Volume 11).</span></div>
+<p class="lede">Power-hungry products run at several voltage-frequency points. Each point is a separate sign-off with its own libraries, and at low voltage, delay becomes more variable and more sensitive to temperature: the variation chapter's effects grow.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Plan the sign-off of a DVFS table.</li>
+<li>Explain why variation and temperature inversion grow at low voltage.</li>
+</ul></div>
+
+<h3 id="stalowv--operating-points">Operating points</h3>
+<div class="tw"><table class="tight">
+<tr><th>Point</th><th>Example</th><th>Sign-off</th></tr>
+<tr><td>Turbo</td><td>1.0 V, 2.0 GHz</td><td>setup at SS, high temperature</td></tr>
+<tr><td>Nominal</td><td>0.8 V, 1.4 GHz</td><td>setup at SS, both temperatures</td></tr>
+<tr><td>Low</td><td>0.6 V, 600 MHz</td><td>setup at SS cold (inversion), hold everywhere</td></tr>
+</table></div>
+
+<h3 id="stalowv--delay-versus-voltage">Delay versus voltage</h3>
+<p>Delay grows roughly as V / (V - V<sub>t</sub>)<sup>&#945;</sup>: gently at high voltage, steeply near threshold. Halving the headroom above V<sub>t</sub> can double delay.</p>
+
+<h3 id="stalowv--variation-at-low-voltage">Variation at low voltage</h3>
+<p>Random V<sub>t</sub> variation is a fixed number of millivolts; near threshold it is a larger fraction of the headroom, so sigma/mean of delay grows several times. POCV sigmas from low-voltage libraries capture it.</p>
+
+<h3 id="stalowv--libraries">Libraries</h3>
+<p>Each voltage needs characterised Liberty files (or interpolation between characterised voltages where the foundry supports it). Level shifters and multi-voltage cells have their own models.</p>
+
+<h3 id="stalowv--hold-across-points">Hold across points</h3>
+<p>Hold must hold at every point: a fix sized for one voltage can be insufficient at another because data and clock paths scale differently with voltage.</p>
+
+<h3 id="stalowv--clock-tree-across-voltage">Clock tree across voltage</h3>
+<p>Skew in nanoseconds changes with voltage; a tree balanced at nominal may be unbalanced at low voltage. Multi-corner CTS balances for all points.</p>
+
+<h3 id="stalowv--adaptive-voltage-scaling">Adaptive voltage scaling</h3>
+<p>On-chip delay monitors (ring oscillators, critical-path replicas) measure each die's speed; the power controller lowers the voltage on fast dies. Sign-off then covers the full range the controller may choose.</p>
+
+<h3 id="stalowv--retention-and-wake-up-timing">Retention and wake-up timing</h3>
+<p>Power-up sequences (switch ramp, isolation release, retention restore) are timed transitions too: power-aware STA and simulation check them; <a href="vol11.html#upf">UPF for this SoC</a>.</p>
+
+<h3 id="stalowv--memories">Memories</h3>
+<p>SRAM bit cells often need a higher minimum voltage than logic (V<sub>min</sub>); split rails or assist circuits keep memories working at the logic's lowest point.</p>
+
+<h3 id="stalowv--planning-the-table">Planning the table</h3>
+<p>Choose points from the product's power targets, characterise or obtain libraries for each, add scenarios to the MMMC matrix, and confirm silicon with shmoo plots after tape-out.</p>
+<h3 id="stalowv--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why does a design need more timing margin at 0.6 V than at 1.0 V?
+<details class="ans"><summary>Answer</summary><div><p>Delay variation relative to the mean grows as the supply approaches threshold, so the same sigma multiplier covers a larger spread.</p></div></details></li>
+<li>Why must hold be checked at every DVFS point?
+<details class="ans"><summary>Answer</summary><div><p>Clock and data paths have different compositions and scale differently with voltage; a path safe at one point can violate at another.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="stasoc"><h2><span class="num">15</span>Writing the constraints for an SoC</h2><div class="prereq"><span class="pk">Before you read</span><a href="#stalowv">Timing at low voltage and across DVFS</a></div>
+<p class="lede">A complete constraint set is written from the clock and reset architecture, the I/O datasheets and the modes. This chapter builds one for an SoC like the one in Volume 6, section by section, and lists the checks that catch the usual mistakes.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write an SoC's SDC from its architecture.</li>
+<li>Check a constraint set before using it for sign-off.</li>
+</ul></div>
+
+<h3 id="stasoc--inventory-first">Inventory first</h3>
+<div class="tw"><table class="tight">
+<tr><th>Gather</th><th>From</th></tr>
+<tr><td>Clock sources, PLL outputs, dividers, muxes, gates</td><td>clock architecture document</td></tr>
+<tr><td>Which clocks are related</td><td>clock architecture: common PLL and integer ratios</td></tr>
+<tr><td>Reset tree and synchronisers</td><td>reset architecture</td></tr>
+<tr><td>Every port's interface and datasheet timing</td><td>pin list, external datasheets</td></tr>
+<tr><td>Modes and their settings</td><td>DFT and power specifications</td></tr>
+</table></div>
+
+<h3 id="stasoc--clocks">Clocks</h3>
+<p>One create_clock per external clock and PLL output, create_generated_clock for every divider and muxed clock, clock groups for unrelated sources, uncertainty per clock (jitter plus margin; plus skew before CTS).</p>
+
+<h3 id="stasoc--clock-muxes-and-gating">Clock muxes and gating</h3>
+<p>Case analysis on mux selects per mode, or logically exclusive groups; ICGs are recognised from the library; custom gating needs explicit clock-gating checks.</p>
+
+<h3 id="stasoc--i-o">I/O</h3>
+<p>Virtual clocks per interface, input and output delays from datasheets (min and max), driving cells and loads; source-synchronous interfaces relative to forwarded clocks; asynchronous inputs (GPIO, UART RX) false-pathed to their synchronisers.</p>
+
+<h3 id="stasoc--resets">Resets</h3>
+<p>Asynchronous reset inputs false-pathed up to the reset synchroniser; recovery and removal timed from the synchroniser outputs.</p>
+
+<h3 id="stasoc--exceptions">Exceptions</h3>
+<p>Quasi-static configuration registers, multicycle datapaths enforced by enables, CDC buses with max_delay -datapath_only. Each with a comment naming the design feature that justifies it.</p>
+
+<h3 id="stasoc--test-modes">Test modes</h3>
+<p>A separate SDC for scan shift and capture: test clocks, scan enable case analysis, test-only paths active; functional-only exceptions removed.</p>
+
+<h3 id="stasoc--constraint-checks">Constraint checks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Catches</th></tr>
+<tr><td>check_timing / report unclocked, unconstrained</td><td>missing clocks and delays</td></tr>
+<tr><td>Clocks reaching registers</td><td>generated clocks on wrong pins</td></tr>
+<tr><td>Exceptions that match nothing (or too much)</td><td>stale or over-broad wildcards</td></tr>
+<tr><td>Clock crossings without groups or synchronisers</td><td>timed asynchronous paths, or untimed synchronous ones</td></tr>
+<tr><td>Comparison with CDC tool's clock view</td><td>disagreement on which clocks are related</td></tr>
+</table></div>
+
+<h3 id="stasoc--ownership">Ownership</h3>
+<p>Constraints are design data: written with the RTL, reviewed by design and physical design, versioned, and generated per mode from one source.</p>
+
+<h3 id="stasoc--the-soc-in-this-repository">The SoC in this repository</h3>
+<p><a class="src" href="https://github.com/snmcgs03/silicon-atlas/blob/main/constraints/soc_top.sdc" target="_blank" rel="noopener" title="Open on GitHub"><code>constraints/soc_top.sdc</code></a> constrains the Volume 6 SoC (core clock, the real-time clock domain, pads); its rationale is in <a href="vol6.html#soclead">The SoC lead's checks</a> and the clock and reset design in <a href="vol6.html#clkrst">Clocks, resets and domain crossings</a>.</p>
+<h3 id="stasoc--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why false-path a UART RX input only up to its synchroniser?
+<details class="ans"><summary>Answer</summary><div><p>The input is asynchronous, so timing it to the first flop is meaningless; everything after the synchroniser is synchronous and must be timed.</p></div></details></li>
+<li>A wildcard false path matches 10,000 more paths after a netlist change. How would you have caught it?
+<details class="ans"><summary>Answer</summary><div><p>By reporting the number of paths each exception matches in every run and flagging large changes.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="stamacro"><h2><span class="num">16</span>Timing macros, memories and I/O pads</h2><div class="prereq"><span class="pk">Before you read</span><a href="#stasoc">Writing the constraints for an SoC</a> <a href="vol12.html#mbistch">Memory BIST</a><span class="pa">Assumes: Memory BIST (Volume 12).</span></div>
+<p class="lede">Not everything on a chip is a standard cell. SRAMs, register files, PLLs, analog blocks and I/O pads come as macros with their own timing models; their boundaries are where many late timing surprises hide.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read the timing arcs of an SRAM macro and plan the paths around it.</li>
+<li>Time paths through I/O pads and hard macros.</li>
+</ul></div>
+
+<h3 id="stamacro--macro-timing-models">Macro timing models</h3>
+<p>A macro is a black box with a Liberty model: input setup/hold checks against its clock, clock-to-output arcs, and sometimes combinational arcs; its internals are timed by the macro's supplier.</p>
+
+<h3 id="stamacro--sram-arcs">SRAM arcs</h3>
+<div class="tw"><table class="tight">
+<tr><th>Arc</th><th>Meaning</th></tr>
+<tr><td>Address, data, write-enable setup/hold to CLK</td><td>inputs sampled on the clock edge</td></tr>
+<tr><td>CLK &#8594; Q (access time)</td><td>read data valid after the edge; often a large fraction of a cycle</td></tr>
+<tr><td>Minimum cycle, pulse width</td><td>how fast the memory can be clocked</td></tr>
+</table></div>
+
+<h3 id="stamacro--paths-around-memories">Paths around memories</h3>
+<p>Access time plus the logic after the memory often fails setup: register the read data before using it (a pipeline stage), or put only a mux between the memory and the next flop.</p>
+
+<h3 id="stamacro--memory-compilers-and-corners">Memory compilers and corners</h3>
+<p>Memory compilers generate Liberty for each size and corner; check that every sign-off corner has a model, especially low-voltage points where bit cells may not work.</p>
+
+<h3 id="stamacro--register-files">Register files</h3>
+<p>Latch-based or custom register files have read arcs that depend on the address decode path; their models must be updated when the size changes.</p>
+
+<h3 id="stamacro--i-o-pads">I/O pads</h3>
+<p>Pad cells have large delays (driving board capacitance) and their own corners; input pads add delay and sometimes Schmitt-trigger hysteresis. Their Liberty arcs connect the core to the port where input and output delays apply.</p>
+
+<h3 id="stamacro--board-load-on-outputs">Board load on outputs</h3>
+<p>Output delay depends on the load: the set_load value must match the board, or outputs time optimistically.</p>
+
+<h3 id="stamacro--plls-and-analog-macros">PLLs and analog macros</h3>
+<p>A PLL output pin is a clock source (create_clock or generated clock on the pin); its jitter goes into the clock uncertainty. Analog macros' digital pins are timed from their models; the analog behaviour is not STA's job.</p>
+
+<h3 id="stamacro--hard-ip-blocks">Hard IP blocks</h3>
+<p>Hardened processors or PHYs come with extracted timing models (ETM) or interface logic models: their boundary paths are budgeted like a hierarchical block.</p>
+
+<h3 id="stamacro--placement">Placement</h3>
+<p>Macros are placed early in the floorplan with pins facing the logic they talk to; a memory placed far from its consumer can cost more than its access time in wires.</p>
+
+<h3 id="stamacro--checklist-for-macros">Checklist for macros</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Question</th></tr>
+<tr><td>Models</td><td>Liberty for every corner and mode?</td></tr>
+<tr><td>Clock pins</td><td>defined clocks reach every macro clock pin?</td></tr>
+<tr><td>Boundary paths</td><td>registered on both sides where access time is large?</td></tr>
+<tr><td>Test paths</td><td>MBIST and scan wrappers constrained?</td></tr>
+</table></div>
+<p>Memory BIST and repair: <a href="vol12.html#mbistch">Memory BIST</a>.</p>
+<h3 id="stamacro--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>An SRAM's access time is 60 % of the cycle and its output feeds a 10-level comparator. What do you do?
+<details class="ans"><summary>Answer</summary><div><p>Register the SRAM output first (adding a cycle of latency) or restructure so only a mux sits between the SRAM and a flop.</p></div></details></li>
+<li>Why must set_load on outputs match the board?
+<details class="ans"><summary>Answer</summary><div><p>The output pad's delay depends on the load it drives; a smaller assumed load makes the output path look faster than it is.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="v19-sources"><h2><span class="num">A</span>Sources and further reading</h2>
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>For</th></tr>
+<tr><td>Bhasker and Chadha, <i>Static Timing Analysis for Nanometer Designs</i></td><td>the reference text for this volume's topics</td></tr>
+<tr><td>Synopsys Design Constraints (SDC) format, as published by the OpenSDC effort</td><td>constraint commands</td></tr>
+<tr><td>Liberty reference manual; Liberty Variation Format</td><td>delay and variation models</td></tr>
+<tr><td>IEEE 1481 (Delay and Power Calculation System), SPEF in IEEE 1481</td><td>parasitics</td></tr>
+<tr><td>OpenSTA documentation</td><td>an open, production-quality timer</td></tr>
+<tr><td>Weste and Harris, <i>CMOS VLSI Design</i></td><td>delay models, logical effort, interconnect</td></tr>
+</table></div>
+</section>
+</main></div>
+<script>
+/* rv.js : a small RV32I assembler, disassembler, simulator and pipeline scheduler.
+   Runs in the browser (window.RV) and in Node (module.exports). */
+(function (root) {
+  "use strict";
+  var ABI = ["zero","ra","sp","gp","tp","t0","t1","t2","s0","s1","a0","a1","a2","a3","a4","a5","a6","a7",
+             "s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","t3","t4","t5","t6"];
+  var REG = {}; ABI.forEach(function (n, i) { REG[n] = i; REG["x" + i] = i; }); REG.fp = 8;
+
+  // name: [format, opcode, funct3, funct7]
+  var I = {
+    lui:["U",0x37], auipc:["U",0x17], jal:["J",0x6f], jalr:["I",0x67,0],
+    beq:["B",0x63,0], bne:["B",0x63,1], blt:["B",0x63,4], bge:["B",0x63,5], bltu:["B",0x63,6], bgeu:["B",0x63,7],
+    lb:["L",0x03,0], lh:["L",0x03,1], lw:["L",0x03,2], lbu:["L",0x03,4], lhu:["L",0x03,5],
+    sb:["S",0x23,0], sh:["S",0x23,1], sw:["S",0x23,2],
+    addi:["I",0x13,0], slti:["I",0x13,2], sltiu:["I",0x13,3], xori:["I",0x13,4], ori:["I",0x13,6], andi:["I",0x13,7],
+    slli:["SH",0x13,1,0x00], srli:["SH",0x13,5,0x00], srai:["SH",0x13,5,0x20],
+    add:["R",0x33,0,0x00], sub:["R",0x33,0,0x20], sll:["R",0x33,1,0x00], slt:["R",0x33,2,0x00], sltu:["R",0x33,3,0x00],
+    xor:["R",0x33,4,0x00], srl:["R",0x33,5,0x00], sra:["R",0x33,5,0x20], or:["R",0x33,6,0x00], and:["R",0x33,7,0x00],
+    ecall:["SYS",0x73,0,0], ebreak:["SYS",0x73,0,1], fence:["FENCE",0x0f]
+  };
+
+  function AsmError(msg, line) { this.message = msg; this.line = line; }
+  function reg(tok, ln) {
+    var r = REG[(tok || "").toLowerCase()];
+    if (r === undefined) throw new AsmError("'" + tok + "' is not a register (use x0-x31 or ABI names such as a0, sp, ra)", ln);
+    return r;
+  }
+  function num(tok, ln) {
+    var t = (tok || "").trim(), m;
+    if ((m = /^'(.)'$/.exec(t))) return m[1].charCodeAt(0);
+    if (/^[-+]?(0x[0-9a-f]+|0b[01]+|\d+)$/i.test(t)) {
+      var neg = t[0] === "-"; t = t.replace(/^[-+]/, "");
+      var v = /^0b/i.test(t) ? parseInt(t.slice(2), 2) : Number(t);
+      return neg ? -v : v;
+    }
+    throw new AsmError("'" + tok + "' is not a number", ln);
+  }
+  function isNum(tok) { try { num(tok, 0); return true; } catch (e) { return false; } }
+  function fits(v, bits, ln, what) {
+    var lo = -Math.pow(2, bits - 1), hi = Math.pow(2, bits - 1) - 1;
+    if (v < lo || v > hi) throw new AsmError(what + " " + v + " does not fit in " + bits + " signed bits (" + lo + " to " + hi + ")", ln);
+    return v;
+  }
+  function mem(tok, ln) {           // "imm(reg)"  ->  [imm, reg]
+    var m = /^(.*)\(\s*([\w]+)\s*\)$/.exec(tok || "");
+    if (!m) throw new AsmError("expected offset(register), for example 8(sp)", ln);
+    return [m[1].trim() === "" ? 0 : num(m[1], ln), reg(m[2], ln)];
+  }
+
+  function enc(name, a, ln, pc, labels) {
+    var d = I[name], f = d[0], op = d[1], f3 = d[2] || 0, f7 = d[3] || 0, w, imm, r;
+    function target(tok) {
+      if (labels && labels[tok] !== undefined) return labels[tok] - pc;
+      if (isNum(tok)) return num(tok, ln);
+      throw new AsmError("unknown label '" + tok + "'", ln);
+    }
+    function need(n) { if (a.length !== n) throw new AsmError(name + " takes " + n + " operand" + (n === 1 ? "" : "s"), ln); }
+    switch (f) {
+      case "R": need(3); w = (f7 << 25) | (reg(a[2], ln) << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "I":
+        if (name === "jalr" && a.length === 2 && /\(/.test(a[1])) { r = mem(a[1], ln); a = [a[0], "x" + r[1], String(r[0])]; }
+        need(3); imm = fits(num(a[2], ln), 12, ln, "immediate");
+        w = ((imm & 0xfff) << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "SH": need(3); imm = num(a[2], ln);
+        if (imm < 0 || imm > 31) throw new AsmError("shift amount must be 0 to 31", ln);
+        w = (f7 << 25) | (imm << 20) | (reg(a[1], ln) << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "L": need(2); r = mem(a[1], ln); imm = fits(r[0], 12, ln, "offset");
+        w = ((imm & 0xfff) << 20) | (r[1] << 15) | (f3 << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "S": need(2); r = mem(a[1], ln); imm = fits(r[0], 12, ln, "offset") & 0xfff;
+        w = ((imm >> 5) << 25) | (reg(a[0], ln) << 20) | (r[1] << 15) | (f3 << 12) | ((imm & 31) << 7) | op; break;
+      case "B": need(3); imm = fits(target(a[2]), 13, ln, "branch offset");
+        if (imm & 1) throw new AsmError("branch offset must be even", ln);
+        w = (((imm >> 12) & 1) << 31) | (((imm >> 5) & 0x3f) << 25) | (reg(a[1], ln) << 20) | (reg(a[0], ln) << 15) |
+            (f3 << 12) | (((imm >> 1) & 0xf) << 8) | (((imm >> 11) & 1) << 7) | op; break;
+      case "U": need(2); imm = num(a[1], ln);
+        if (imm < 0 || imm > 0xfffff) throw new AsmError("upper immediate must be 0 to 0xfffff", ln);
+        w = (imm << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "J":
+        if (a.length === 1) a = ["ra", a[0]];
+        need(2); imm = fits(target(a[1]), 21, ln, "jump offset");
+        if (imm & 1) throw new AsmError("jump offset must be even", ln);
+        w = (((imm >> 20) & 1) << 31) | (((imm >> 1) & 0x3ff) << 21) | (((imm >> 11) & 1) << 20) |
+            (((imm >> 12) & 0xff) << 12) | (reg(a[0], ln) << 7) | op; break;
+      case "SYS": need(0); w = (f7 << 20) | op; break;
+      case "FENCE": w = 0x0ff0000f; break;
+    }
+    return w >>> 0;
+  }
+
+  // Pseudo-instructions: return a list of [name, operands] real instructions.
+  function expand(name, a, ln) {
+    var z = "x0";
+    function hiLo(v) { v = v | 0; var lo = (v << 20) >> 20; return [((v - lo) >>> 12) & 0xfffff, lo]; }
+    switch (name) {
+      case "nop":  return [["addi", [z, z, "0"]]];
+      case "mv":   return [["addi", [a[0], a[1], "0"]]];
+      case "not":  return [["xori", [a[0], a[1], "-1"]]];
+      case "neg":  return [["sub",  [a[0], z, a[1]]]];
+      case "seqz": return [["sltiu",[a[0], a[1], "1"]]];
+      case "snez": return [["sltu", [a[0], z, a[1]]]];
+      case "sltz": return [["slt",  [a[0], a[1], z]]];
+      case "sgtz": return [["slt",  [a[0], z, a[1]]]];
+      case "beqz": return [["beq", [a[0], z, a[1]]]];
+      case "bnez": return [["bne", [a[0], z, a[1]]]];
+      case "bgez": return [["bge", [a[0], z, a[1]]]];
+      case "bltz": return [["blt", [a[0], z, a[1]]]];
+      case "blez": return [["bge", [z, a[0], a[1]]]];
+      case "bgtz": return [["blt", [z, a[0], a[1]]]];
+      case "bgt":  return [["blt", [a[1], a[0], a[2]]]];
+      case "ble":  return [["bge", [a[1], a[0], a[2]]]];
+      case "bgtu": return [["bltu",[a[1], a[0], a[2]]]];
+      case "bleu": return [["bgeu",[a[1], a[0], a[2]]]];
+      case "j":    return [["jal", [z, a[0]]]];
+      case "call": return [["jal", ["ra", a[0]]]];
+      case "jr":   return [["jalr",[z, a[0], "0"]]];
+      case "ret":  return [["jalr",[z, "ra", "0"]]];
+      case "li":
+        if (a.length !== 2) throw new AsmError("li takes a register and a number", ln);
+        var v = num(a[1], ln);
+        if (v < -2147483648 || v > 4294967295) throw new AsmError("li value does not fit in 32 bits", ln);
+        v = v | 0;
+        if (v >= -2048 && v <= 2047) return [["addi", [a[0], z, String(v)]]];
+        var p = hiLo(v), out = [["lui", [a[0], String(p[0])]]];
+        if (p[1] !== 0) out.push(["addi", [a[0], a[0], String(p[1])]]);
+        return out;
+      case "la":   return [["__la_hi", a], ["__la_lo", a]];
+    }
+    if (name === "jalr" && a.length === 1) return [["jalr", ["ra", a[0], "0"]]];
+    return null;
+  }
+
+  function assemble(src, base) {
+    base = base || 0;
+    var items = [], labels = {}, errors = [], pc = base;
+    src.split("\n").forEach(function (raw, idx) {
+      var ln = idx + 1, line = raw.replace(/(#|\/\/).*$/, "").trim(), m;
+      try {
+        while ((m = /^([A-Za-z_.][\w.]*):\s*/.exec(line))) {
+          if (labels[m[1]] !== undefined) throw new AsmError("label '" + m[1] + "' is defined twice", ln);
+          labels[m[1]] = pc; line = line.slice(m[0].length);
+        }
+        if (!line) return;
+        var sp = line.search(/\s/), name = (sp < 0 ? line : line.slice(0, sp)).toLowerCase();
+        var rest = sp < 0 ? "" : line.slice(sp).trim();
+        var args = rest === "" ? [] : rest.split(",").map(function (s) { return s.trim(); });
+        if (name === ".word") { args.forEach(function (t) { items.push({ pc: pc, ln: ln, src: raw.trim(), word: num(t, ln) >>> 0 }); pc += 4; }); return; }
+        if (name[0] === ".") return;                       // other directives are accepted and ignored
+        var list = expand(name, args, ln) || (I[name] ? [[name, args]] : null);
+        if (!list) throw new AsmError("unknown instruction '" + name + "'", ln);
+        list.forEach(function (it, k) { items.push({ pc: pc, ln: ln, src: k === 0 ? raw.trim() : "", name: it[0], args: it[1] }); pc += 4; });
+      } catch (e) { if (e instanceof AsmError) errors.push(e); else throw e; }
+    });
+    items.forEach(function (it) {
+      if (it.word !== undefined) return;
+      try {
+        if (it.name === "__la_hi" || it.name === "__la_lo") {
+          var t = labels[it.args[1]];
+          if (t === undefined) throw new AsmError("unknown label '" + it.args[1] + "'", it.ln);
+          var anchor = it.name === "__la_hi" ? it.pc : it.pc - 4, off = (t - anchor) | 0, lo = (off << 20) >> 20;
+          it.word = it.name === "__la_hi" ? enc("auipc", [it.args[0], String(((off - lo) >>> 12) & 0xfffff)], it.ln, it.pc, labels)
+                                          : enc("addi", [it.args[0], it.args[0], String(lo)], it.ln, it.pc, labels);
+        } else it.word = enc(it.name, it.args.slice(), it.ln, it.pc, labels);
+      } catch (e) { if (e instanceof AsmError) { errors.push(e); it.word = 0x13; } else throw e; }
+    });
+    return { items: items, labels: labels, errors: errors, base: base, end: pc };
+  }
+
+  // ---------- decode ----------
+  function sx(v, bits) { return (v << (32 - bits)) >> (32 - bits); }
+  function decode(w) {
+    w = w >>> 0;
+    var op = w & 0x7f, rd = (w >>> 7) & 31, f3 = (w >>> 12) & 7, rs1 = (w >>> 15) & 31, rs2 = (w >>> 20) & 31, f7 = w >>> 25;
+    var d = { word: w, opcode: op, rd: rd, funct3: f3, rs1: rs1, rs2: rs2, funct7: f7, fmt: "?", name: "illegal", imm: 0, uses: [], writes: 0 };
+    var x = function (r) { return ABI[r]; }, k;
+    function find(fmt, f7m) { for (k in I) if (I[k][0] === fmt && I[k][1] === op && I[k][2] === f3 && (f7m === undefined || I[k][3] === f7m)) return k; return null; }
+    switch (op) {
+      case 0x33: d.fmt = "R"; d.name = find("R", f7) || "illegal"; d.uses = [rs1, rs2]; d.writes = rd;
+        d.text = d.name + " " + x(rd) + ", " + x(rs1) + ", " + x(rs2); break;
+      case 0x13: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.uses = [rs1]; d.writes = rd;
+        if (f3 === 1 || f3 === 5) { d.name = find("SH", f7) || "illegal"; d.imm = rs2; }
+        else d.name = find("I");
+        d.text = d.name + " " + x(rd) + ", " + x(rs1) + ", " + d.imm; break;
+      case 0x03: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.name = find("L") || "illegal"; d.uses = [rs1]; d.writes = rd; d.load = true;
+        d.text = d.name + " " + x(rd) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x67: d.fmt = "I"; d.imm = sx(w >>> 20, 12); d.name = f3 === 0 ? "jalr" : "illegal"; d.uses = [rs1]; d.writes = rd;
+        d.text = "jalr " + x(rd) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x23: d.fmt = "S"; d.imm = sx((f7 << 5) | rd, 12); d.name = find("S") || "illegal"; d.uses = [rs1, rs2]; d.store = true;
+        d.text = d.name + " " + x(rs2) + ", " + d.imm + "(" + x(rs1) + ")"; break;
+      case 0x63: d.fmt = "B"; d.name = find("B") || "illegal"; d.uses = [rs1, rs2];
+        d.imm = sx(((w >>> 31) << 12) | (((w >>> 7) & 1) << 11) | (((w >>> 25) & 0x3f) << 5) | (((w >>> 8) & 0xf) << 1), 13);
+        d.text = d.name + " " + x(rs1) + ", " + x(rs2) + ", " + (d.imm >= 0 ? "+" : "") + d.imm; break;
+      case 0x37: case 0x17: d.fmt = "U"; d.name = op === 0x37 ? "lui" : "auipc"; d.imm = (w & 0xfffff000) | 0; d.writes = rd;
+        d.text = d.name + " " + x(rd) + ", 0x" + (w >>> 12).toString(16); break;
+      case 0x6f: d.fmt = "J"; d.name = "jal"; d.writes = rd;
+        d.imm = sx(((w >>> 31) << 20) | (((w >>> 12) & 0xff) << 12) | (((w >>> 20) & 1) << 11) | (((w >>> 21) & 0x3ff) << 1), 21);
+        d.text = "jal " + x(rd) + ", " + (d.imm >= 0 ? "+" : "") + d.imm; break;
+      case 0x73: d.fmt = "I"; if (w === 0x73) d.name = "ecall"; else if (w === 0x100073) d.name = "ebreak"; d.text = d.name; break;
+      case 0x0f: d.fmt = "I"; d.name = "fence"; d.text = "fence"; break;
+    }
+    if (d.name === "illegal") { d.text = "illegal"; d.uses = []; d.writes = 0; }
+    if (!d.name) { d.name = "illegal"; d.text = "illegal"; }
+    d.uses = d.uses.filter(function (r, i, arr) { return r !== 0 && arr.indexOf(r) === i; });
+    return d;
+  }
+
+  // ---------- simulate ----------
+  function Machine(prog, memBytes) {
+    this.size = memBytes || 65536;
+    this.mem = new Uint8Array(this.size);
+    this.x = new Int32Array(32);
+    this.base = prog.base; this.end = prog.end; this.pc = prog.base;
+    this.halted = false; this.reason = ""; this.steps = 0; this.trace = [];
+    this.lastReg = -1; this.lastMem = -1;
+    var m = this;
+    prog.items.forEach(function (it) { m.write(it.pc, it.word, 4); });
+    this.x[2] = this.size;                               // sp starts at the top of memory
+    this.lastMem = -1;
+  }
+  Machine.prototype.read = function (a, n) {
+    a = a >>> 0; if (a + n > this.size) throw new Error("load from address 0x" + a.toString(16) + " is outside the " + this.size + "-byte memory");
+    var v = 0; for (var i = 0; i < n; i++) v |= this.mem[a + i] << (8 * i); return v;
+  };
+  Machine.prototype.write = function (a, v, n) {
+    a = a >>> 0; if (a + n > this.size) throw new Error("store to address 0x" + a.toString(16) + " is outside the " + this.size + "-byte memory");
+    for (var i = 0; i < n; i++) this.mem[a + i] = (v >>> (8 * i)) & 0xff; this.lastMem = a;
+  };
+  Machine.prototype.step = function () {
+    if (this.halted) return false;
+    var pc = this.pc, x = this.x;
+    if (pc < this.base || pc >= this.end) { this.halted = true; this.reason = "pc left the program (0x" + (pc >>> 0).toString(16) + ")"; return false; }
+    var w = this.read(pc, 4) >>> 0, d = decode(w), a = x[d.rs1], b = x[d.rs2], imm = d.imm, next = pc + 4, res, wr = false, taken = false;
+    this.lastReg = -1; this.lastMem = -1;
+    try {
+      switch (d.name) {
+        case "add": res = a + b; wr = true; break;      case "sub": res = a - b; wr = true; break;
+        case "sll": res = a << (b & 31); wr = true; break; case "srl": res = a >>> (b & 31); wr = true; break;
+        case "sra": res = a >> (b & 31); wr = true; break; case "slt": res = a < b ? 1 : 0; wr = true; break;
+        case "sltu": res = (a >>> 0) < (b >>> 0) ? 1 : 0; wr = true; break;
+        case "xor": res = a ^ b; wr = true; break; case "or": res = a | b; wr = true; break; case "and": res = a & b; wr = true; break;
+        case "addi": res = a + imm; wr = true; break;   case "slti": res = a < imm ? 1 : 0; wr = true; break;
+        case "sltiu": res = (a >>> 0) < (imm >>> 0) ? 1 : 0; wr = true; break;
+        case "xori": res = a ^ imm; wr = true; break; case "ori": res = a | imm; wr = true; break; case "andi": res = a & imm; wr = true; break;
+        case "slli": res = a << imm; wr = true; break; case "srli": res = a >>> imm; wr = true; break; case "srai": res = a >> imm; wr = true; break;
+        case "lui": res = imm; wr = true; break;        case "auipc": res = pc + imm; wr = true; break;
+        case "jal": res = pc + 4; wr = true; next = pc + imm; taken = true; break;
+        case "jalr": res = pc + 4; wr = true; next = (a + imm) & ~1; taken = true; break;
+        case "beq": taken = a === b; break; case "bne": taken = a !== b; break;
+        case "blt": taken = a < b; break;   case "bge": taken = a >= b; break;
+        case "bltu": taken = (a >>> 0) < (b >>> 0); break; case "bgeu": taken = (a >>> 0) >= (b >>> 0); break;
+        case "lb": res = (this.read(a + imm, 1) << 24) >> 24; wr = true; break;
+        case "lh": res = (this.read(a + imm, 2) << 16) >> 16; wr = true; break;
+        case "lw": res = this.read(a + imm, 4); wr = true; break;
+        case "lbu": res = this.read(a + imm, 1); wr = true; break;
+        case "lhu": res = this.read(a + imm, 2); wr = true; break;
+        case "sb": this.write(a + imm, b, 1); break; case "sh": this.write(a + imm, b, 2); break; case "sw": this.write(a + imm, b, 4); break;
+        case "fence": break;
+        case "ecall": this.halted = true; this.reason = "ecall: program finished"; break;
+        case "ebreak": this.halted = true; this.reason = "ebreak: breakpoint"; break;
+        default: this.halted = true; this.reason = "illegal instruction 0x" + w.toString(16).padStart(8, "0") + " at pc 0x" + pc.toString(16); return false;
+      }
+    } catch (e) { this.halted = true; this.reason = e.message; return false; }
+    if (d.fmt === "B" && taken) next = pc + imm;
+    if (wr && d.rd !== 0) { x[d.rd] = res | 0; this.lastReg = d.rd; }
+    this.trace.push({ pc: pc, d: d, taken: taken });
+    this.pc = next | 0; this.steps++;
+    return !this.halted;
+  };
+  Machine.prototype.run = function (max) { var n = 0; while (n < (max || 100000) && this.step()) n++; return n; };
+
+  // ---------- pipeline timing ----------
+  // Given the executed instruction trace, place each instruction in the five stages.
+  // opts.forward: forwarding paths present. Branches and jumps resolve in EX.
+  function schedule(trace, opts, fetchAt) {
+    var fw = opts.forward, rows = [], lastWriter = {}, prev = null;
+    trace.forEach(function (t) {
+      var r = { text: t.d.text, pc: t.pc, notes: [], squashed: false };
+      r.IF = prev ? (prev.redirect ? prev.EX + 1 : prev.IDs) : 1;
+      r.IDs = Math.max(r.IF + 1, prev && !prev.redirect ? prev.IDe + 1 : 0);
+      var need = r.IDs;
+      t.d.uses.forEach(function (reg) {
+        var p = lastWriter[reg]; if (!p) return;
+        if (fw) { if (p.load && p.MEM > need) { need = p.MEM; r.notes.push("load-use stall on " + ABI[reg]); } }
+        else if (p.WB > need) { need = p.WB; r.notes.push("waits for " + ABI[reg] + " to be written"); }
+      });
+      r.IDe = need; r.EX = r.IDe + 1; r.MEM = r.EX + 1; r.WB = r.MEM + 1;
+      if (fw) t.d.uses.forEach(function (reg) {
+        var p = lastWriter[reg]; if (!p) return;
+        if (r.EX === p.MEM && !p.load) r.notes.push(ABI[reg] + " forwarded from EX/MEM");
+        else if (r.EX === p.WB) r.notes.push(ABI[reg] + " forwarded from MEM/WB");
+      });
+      r.load = !!t.d.load;
+      r.redirect = t.taken;
+      rows.push(r);
+      if (t.taken) {                                    // two wrong-path fetches get squashed
+        var a1 = { text: fetchAt ? fetchAt(t.pc + 4) : "", squashed: true, IF: r.IDs, IDs: r.EX, IDe: r.EX, kill: r.EX + 1, notes: ["flushed"] };
+        var a2 = { text: fetchAt ? fetchAt(t.pc + 8) : "", squashed: true, IF: r.EX, IDs: r.EX + 1, IDe: r.EX, kill: r.EX + 1, notes: ["flushed"] };
+        rows.push(a1, a2);
+      }
+      if (t.d.writes) lastWriter[t.d.writes] = r;
+      prev = r;
+    });
+    var total = 0; rows.forEach(function (r) { if (!r.squashed) total = Math.max(total, r.WB); });
+    return { rows: rows, cycles: total };
+  }
+  function stageAt(r, c) {
+    if (r.squashed) { if (c < r.IF || c >= r.kill) return ""; return c < r.IDs ? "IF" : "ID"; }
+    if (c < r.IF || c > r.WB) return "";
+    if (c < r.IDs) return "IF"; if (c <= r.IDe) return "ID";
+    return c === r.EX ? "EX" : c === r.MEM ? "MEM" : "WB";
+  }
+
+  var api = { ABI: ABI, REG: REG, assemble: assemble, decode: decode, Machine: Machine, schedule: schedule, stageAt: stageAt, INSTR: I };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.RV = api;
+})(typeof window !== "undefined" ? window : this);
+
+/* app.js : page behaviour. Everything degrades to a readable static page without it. */
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
+  function hex(v, n) { return (v >>> 0).toString(16).padStart(n || 8, "0"); }
+  function bin(v, n) { return (v >>> 0).toString(2).padStart(n || 32, "0"); }
+
+  // ----- contents rail: mark the chapter in view -----
+  var links = $$("nav.toc a[href^='#']"), secs = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
+  function mark() {
+    var cur = 0, y = window.scrollY + 120;
+    secs.forEach(function (s, i) { if (s && s.offsetTop <= y) cur = i; });
+    links.forEach(function (a, i) { a.classList.toggle("cur", i === cur); });
+  }
+  window.addEventListener("scroll", mark, { passive: true }); mark();
+
+  // ----- copy buttons -----
+  $$("button.copy").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var pre = b.closest(".codewrap").querySelector("pre");
+      try { navigator.clipboard.writeText(pre.textContent).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1400); }, function () { b.textContent = "Select and copy"; }); }
+      catch (e) { b.textContent = "Select and copy"; }
+    });
+  });
+
+  // ----- field layout per format, msb first: [name, hi, lo, css class] -----
+  var LAYOUT = {
+    R: [["funct7", 31, 25, "f7"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    I: [["imm[11:0]", 31, 20, "imm"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    S: [["imm[11:5]", 31, 25, "imm"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["imm[4:0]", 11, 7, "imm"], ["opcode", 6, 0, "op"]],
+    B: [["imm[12|10:5]", 31, 25, "imm"], ["rs2", 24, 20, "rs2"], ["rs1", 19, 15, "rs1"], ["funct3", 14, 12, "f3"], ["imm[4:1|11]", 11, 7, "imm"], ["opcode", 6, 0, "op"]],
+    U: [["imm[31:12]", 31, 12, "imm"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]],
+    J: [["imm[20|10:1|11|19:12]", 31, 12, "imm"], ["rd", 11, 7, "rd"], ["opcode", 6, 0, "op"]]
+  };
+  function bitsHTML(w, fmt) {
+    var L = LAYOUT[fmt] || LAYOUT.I, h = '<div class="bits"><div class="grid" style="--n:32">';
+    L.forEach(function (f) { h += '<div class="pos" style="grid-column:span ' + (f[1] - f[2] + 1) + '"><span>' + f[1] + "</span><span>" + (f[1] === f[2] ? "" : f[2]) + "</span></div>"; });
+    L.forEach(function (f, i) { h += '<div class="fld ' + f[3] + (i === 0 ? " first" : "") + (i === L.length - 1 ? " last" : "") + '" style="grid-column:span ' + (f[1] - f[2] + 1) + '">' + f[0] + "</div>"; });
+    L.forEach(function (f) { h += '<div class="val" style="grid-column:span ' + (f[1] - f[2] + 1) + '">' + bin(w, 32).slice(31 - f[1], 32 - f[2]) + "</div>"; });
+    return h + "</div></div>";
+  }
+  function explain(d) {
+    var R = RV.ABI, p = [];
+    p.push("Format <b>" + d.fmt + "</b>, opcode <code>" + bin(d.opcode, 7) + "</code>.");
+    if (d.fmt === "R") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), rs2 = x" + d.rs2 + " (" + R[d.rs2] + "). funct3 and funct7 together select <b>" + d.name + "</b>.");
+    if (d.fmt === "I") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), immediate = " + d.imm + " (0x" + hex(d.imm & 0xfff, 3) + " before sign extension).");
+    if (d.fmt === "S") p.push("Base rs1 = x" + d.rs1 + " (" + R[d.rs1] + "), data rs2 = x" + d.rs2 + " (" + R[d.rs2] + "), offset = " + d.imm + ", split across bits 31:25 and 11:7.");
+    if (d.fmt === "B") p.push("Compares x" + d.rs1 + " (" + R[d.rs1] + ") with x" + d.rs2 + " (" + R[d.rs2] + "). Offset = " + d.imm + " bytes from this instruction; bit 0 is not stored because it is always 0.");
+    if (d.fmt === "U") p.push("rd = x" + d.rd + " (" + R[d.rd] + "), upper 20 bits = 0x" + hex(d.imm >>> 12, 5) + ", so the value is 0x" + hex(d.imm) + ".");
+    if (d.fmt === "J") p.push("rd = x" + d.rd + " (" + R[d.rd] + ") receives pc + 4. Offset = " + d.imm + " bytes from this instruction.");
+    return p.join(" ");
+  }
+
+  // ----- tool: encoder / decoder -----
+  (function () {
+    var box = $("#tool-enc"); if (!box) return;
+    var ia = $("#enc-asm"), ih = $("#enc-hex"), out = $("#enc-out");
+    function show(w, note) {
+      var d = RV.decode(w);
+      out.innerHTML = '<div class="out">' + (note || "") + "<b>0x" + hex(w) + "</b> &nbsp; " + esc(d.text) + "</div>" + bitsHTML(w, d.fmt) +
+        (d.name === "illegal" ? '<p class="err">These 32 bits are not an RV32I instruction.</p>' : "<p>" + explain(d) + "</p>");
+    }
+    function fromAsm() {
+      var p = RV.assemble(ia.value);
+      if (p.errors.length) { out.innerHTML = '<p class="err">' + esc(p.errors[0].message) + "</p>"; return; }
+      if (!p.items.length) { out.innerHTML = '<p class="err">Type one instruction, for example: addi a0, a0, 1</p>'; return; }
+      ih.value = "0x" + hex(p.items[0].word);
+      show(p.items[0].word, p.items.length > 1 ? "This pseudo-instruction expands to " + p.items.length + " instructions; showing the first. " : "");
+    }
+    function fromHex() {
+      var t = ih.value.trim().replace(/^0x/i, "").replace(/_/g, "");
+      if (!/^[0-9a-f]{1,8}$/i.test(t)) { out.innerHTML = '<p class="err">Enter up to 8 hex digits, for example 00b50533</p>'; return; }
+      var w = parseInt(t, 16) >>> 0; ia.value = RV.decode(w).text.replace(/, \+/, ", "); show(w);
+    }
+    $("#enc-go").addEventListener("click", fromAsm); $("#dec-go").addEventListener("click", fromHex);
+    ia.addEventListener("keydown", function (e) { if (e.key === "Enter") fromAsm(); });
+    ih.addEventListener("keydown", function (e) { if (e.key === "Enter") fromHex(); });
+    $$("[data-enc]", box).forEach(function (b) { b.addEventListener("click", function () { ia.value = b.getAttribute("data-enc"); fromAsm(); }); });
+    fromAsm();
+  })();
+
+  // ----- tool: number converter -----
+  (function () {
+    var i = $("#num-in"); if (!i) return; var out = $("#num-out");
+    function go() {
+      var t = i.value.trim().replace(/_/g, ""), v;
+      if (/^-?\d+$/.test(t)) v = Number(t); else if (/^0x[0-9a-f]+$/i.test(t)) v = parseInt(t.slice(2), 16); else if (/^0b[01]+$/i.test(t)) v = parseInt(t.slice(2), 2);
+      else { out.innerHTML = '<p class="err">Enter a decimal (-42), hex (0xFFD6) or binary (0b1010) number.</p>'; return; }
+      if (v < -2147483648 || v > 4294967295) { out.innerHTML = '<p class="err">That does not fit in 32 bits.</p>'; return; }
+      var w = v >>> 0, s = w | 0, b = bin(w).replace(/(.{4})(?=.)/g, "$1 ");
+      var fit = s >= -2048 && s <= 2047;
+      out.innerHTML = '<div class="tw"><table class="tight"><tr><th>32-bit pattern</th><td class="m">' + b + "</td></tr><tr><th>Hex</th><td class=\"m\">0x" + hex(w).toUpperCase() +
+        "</td></tr><tr><th>Read as unsigned</th><td class=\"m\">" + w + "</td></tr><tr><th>Read as signed (two's complement)</th><td class=\"m\">" + s +
+        "</td></tr><tr><th>Fits a 12-bit immediate?</th><td>" + (fit ? '<span class="ok">Yes</span>: one <code>addi</code> can produce it.' : '<span class="err">No</span>: needs <code>lui</code> + <code>addi</code> (upper = 0x' +
+        hex(((s - ((s << 20) >> 20)) >>> 12) & 0xfffff, 5) + ", lower = " + ((s << 20) >> 20) + ").") + "</td></tr></table></div>";
+    }
+    i.addEventListener("input", go); go();
+  })();
+
+  // ----- tool: playground -----
+  var EX = {
+    sum: "# Sum the integers 1..10. Result in a1 (expect 55).\n    li   a0, 10          # counter\n    li   a1, 0           # running total\nloop:\n    add  a1, a1, a0      # total += counter\n    addi a0, a0, -1      # counter--\n    bnez a0, loop        # repeat until counter is 0\n    ecall                # stop\n",
+    array: "# Find the largest element of an array. Result in a0 (expect 88).\n    la   t0, nums        # t0 = address of the array\n    li   t1, 6           # elements left\n    lw   a0, 0(t0)       # best so far = first element\nnext:\n    addi t1, t1, -1\n    beqz t1, done\n    addi t0, t0, 4       # each int is 4 bytes\n    lw   t2, 0(t0)\n    bge  a0, t2, next    # keep the old best\n    mv   a0, t2          # new best\n    j    next\ndone:\n    ecall\nnums: .word 17, 3, 88, -5, 42, 60\n",
+    call: "# A function call. square_plus_one(7): result in a0 (expect 50).\n    li   a0, 7           # first argument goes in a0\n    call f               # ra = address of the next line, pc = f\n    ecall\n\nf:                       # returns a0*a0 + 1 (multiply by repeated add: RV32I has no mul)\n    mv   t0, a0          # t0 = n (loop count)\n    mv   t1, a0          # t1 = n (addend)\n    li   a0, 1           # result starts at 1\nmul:\n    add  a0, a0, t1\n    addi t0, t0, -1\n    bnez t0, mul\n    ret                  # pc = ra\n",
+    fact: "# Recursive factorial: fact(5) in a0 (expect 120). Watch sp and ra.\n    li   a0, 5\n    call fact\n    ecall\n\nfact:\n    addi sp, sp, -8      # make a frame\n    sw   ra, 4(sp)       # this function calls another, so ra must be saved\n    sw   a0, 0(sp)       # n is needed after the call\n    li   t0, 2\n    bge  a0, t0, recurse\n    li   a0, 1           # fact(0) = fact(1) = 1\n    addi sp, sp, 8\n    ret\nrecurse:\n    addi a0, a0, -1\n    call fact            # a0 = fact(n-1)\n    lw   t1, 0(sp)       # t1 = n\n    lw   ra, 4(sp)\n    addi sp, sp, 8\n    mv   t2, a0          # multiply a0 = t2 * t1 by repeated addition\n    li   a0, 0\nm:  add  a0, a0, t2\n    addi t1, t1, -1\n    bnez t1, m\n    ret\n",
+    hazard: "# Pipeline demo: dependencies, a load-use pair and a taken branch.\n    li   t0, 64\n    sw   t0, 0(t0)\n    lw   t1, 0(t0)       # load ...\n    add  t2, t1, t1      # ... used immediately: one stall even with forwarding\n    sub  t3, t2, t0      # needs t2 from the instruction before: forwarded\n    beq  t3, t0, skip    # 64 == 64: taken\n    addi a0, a0, 1       # wrong path\n    addi a0, a0, 2       # wrong path\nskip:\n    or   a1, t3, t2\n    ecall\n"
+  };
+  (function () {
+    var box = $("#tool-pg"); if (!box) return;
+    var src = $("#pg-src"), lst = $("#pg-lst"), regs = $("#pg-regs"), msg = $("#pg-msg"), sel = $("#pg-ex"), M = null, P = null;
+    function drawRegs() {
+      var h = "";
+      for (var i = 0; i < 32; i++) h += '<div class="' + (M && M.lastReg === i ? "chg" : "") + '"><span>' + RV.ABI[i] + "</span>" + (M ? hex(M.x[i]) : "00000000") + "</div>";
+      regs.innerHTML = h;
+    }
+    function drawLst() {
+      if (!P) { lst.innerHTML = ""; return; }
+      lst.innerHTML = P.items.map(function (it) {
+        return '<div class="' + (M && !M.halted && it.pc === M.pc ? "pc" : "") + '" data-pc="' + it.pc + '"><span>' + hex(it.pc, 4) + "  " + hex(it.word) + "</span>  " + esc(it.src || "") + "</div>";
+      }).join("");
+      var cur = $(".pc", lst); if (cur) lst.scrollTop = Math.max(0, cur.offsetTop - lst.clientHeight / 2);
+    }
+    function status() {
+      if (!M) return;
+      var t = "pc = 0x" + hex(M.pc) + " &nbsp; instructions executed: " + M.steps;
+      if (M.halted) t = '<span class="ok">Stopped</span> (' + esc(M.reason) + "). a0 = " + M.x[10] + ", a1 = " + M.x[11] + ". " + t;
+      else if (M.lastMem >= 0) t += " &nbsp; last store: memory[0x" + hex(M.lastMem, 4) + "]";
+      msg.innerHTML = t;
+    }
+    function build() {
+      P = RV.assemble(src.value);
+      if (P.errors.length) { M = null; msg.innerHTML = '<span class="err">Line ' + P.errors[0].line + ": " + esc(P.errors[0].message) + "</span>"; lst.innerHTML = ""; drawRegs(); return false; }
+      M = new RV.Machine(P); drawLst(); drawRegs(); status(); return true;
+    }
+    $("#pg-asm").addEventListener("click", build);
+    $("#pg-step").addEventListener("click", function () { if (!M && !build()) return; M.step(); drawLst(); drawRegs(); status(); });
+    $("#pg-run").addEventListener("click", function () { if (!build()) return; var n = M.run(200000); if (!M.halted) { M.halted = true; M.reason = "stopped after " + n + " instructions: is there an ecall?"; } M.lastReg = -1; drawLst(); drawRegs(); status(); });
+    sel.addEventListener("change", function () { src.value = EX[sel.value]; build(); });
+    src.value = EX.sum; build();
+  })();
+
+  // ----- tool: pipeline chart -----
+  (function () {
+    var box = $("#tool-pipe"); if (!box) return;
+    var src = $("#pipe-src"), out = $("#pipe-out"), fw = true;
+    function draw() {
+      var P = RV.assemble(src.value);
+      if (P.errors.length) { out.innerHTML = '<p class="err">Line ' + P.errors[0].line + ": " + esc(P.errors[0].message) + "</p>"; return; }
+      var M = new RV.Machine(P); M.run(40);
+      var tr = M.trace.slice(0, 24), byPc = {}; P.items.forEach(function (it) { byPc[it.pc] = RV.decode(it.word).text; });
+      var S = RV.schedule(tr, { forward: fw }, function (pc) { return byPc[pc] || "(nothing)"; });
+      var n = Math.min(S.cycles, 60), h = '<div class="pipe"><table><tr><th style="text-align:left">instruction</th>';
+      for (var c = 1; c <= n; c++) h += "<th>" + c + "</th>";
+      h += "<th style=\"border:0;background:none\"></th></tr>";
+      S.rows.forEach(function (r) {
+        h += '<tr class="' + (r.squashed ? "sq" : "") + '"><td class="ins">' + esc(r.text) + "</td>";
+        for (var c = 1; c <= n; c++) { var s = RV.stageAt(r, c); h += '<td class="' + s + '">' + s + "</td>"; }
+        h += '<td class="note">' + esc(r.notes.join("; ")) + "</td></tr>";
+      });
+      h += "</table></div>";
+      var ideal = tr.length + 4;
+      out.innerHTML = '<div class="stat"><div><b>' + tr.length + "</b>instructions completed</div><div><b>" + S.cycles + "</b>cycles</div><div><b>" + (S.cycles - ideal) +
+        "</b>cycles lost to hazards</div><div><b>" + ((S.cycles - 4) / tr.length).toFixed(2) + "</b>cycles per instruction</div></div>" + h;
+    }
+    $("#pipe-go").addEventListener("click", draw);
+    $$("[data-fw]", box).forEach(function (b) { b.addEventListener("click", function () { fw = b.getAttribute("data-fw") === "1"; $$("[data-fw]", box).forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); draw(); }); });
+    src.value = EX.hazard; draw();
+  })();
+
+  // ----- datapath: highlight the wires one instruction class uses -----
+  (function () {
+    var svg = $("#fig-dp"), bar = $("#dp-bar"); if (!svg || !bar) return;
+    var info = $("#dp-info"), rows = $$("#dp-ctl tbody tr");
+    function pick(k) {
+      $$("button", bar).forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-k") === k ? "true" : "false"); });
+      svg.classList.toggle("sel", !!k);
+      $$("[data-on]", svg).forEach(function (el) { el.classList.toggle("on", !!k && (" " + el.getAttribute("data-on") + " ").indexOf(" " + k + " ") >= 0); });
+      rows.forEach(function (r) { r.style.background = r.getAttribute("data-k") === k ? "var(--accent-soft)" : ""; });
+      var b = $('button[data-k="' + k + '"]', bar); info.textContent = b ? b.getAttribute("data-info") : "";
+    }
+    $$("button", bar).forEach(function (b) { b.addEventListener("click", function () { pick(b.getAttribute("data-k")); }); });
+    pick("");
+  })();
+})();
+
+</script>
+</body>
+</html>

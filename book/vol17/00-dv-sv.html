@@ -1,0 +1,374 @@
+<part n="I" title="Verification in a chip project">
+Why verification takes most of a chip's engineering effort, what it is measured by, and how a plan turns a specification into tests and sign-off criteria.
+</part>
+
+<chapter id="dvwhy" title="Verification: the work, the methods, the metrics">
+<p class="lede">A chip that ships with a functional bug costs a respin (a new mask set and months) or a software workaround forever. Verification is the work of finding those bugs before tape-out. It takes more engineers than design on most projects, so it is organised like an engineering discipline of its own: plans, methods, metrics and sign-off. This volume teaches it from the language up to UVM, with every runnable example in the repository.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Name the verification levels of a chip and what each one finds.</li>
+<li>Pick between simulation, formal, emulation and FPGA prototyping for a given question.</li>
+<li>Explain the metrics a team uses to decide it is done.</li>
+</ul></div>
+
+<h3>Why verification dominates</h3>
+<div class="tw"><table class="tight">
+<tr><th>Fact</th><th>Consequence</th></tr>
+<tr><td>A design is a state machine with more states than atoms in the universe</td><td>Exhaustive simulation is impossible; you choose what to exercise and measure it</td></tr>
+<tr><td>A bug found after tape-out costs a respin (masks, months) or a permanent workaround</td><td>Finding it earlier is worth almost any amount of engineering</td></tr>
+<tr><td>Designers test what they meant to build</td><td>An independent verification engineer tests what the specification says, catching misreadings</td></tr>
+<tr><td>Bugs cluster at interactions: back-pressure, reset, errors, corner cases of protocols</td><td>Random stimulus plus coverage finds the interactions nobody thought of</td></tr>
+</table></div>
+
+<h3>Levels</h3>
+<div class="tw"><table class="tight">
+<tr><th>Level</th><th>Under test</th><th>Typical method</th><th>Finds</th></tr>
+<tr><td>Unit / block</td><td>one module: a FIFO, an ALU, an arbiter</td><td>formal, unit testbench</td><td>corner cases, protocol violations</td></tr>
+<tr><td>IP / subsystem</td><td>a core, a DMA, a peripheral with its bus interface</td><td>UVM environment, constrained random, coverage</td><td>feature interactions, register behaviour</td></tr>
+<tr><td>SoC</td><td>the integrated chip</td><td>C tests on the cores, UVM at the boundaries, connectivity checks</td><td>integration errors, address maps, interrupts, boot</td></tr>
+<tr><td>System</td><td>chip plus software plus board model</td><td>emulation, FPGA prototype</td><td>software interaction, performance, long sequences</td></tr>
+<tr><td>Silicon</td><td>the real chip</td><td>bring-up tests, characterisation</td><td>analog, timing and manufacturing issues, escaped bugs</td></tr>
+</table></div>
+
+<h3>Methods</h3>
+<div class="tw"><table class="tight">
+<tr><th>Method</th><th>Strength</th><th>Weakness</th><th>Use for</th></tr>
+<tr><td>Directed simulation</td><td>simple, exact scenario</td><td>only finds what you thought of</td><td>bring-up, specific bugs, compliance</td></tr>
+<tr><td>Constrained-random simulation</td><td>explores interactions automatically</td><td>needs a checker and coverage to mean anything</td><td>most IP and subsystem verification</td></tr>
+<tr><td>Formal property checking</td><td>proves for every input sequence (to a bound or for all time)</td><td>state explosion on big datapaths</td><td>control logic, protocols, arbiters, FIFOs, CDC structures</td></tr>
+<tr><td>Equivalence checking</td><td>proves two netlists equal</td><td>only compares, does not judge intent</td><td>RTL vs gates, ECOs</td></tr>
+<tr><td>Emulation</td><td>~1 MHz, whole SoC with software</td><td>cost, limited visibility</td><td>OS boot, performance, power over real workloads</td></tr>
+<tr><td>FPGA prototype</td><td>10-100 MHz</td><td>long bring-up, partial visibility</td><td>software development before silicon</td></tr>
+</table></div>
+<p>The Silicon Lab grades every problem with the formal method: your design is <i>proved</i> equal to the specification, not simulated on vectors.</p>
+
+<h3>Metrics</h3>
+<div class="tw"><table class="tight">
+<tr><th>Metric</th><th>Measures</th><th>Pitfall</th></tr>
+<tr><td>Test pass rate</td><td>regression health</td><td>passing proves nothing about what was not exercised</td></tr>
+<tr><td>Code coverage (line, branch, toggle, FSM, expression)</td><td>which RTL was executed</td><td>100 % code coverage with missing features is common</td></tr>
+<tr><td>Functional coverage (covergroups, cover properties)</td><td>which specified scenarios happened</td><td>only as good as the coverage model; must be reviewed against the spec</td></tr>
+<tr><td>Assertion coverage</td><td>which properties were triggered (not vacuous)</td><td>an assertion that never fires its antecedent checks nothing</td></tr>
+<tr><td>Bug rate</td><td>new bugs per week</td><td>falling rate can mean weaker tests, not a better design</td></tr>
+<tr><td>Formal proof status</td><td>proved, bounded depth, or unproven</td><td>a bounded proof must reach the design's sequential depth</td></tr>
+</table></div>
+
+<h3>Roles in a team</h3>
+<div class="tw"><table class="tight">
+<tr><th>Role</th><th>Owns</th></tr>
+<tr><td>Verification lead</td><td>strategy, plan, sign-off criteria, schedule, reviews</td></tr>
+<tr><td>Verification engineer</td><td>testbench, tests, coverage closure for a block</td></tr>
+<tr><td>Formal engineer</td><td>properties, proofs, formal sign-off of control blocks</td></tr>
+<tr><td>Methodology / VIP engineer</td><td>reusable agents, protocol VIP, infrastructure, regressions</td></tr>
+<tr><td>Designer</td><td>unit-level checks, assertions inside the RTL, debug of failures</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is 100 % code coverage not sufficient for sign-off?
+<details class="ans"><summary>Answer</summary><div><p>It shows every line ran, not that every specified feature and combination was exercised or checked. A missing feature has no code to cover; a wrong result passes unless a checker compares it.</p></div></details></li>
+<li>Which method would you use first for a round-robin arbiter, and why?
+<details class="ans"><summary>Answer</summary><div><p>Formal property checking: small state, control-dominated, and properties such as one-hot grants and fairness are naturally expressed as assertions proved for every input sequence.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dvstrategy" title="From specification to sign-off: the verification plan">
+<p class="lede">The plan is the contract between the specification and the tests. It lists every feature, how it will be verified, what proves it was verified, and when the team may stop. Written early, it drives the testbench architecture; kept current, it is the sign-off record.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Turn a specification into a feature list with checks and coverage for each feature.</li>
+<li>Choose sign-off criteria and explain them to a project lead.</li>
+</ul></div>
+
+<h3>Plan structure</h3>
+<div class="tw"><table class="tight">
+<tr><th>Section</th><th>Contents</th></tr>
+<tr><td>Scope</td><td>design version, configurations, what is out of scope (and who covers it)</td></tr>
+<tr><td>Feature list</td><td>one row per specified behaviour, with a unique ID traceable to the spec</td></tr>
+<tr><td>Method per feature</td><td>formal, directed, random, SoC test, emulation</td></tr>
+<tr><td>Checks per feature</td><td>scoreboard comparison, assertion, reference model, self-checking C test</td></tr>
+<tr><td>Coverage per feature</td><td>covergroup bins, cover properties, code coverage expectations</td></tr>
+<tr><td>Testbench architecture</td><td>agents, scoreboards, reference models, VIP, register model</td></tr>
+<tr><td>Sign-off criteria</td><td>coverage targets, test pass rates, open-bug limits, reviews</td></tr>
+<tr><td>Schedule and owners</td><td>milestones, people</td></tr>
+</table></div>
+
+<h3>A worked feature list: the FIFO of this volume</h3>
+<div class="tw"><table class="tight">
+<tr><th>ID</th><th>Feature</th><th>Check</th><th>Coverage</th></tr>
+<tr><td>F1</td><td>Data comes out in the order it went in</td><td>scoreboard with a queue model</td><td>at least 1000 items through</td></tr>
+<tr><td>F2</td><td>A push into a full FIFO is ignored</td><td>scoreboard; assertion: count stays at DEPTH</td><td>bin: write while full</td></tr>
+<tr><td>F3</td><td>A pop from an empty FIFO is ignored</td><td>scoreboard; assertion</td><td>bin: read while empty</td></tr>
+<tr><td>F4</td><td>Push and pop in one cycle both happen</td><td>scoreboard; formal count property</td><td>bin: push and pop together</td></tr>
+<tr><td>F5</td><td>full and empty flags match the count</td><td>formal proof</td><td>bins: full, empty</td></tr>
+<tr><td>F6</td><td>Reset empties it</td><td>directed check after reset</td><td>reset in mid-traffic</td></tr>
+</table></div>
+
+<h3>Sign-off criteria (typical)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Criterion</th><th>Typical target</th></tr>
+<tr><td>Functional coverage</td><td>100 % of planned bins, or each hole waived with a reason</td></tr>
+<tr><td>Code coverage</td><td>100 % line and branch, toggle reviewed; exclusions reviewed</td></tr>
+<tr><td>Regression</td><td>all tests passing on the frozen RTL for N consecutive nights, many seeds</td></tr>
+<tr><td>Formal</td><td>all properties proved, or bounded to the agreed depth</td></tr>
+<tr><td>Bugs</td><td>no open critical or major bugs; minor ones documented</td></tr>
+<tr><td>Reviews</td><td>plan, coverage model and waivers reviewed with design and architecture</td></tr>
+</table></div>
+<p>The SoC in Volume 6 has its own plan and sign-off record: <a href="@vplan">The verification plan and sign-off</a>.</p>
+
+<h3>Traceability</h3>
+<p>Each feature ID appears in the test or coverage name that covers it (for example a covergroup bin labelled <code>F2_write_while_full</code>), so a script can produce the plan's status table from the regression results. When the specification changes, the IDs show which tests must change.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A feature has a scoreboard check but no coverage. What is the risk?
+<details class="ans"><summary>Answer</summary><div><p>The check may never have been exercised: the scenario that triggers the feature might not occur in any test, and the passing regression says nothing about it.</p></div></details></li>
+<li>Why list what is out of scope?
+<details class="ans"><summary>Answer</summary><div><p>So gaps are explicit and assigned (to SoC tests, formal, another team), rather than silently untested.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="II" title="SystemVerilog for verification">
+The language features a testbench uses that RTL never does: dynamic data types, classes, processes and synchronisation, constrained randomisation and functional coverage.
+</part>
+
+<chapter id="dvtypes" title="Data types for testbenches">
+<p class="lede">RTL uses fixed-width vectors because hardware is fixed. A testbench models traffic, memories and expected results whose sizes are only known at run time, so SystemVerilog adds dynamic arrays, queues, associative arrays, strings, enumerations and structures. This chapter shows each with a program that runs in the repository.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Choose the right container for a testbench model.</li>
+<li>Explain 2-state versus 4-state types and when each is right.</li>
+</ul></div>
+
+<h3>2-state and 4-state</h3>
+<div class="tw"><table class="tight">
+<tr><th>Type</th><th>States</th><th>Default</th><th>Use</th></tr>
+<tr><td><code>logic</code>, <code>reg</code>, <code>wire</code>, <code>integer</code></td><td>0, 1, x, z</td><td>x</td><td>anything connected to the DUT: x shows uninitialised and conflicting values</td></tr>
+<tr><td><code>bit</code>, <code>byte</code>, <code>shortint</code>, <code>int</code>, <code>longint</code></td><td>0, 1</td><td>0</td><td>testbench data, counters, models: faster, no x</td></tr>
+</table></div>
+<p>Assigning a 4-state value to a 2-state variable turns x and z into 0, which can hide a DUT bug: sample DUT outputs into 4-state variables and check <code>$isunknown()</code> before converting.</p>
+
+<h3>Containers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Container</th><th>Declaration</th><th>Size</th><th>Use in a testbench</th></tr>
+<tr><td>Fixed array</td><td><code>int a[8];</code></td><td>compile time</td><td>small tables</td></tr>
+<tr><td>Dynamic array</td><td><code>int d[]; d = new[n];</code></td><td>set at run time</td><td>payloads of variable length</td></tr>
+<tr><td>Queue</td><td><code>int q[$];</code></td><td>grows and shrinks</td><td>expected-result FIFOs in scoreboards; push_back / pop_front</td></tr>
+<tr><td>Associative array</td><td><code>bit [7:0] mem[int];</code></td><td>only written keys exist</td><td>sparse memory models, lookup tables by ID or name</td></tr>
+<tr><td>String</td><td><code>string s;</code></td><td>dynamic</td><td>messages, keys, file names</td></tr>
+</table></div>
+
+<h3>Enumerations and structures</h3>
+<p><code>typedef enum</code> gives named states with <code>.name()</code>, <code>.next()</code> and <code>.first()</code>: readable logs and waveforms. A <code>struct packed</code> is a bit vector with named fields, so it can be assigned to a bus directly; an unpacked struct is a record of independent fields.</p>
+
+<h3>The program</h3>
+<include src="tb/dv/dv_types.sv"/>
+<p>It runs with Verilator as part of <code>tests/run_dv.sh</code> and prints PASS when every value is as stated in the comments.</p>
+
+<h3>Choosing a container</h3>
+<div class="tw"><table class="tight">
+<tr><th>Need</th><th>Container</th></tr>
+<tr><td>Expected transactions in arrival order</td><td>queue</td></tr>
+<tr><td>Expected responses by AXI ID (out of order)</td><td>associative array of queues, keyed by ID</td></tr>
+<tr><td>A 4 GB memory model with a few KB written</td><td>associative array keyed by address</td></tr>
+<tr><td>A packet whose length is random</td><td>dynamic array, sized in post_randomize or by a constraint on <code>.size()</code></td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A monitor samples a DUT output into a <code>bit [7:0]</code>. What can go wrong?
+<details class="ans"><summary>Answer</summary><div><p>An x on the DUT output becomes 0 silently, so an uninitialised or undriven output can look like a valid zero. Sample into <code>logic</code> and check <code>$isunknown</code>.</p></div></details></li>
+<li>Which container models AXI read responses that may return out of order?
+<details class="ans"><summary>Answer</summary><div><p>An associative array keyed by ID, holding a queue of expected responses per ID: order is kept within an ID, not across IDs.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dvoop" title="Classes and object-oriented testbenches">
+<p class="lede">Testbench components and transactions are objects: created at run time, passed around by handle, extended for new tests without editing the original. This chapter covers what a verification engineer uses daily: handles, constructors, static members, inheritance, virtual methods, parameterised classes and copying.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Explain the difference between a handle and an object, and copy objects correctly.</li>
+<li>Use inheritance and virtual methods to change behaviour without editing existing code.</li>
+</ul></div>
+
+<h3>The essentials</h3>
+<div class="tw"><table class="tight">
+<tr><th>Concept</th><th>Syntax</th><th>Remember</th></tr>
+<tr><td>Class, object, handle</td><td><code>Txn t = new(...);</code></td><td><code>t</code> is a handle (a reference); <code>new</code> creates the object</td></tr>
+<tr><td>Handle assignment</td><td><code>b = a;</code></td><td>two handles, one object: a change through b is seen through a</td></tr>
+<tr><td>Copy</td><td><code>c = a.copy();</code> or <code>c = new a;</code></td><td><code>new a</code> is a shallow copy: nested objects are still shared</td></tr>
+<tr><td>Static member</td><td><code>static int count;</code></td><td>one per class, shared by all objects: IDs, counters</td></tr>
+<tr><td>Inheritance</td><td><code>class E extends Txn;</code></td><td>adds fields and methods; <code>super.</code> reaches the parent</td></tr>
+<tr><td>Virtual method</td><td><code>virtual function string show();</code></td><td>the object's actual type decides which body runs (polymorphism)</td></tr>
+<tr><td>Abstract class</td><td><code>virtual class Base; pure virtual function ...</code></td><td>defines an interface that derived classes must implement</td></tr>
+<tr><td>Parameterised class</td><td><code>class Fifo #(type T = int, int DEPTH = 4);</code></td><td>one definition for many types: UVM's <code>uvm_driver #(REQ)</code> works this way</td></tr>
+<tr><td>Casting</td><td><code>$cast(derived_h, base_h)</code></td><td>checked downcast: returns 0 if the object is not of that type</td></tr>
+</table></div>
+
+<h3>The program</h3>
+<include src="tb/dv/dv_oop.sv"/>
+
+<h3>Why polymorphism matters in verification</h3>
+<p>A test can replace a component or a transaction with a derived class that injects errors, adds delays or records extra data, while the environment code that calls <code>drv.drive(t)</code> or <code>t.show()</code> stays unchanged. UVM's factory (<a href="@dvuvm">UVM: the architecture</a>) automates the replacement.</p>
+
+<h3>Common mistakes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mistake</th><th>Effect</th></tr>
+<tr><td>Calling a method on a null handle</td><td>run-time fatal error: forgot <code>new</code></td></tr>
+<tr><td>Putting the same object into a queue twice and then modifying it</td><td>both entries change: create a new object per transaction</td></tr>
+<tr><td>Forgetting <code>virtual</code> on a method meant to be overridden</td><td>a base handle calls the base body: the override is silently ignored</td></tr>
+<tr><td>Shallow copy of an object holding other objects</td><td>the copies share the nested objects</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A monitor reuses one transaction object and pushes it into the scoreboard queue every cycle. What happens?
+<details class="ans"><summary>Answer</summary><div><p>Every queue entry is the same object, holding the last values written: the scoreboard compares against garbage. Create a new object per sample.</p></div></details></li>
+<li>Why must <code>show()</code> be virtual in the program above for the error transaction to print its note?
+<details class="ans"><summary>Answer</summary><div><p>The call goes through a base-class handle. Without <code>virtual</code>, the handle's type (Txn) selects Txn::show; with it, the object's type (ErrTxn) does.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dvthreads" title="Processes, synchronisation and the scheduler">
+<p class="lede">A testbench runs many things in parallel: drivers, monitors, generators, timeouts. SystemVerilog gives it processes (<code>fork</code>), communication (mailboxes), mutual exclusion (semaphores), events, and a scheduler with regions that keep the testbench from racing the design.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Use the three fork variants and stop processes safely.</li>
+<li>Connect components with mailboxes and protect shared resources with semaphores.</li>
+<li>Explain why clocking blocks remove races between testbench and DUT.</li>
+</ul></div>
+
+<h3>fork variants</h3>
+<div class="tw"><table class="tight">
+<tr><th>Form</th><th>Parent continues</th><th>Typical use</th></tr>
+<tr><td><code>fork ... join</code></td><td>when all children finish</td><td>run producer and consumer together</td></tr>
+<tr><td><code>fork ... join_any</code></td><td>when the first child finishes</td><td>a test body racing a timeout</td></tr>
+<tr><td><code>fork ... join_none</code></td><td>immediately</td><td>start background monitors</td></tr>
+<tr><td><code>disable fork</code></td><td>kills the children of the current process</td><td>stop the losers after join_any</td></tr>
+<tr><td><code>wait fork</code></td><td>waits for all children</td><td>drain at the end of a test</td></tr>
+</table></div>
+
+<h3>Inter-process communication</h3>
+<div class="tw"><table class="tight">
+<tr><th>Object</th><th>Operations</th><th>Use</th></tr>
+<tr><td><code>mailbox #(T)</code></td><td>put (blocks if bounded and full), get (blocks if empty), try_put, try_get, peek</td><td>generator to driver, monitor to scoreboard</td></tr>
+<tr><td><code>semaphore</code></td><td>get(n), put(n), try_get</td><td>one driver at a time on a shared bus</td></tr>
+<tr><td><code>event</code></td><td><code>-&gt;e</code>, <code>@e</code>, <code>wait(e.triggered)</code></td><td>signal completion; <code>.triggered</code> avoids missing an event fired in the same time step</td></tr>
+</table></div>
+
+<h3>The program</h3>
+<include src="tb/dv/dv_threads.sv"/>
+
+<h3>The scheduler and races</h3>
+<div class="tw"><table class="tight">
+<tr><th>Region (simplified)</th><th>What runs</th></tr>
+<tr><td>Preponed</td><td>values sampled for concurrent assertions and clocking blocks</td></tr>
+<tr><td>Active</td><td>RTL always blocks, continuous assignments, blocking assignments</td></tr>
+<tr><td>NBA</td><td>non-blocking assignment updates</td></tr>
+<tr><td>Observed</td><td>concurrent assertions evaluated</td></tr>
+<tr><td>Reactive</td><td>program blocks and testbench code in programs; clocking-block drives</td></tr>
+</table></div>
+<p>A testbench that drives with blocking assignments at the clock edge races the DUT: whether the DUT sees the old or new value depends on process order. Driving through a <b>clocking block</b> (<code>vif.cb.wr &lt;= 1;</code>) applies outputs with a defined skew after the edge and samples inputs at a defined point before it, so the result no longer depends on scheduling.</p>
+
+<h3>Interfaces, modports and virtual interfaces</h3>
+<div class="tw"><table class="tight">
+<tr><th>Construct</th><th>Purpose</th></tr>
+<tr><td><code>interface</code></td><td>bundles a protocol's signals (and clocking blocks, assertions) into one port</td></tr>
+<tr><td><code>modport</code></td><td>directions per user: master, slave, monitor</td></tr>
+<tr><td><code>virtual interface</code></td><td>a handle to an interface instance that a class can hold: how drivers and monitors reach pins</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A test body and a 1 ms timeout run under <code>fork ... join_any</code>. What must follow, and why?
+<details class="ans"><summary>Answer</summary><div><p><code>disable fork</code>: otherwise the timeout process keeps running after the test finishes (and may later report a false timeout), or the test body keeps running after a timeout.</p></div></details></li>
+<li>Why does the program use <code>wait(done.triggered)</code> instead of <code>@done</code>?
+<details class="ans"><summary>Answer</summary><div><p>If the event fires in the same time step before the wait starts, <code>@done</code> misses it and blocks forever; <code>.triggered</code> stays true for the whole time step.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dvrand" title="Constrained randomisation">
+<p class="lede">Random stimulus explores interactions nobody wrote a test for, but only legal stimulus is useful. Constraints describe the legal space and bias it towards interesting corners; the simulator's solver picks values. This chapter is the reference for every constraint construct a testbench uses.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write constraints with ranges, distributions, implications, ordering and array sizes.</li>
+<li>Control randomisation per test: inline constraints, constraint modes, pre/post hooks.</li>
+</ul></div>
+
+<h3>Constructs</h3>
+<div class="tw"><table class="tight">
+<tr><th>Construct</th><th>Example</th><th>Meaning</th></tr>
+<tr><td><code>rand</code>, <code>randc</code></td><td><code>rand bit [3:0] len; randc bit [1:0] id;</code></td><td>random each call; randc cycles through all values before repeating</td></tr>
+<tr><td>Range, set</td><td><code>len inside {[1:16]};</code></td><td>membership</td></tr>
+<tr><td>Arithmetic</td><td><code>addr[1:0] == 0; len % 4 == 0;</code></td><td>any expression the solver can handle</td></tr>
+<tr><td>Distribution</td><td><code>kind dist {READ := 45, WRITE := 45, IDLE := 10};</code></td><td>weights; <code>:=</code> per value, <code>:/</code> divided over a range</td></tr>
+<tr><td>Implication</td><td><code>kind == IDLE -&gt; len == 0;</code></td><td>conditional constraint; also <code>if/else</code></td></tr>
+<tr><td>Ordering</td><td><code>solve kind before len;</code></td><td>changes the distribution, not the legal space</td></tr>
+<tr><td>Array size and elements</td><td><code>data.size() == len + 1; foreach (data[i]) data[i] != 0;</code></td><td>random-length payloads</td></tr>
+<tr><td>Inline</td><td><code>t.randomize() with { len == 15; }</code></td><td>extra constraints for one call</td></tr>
+<tr><td>Modes</td><td><code>t.c_4k.constraint_mode(0); t.len.rand_mode(0);</code></td><td>switch constraints or variables off per test</td></tr>
+<tr><td>Hooks</td><td><code>pre_randomize()</code>, <code>post_randomize()</code></td><td>compute derived fields (CRC, parity) after solving</td></tr>
+<tr><td>Soft</td><td><code>soft len &lt; 8;</code></td><td>a default a test can override without a conflict</td></tr>
+</table></div>
+
+<h3>A bus transaction</h3>
+<include src="tb/dv/dv_rand.sv" from="class bus_txn;" to="endclass"/>
+<p class="note">Verilator 5.020 (the version this repository's flow uses) parses constraints but does not solve them, and does not collect covergroups; this listing is for commercial simulators or Verilator 5.028+. The runnable FIFO testbench in <a href="@dvlayered">the layered testbench</a> shows the same idea with a hand-written randomiser.</p>
+
+<h3>Rules that prevent pain</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>Always check the return value of <code>randomize()</code></td><td>conflicting constraints return 0 and leave old values: the test silently repeats</td></tr>
+<tr><td>Prefer <code>soft</code> for defaults</td><td>tests can tighten without contradicting</td></tr>
+<tr><td>Keep constraints linear and simple</td><td>solver time grows with multiplications and wide bit operations</td></tr>
+<tr><td>Put protocol legality in the transaction, test intent in the test</td><td>legality is reused; intent changes per test</td></tr>
+<tr><td>Log the seed</td><td>every failure must be reproducible</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Without <code>solve kind before len</code>, how often is kind IDLE if len has 16 values and IDLE forces len = 0?
+<details class="ans"><summary>Answer</summary><div><p>The solver picks uniformly over legal (kind, len) pairs: READ and WRITE have 16 legal lens each, IDLE only 1, so IDLE appears in about 1 in 33 solutions (the dist weights then reshape this). Solving kind first makes the dist weights apply to kind directly.</p></div></details></li>
+<li>Why is the 4 KB constraint written on the transaction class, not in a test?
+<details class="ans"><summary>Answer</summary><div><p>It is protocol legality (AXI bursts must not cross 4 KB): every test needs it, so it belongs where every test inherits it.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dvcov" title="Functional coverage">
+<p class="lede">Random tests pass; the question is what they exercised. Functional coverage is the measurement: a model of the specification's interesting cases, written as covergroups and cover properties, sampled while tests run, merged across the regression. Closure means every bin was hit or deliberately waived.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write coverpoints with explicit bins, illegal and ignore bins, and crosses.</li>
+<li>Decide when to sample and how to close coverage.</li>
+</ul></div>
+
+<h3>Constructs</h3>
+<div class="tw"><table class="tight">
+<tr><th>Construct</th><th>Example</th><th>Meaning</th></tr>
+<tr><td>covergroup</td><td><code>covergroup cg @(posedge clk); ... endgroup</code></td><td>a set of coverpoints, sampled on an event or by <code>cg.sample()</code></td></tr>
+<tr><td>coverpoint</td><td><code>cp_len: coverpoint t.len;</code></td><td>automatic bins: one per value (up to auto_bin_max)</td></tr>
+<tr><td>Explicit bins</td><td><code>bins short_b = {[1:3]};</code></td><td>group values that behave alike</td></tr>
+<tr><td>Array of bins</td><td><code>bins v[] = {[0:7]};</code></td><td>one bin per value in the range</td></tr>
+<tr><td>Transition bins</td><td><code>bins rise = (0 =&gt; 1);</code></td><td>sequences of sampled values</td></tr>
+<tr><td>illegal_bins</td><td><code>illegal_bins bad = {15};</code></td><td>hitting it is an error</td></tr>
+<tr><td>ignore_bins</td><td><code>ignore_bins na = {[12:14]};</code></td><td>excluded from coverage</td></tr>
+<tr><td>cross</td><td><code>x: cross cp_kind, cp_len;</code></td><td>every combination of bins</td></tr>
+<tr><td>Cross filtering</td><td><code>ignore_bins i = binsof(cp_kind) intersect {IDLE} &amp;&amp; binsof(cp_len.long_b);</code></td><td>remove impossible combinations</td></tr>
+<tr><td>Options</td><td><code>option.at_least = 4; option.per_instance = 1;</code></td><td>hits needed per bin; separate coverage per instance</td></tr>
+</table></div>
+
+<h3>A coverage model</h3>
+<include src="tb/dv/dv_rand.sv" from="class bus_cov;" to="endclass"/>
+
+<h3>Where coverage is sampled</h3>
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>Pros</th><th>Cons</th></tr>
+<tr><td>Monitor transactions (recommended)</td><td>covers what really happened on the pins</td><td>needs a monitor</td></tr>
+<tr><td>Generated stimulus</td><td>easy</td><td>covers what was asked, not what the DUT accepted</td></tr>
+<tr><td>Internal DUT signals (white box)</td><td>covers FSM states and corner states</td><td>breaks when the RTL changes; keep few</td></tr>
+</table></div>
+
+<h3>Closing coverage</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Action</th></tr>
+<tr><td>1</td><td>Review the model against the plan: every feature has bins, no bin is meaningless</td></tr>
+<tr><td>2</td><td>Run the random regression with many seeds; merge coverage</td></tr>
+<tr><td>3</td><td>For each hole: tune constraints (bias towards it), or write a directed sequence</td></tr>
+<tr><td>4</td><td>Prove unreachable holes with formal; waive with the reason</td></tr>
+<tr><td>5</td><td>Re-review: a model that reached 100 % too easily is probably too coarse</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why sample coverage in the monitor rather than when the generator creates a transaction?
+<details class="ans"><summary>Answer</summary><div><p>The generator's view is what was requested; the DUT may have back-pressured, dropped or reordered it. The monitor sees what actually happened.</p></div></details></li>
+<li>A cross of two 16-bin coverpoints is 3 % covered after a week. What do you do first?
+<details class="ans"><summary>Answer</summary><div><p>Check that the 256 combinations are all meaningful and legal; remove impossible ones with ignore bins and merge values that behave alike, then bias the constraints towards the rest.</p></div></details></li>
+</ol>
+</chapter>

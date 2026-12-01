@@ -6,7 +6,7 @@ tools/lab/validate.mjs, which runs the same WebAssembly Yosys) adds the reader's
 import base64, html, json, re
 from lab_problems import PROBLEMS
 
-KINDS = {"implement": "Implement", "fix": "Fix", "optimize": "Optimise", "verify": "Verify"}
+KINDS = {"implement": "Implement", "fix": "Fix", "debug": "Debug", "optimize": "Optimise", "verify": "Verify"}
 LEVELS = {1: "Easy", 2: "Medium", 3: "Hard"}
 
 def b64(s): return base64.b64encode(s.encode()).decode()
@@ -55,7 +55,7 @@ def tieoff(src):
     """A starter with no logic is a black box to Yosys; tie every output to 0 so it elaborates (and fails)."""
     if re.search(r"\b(assign|always|always_ff|always_comb)\b", src): return src
     outs = []
-    for m in re.finditer(r"output\s+logic\s*(\[[^\]]*\])?\s*([\w\s,]+?)(?=\n|\)|$)", src):
+    for m in re.finditer(r"output\s+logic\s*(?:signed\s*)?(\[[^\]]*\])?\s*([\w\s,]+?)(?=\n|\)|$)", src):
         outs += [x.strip() for x in m.group(2).split(",") if x.strip() and not x.strip().startswith(("input", "output"))]
     body = "  // your design here (the lines below only tie the outputs off)\n" + "".join(f"  assign {o} = '0;\n" for o in outs)
     return src.replace("endmodule", body + "endmodule", 1)
@@ -82,3 +82,26 @@ def validation_set():
         out.append(dict(id=p["id"], what="starter", file=uf, src=b64(tieoff(p["starter"])), jobs=js, expect=[j["expect"] for j in js],
                         stat=_stat(p["top"]) if p["kind"] == "optimize" else None))
     return out
+
+# ----------------------------------------------------------------------------- generated debug problems
+import pathlib as _pl
+_GEN = _pl.Path(__file__).with_name("lab_generated.json")
+GENERATED = json.loads(_GEN.read_text()) if _GEN.exists() else []
+
+def generated():
+    """Debug problems made by tools/lab/mutate.py: a reference design with one proven bug."""
+    byid = {p["id"]: p for p in PROBLEMS}; n = {}; out = []
+    for g in GENERATED:
+        b = byid.get(g["base"])
+        if not b: continue
+        n[b["id"]] = n.get(b["id"], 0) + 1
+        out.append(dict(id=f'{b["id"]}-bug{n[b["id"]]}', title=f'{b["title"]}: bug {n[b["id"]]}', track=b["track"], area=b["area"],
+                        kind="debug", kindl="Debug", level=min(3, b["level"] + (1 if g["op"] in ("const", "bit", "not-cond") else 0)),
+                        base=b["id"], starter=g["src"], line=g["line"], desc=g["desc"]))
+    for o in out: o["levell"] = LEVELS[o["level"]]
+    return out
+
+def all_exports():
+    """Everything the Lab page needs. Debug problems carry only what differs from their base problem."""
+    return [export(p) for p in PROBLEMS] + [dict(g, hint=f"Exactly one thing is wrong: {g['desc']}. Find it from the failing trace before you look for it line by line.",
+                                                 hint2=f"It is on line {g['line']}.") for g in generated()]

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://snmcgs03.github.io/silicon-atlas/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://snmcgs03.github.io/silicon-atlas/learn.html</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://snmcgs03.github.io/silicon-atlas/start.html</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://snmcgs03.github.io/silicon-atlas/tracks.html</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://snmcgs03.github.io/silicon-atlas/lab.html</loc><lastmod>2026-12-01</lastmod></url>
@@ -23,4 +24,7 @@
   <url><loc>https://snmcgs03.github.io/silicon-atlas/vol14.html</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://snmcgs03.github.io/silicon-atlas/vol15.html</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://snmcgs03.github.io/silicon-atlas/vol16.html</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://snmcgs03.github.io/silicon-atlas/vol17.html</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://snmcgs03.github.io/silicon-atlas/vol18.html</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://snmcgs03.github.io/silicon-atlas/vol19.html</loc><lastmod>2026-12-01</lastmod></url>
 </urlset>

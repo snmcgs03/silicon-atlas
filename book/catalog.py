@@ -295,6 +295,9 @@ def render(name, tagline, author, vols, where, ev, stats, search, checks, proble
     idx = json.dumps(search + [dict(t=t[1] + " — " + t[2], v=where.get(t[5], 0), h=f"vol{where[t[5]]}.html#{t[5]}", k="topic")
                                for t in T if t[5] in where], separators=(",", ":")).replace("</", "<\\/")
     ICON = {
+        19: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+        18: '<path d="M4 7h16M4 12h10M4 17h16"/><path d="M17 9l3 3-3 3"/>',
+        17: '<path d="M9 12l2 2 4-4"/><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
         9: '<path d="M3 17l5-10 4 8 3-5 6 7"/>',
         10: '<path d="M2 12h4l3-7 4 14 3-7h6"/>',
         11: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
@@ -321,7 +324,7 @@ def render(name, tagline, author, vols, where, ev, stats, search, checks, proble
         "proof": '<path d="M5 5h14v14H5z"/><path d="m8 12 3 3 5-6"/><path d="M5 9h3M16 5v3"/>',
         "harts": '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     }
-    VCOL = {0: "#8f6cf5", 7: "#e2b65a", 8: "#f07a6a", 9: "#5ad1a0", 10: "#6aa8f0", 11: "#f0a05a", 12: "#b98af5", 13: "#5ac8e2", 14: "#e2d15a", 15: "#f06aa8", 16: "#9ab0c8", 1: "#22b8cf", 2: "#e2b65a", 3: "#5b95f5", 4: "#f07a6a", 5: "#5ad6a4", 6: "#b07ce8"}
+    VCOL = {19: "#0091ff", 18: "#e5484d", 17: "#2fbf8f", 0: "#8f6cf5", 7: "#e2b65a", 8: "#f07a6a", 9: "#5ad1a0", 10: "#6aa8f0", 11: "#f0a05a", 12: "#b98af5", 13: "#5ac8e2", 14: "#e2d15a", 15: "#f06aa8", 16: "#9ab0c8", 1: "#22b8cf", 2: "#e2b65a", 3: "#5b95f5", 4: "#f07a6a", 5: "#5ad6a4", 6: "#b07ce8"}
     def svg(k): return f'<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICON[k]}</svg>'
     live = [v for v in vols if not v.get("empty")]
     themes = "".join(f'<a class="theme" style="--tc:{VCOL[v["n"]]}" href="vol{v["n"]}.html">{svg(v["n"])}<span>{html.escape(v.get("short", v["title"]))}</span><small>VOL {v["n"]}</small></a>'

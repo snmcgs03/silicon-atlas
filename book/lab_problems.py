@@ -938,3 +938,8 @@ endmodule
   ports="clk, rst, wr, rd, count, full, empty", wires="wire [2:0] count; wire full, empty;", inputs="input clk, rst, wr, rd",
   hint="Flags consistent with the count; count in range; count follows push minus pop exactly."),
 ]
+
+from lab_problems2 import PROBLEMS2, VERIFY2
+PROBLEMS += PROBLEMS2 + VERIFY2
+from lab_problems3 import PROBLEMS3
+PROBLEMS += PROBLEMS3

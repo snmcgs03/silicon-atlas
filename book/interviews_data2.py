@@ -1,0 +1,473 @@
+"""Interview question trees, part 2. Same format as interviews_data.T."""
+
+T2 = [
+# ------------------------------------------------------------------ RTL design
+("RTL design", 1, "What is the difference between a latch and a flip-flop, and how is a flip-flop built from latches?",
+ "A latch is level-sensitive: transparent while its enable is active, holding otherwise. A flip-flop is edge-triggered: it samples D only at the clock edge. A master-slave flip-flop is two latches in series on opposite clock phases: the master is transparent while the clock is low, the slave while it is high, so the output changes only at the rising edge.",
+ [("Why does a flip-flop have setup and hold times?", "The master latch must settle to the new value before it closes (setup) and the input must stay stable until the closing transition has completed (hold)."),
+  ("What is clock-to-Q delay?", "The time from the clock edge to the output changing: the slave latch's propagation delay once it opens.")],
+ "vol0.html#seq", "dffen"),
+
+("RTL design", 2, "How does synthesis map a case statement, and what are full_case and parallel_case?",
+ "A case becomes a multiplexer (parallel) or a priority chain (if items can overlap). <code>full_case</code> tells synthesis every input value is covered, <code>parallel_case</code> that items never overlap. Both are pragmas only synthesis sees, so simulation and gates can disagree; SystemVerilog's <code>unique</code> and <code>priority</code> replace them with semantics that simulation checks too.",
+ [("What does unique case do in simulation?", "Reports a violation if no item matches or more than one matches, so the optimisation synthesis makes is checked."),
+  ("Why is a default branch good practice even with unique?", "It defines behaviour for X and unexpected values, avoids latches, and makes intent explicit.")],
+ "vol0.html#hdl", "mux4"),
+
+("RTL design", 2, "How do you write a parameterised module, and what is generate for?",
+ "Declare parameters (<code>parameter int W = 8</code>) and use them in widths and loops; instantiate with <code>#(.W(16))</code>. <code>generate</code> (for and if) builds structure at elaboration: arrays of instances, optional features, width-dependent implementations.",
+ [("What is the difference between a generate for and a for loop in an always block?", "Generate for replicates hardware structure (instances, continuous assigns) at elaboration; a procedural for loop describes combinational or sequential logic inside one block, unrolled by synthesis."),
+  ("How do you check parameter values?", "Elaboration-time assertions: <code>if (W &lt; 1) $error(\"W must be &gt;= 1\");</code> inside a generate block, so a bad configuration fails at compile time.")],
+ "vol0.html#hdl", ""),
+
+("RTL design", 2, "What is a skid buffer and why is it needed?",
+ "A two-entry register slice on a valid/ready channel whose <code>ready</code> output is registered. When the downstream drops <code>ready</code>, the upstream (which saw <code>ready</code> high a cycle earlier) may still send one more item; the skid register catches it. This breaks the combinational ready path across pipeline stages without losing throughput.",
+ [("Why not just register ready in a one-entry slice?", "Then the slice would accept an item it has no room for, or would have to stall every other cycle: half throughput."),
+  ("Where do you see this in real designs?", "AXI register slices in interconnects, between pipeline stages of streaming datapaths, at clock-boundary FIFOs' outputs.")],
+ "vol6.html#buses", "slice"),
+
+("RTL design", 3, "How would you design a clock divider, and what is wrong with using a divided clock in logic?",
+ "A counter toggling a flop gives clk/2N (50% duty for even ratios; odd ratios need both edges). But a divided clock from a flop is a new clock: it has skew relative to the source, must be defined in SDC as a generated clock, and logic crossing between the two is a clock-domain crossing. The usual alternative is a clock enable: run everything on the main clock and enable registers every N cycles.",
+ [("When is a real divided clock justified?", "To save power in a large slow domain (with a proper clock-gating or divider cell from the library, placed and balanced by CTS) or to drive an external interface."),
+  ("How do you constrain it?", "<code>create_generated_clock -divide_by N -source</code> on the divider output, so STA relates both domains correctly.")],
+ "vol6.html#clkrst", ""),
+
+("RTL design", 2, "What is clock gating at RTL and how do you avoid glitches?",
+ "Turning the clock off to idle registers. An AND gate on the clock glitches if the enable changes while the clock is high; an integrated clock-gating cell latches the enable while the clock is low, so the gated clock is clean. In RTL you write a register with an enable; synthesis infers the gating cell.",
+ [("What does the latch in an ICG do exactly?", "It is transparent when the clock is low, so the enable can change freely then, and it holds the enable steady during the high phase that the AND passes."),
+  ("How is clock gating tested?", "The ICG has a test-enable input forcing the clock on during scan shift, so every flop is reachable.")],
+ "vol11.html#lowpower", ""),
+
+("RTL design", 1, "What does 'synthesisable' mean? Give constructs that are not.",
+ "Code that a synthesis tool can turn into gates and flops with matching behaviour. Not synthesisable (or ignored): delays (<code>#10</code>), <code>initial</code> blocks in most ASIC flows, <code>$display</code>, file I/O, <code>wait</code>, unbounded loops, real numbers, dynamic objects (classes, queues).",
+ [("Are initial blocks really ignored?", "In ASIC synthesis, yes (flops have no power-on value; use reset). FPGA tools often honour them as the bitstream's initial register values."),
+  ("Why do #delays in RTL cause trouble?", "Synthesis ignores them, so the gates behave differently from the simulation that relied on them.")],
+ "vol0.html#hdl", ""),
+
+("RTL design", 3, "How do you build a high-throughput divider?",
+ "Radix-2 restoring or non-restoring division takes one cycle per quotient bit; SRT radix-4 uses a redundant digit set so each step only inspects a few top bits, retiring two bits per cycle. For throughput, pipeline the iterations (one stage per step) or use Newton-Raphson / Goldschmidt with a multiplier, converging quadratically.",
+ [("Why is division usually multi-cycle in a core?", "It is rare in code and expensive in area; a small iterative unit with a busy signal costs little performance."),
+  ("How does RISC-V handle divide by zero?", "No trap: the quotient is all ones and the remainder is the dividend, so the hardware stays simple.")],
+ "vol2.html#mext", ""),
+
+# ------------------------------------------------------------------ Verification
+("Verification", 1, "What is a testbench made of?",
+ "Stimulus generation, the design under test, monitors that observe its outputs, a checker (expected results from a reference model or assertions), and an end-of-test report. Reset and clock generation, timeouts, and logging complete it.",
+ [("Why add a timeout?", "A hung design or testbench otherwise runs forever and the regression never finishes, hiding the failure."),
+  ("What makes a testbench self-checking?", "It decides pass/fail itself by comparing against expectations, instead of an engineer reading waveforms.")],
+ "vol0.html#dvbasics", ""),
+
+("Verification", 2, "Explain SystemVerilog constrained randomisation with an example.",
+ "A class with <code>rand</code> fields and <code>constraint</code> blocks; <code>randomize()</code> solves for values satisfying all constraints. Example: <code>rand bit [7:0] len; constraint c { len inside {[1:16]}; len % 4 == 0; }</code>. Distributions (<code>dist</code>) bias values; <code>solve before</code> controls ordering; inline constraints (<code>randomize() with {...}</code>) specialise per call.",
+ [("What happens if constraints conflict?", "<code>randomize()</code> returns 0 and fields keep their old values: always check the return value."),
+  ("How do you turn a constraint off for one test?", "<code>obj.c.constraint_mode(0)</code>, or override in a derived class.")],
+ "vol4.html#uvmenv", ""),
+
+("Verification", 2, "What is a virtual interface and why does UVM need it?",
+ "A handle to a SystemVerilog interface instance, stored in a class. Classes are dynamic and cannot contain static module-level interfaces, so the testbench top puts the interface into the config DB and drivers and monitors get a virtual interface handle to wiggle and sample pins.",
+ [("What is a clocking block for?", "It defines when signals are sampled and driven relative to a clock, removing races between testbench and DUT."),
+  ("Where is the virtual interface set?", "In the top module: <code>uvm_config_db#(virtual bus_if)::set(null, \"*\", \"vif\", bus_if_inst);</code> before <code>run_test()</code>.")],
+ "vol4.html#uvmenv", ""),
+
+("Verification", 2, "What are UVM phases? Which run in zero time?",
+ "build, connect, end_of_elaboration, start_of_simulation (function phases, zero time, build top-down, connect bottom-up), run (a task phase, consuming time, with optional sub-phases reset/configure/main/shutdown), then extract, check, report, final (function phases).",
+ [("Why is build top-down?", "A parent must configure and create its children before they build their own children."),
+  ("Why avoid the run-time sub-phases in reusable VIP?", "Synchronising sub-phases across components is fragile; most teams use only run with sequences controlling the order.")],
+ "vol4.html#uvmenv", ""),
+
+("Verification", 3, "How would you verify a cache controller?",
+ "A reference memory model plus a scoreboard on every load result; constrained-random address streams aimed at a few sets (to force evictions and conflicts) and corner cases (same line from multiple masters, write during refill); assertions on the protocol (MSHR limits, no two fills to one line); coverage on states (hit/miss/evict, clean/dirty) crossed with request types; formal on the coherence state machine.",
+ [("Why aim addresses at a few sets?", "Uniformly random addresses rarely conflict in a large cache, so evictions and replacement corner cases would never happen."),
+  ("How do you check the cache doesn't return stale data?", "The reference memory is updated in program order (or per the memory model), and every load is compared against it.")],
+ "vol5.html#mpverify", "tagcmp"),
+
+("Verification", 2, "What is a bind statement used for?",
+ "<code>bind</code> attaches a module (typically a checker with assertions) to every instance of a design module from outside, without editing the RTL. Verification owns the checker file; the design stays clean.",
+ [("How does the checker see internal signals?", "Its ports are connected by name to signals inside the target module's scope, internal nets included."),
+  ("Can bound checkers be used in formal?", "Yes: formal tools read the bind and prove the assertions.")],
+ "vol4.html#formalfv", "vfifo"),
+
+("Verification", 2, "What is the difference between immediate and concurrent assertions?",
+ "Immediate assertions (<code>assert (expr);</code>) check a condition when executed, like an if in procedural code. Concurrent assertions (<code>assert property (@(posedge clk) ...)</code>) are sampled on a clock, can describe sequences over time, and run in parallel with the design.",
+ [("Which values does a concurrent assertion see?", "Values sampled in the preponed region, before the clock edge's updates: the stable pre-edge values, avoiding races."),
+  ("Where are immediate assertions useful?", "Checking combinational invariants and inside always blocks, including in formal flows that support them.")],
+ "vol4.html#formalfv", "vcnt"),
+
+("Verification", 3, "What is gate-level simulation and when is it still needed?",
+ "Simulating the synthesised (or placed and routed) netlist, often with SDF timing. Needed to catch: X-propagation differences that RTL hides, reset and initialisation issues, mismatches from synthesis pragmas, scan and test mode, and asynchronous paths STA does not cover. Most functional coverage moves to RTL plus equivalence checking.",
+ [("Why is RTL X-pessimism or optimism a problem?", "An <code>if (x)</code> in RTL takes the else branch on X (optimistic), while gates may propagate X: real bugs hide in RTL simulation."),
+  ("Why is gate-level slow?", "Millions of cells and timing annotations versus a few thousand RTL processes.")],
+ "vol4.html#vtools", ""),
+
+# ------------------------------------------------------------------ Architecture
+("Architecture", 1, "What is the difference between RISC and CISC?",
+ "RISC: fixed-length simple instructions, load/store architecture, many registers, easy pipelining. CISC: variable-length, complex instructions with memory operands. Modern x86 decodes CISC instructions into RISC-like micro-ops, so the difference now lives mostly in the decoder and the encoding density.",
+ [("Is RISC always smaller in code size?", "No: fixed 32-bit instructions are larger; compressed extensions (RISC-V C, ARM Thumb) close the gap."),
+  ("Why does RISC-V have no condition codes?", "Compare-and-branch instructions avoid a flags register, which is a renaming bottleneck in out-of-order cores.")],
+ "vol1.html#processor", ""),
+
+("Architecture", 2, "What is Amdahl's law? Give a numeric example.",
+ "Speed-up = 1 / ((1 - f) + f / s), where f is the fraction improved and s its speed-up. If 80% of run time is accelerated 10&#215;, the total speed-up is 1 / (0.2 + 0.08) = 3.6&#215;, not 10&#215;.",
+ [("What does it imply for accelerators?", "The non-accelerated part (data movement, control, host code) limits the gain: you must shrink it too."),
+  ("What is Gustafson's law?", "With a fixed time budget, the problem size grows with the machine, so the parallel fraction grows: scaled speed-up is closer to linear.")],
+ "vol1.html#performance", ""),
+
+("Architecture", 2, "What does the RISC-V A extension provide and how is LR/SC implemented?",
+ "Atomic memory operations (amoswap, amoadd, ...) and load-reserved / store-conditional. LR sets a reservation on an address; SC succeeds only if the reservation is still valid (no other hart wrote the line, no context switch), returning 0 on success. Hardware typically tracks the reservation per hart on a cache line and clears it on an invalidation.",
+ [("Why does LR/SC need a forward-progress guarantee?", "Without one, two harts could keep breaking each other's reservations forever; RISC-V guarantees success for constrained short loops."),
+  ("What are .aq and .rl bits?", "Acquire and release ordering on the atomic, so locks need no separate fences.")],
+ "vol2.html#aext", ""),
+
+("Architecture", 2, "What are the RISC-V privilege modes and what does each run?",
+ "Machine mode (M): firmware, full access, always present. Supervisor mode (S): the OS kernel, with virtual memory. User mode (U): applications. Optional Hypervisor extension adds VS and VU for guests. Traps move up to a more privileged mode; mret/sret return.",
+ [("What do medeleg and mideleg do?", "Delegate selected exceptions and interrupts from M to S, so the kernel handles them directly."),
+  ("What is PMP?", "Physical memory protection: M-mode-programmed regions limiting which addresses S and U may access, used to protect firmware.")],
+ "vol3.html#privmodes", ""),
+
+("Architecture", 3, "What does the RISC-V vector extension do differently from SIMD?",
+ "Vector length is not fixed in the ISA: software asks <code>vsetvli</code> for up to N elements and gets vl &#8804; VLMAX, so the same binary runs on any vector length and loops need no tail handling. LMUL groups registers; masks predicate elements; strided and indexed loads handle non-contiguous data.",
+ [("What is strip mining?", "A loop that processes vl elements per iteration, where vl is what the hardware granted, until the array is consumed."),
+  ("What limits vector performance in hardware?", "Memory bandwidth, the number of lanes, and chaining between dependent vector instructions.")],
+ "vol2.html#vext", ""),
+
+("Architecture", 2, "What is the difference between a write buffer and a store buffer?",
+ "A store buffer holds a core's committed (or speculative) stores before they reach the cache, letting loads continue; loads must check it (store-to-load forwarding). A write buffer sits between a cache and memory, holding evicted or written-through lines. The store buffer is what makes memory ordering weaker than sequential consistency (TSO or RVWMO).",
+ [("Why does a store buffer break sequential consistency?", "A hart's later load can complete before its earlier store becomes visible to others (the Dekker example)."),
+  ("How does a fence fix it?", "It stalls until the store buffer drains, so later accesses come after earlier stores globally.")],
+ "vol6.html#storebuf", ""),
+
+("Architecture", 3, "What is the roofline model?",
+ "Attainable performance = min(peak compute, memory bandwidth &#215; arithmetic intensity), where intensity is operations per byte moved. Plotted on log axes it shows whether a kernel is memory-bound (sloped part) or compute-bound (flat part), and how far it is from the roof.",
+ [("How do you move a kernel off the memory-bound slope?", "Raise intensity: tiling, data reuse in caches or scratchpads, operator fusion, lower-precision formats."),
+  ("Why do NPUs have huge on-chip SRAM?", "To keep weights and activations on chip so intensity per DRAM byte is high.")],
+ "vol8.html#roofline", ""),
+
+("Architecture", 2, "How does a systolic array perform matrix multiplication?",
+ "A grid of multiply-accumulate cells; operands flow in from two edges, each cell multiplies the pair passing through and adds to a local (or flowing) partial sum. In a weight-stationary array each cell holds one weight and activations stream past; every operand is read from memory once but used N times.",
+ [("Output-stationary versus weight-stationary?", "Output-stationary keeps partial sums in place (good for large K); weight-stationary keeps weights (good when weights are reused across many inputs)."),
+  ("What limits utilisation?", "Matrix shapes that do not fill the array, and the fill/drain latency of the wavefront.")],
+ "vol8.html#systolic", ""),
+
+("Architecture", 2, "What is a GPU warp and what is divergence?",
+ "A warp is a group of threads (32 on NVIDIA) executing one instruction stream in lock-step on SIMD lanes. When threads take different branches, the warp executes both paths with lanes masked off: divergence, costing throughput.",
+ [("How do GPUs hide memory latency?", "Massive multithreading: many warps resident per core, switching to a ready warp each cycle while others wait."),
+  ("What is memory coalescing?", "Combining a warp's accesses to adjacent addresses into few wide transactions.")],
+ "vol8.html#gpu", ""),
+
+# ------------------------------------------------------------------ SoC and protocols
+("SoC and protocols", 2, "What is an AXI burst? Explain INCR, WRAP and FIXED.",
+ "One address phase moving several data beats. INCR: addresses increment by the beat size (most transfers). WRAP: increment and wrap at an aligned boundary (cache-line fills, critical word first). FIXED: same address every beat (a FIFO register).",
+ [("What is the 4 KB rule?", "An AXI burst must not cross a 4 KB boundary, so it never spans two slaves or pages."),
+  ("How long can a burst be?", "AXI4 INCR: up to 256 beats; WRAP: 2, 4, 8 or 16 beats.")],
+ "vol6.html#buses", "axilw"),
+
+("SoC and protocols", 2, "What are AXI write responses and error codes?",
+ "Every write gets one response on the B channel: OKAY, EXOKAY (exclusive access succeeded), SLVERR (slave error) or DECERR (no slave at the address, usually from the interconnect's default slave). Reads return the response per beat on R.",
+ [("Who generates DECERR?", "The interconnect's default slave when an address decodes to nothing."),
+  ("What should software see on SLVERR?", "Usually a bus error exception on the access (a load/store access fault in RISC-V).")],
+ "vol6.html#buses", ""),
+
+("SoC and protocols", 3, "What is a network-on-chip and when do you need one instead of a crossbar?",
+ "A packet-switched interconnect of routers and links. A crossbar connects every master to every slave and scales as N&#215;M wires and arbitration; past roughly ten to twenty endpoints, or across a large die, a NoC with a mesh or ring topology scales better in wiring and frequency.",
+ [("How does a NoC avoid deadlock?", "Deterministic routing (dimension order), virtual channels separating message classes (requests and responses), and credit-based flow control."),
+  ("What is a virtual channel?", "Separate buffers sharing one physical link, so a blocked message class cannot block another.")],
+ "vol6.html#noc", "credit"),
+
+("SoC and protocols", 2, "What is a memory map and how do you design one?",
+ "The assignment of address ranges to memories and peripherals. Decide regions (boot ROM, RAM, peripheral window, debug), align each region to its size so decode is a mask compare, leave room to grow, group peripherals under one bridge, and generate headers, linker script and device tree from one source.",
+ [("Why align regions to their size?", "Decode becomes <code>(addr &amp; mask) == base</code>: cheap, and provable."),
+  ("What happens on an access to an unmapped address?", "A default slave returns an error (DECERR), which the core turns into an access fault.")],
+ "vol6.html#socgen", ""),
+
+("SoC and protocols", 2, "How does JTAG debug of a RISC-V core work?",
+ "A JTAG TAP gives access to the Debug Transport Module, which talks to the Debug Module over DMI. The Debug Module can halt harts, read and write registers via abstract commands or a program buffer, access memory through system bus access, and set triggers. OpenOCD drives the TAP; GDB talks to OpenOCD.",
+ [("What is debug mode?", "A special hart mode entered on halt: no interrupts, executes from the debug ROM or program buffer, returns with dret."),
+  ("How are hardware breakpoints done?", "Trigger module registers compare PC or addresses and enter debug mode on a match.")],
+ "vol6.html#jtagdebug", ""),
+
+("SoC and protocols", 2, "What is PCIe made of, layer by layer?",
+ "Transaction layer: TLPs (memory read/write, completions, messages) with flow-control credits. Data link layer: sequence numbers, LCRC, ACK/NAK and replay. Physical layer: encoding (8b/10b, 128b/130b, PAM4 with FLIT mode in Gen6), lane deskew, LTSSM link training, SerDes.",
+ [("Why are completions separate transactions?", "Reads are split: the request goes out, the completion returns later, so the link is not held."),
+  ("What does CXL add on top?", "Cache-coherent (CXL.cache) and memory (CXL.mem) protocols over the PCIe physical layer.")],
+ "vol10.html#pcie", ""),
+
+("SoC and protocols", 3, "How does a DRAM controller schedule requests?",
+ "It tracks bank states (open row per bank), reorders requests to favour row hits (FR-FCFS), respects timing (tRCD, tRP, tRAS, tFAW, tWTR), batches reads and writes to limit bus turnarounds, and interleaves refresh. QoS and starvation limits keep latency bounded.",
+ [("What is a row-buffer hit and why does it matter?", "An access to the already-open row skips precharge and activate: much lower latency and energy."),
+  ("Why interleave addresses across banks?", "Consecutive accesses go to different banks, so activates overlap.")],
+ "vol10.html#ddrphy", ""),
+
+("SoC and protocols", 2, "What is I2C clock stretching and arbitration?",
+ "Clock stretching: a slave holds SCL low to make the master wait. Arbitration: two masters may start together; each checks SDA while sending, and the one that sends 1 but sees 0 lost and stops. Open-drain wiring makes both possible.",
+ [("What stops a stuck bus?", "A master can clock SCL up to nine times to free a slave holding SDA low, then issue a stop."),
+  ("Why is I2C slow?", "Rise time through the pull-up resistor and bus capacitance limits the edge rate.")],
+ "vol10.html#periphbus", "i2cdet"),
+
+("SoC and protocols", 2, "What is the difference between CAN and Ethernet in a car?",
+ "CAN: two-wire differential bus, 1 Mb/s (CAN FD up to several Mb/s), message IDs with bitwise arbitration, deterministic, robust. Automotive Ethernet (100BASE-T1, 1000BASE-T1): single pair, much higher bandwidth for cameras and backbones, switched, with time-sensitive networking for determinism.",
+ [("How does CAN arbitrate?", "Dominant 0 beats recessive 1; nodes compare the bus with what they send during the ID, and the lowest ID wins without corrupting the frame."),
+  ("What is TSN?", "IEEE 802.1 extensions (time sync, scheduled traffic, frame pre-emption) giving Ethernet bounded latency.")],
+ "vol10.html#periphbus", ""),
+
+# ------------------------------------------------------------------ Timing and physical
+("Timing and physical", 1, "What is clock skew and clock jitter, and how does each enter timing?",
+ "Skew: difference in clock arrival between two flops, a spatial, static quantity. Jitter: cycle-to-cycle variation of the clock edge in time. Skew shifts the setup and hold checks; jitter (as uncertainty) reduces the available period for setup and adds margin to hold.",
+ [("How is jitter modelled in STA?", "<code>set_clock_uncertainty</code>, which subtracts from setup slack (and is often smaller or zero for hold)."),
+  ("Where does jitter come from?", "PLL noise, supply noise on the clock tree, crosstalk.")],
+ "vol0.html#timing", ""),
+
+("Timing and physical", 2, "How do you fix a setup violation? List the options.",
+ "Logic: restructure, reduce levels, move logic across registers (retiming), pipeline. Cells: upsize drivers, swap to low-V<sub>t</sub>, buffer long wires. Placement: move cells closer. Clock: useful skew. Architecture: multicycle path if legitimate. Or lower the frequency.",
+ [("What is the cost of low-Vt swapping?", "Leakage rises exponentially with lower threshold voltage."),
+  ("What is useful skew?", "Delaying the capture clock of a critical path (or advancing the launch) to lend it time, provided the next path has slack.")],
+ "vol12.html#synthasic", ""),
+
+("Timing and physical", 2, "How do you fix a hold violation?",
+ "Add delay on the data path (buffers or delay cells), usually inserted after CTS by the P&amp;R tool; or reduce skew between launch and capture clocks. Never by changing frequency.",
+ [("Why might fixing hold break setup?", "Delay added to a path with little setup slack pushes it over; the fix must be placed on a branch that only the short path uses."),
+  ("Why do hold fixes explode in count with bad constraints?", "A wrong multicycle hold or missing clock relationship makes thousands of paths look like hold violations.")],
+ "vol12.html#pnr", ""),
+
+("Timing and physical", 2, "What is IR drop and electromigration?",
+ "IR drop: the voltage lost across the resistance of the power grid, lowering the supply at cells and slowing them (static from average current, dynamic from switching peaks). Electromigration: metal atoms pushed by current density over time, eventually opening or shorting wires; limits current per wire width.",
+ [("How do you reduce IR drop?", "Wider and denser power straps, more vias, decoupling capacitors, spreading high-activity cells, staggering switching."),
+  ("Which nets have the worst EM?", "Power rails near heavy loads and high-activity, high-fan-out signal nets such as clocks.")],
+ "vol12.html#pdsignoff", ""),
+
+("Timing and physical", 2, "What is crosstalk and how does it affect timing?",
+ "Capacitive coupling between adjacent wires: an aggressor switching changes the victim's delay (faster or slower depending on direction) or injects a glitch. Signal-integrity aware STA adds delta delays; fixes are spacing, shielding, buffering and avoiding long parallel runs.",
+ [("Why is the clock net often shielded?", "Clock delay variation directly becomes skew and jitter."),
+  ("What is a crosstalk glitch's danger?", "On a reset or clock-like net, a glitch can flip state.")],
+ "vol12.html#pdsignoff", ""),
+
+("Timing and physical", 3, "What is the difference between a timing library's NLDM, CCS and LVF data?",
+ "NLDM: delay and slew tables indexed by input slew and output load. CCS: current-source models giving accurate waveforms for small geometries and noise. LVF: per-arc statistical variation (sigma) for POCV/SOCV analysis.",
+ [("Why did NLDM become inadequate?", "At advanced nodes, the resistive interconnect makes a lumped capacitance load inaccurate."),
+  ("What does an LVF sigma feed?", "Statistical delay in STA, replacing flat OCV derates with variation that adds in quadrature along a path.")],
+ "vol12.html#pdkintro", ""),
+
+("Timing and physical", 2, "What is clock tree synthesis optimising for?",
+ "Low skew between sinks, controlled insertion delay, clean transitions (max slew), low power (the clock tree switches every cycle), and robustness to variation. It builds a buffered tree (H-tree, mesh or hybrid) and balances branches.",
+ [("Why might you not want zero skew?", "Useful skew can fix timing, and spreading clock edges reduces peak current."),
+  ("What is a clock mesh?", "A grid driven at many points: very low skew and robust to variation, at a high power cost; used in high-end CPUs.")],
+ "vol12.html#pnr", ""),
+
+("Timing and physical", 2, "What are DRC and LVS, and what is antenna checking?",
+ "DRC checks layout geometry against foundry rules (widths, spacings, enclosures, density). LVS checks the extracted circuit matches the netlist. Antenna: during fabrication, long metal connected only to a gate can collect charge and damage the thin oxide; fixed with diodes or jumping to a higher metal layer.",
+ [("What is metal fill for?", "Uniform density for chemical-mechanical polishing; it adds capacitance, so timing extraction must include it."),
+  ("Why is LVS clean essential before tapeout?", "A mismatch means the silicon is not the circuit you verified.")],
+ "vol12.html#pdsignoff", ""),
+
+# ------------------------------------------------------------------ CDC and reset
+("CDC and reset", 2, "How do you pass a single-cycle pulse from a fast clock to a slow one?",
+ "Turn it into a level: toggle a flop in the source domain on each pulse, synchronise the toggle with two flops in the destination, and edge-detect (XOR of the last two synchronised values) to regenerate a pulse. Pulses must be spaced far enough for the destination to see each toggle.",
+ [("What if pulses can come back-to-back?", "Use a handshake (request/acknowledge) or an asynchronous FIFO; a toggle synchroniser would merge them."),
+  ("Why not just stretch the pulse?", "Stretching works if you know the clock ratio; a toggle is ratio-independent.")],
+ "vol0.html#fifocdc", "sync2"),
+
+("CDC and reset", 2, "What is reconvergence in CDC and why is it dangerous?",
+ "Two signals synchronised separately and later combined. Each synchroniser may resolve in a different cycle, so the destination can see an intermediate combination that never existed in the source (for example a two-bit state 01 &#8594; 10 seen as 11 for one cycle).",
+ [("How do you fix it?", "Synchronise one control (a valid or a Gray-coded value) and sample the data bus with it, or encode so only one bit changes."),
+  ("How do tools find it?", "Structural CDC analysis flags synchronised signals that merge in combinational logic.")],
+ "vol6.html#clkrst", ""),
+
+("CDC and reset", 2, "What does a CDC verification tool check?",
+ "Every crossing has an approved synchroniser structure; no combinational logic before a synchroniser (glitches); multi-bit buses use Gray code, a handshake or a FIFO; no reconvergence; resets crossing domains are synchronised. It also checks constraints and waivers.",
+ [("Why is combinational logic before a synchroniser a problem?", "Glitches on the source side can be captured as false pulses in the destination."),
+  ("Can simulation find CDC bugs?", "Rarely: normal simulation has no metastability; tools add randomised synchroniser delays (metastability injection) to help.")],
+ "vol6.html#clkrst", ""),
+
+("CDC and reset", 3, "How do you handle a clock switch (mux) between two clocks without glitches?",
+ "A glitch-free clock mux: each clock's select passes through a synchroniser in its own clock domain (on the falling edge), and each select is gated by the other's synchronised disable, so the old clock is turned off at its low phase before the new one is enabled at its low phase.",
+ [("Why can't a plain mux switch clocks?", "Switching mid-phase produces a runt pulse shorter than either clock's period, which flops may not handle."),
+  ("What if the old clock has stopped?", "The handshake hangs; designs add a timeout or force path for dead clocks.")],
+ "vol9.html#clocks", ""),
+
+# ------------------------------------------------------------------ Low power and security
+("Low power and security", 2, "What is DVFS and what does it need in hardware?",
+ "Dynamic voltage and frequency scaling: run slower at lower voltage when full speed is not needed, cutting power roughly with V<sup>2</sup>&#183;f. Needs a programmable PLL or clock divider, a voltage regulator the SoC can control, sign-off at each operating point, and a sequence (raise voltage before frequency, lower frequency before voltage).",
+ [("Why is the sequence order important?", "Raising frequency before voltage makes paths fail timing; lowering voltage before frequency does the same."),
+  ("What is AVS?", "Adaptive voltage scaling: on-chip monitors measure actual speed and trim voltage per chip.")],
+ "vol11.html#lowpower", ""),
+
+("Low power and security", 2, "What is a retention register?",
+ "A flop with an extra always-on latch (balloon) that saves its state before the domain powers off and restores it on power-up, controlled by save/restore signals from the power controller. It avoids reloading state through software.",
+ [("What does it cost?", "Area (often 20-30% more per flop), an always-on supply route, and control wiring."),
+  ("What is the alternative?", "Software saves state to always-on memory before power-down and restores it after.")],
+ "vol11.html#upf", ""),
+
+("Low power and security", 2, "What are side-channel attacks, and how is hardware hardened?",
+ "Recovering secrets from physical effects: timing, power consumption, electromagnetic emanation, cache behaviour. Countermeasures: constant-time implementations, masking (random shares), hiding (noise, shuffling), cache partitioning or flushing, and validated crypto cores.",
+ [("What is a fault attack?", "Glitching voltage, clock or using a laser to corrupt computation and extract keys or skip checks; countered with sensors, redundancy and checks."),
+  ("Why is a constant-time comparison needed for MACs?", "An early-exit comparison leaks how many bytes matched through timing.")],
+ "vol11.html#sidechan", ""),
+
+("Low power and security", 2, "What is functional safety and ISO 26262?",
+ "Systematic avoidance and control of failures that could cause harm, for automotive. ISO 26262 defines ASIL levels A-D and targets for single-point and latent fault metrics. Hardware measures: lock-step cores, ECC on memories and buses, watchdogs, built-in self test, safety mechanisms with diagnostic coverage.",
+ [("What is a lock-step core?", "Two identical cores running the same instructions, offset by a few cycles, with outputs compared; a mismatch signals a fault."),
+  ("What is diagnostic coverage?", "The fraction of faults in an element that its safety mechanism detects.")],
+ "vol11.html#safety", "hamdec"),
+
+# ------------------------------------------------------------------ Embedded and firmware
+("Embedded and firmware", 2, "What is the RISC-V calling convention?",
+ "Arguments in a0-a7 (fa0-fa7 for floats), return value in a0/a1. Caller-saved: t0-t6, a0-a7. Callee-saved: s0-s11, sp. ra holds the return address; the stack grows down and is 16-byte aligned.",
+ [("Why split caller- and callee-saved registers?", "Leaf functions use temporaries freely; long-lived values sit in s registers that callees preserve: fewer saves overall."),
+  ("What is the frame pointer for?", "s0 as fp gives a fixed base for locals and enables stack unwinding by debuggers.")],
+ "vol1.html#functions", ""),
+
+("Embedded and firmware", 2, "What does an RTOS give you over a super-loop?",
+ "Pre-emptive scheduling with priorities, so urgent tasks run on time; blocking primitives (semaphores, queues, mutexes); timers; isolation of concerns into tasks. A super-loop is simpler and fine when every job is short and periodic.",
+ [("What is priority inversion?", "A high-priority task waits for a mutex held by a low-priority task that a medium task keeps pre-empting; solved by priority inheritance."),
+  ("How does the context switch work on RISC-V?", "Save the registers of the current task to its stack, store its sp in the TCB, load the next task's sp and registers, return with mret.")],
+ "vol14.html#rtos", ""),
+
+("Embedded and firmware", 3, "What does it take to boot Linux on a new RISC-V SoC?",
+ "Hardware: an MMU (Sv39 for 64-bit; Sv32 for 32-bit), timer and software interrupts (CLINT/ACLINT), a PLIC or AIA, a UART, enough RAM. Software chain: boot ROM, a first-stage loader, OpenSBI (M mode), U-Boot or the kernel directly, a device tree describing the hardware, and a root file system.",
+ [("What do you bring up first on silicon?", "Clocks, reset, the boot ROM printing on UART, then DRAM training, then OpenSBI, then the kernel's early console."),
+  ("What is earlycon?", "A kernel console that writes straight to the UART before the driver model is up: essential for debugging early boot.")],
+ "vol14.html#linuxpath", ""),
+
+("Embedded and firmware", 2, "What is a memory barrier needed for when talking to a device?",
+ "Devices see memory-mapped I/O accesses, which RVWMO allows to be reordered against memory accesses. Before ringing a doorbell, a fence makes descriptor writes visible first; after reading a status register, a fence orders later reads of the DMA buffer.",
+ [("What are fence i/o/r/w bits?", "Predecessor and successor sets: device input, device output, memory reads, memory writes; <code>fence w,o</code> orders memory writes before device writes."),
+  ("What is fence.i?", "Synchronises instruction fetch with prior data writes, needed after writing code (JIT, loaders).")],
+ "vol2.html#rvwmo", ""),
+
+# ------------------------------------------------------------------ Analog and mixed signal
+("Analog and mixed signal", 1, "What does a PLL do and what are its blocks?",
+ "Multiplies a reference clock to a higher frequency with controlled phase. Blocks: phase-frequency detector, charge pump, loop filter, VCO, feedback divider. The loop adjusts the VCO until the divided output is phase-locked to the reference.",
+ [("What sets PLL bandwidth?", "The loop filter and charge-pump current with the VCO gain: wide bandwidth tracks reference noise, narrow bandwidth passes VCO noise."),
+  ("What is lock time?", "How long after power-up or a frequency change until the output is stable; logic waits on a lock signal.")],
+ "vol9.html#clocks", ""),
+
+("Analog and mixed signal", 2, "Compare SAR, sigma-delta and flash ADCs.",
+ "Flash: 2<sup>N</sup> comparators, one conversion per clock, very fast, low resolution. SAR: binary search with a capacitor DAC, one bit per cycle, moderate speed and power, 8-18 bits. Sigma-delta: oversampling with noise shaping and a digital decimation filter, high resolution at low bandwidth (audio, metering).",
+ [("Which would you pick for a smart meter?", "Sigma-delta: high resolution at low signal bandwidth, with the digital filter in the SoC."),
+  ("What is ENOB?", "Effective number of bits: resolution implied by the measured SNDR, (SNDR - 1.76)/6.02.")],
+ "vol9.html#adc", ""),
+
+("Analog and mixed signal", 2, "What is a bandgap reference?",
+ "A voltage reference about 1.2 V that is nearly independent of temperature, made by adding a voltage that falls with temperature (a diode V<sub>BE</sub>) to one that rises (a scaled difference of two V<sub>BE</sub>s at different current densities).",
+ [("Why does every SoC need one?", "ADCs, regulators, power-on reset and bias currents all need a stable reference."),
+  ("What is trimming?", "Adjusting the reference per chip with fuses after measurement to remove process spread.")],
+ "vol9.html#refs", ""),
+
+("Analog and mixed signal", 2, "What is an LDO and when do you prefer it to a switching regulator?",
+ "A low-dropout linear regulator: a pass transistor controlled by an error amplifier keeps the output at a reference-derived voltage. Prefer it for low noise, small area and small voltage drops; a switcher (buck) is far more efficient for large drops and high current.",
+ [("What is PSRR?", "How well the regulator rejects supply ripple at its output, over frequency."),
+  ("Why is an LDO's efficiency limited?", "Efficiency is roughly V<sub>out</sub>/V<sub>in</sub>: the dropped voltage is burned as heat.")],
+ "vol9.html#refs", ""),
+
+("Analog and mixed signal", 2, "How does ESD protection work on an I/O pad?",
+ "Diodes and clamps divert electrostatic discharge current to the supply rails, and a power clamp between rails conducts during the fast ESD edge, keeping the voltage across the core transistors below breakdown. Pads are qualified against HBM and CDM models.",
+ [("Why does ESD protection limit I/O speed?", "The protection diodes add capacitance to the pad."),
+  ("What is latch-up?", "A parasitic thyristor in CMOS triggered by injected current, shorting supplies; prevented by guard rings and well taps.")],
+ "vol9.html#iodesd", ""),
+
+# ------------------------------------------------------------------ FPGA and accelerators
+("FPGA and accelerators", 1, "What is inside an FPGA?",
+ "An array of configurable logic blocks (LUTs, flip-flops, carry chains), block RAMs, DSP slices (multiply-accumulate), clocking resources (PLLs, global networks), I/O blocks and SerDes, all connected by programmable routing configured by a bitstream.",
+ [("Why is routing the biggest part of an FPGA?", "Flexible connections need many switches and wires; routing dominates area and delay."),
+  ("How does FPGA timing differ from ASIC?", "Fixed cells and routing: you place and route into a fixed fabric, and wire delay dominates.")],
+ "vol8.html#fpgaarch", ""),
+
+("FPGA and accelerators", 2, "How do you prototype an ASIC design on an FPGA?",
+ "Replace ASIC-only parts (memories, PLLs, pads, analog) with FPGA equivalents through wrappers; run at lower frequency; partition across FPGAs if large; keep the RTL identical otherwise. Use it for software bring-up and long tests that simulation cannot reach.",
+ [("What breaks most often?", "Clock gating cells and latches, asynchronous logic, and memory models with different read behaviour."),
+  ("Why convert gated clocks?", "FPGAs have few clock networks; gated clocks are converted to clock enables.")],
+ "vol6.html#fpgabuild", ""),
+
+("FPGA and accelerators", 2, "What is quantisation in AI hardware and why INT8?",
+ "Representing weights and activations with fewer bits (INT8, INT4, FP8) instead of FP32. Multipliers and memory scale with bit width, so INT8 gives roughly 4&#215; the throughput per area and per byte of bandwidth; with calibration or quantisation-aware training, accuracy loss is small.",
+ [("What is per-channel quantisation?", "A separate scale per output channel of a layer, reducing error for channels with different ranges."),
+  ("Why are accumulators wider?", "Summing many INT8 products needs 32 bits to avoid overflow.")],
+ "vol8.html#quant", ""),
+
+("FPGA and accelerators", 3, "What makes transformer inference hard on hardware?",
+ "Attention's memory traffic: the KV cache grows with sequence length and must be read for every generated token, so decode is memory-bandwidth bound; large weight matrices need high bandwidth too; softmax and layer norm need non-linear functions at high throughput.",
+ [("What helps decode throughput?", "Batching requests, KV-cache quantisation, multi-query or grouped-query attention, and high-bandwidth memory."),
+  ("Why is prefill compute-bound but decode memory-bound?", "Prefill processes many tokens per weight read (matrix-matrix); decode processes one token per read (matrix-vector).")],
+ "vol8.html#xfmr", ""),
+
+# ------------------------------------------------------------------ DSP
+("DSP", 1, "What is the Nyquist theorem and what is aliasing?",
+ "A signal must be sampled at more than twice its highest frequency to be reconstructed. Frequencies above half the sampling rate fold back (alias) into the band and are indistinguishable from real low-frequency content, so an anti-aliasing filter precedes the ADC.",
+ [("What is undersampling?", "Deliberately sampling a band-limited high-frequency signal below its carrier so it aliases to a convenient lower frequency, used in some radio receivers."),
+  ("How does oversampling help?", "It relaxes the analog filter and spreads quantisation noise, which decimation filtering then removes.")],
+ "vol7.html#sampling", ""),
+
+("DSP", 2, "FIR versus IIR filters: what are the trade-offs in hardware?",
+ "FIR: feed-forward taps, always stable, exact linear phase possible, needs more taps (multipliers) for a sharp response, pipelines easily. IIR: feedback, far fewer coefficients for the same sharpness, but stability and quantisation sensitivity, non-linear phase, and the feedback loop limits pipelining.",
+ [("How do you cut multipliers in a linear-phase FIR?", "Exploit coefficient symmetry: add the symmetric samples first, halving the multiplies."),
+  ("What is a transposed FIR?", "The structure where the adder chain is pipelined by registers between taps, giving a short critical path.")],
+ "vol7.html#fixedpt", "mavg"),
+
+("DSP", 2, "How does a pipelined FFT in hardware work?",
+ "A radix-2 single-path delay feedback (R2SDF) pipeline processes one sample per clock: log<sub>2</sub>N butterfly stages, each with a delay line of N/2, N/4, ... samples to pair inputs, and twiddle-factor multipliers between stages. Output is in bit-reversed order.",
+ [("Why radix-4 or radix-2<sup>2</sup>?", "Fewer non-trivial multipliers: radix-2<sup>2</sup> keeps the radix-2 butterfly structure with radix-4 multiplier count."),
+  ("How do you prevent overflow?", "Scale by 1/2 per stage, or use block floating point with a shared exponent.")],
+ "vol7.html#fftrtl", ""),
+
+("DSP", 2, "What is CORDIC?",
+ "An iterative algorithm computing rotations (sin/cos, vector magnitude and angle, and with variants hyperbolic and linear functions) using only shifts, adds and a small table of arctangents. Each iteration adds about one bit of precision.",
+ [("Why is it popular in hardware?", "No multipliers: cheap in area, easy to pipeline."),
+  ("What is the CORDIC gain?", "The vector grows by about 1.647 over the iterations; it is compensated by pre-scaling or a final multiply.")],
+ "vol7.html#fixedpt", ""),
+
+# ------------------------------------------------------------------ Physical design (more)
+("Timing and physical", 1, "What is a standard cell library and what views does it have?",
+ "A set of pre-designed gates and flops at several drive strengths and thresholds. Views: Liberty (.lib) timing and power, LEF abstract layout for placement and routing, GDS full layout, SPICE netlist, Verilog behavioural models.",
+ [("What is a filler and a tap cell?", "Fillers complete the rows for continuity of wells and rails; tap cells connect wells and substrate to supplies to prevent latch-up."),
+  ("Why multiple Vt flavours?", "To trade speed against leakage per path.")],
+ "vol12.html#pdkintro", ""),
+
+("Timing and physical", 2, "What is an ECO and how is it done after tapeout?",
+ "An engineering change order: a late logic fix applied with minimal disruption. Pre-mask: change the netlist and incrementally place and route. Post-mask (metal-only): use spare cells already in the layout and change only metal layers, so the expensive base masks are reused.",
+ [("How do you verify an ECO?", "Equivalence check the new netlist against the fixed RTL, then rerun STA and physical verification."),
+  ("Why sprinkle spare cells?", "So any future metal-only fix finds gates nearby.")],
+ "vol12.html#ecoch", ""),
+
+("Timing and physical", 2, "What is memory BIST?",
+ "On-chip self test of embedded memories: a controller runs March algorithms (write and read patterns in ascending and descending address order) and compares results, finding stuck-at, coupling and address faults. Failing rows or columns can be repaired with redundancy.",
+ [("Why not test memories through scan?", "Memories are not built from scan flops and need specific patterns at speed."),
+  ("What is March C-?", "A sequence of 10N operations that detects stuck-at, transition and many coupling faults.")],
+ "vol12.html#mbistch", ""),
+
+# ------------------------------------------------------------------ EDA and formal internals
+("Verification", 3, "How does a SAT solver prove two circuits equivalent?",
+ "Build a miter: both circuits share inputs, their outputs are XORed and ORed into one signal. Convert to CNF (Tseitin) and ask a SAT solver whether the miter output can be 1. UNSAT means equivalent for all inputs; SAT gives a counterexample. Sequential equivalence unrolls time frames (bounded) or uses induction.",
+ [("Why are multipliers hard for SAT?", "Their structure creates many interdependent clauses; tools use structural hashing, internal equivalence points and specialised arithmetic reasoning."),
+  ("What is k-induction?", "Prove the property holds for k steps from reset, and that k consecutive good states imply the next one is good; together they prove it for all time.")],
+ "vol13.html#formal", ""),
+
+("Timing and physical", 3, "How does a placer work?",
+ "Global placement minimises wirelength (often quadratic or analytical with density penalties) to spread cells, legalisation snaps cells to rows without overlap, and detailed placement swaps and shifts cells to improve wirelength and timing locally. Timing-driven variants weight critical nets.",
+ [("What is wirelength estimated with?", "Half-perimeter wirelength of each net's bounding box."),
+  ("Why does placement affect routing?", "Dense regions become congested; placers add density targets and congestion-driven spreading.")],
+ "vol13.html#placeroute", ""),
+
+# ------------------------------------------------------------------ Leadership and process
+("Engineering practice", 2, "What goes into a chip specification?",
+ "Architecture spec: features, use cases, block diagram, interfaces, performance, power and area targets, memory map, clocking and reset, power states, security, safety. Micro-architecture specs per block: pipelines, state machines, registers, timing, verification hooks. Each requirement traceable to a test.",
+ [("Why trace requirements to tests?", "So sign-off shows every requirement was verified, and changes show what must be re-tested."),
+  ("Who signs off the architecture spec?", "Architecture, design, verification, physical design, software and product together: it is a contract.")],
+ "vol16.html#specs", ""),
+
+("Engineering practice", 2, "How do you plan a chip schedule?",
+ "Work back from tapeout: physical sign-off, P&amp;R iterations, netlist freezes, RTL freeze, verification closure, IP integration, spec freeze. Estimate per block with history, add risk margin, track with milestones (RTL complete, coverage closure, timing closure), and keep the critical path (often verification and the largest block's timing) visible.",
+ [("What usually slips?", "Verification closure and late spec changes."),
+  ("How does IP selection affect schedule?", "Buying proven IP removes design and verification time but adds integration and licensing; building gives control at higher risk.")],
+ "vol16.html#schedule", ""),
+
+("Engineering practice", 2, "What determines the cost of a chip?",
+ "Non-recurring: masks, design team, EDA licences, IP licences, test development. Per unit: die cost (wafer cost divided by good dies per wafer, which depends on die area and defect density), packaging, test time. Yield falls roughly exponentially with die area.",
+ [("Why do chiplets help cost?", "Several small dies yield better than one large die, and each can use the cheapest suitable process."),
+  ("What is a mask set worth at advanced nodes?", "Tens of millions of dollars, so volume must justify the node.")],
+ "vol16.html#economics", ""),
+
+("Engineering practice", 3, "What do you do when first silicon fails?",
+ "Reproduce on the bench, check power, clocks and reset first, then boot ROM over UART or JTAG. Narrow the failure with debug access (JTAG, scan dumps), voltage and frequency shmoo plots, and comparison with simulation and FPGA. Decide: software workaround, metal ECO, or full respin. Document it as an erratum.",
+ [("What is a shmoo plot?", "A pass/fail map over voltage and frequency, showing whether a failure is timing-related."),
+  ("What goes in an erratum?", "Symptom, conditions, root cause, workaround, affected revisions and the fix plan.")],
+ "vol16.html#errata", ""),
+]

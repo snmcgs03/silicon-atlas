@@ -3,6 +3,36 @@
 Every release lists what changed in the book and in the RTL, and which regressions were re-run on the final RTL.
 Errata (mistakes found after a release) are listed with the release that fixes them.
 
+## 2026-12-01 · release 13: three new volumes, 1,548 Lab problems, 386 interview trees, 1,033 lessons
+
+**The book: 17 → 20 volumes, 176 → 225 chapters (about 229,000 words).**
+- **Volume 17, Design Verification** (16 chapters): why and how to verify, plans, SystemVerilog types, OOP, threads,
+  constrained random, coverage, SVA, formal, a layered testbench, UVM (components, sequences, register model),
+  DPI, SoC-level verification, closure. Examples in `tb/dv/` and `rtl/dv/`; `tests/run_dv.sh` runs them:
+  11/11 pass, the planted `DV_BUG` is caught by the scoreboard and refuted by formal (build/dv_tests.txt).
+- **Volume 18, Protocols** (17 chapters): APB, AHB, AXI, AXI-Stream, ACE/CHI, UART, SPI, I2C/I3C, CAN, JTAG, USB,
+  Ethernet, PCIe, DDR, MIPI, die-to-die/UCIe, protocol VIP.
+- **Volume 19, Static Timing Analysis** (16 chapters): from the timing model to sign-off, constraints, OCV, SI, MCMM,
+  latches, reports, closure, low voltage, SoC and macro timing.
+
+**The platform**
+- **Lessons** (`learn.html`): every chapter section is a lesson with its own link: 1,033 lessons in 13 domains.
+- **Silicon Lab: 37 → 1,548 problems.** 134 hand-written problems (66 new: arithmetic, encoders, CRCs, UART/SPI,
+  timers, branch predictors, store forwarding, line codes, scramblers and more) plus 1,414 Debug problems.
+  `tools/lab/mutate.py` plants one realistic bug in a reference design (23 operators: arithmetic, comparisons,
+  logic, constants, bit indices, conditions, missing else, swapped arms or operands) and keeps it only if Yosys
+  proves it changes behaviour within 15 s (1,503 refuted of 2,063 candidates; graded results are cached).
+  Debug problems have a two-step hint (what kind of bug, then the line).
+  `tools/lab/validate.py`: all 134 references pass, all 134 starters fail, every verify mutant is caught (PASS).
+- **Interview trees: 40 → 386 questions, 792 follow-ups**, in 12 tracks, each linked to a chapter and often a Lab problem.
+- **Search everything** (Ctrl K): lessons, chapters, Lab problems, interview questions, tracks (`search.json`).
+- **Home page: the die map.** The hero is one chip die drawn as an atlas sheet: every block is a region that opens its volume
+  (hover shows what it covers), buses are roads with moving packets, the clock tree is a river system, a chiplet is an
+  offshore island, a compass opens Practice; map layers (roads, rivers, grid, probe) light up from the legend; the mouse is a
+  probe revealing fine metal. Keyboard accessible; motion stops with reduced-motion. Top navigation gains Lessons and search.
+- Tracks and the Guide cover the new volumes; phones: wide tables scroll inside themselves.
+- `tools/lab/validate.mjs`: one persistent Yosys worker, per-run timeout, timings recorded.
+
 ## 2026-12-01 · release 12: the platform
 
 Silicon Atlas becomes a learning platform around the book; every new page is generated and checked by the build.

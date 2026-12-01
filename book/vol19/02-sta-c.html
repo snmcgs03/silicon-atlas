@@ -1,0 +1,184 @@
+<part n="IV" title="Timing in practice">
+Timing at low voltage and across DVFS points, and a complete constraint set for an SoC written step by step.
+</part>
+
+<chapter id="stalowv" title="Timing at low voltage and across DVFS">
+<p class="lede">Power-hungry products run at several voltage-frequency points. Each point is a separate sign-off with its own libraries, and at low voltage, delay becomes more variable and more sensitive to temperature: the variation chapter's effects grow.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Plan the sign-off of a DVFS table.</li>
+<li>Explain why variation and temperature inversion grow at low voltage.</li>
+</ul></div>
+
+<h3>Operating points</h3>
+<div class="tw"><table class="tight">
+<tr><th>Point</th><th>Example</th><th>Sign-off</th></tr>
+<tr><td>Turbo</td><td>1.0 V, 2.0 GHz</td><td>setup at SS, high temperature</td></tr>
+<tr><td>Nominal</td><td>0.8 V, 1.4 GHz</td><td>setup at SS, both temperatures</td></tr>
+<tr><td>Low</td><td>0.6 V, 600 MHz</td><td>setup at SS cold (inversion), hold everywhere</td></tr>
+</table></div>
+
+<h3>Delay versus voltage</h3>
+<p>Delay grows roughly as V / (V - V<sub>t</sub>)<sup>&#945;</sup>: gently at high voltage, steeply near threshold. Halving the headroom above V<sub>t</sub> can double delay.</p>
+
+<h3>Variation at low voltage</h3>
+<p>Random V<sub>t</sub> variation is a fixed number of millivolts; near threshold it is a larger fraction of the headroom, so sigma/mean of delay grows several times. POCV sigmas from low-voltage libraries capture it.</p>
+
+<h3>Libraries</h3>
+<p>Each voltage needs characterised Liberty files (or interpolation between characterised voltages where the foundry supports it). Level shifters and multi-voltage cells have their own models.</p>
+
+<h3>Hold across points</h3>
+<p>Hold must hold at every point: a fix sized for one voltage can be insufficient at another because data and clock paths scale differently with voltage.</p>
+
+<h3>Clock tree across voltage</h3>
+<p>Skew in nanoseconds changes with voltage; a tree balanced at nominal may be unbalanced at low voltage. Multi-corner CTS balances for all points.</p>
+
+<h3>Adaptive voltage scaling</h3>
+<p>On-chip delay monitors (ring oscillators, critical-path replicas) measure each die's speed; the power controller lowers the voltage on fast dies. Sign-off then covers the full range the controller may choose.</p>
+
+<h3>Retention and wake-up timing</h3>
+<p>Power-up sequences (switch ramp, isolation release, retention restore) are timed transitions too: power-aware STA and simulation check them; <a href="@upf">UPF for this SoC</a>.</p>
+
+<h3>Memories</h3>
+<p>SRAM bit cells often need a higher minimum voltage than logic (V<sub>min</sub>); split rails or assist circuits keep memories working at the logic's lowest point.</p>
+
+<h3>Planning the table</h3>
+<p>Choose points from the product's power targets, characterise or obtain libraries for each, add scenarios to the MMMC matrix, and confirm silicon with shmoo plots after tape-out.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a design need more timing margin at 0.6 V than at 1.0 V?
+<details class="ans"><summary>Answer</summary><div><p>Delay variation relative to the mean grows as the supply approaches threshold, so the same sigma multiplier covers a larger spread.</p></div></details></li>
+<li>Why must hold be checked at every DVFS point?
+<details class="ans"><summary>Answer</summary><div><p>Clock and data paths have different compositions and scale differently with voltage; a path safe at one point can violate at another.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="stasoc" title="Writing the constraints for an SoC">
+<p class="lede">A complete constraint set is written from the clock and reset architecture, the I/O datasheets and the modes. This chapter builds one for an SoC like the one in Volume 6, section by section, and lists the checks that catch the usual mistakes.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Write an SoC's SDC from its architecture.</li>
+<li>Check a constraint set before using it for sign-off.</li>
+</ul></div>
+
+<h3>Inventory first</h3>
+<div class="tw"><table class="tight">
+<tr><th>Gather</th><th>From</th></tr>
+<tr><td>Clock sources, PLL outputs, dividers, muxes, gates</td><td>clock architecture document</td></tr>
+<tr><td>Which clocks are related</td><td>clock architecture: common PLL and integer ratios</td></tr>
+<tr><td>Reset tree and synchronisers</td><td>reset architecture</td></tr>
+<tr><td>Every port's interface and datasheet timing</td><td>pin list, external datasheets</td></tr>
+<tr><td>Modes and their settings</td><td>DFT and power specifications</td></tr>
+</table></div>
+
+<h3>Clocks</h3>
+<p>One create_clock per external clock and PLL output, create_generated_clock for every divider and muxed clock, clock groups for unrelated sources, uncertainty per clock (jitter plus margin; plus skew before CTS).</p>
+
+<h3>Clock muxes and gating</h3>
+<p>Case analysis on mux selects per mode, or logically exclusive groups; ICGs are recognised from the library; custom gating needs explicit clock-gating checks.</p>
+
+<h3>I/O</h3>
+<p>Virtual clocks per interface, input and output delays from datasheets (min and max), driving cells and loads; source-synchronous interfaces relative to forwarded clocks; asynchronous inputs (GPIO, UART RX) false-pathed to their synchronisers.</p>
+
+<h3>Resets</h3>
+<p>Asynchronous reset inputs false-pathed up to the reset synchroniser; recovery and removal timed from the synchroniser outputs.</p>
+
+<h3>Exceptions</h3>
+<p>Quasi-static configuration registers, multicycle datapaths enforced by enables, CDC buses with max_delay -datapath_only. Each with a comment naming the design feature that justifies it.</p>
+
+<h3>Test modes</h3>
+<p>A separate SDC for scan shift and capture: test clocks, scan enable case analysis, test-only paths active; functional-only exceptions removed.</p>
+
+<h3>Constraint checks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Catches</th></tr>
+<tr><td>check_timing / report unclocked, unconstrained</td><td>missing clocks and delays</td></tr>
+<tr><td>Clocks reaching registers</td><td>generated clocks on wrong pins</td></tr>
+<tr><td>Exceptions that match nothing (or too much)</td><td>stale or over-broad wildcards</td></tr>
+<tr><td>Clock crossings without groups or synchronisers</td><td>timed asynchronous paths, or untimed synchronous ones</td></tr>
+<tr><td>Comparison with CDC tool's clock view</td><td>disagreement on which clocks are related</td></tr>
+</table></div>
+
+<h3>Ownership</h3>
+<p>Constraints are design data: written with the RTL, reviewed by design and physical design, versioned, and generated per mode from one source.</p>
+
+<h3>The SoC in this repository</h3>
+<p><code>constraints/soc_top.sdc</code> constrains the Volume 6 SoC (core clock, the real-time clock domain, pads); its rationale is in <a href="@soclead">The SoC lead's checks</a> and the clock and reset design in <a href="@clkrst">Clocks, resets and domain crossings</a>.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why false-path a UART RX input only up to its synchroniser?
+<details class="ans"><summary>Answer</summary><div><p>The input is asynchronous, so timing it to the first flop is meaningless; everything after the synchroniser is synchronous and must be timed.</p></div></details></li>
+<li>A wildcard false path matches 10,000 more paths after a netlist change. How would you have caught it?
+<details class="ans"><summary>Answer</summary><div><p>By reporting the number of paths each exception matches in every run and flagging large changes.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="stamacro" title="Timing macros, memories and I/O pads">
+<p class="lede">Not everything on a chip is a standard cell. SRAMs, register files, PLLs, analog blocks and I/O pads come as macros with their own timing models; their boundaries are where many late timing surprises hide.</p>
+<div class="goals"><b>After this chapter you can</b><ul>
+<li>Read the timing arcs of an SRAM macro and plan the paths around it.</li>
+<li>Time paths through I/O pads and hard macros.</li>
+</ul></div>
+
+<h3>Macro timing models</h3>
+<p>A macro is a black box with a Liberty model: input setup/hold checks against its clock, clock-to-output arcs, and sometimes combinational arcs; its internals are timed by the macro's supplier.</p>
+
+<h3>SRAM arcs</h3>
+<div class="tw"><table class="tight">
+<tr><th>Arc</th><th>Meaning</th></tr>
+<tr><td>Address, data, write-enable setup/hold to CLK</td><td>inputs sampled on the clock edge</td></tr>
+<tr><td>CLK &#8594; Q (access time)</td><td>read data valid after the edge; often a large fraction of a cycle</td></tr>
+<tr><td>Minimum cycle, pulse width</td><td>how fast the memory can be clocked</td></tr>
+</table></div>
+
+<h3>Paths around memories</h3>
+<p>Access time plus the logic after the memory often fails setup: register the read data before using it (a pipeline stage), or put only a mux between the memory and the next flop.</p>
+
+<h3>Memory compilers and corners</h3>
+<p>Memory compilers generate Liberty for each size and corner; check that every sign-off corner has a model, especially low-voltage points where bit cells may not work.</p>
+
+<h3>Register files</h3>
+<p>Latch-based or custom register files have read arcs that depend on the address decode path; their models must be updated when the size changes.</p>
+
+<h3>I/O pads</h3>
+<p>Pad cells have large delays (driving board capacitance) and their own corners; input pads add delay and sometimes Schmitt-trigger hysteresis. Their Liberty arcs connect the core to the port where input and output delays apply.</p>
+
+<h3>Board load on outputs</h3>
+<p>Output delay depends on the load: the set_load value must match the board, or outputs time optimistically.</p>
+
+<h3>PLLs and analog macros</h3>
+<p>A PLL output pin is a clock source (create_clock or generated clock on the pin); its jitter goes into the clock uncertainty. Analog macros' digital pins are timed from their models; the analog behaviour is not STA's job.</p>
+
+<h3>Hard IP blocks</h3>
+<p>Hardened processors or PHYs come with extracted timing models (ETM) or interface logic models: their boundary paths are budgeted like a hierarchical block.</p>
+
+<h3>Placement</h3>
+<p>Macros are placed early in the floorplan with pins facing the logic they talk to; a memory placed far from its consumer can cost more than its access time in wires.</p>
+
+<h3>Checklist for macros</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Question</th></tr>
+<tr><td>Models</td><td>Liberty for every corner and mode?</td></tr>
+<tr><td>Clock pins</td><td>defined clocks reach every macro clock pin?</td></tr>
+<tr><td>Boundary paths</td><td>registered on both sides where access time is large?</td></tr>
+<tr><td>Test paths</td><td>MBIST and scan wrappers constrained?</td></tr>
+</table></div>
+<p>Memory BIST and repair: <a href="@mbistch">Memory BIST</a>.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>An SRAM's access time is 60 % of the cycle and its output feeds a 10-level comparator. What do you do?
+<details class="ans"><summary>Answer</summary><div><p>Register the SRAM output first (adding a cycle of latency) or restructure so only a mux sits between the SRAM and a flop.</p></div></details></li>
+<li>Why must set_load on outputs match the board?
+<details class="ans"><summary>Answer</summary><div><p>The output pad's delay depends on the load it drives; a smaller assumed load makes the output path look faster than it is.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v19-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>For</th></tr>
+<tr><td>Bhasker and Chadha, <i>Static Timing Analysis for Nanometer Designs</i></td><td>the reference text for this volume's topics</td></tr>
+<tr><td>Synopsys Design Constraints (SDC) format, as published by the OpenSDC effort</td><td>constraint commands</td></tr>
+<tr><td>Liberty reference manual; Liberty Variation Format</td><td>delay and variation models</td></tr>
+<tr><td>IEEE 1481 (Delay and Power Calculation System), SPEF in IEEE 1481</td><td>parasitics</td></tr>
+<tr><td>OpenSTA documentation</td><td>an open, production-quality timer</td></tr>
+<tr><td>Weste and Harris, <i>CMOS VLSI Design</i></td><td>delay models, logical effort, interconnect</td></tr>
+</table></div>
+</chapter>
