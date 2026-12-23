@@ -1,16 +1,14 @@
 # Cloudflare Pages redirects (https://developers.cloudflare.com/pages/configuration/redirects/)
+# Pages already serves /lab, /interviews, /start, /me, /learn, /tracks, /playground without ".html"
+# and redirects "x.html" to "/x" by itself, so never redirect "/x" back to "/x.html" (that loops).
 # old GitHub Pages paths keep working
 /silicon-atlas            /                 301
 /silicon-atlas/*          /:splat           301
-# short names
-/workbench                /playground.html  301
-/tools                    /playground.html  301
-/lab                      /lab.html         301
-/proving-ground           /lab.html         301
-/interviews               /interviews.html  301
-/interview                /interviews.html  301
-/lessons                  /learn.html       301
-/routes                   /tracks.html      301
-/start                    /start.html       301
-/me                       /me.html          301
+# short names that are not page names
+/workbench                /playground       301
+/tools                    /playground       301
+/proving-ground           /lab              301
+/interview                /interviews       301
+/lessons                  /learn            301
+/routes                   /tracks           301
 /source                   https://github.com/snmcgs03/silicon-atlas  302
