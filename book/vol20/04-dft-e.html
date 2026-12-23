@@ -1,0 +1,114 @@
+<chapter id="dfthier" title="Hierarchical DFT and test scheduling">
+<p class="lede">A billion-gate SoC cannot run ATPG flat. Hierarchical DFT signs off each core in isolation, reuses its patterns at the top level and schedules cores in parallel within power and pin limits.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Wrap cores for isolated test</li><li>Retarget core patterns to the chip</li><li>Schedule core tests under power limits</li><li>Test the logic between cores</li></ul></div>
+
+<h3>Why hierarchical</h3>
+<div class="tw"><table class="tight">
+<tr><th>Flat ATPG</th><th>Hierarchical</th></tr>
+<tr><td>whole netlist in memory</td><td>one core at a time</td></tr><tr><td>patterns regenerated for every change</td><td>core patterns reused</td></tr><tr><td>late in the schedule</td><td>as soon as each core is done</td></tr><tr><td>one huge pattern set</td><td>parallel tests, shorter total time</td></tr>
+</table></div>
+
+<h3>Core wrapping</h3>
+<p>Wrapper cells on core ports (dedicated or shared with functional flops) give internal test (core logic) and external test (logic between cores) modes, per IEEE 1500.</p>
+
+<h3>Pattern retargeting</h3>
+<p>Core-level patterns refer to the core's scan pins. The top-level tool maps them through the chip's channel routing and test access network, so they run unchanged on silicon.</p>
+
+<h3>Channel broadcasting</h3>
+<p>Identical cores receive the same input channels (broadcast) and compare outputs separately, so ten copies of a CPU test in the time of one.</p>
+
+<h3>Test scheduling</h3>
+<div class="tw"><table class="tight">
+<tr><th>Constraint</th><th>Effect</th></tr>
+<tr><td>Scan channels at the top</td><td>how many cores can run at once</td></tr><tr><td>Peak power</td><td>limits concurrent cores</td></tr><tr><td>Thermal</td><td>spreads cores across the die</td></tr><tr><td>Shared resources (memories under BIST)</td><td>ordering</td></tr>
+</table></div>
+<p>Scheduling is a bin-packing problem solved by the DFT tool with these limits.</p>
+
+<h3>Top-level glue logic</h3>
+<p>After cores are tested internally, the logic and interconnect between cores are tested with the wrappers in external mode, plus top-level ATPG on the remaining logic.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What does channel broadcasting exploit?
+<details class="ans"><summary>Answer</summary><div><p>Identical cores can share the same stimulus; only their responses need separate channels.</p></div></details></li>
+<li>Why limit how many cores test at once?
+<details class="ans"><summary>Answer</summary><div><p>Peak test power and available scan channels.</p></div></details></li>
+<li>What does a wrapper's external mode test?
+<details class="ans"><summary>Answer</summary><div><p>The logic and wiring between cores, with wrapper cells driving and capturing at core boundaries.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dftsec" title="Secure test access and device lifecycle">
+<p class="lede">Test access reads and writes everything on a chip, which makes it an attack path. Production silicon controls test access with lifecycle states, authentication and design rules that keep secrets out of scan.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Define device lifecycle states</li><li>Authenticate test and debug access</li><li>Keep secrets out of scan</li><li>Balance security with failure analysis</li></ul></div>
+
+<h3>Lifecycle states</h3>
+<div class="tw"><table class="tight">
+<tr><th>State</th><th>Test and debug</th></tr>
+<tr><td>Manufacturing (blank)</td><td>full access</td></tr><tr><td>Provisioned</td><td>keys loaded, access limited</td></tr><tr><td>Production (locked)</td><td>test disabled or authenticated</td></tr><tr><td>Return (RMA)</td><td>secrets erased, access restored for analysis</td></tr><tr><td>End of life</td><td>permanently disabled</td></tr>
+</table></div>
+<p>States are stored in one-time programmable fuses and can only move forward.</p>
+
+<h3>Authenticated access</h3>
+<p>A challenge-response protocol through JTAG: the chip sends a nonce, the tester returns a signature from a key held by the manufacturer, and the test controller unlocks instructions only on a valid response.</p>
+
+<h3>Scan and secrets</h3>
+<div class="tw"><table class="tight">
+<tr><th>Risk</th><th>Defence</th></tr>
+<tr><td>Key registers in scan chains</td><td>exclude them from scan</td></tr><tr><td>Scan-based attack (switch to test mode mid-operation)</td><td>reset and clear secrets on entering test mode</td></tr><tr><td>Mixed-mode attacks</td><td>lock test mode until reset</td></tr>
+</table></div>
+
+<h3>Secure IJTAG</h3>
+<p>Instruments behind locked SIBs require authentication; the network hides security-sensitive instruments from unauthenticated access.</p>
+
+<h3>Failure analysis needs</h3>
+<p>Returned parts must be analysable: an RMA state that erases keys and then reopens test access satisfies both needs.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why must lifecycle state transitions only move forward?
+<details class="ans"><summary>Answer</summary><div><p>So an attacker cannot return a locked device to the open manufacturing state.</p></div></details></li>
+<li>What happens to secrets on entering test mode in a secure design?
+<details class="ans"><summary>Answer</summary><div><p>They are cleared (and the logic reset), so scan cannot read them.</p></div></details></li>
+<li>Why have an RMA state?
+<details class="ans"><summary>Answer</summary><div><p>To allow failure analysis on returned parts without exposing their secrets.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dftblocks" title="DFT for difficult blocks">
+<p class="lede">Some blocks resist standard scan: register files, caches, clock generators, analog-digital boundaries and high-speed datapaths. Each has an established DFT pattern.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Test register files and small arrays</li><li>Handle caches and their tags</li><li>Test clock generation logic</li><li>Test asynchronous and timing-critical logic</li></ul></div>
+
+<h3>Register files</h3>
+<p>Small multi-port arrays built from latches or custom cells: either scanned as flops (area cost), tested by memory BIST through their ports, or covered by ATPG with the array modelled as a RAM primitive.</p>
+
+<h3>Caches</h3>
+<p>Data and tag arrays by MBIST with repair; the comparison and hit logic by ATPG with the arrays in bypass or modelled; replacement state (LRU bits) often scanned.</p>
+
+<h3>Clock generation</h3>
+<p>Dividers and clock muxes tested in a mode where their outputs are observable (counters or scan flops sampling divided clocks); PLLs by BIST (@dftams).</p>
+
+<h3>Asynchronous logic and synchronisers</h3>
+<p>Synchroniser flops are scanned like any flop; the asynchronous crossing is masked in capture. Truly asynchronous circuits (handshake pipelines) need dedicated test modes that make them synchronous.</p>
+
+<h3>Timing-critical datapaths</h3>
+<p>Scan mux delay on every flop hurts the critical path; options are partial scan with sequential ATPG, scan flops with lower-delay data paths, or test points placed off the critical path.</p>
+
+<h3>Analog-digital boundary</h3>
+<p>Digital outputs of analog blocks are captured by wrapper flops; digital controls to analog blocks are driven by wrapper flops in test, so the digital logic is tested without the analog.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why mask synchroniser paths in at-speed capture?
+<details class="ans"><summary>Answer</summary><div><p>The crossing has no defined timing relation, so the captured value is not predictable.</p></div></details></li>
+<li>How is a cache's hit logic tested?
+<details class="ans"><summary>Answer</summary><div><p>By ATPG with the arrays bypassed or modelled, while the arrays themselves use MBIST.</p></div></details></li>
+<li>What does a wrapper do at an analog block boundary?
+<details class="ans"><summary>Answer</summary><div><p>Lets scan drive the analog block's digital inputs and capture its digital outputs, isolating the digital logic for test.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v20-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>For</th></tr>
+<tr><td>Bushnell and Agrawal, <i>Essentials of Electronic Testing</i></td><td>fault models, ATPG, BIST, memory test</td></tr><tr><td>Wang, Wu and Wen, <i>VLSI Test Principles and Architectures</i></td><td>scan, compression, logic and memory BIST, diagnosis</td></tr><tr><td>van de Goor, <i>Testing Semiconductor Memories</i></td><td>memory fault models and March tests</td></tr><tr><td>IEEE 1149.1, IEEE 1500, IEEE 1687, IEEE 1838</td><td>boundary scan, core wrappers, IJTAG, 3D test access</td></tr><tr><td>IEEE 1450 (STIL)</td><td>tester pattern format</td></tr><tr><td>ISO 26262 part 5 and part 11</td><td>hardware safety metrics and semiconductor guidance</td></tr>
+</table></div>
+</chapter>
+

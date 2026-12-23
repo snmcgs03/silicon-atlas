@@ -1,0 +1,63 @@
+@chapter amsbias | Bias circuits and current mirrors
+> Every analog block runs on bias currents copied from one reference. Mirrors, cascodes and bias generators decide accuracy, headroom and how the block behaves across supply and temperature.
+goals: Size a simple and a cascode mirror; Compute output resistance and headroom; Build a constant-gm bias; Distribute bias currents across a chip
+
+## The simple mirror
+Two matched transistors share VGS: IOUT = IREF·(W/L)2/(W/L)1. Accuracy limited by VDS mismatch (channel-length modulation) and VT mismatch.
+
+## Cascode mirrors
+| Mirror | Output resistance | Headroom |
+| Simple | ro | VDSAT |
+| Cascode | gm·ro² | VT + 2·VDSAT |
+| Wide-swing cascode | gm·ro² | 2·VDSAT |
+| Regulated (gain-boosted) | A·gm·ro² | 2·VDSAT |
+
+## Constant-gm bias
+A self-biased loop with a resistor sets gm = 1/R (scaled) independent of supply and process, keeping amplifier bandwidth stable across corners. Needs a start-up circuit.
+
+## PTAT and CTAT currents
+Bias currents can be chosen to rise with temperature (PTAT, from ΔVBE/R), fall (CTAT, from VBE/R) or stay flat (a weighted sum), depending on what the biased block needs.
+
+## Distribution
+Send currents, not voltages, across a chip: a voltage bias shifts with ground drops, while a current re-mirrored locally is robust. Local mirrors near each block, with decoupling.
+
+?? A mirror with ratio 4:1 and IREF = 10 µA gives what output? || 40 µA.
+?? What does a wide-swing cascode improve over a standard cascode? || Output headroom: 2·VDSAT instead of VT + 2·VDSAT.
+?? Why distribute bias as currents? || Voltages shift with ground drops along the way; a current is re-mirrored locally and stays accurate.
+
+@chapter amsfilt | Continuous-time filters
+> Anti-aliasing before an ADC, reconstruction after a DAC, channel selection in a receiver: filters are everywhere in mixed-signal chips. On-chip they are built from op-amps, transconductors and capacitors, and tuned against process spread.
+goals: Choose a filter response; Build Sallen-Key and active-RC biquads; Use gm-C filters at high frequency; Tune filters on chip
+
+## Responses
+| Response | Property |
+| Butterworth | flattest passband |
+| Chebyshev | steeper roll-off, passband ripple |
+| Bessel | linear phase, gentle roll-off |
+| Elliptic | steepest, ripple in both bands |
+
+## Active-RC
+Op-amp integrators with resistors and capacitors: linear, large swing, limited by op-amp bandwidth. Biquad sections (Tow-Thomas, Sallen-Key) build higher orders.
+
+## gm-C
+Transconductors driving capacitors: fast (hundreds of MHz), less linear, lower power at high frequency.
+
+## Process spread and tuning
+On-chip R and C vary ±20 % or more, so the corner frequency does too. A master-slave tuning loop locks a replica filter or oscillator to a reference clock and applies the same control to the main filter; or a one-time trim at test.
+
+## Anti-aliasing for ADCs
+The filter must attenuate everything above fs/2 that would fold into the band. Oversampling relaxes it (sigma-delta CT loops include it inherently).
+
+?? Which response preserves pulse shapes best? || Bessel, because of its nearly linear phase.
+?? Why do on-chip filters need tuning? || Absolute R and C values vary widely with process and temperature, shifting the corner frequency.
+?? When is gm-C preferred over active-RC? || At high frequencies where op-amp bandwidth limits active-RC filters.
+
+@chapter v22-sources | Sources and further reading
+| Source | For |
+| Razavi, <i>Design of Analog CMOS Integrated Circuits</i> | amplifiers, noise, stability, references |
+| Jespers and Murmann, <i>Systematic Design of Analog CMOS Circuits</i> | the gm/ID method |
+| Pelgrom, <i>Analog-to-Digital Conversion</i> | converter specifications and architectures |
+| Schreier and Temes, <i>Understanding Delta-Sigma Data Converters</i> | sigma-delta modulators |
+| Gardner, <i>Phaselock Techniques</i>; Razavi, <i>Design of CMOS Phase-Locked Loops</i> | PLL loops and noise |
+| Hastings, <i>The Art of Analog Layout</i> | matching and layout |
+| ESDA/JEDEC JS-001 and JS-002 | HBM and CDM test models |

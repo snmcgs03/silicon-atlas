@@ -943,3 +943,5 @@ from lab_problems2 import PROBLEMS2, VERIFY2
 PROBLEMS += PROBLEMS2 + VERIFY2
 from lab_problems3 import PROBLEMS3
 PROBLEMS += PROBLEMS3
+from lab_problems4 import PROBLEMS4
+PROBLEMS += PROBLEMS4

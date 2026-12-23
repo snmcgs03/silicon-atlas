@@ -1,0 +1,109 @@
+<chapter id="fvsoc" title="Formal at the SoC level">
+<p class="lede">Full SoCs are far too big for general model checking, but many SoC-level questions are narrow enough for formal: connectivity, boot sequencing, address decoding, security paths and interrupt routing.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Choose SoC questions formal can answer</li><li>Prove address-map decoding</li><li>Verify interrupt and reset routing</li><li>Combine SoC formal with emulation</li></ul></div>
+
+<h3>Questions that fit</h3>
+<div class="tw"><table class="tight">
+<tr><th>Question</th><th>Method</th></tr>
+<tr><td>Is every pad mux connection right in each mode?</td><td>connectivity app</td></tr><tr><td>Does each address reach exactly one target?</td><td>decoder properties</td></tr><tr><td>Is every interrupt routed to the right PLIC input?</td><td>connectivity</td></tr><tr><td>Do resets reach every block in the right order?</td><td>sequential properties on the reset controller</td></tr><tr><td>Can a non-secure master reach secure memory?</td><td>information flow</td></tr>
+</table></div>
+
+<h3>Address decoding</h3>
+<p>For each address range in the map: an access to it selects exactly that subordinate; addresses outside every range produce a decode error. Generated from the same address-map description used by software.</p>
+
+<h3>Blackboxing at SoC level</h3>
+<p>Processor cores, memories and complex IP become black boxes; the property cone then contains only interconnect, decoders and controllers.</p>
+
+<h3>Boot and power sequencing</h3>
+<p>Prove the power controller's sequence: domains turn on in order, isolation releases after power is good, resets release last.</p>
+
+<h3>With emulation</h3>
+<p>Formal proves the connections and controls; emulation runs software across the real SoC. Each closes what the other cannot.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why blackbox cores for SoC-level formal?
+<details class="ans"><summary>Answer</summary><div><p>The properties concern interconnect and control; removing cores keeps the problem small.</p></div></details></li>
+<li>What two things must an address decoder property check?
+<details class="ans"><summary>Answer</summary><div><p>Each range selects exactly its subordinate, and unmapped addresses return a decode error.</p></div></details></li>
+<li>Which SoC sequence is a good formal target?
+<details class="ans"><summary>Answer</summary><div><p>Power-up: domain order, isolation release and reset release.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fvopen" title="Open-source formal tools and the Proving Ground">
+<p class="lede">Formal verification is not only for expensive tools. Yosys, its formal front ends and SMT and SAT solvers prove real properties on real RTL, and they grade the Proving Ground in this book.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Run a bounded proof and an induction proof with open tools</li><li>Read a counterexample trace</li><li>Understand how the Proving Ground grades with mutants</li><li>Know the limits of open-source formal</li></ul></div>
+
+<h3>The tool chain</h3>
+<div class="tw"><table class="tight">
+<tr><th>Tool</th><th>Role</th></tr>
+<tr><td>Yosys</td><td>reads Verilog/SystemVerilog subset, elaborates, prepares the model</td></tr><tr><td>SymbiYosys (sby)</td><td>runs formal tasks from a small configuration file</td></tr><tr><td>Solvers (Boolector, Bitwuzla, Yices, ABC pdr)</td><td>prove or refute</td></tr><tr><td>GTKWave or the browser</td><td>view counterexample traces</td></tr>
+</table></div>
+
+<h3>A task file</h3>
+<div class="tw"><table class="tight">
+<tr><th>Section</th><th>Content</th></tr>
+<tr><td>[options]</td><td>mode bmc or prove, depth</td></tr><tr><td>[engines]</td><td>solver choice, e.g. smtbmc or abc pdr</td></tr><tr><td>[script]</td><td>Yosys commands: read, prep -top</td></tr><tr><td>[files]</td><td>the RTL and property files</td></tr>
+</table></div>
+
+<h3>The Proving Ground</h3>
+<p>Each problem has a reference design and a property set. Your RTL is checked against the properties; the properties themselves were checked against mutants of the reference, so a design that passes is correct for every behaviour the properties pin down. In the browser this runs on Yosys compiled to WebAssembly.</p>
+
+<h3>Reading a counterexample</h3>
+<p>The trace shows inputs and states cycle by cycle from reset to the failing assertion. Start from the failing cycle and walk backwards to the first wrong internal value.</p>
+
+<h3>Limits</h3>
+<div class="tw"><table class="tight">
+<tr><th>Limit</th><th>Workaround</th></tr>
+<tr><td>Partial SystemVerilog support</td><td>write properties with immediate asserts in always blocks, or use the Verific front end</td></tr><tr><td>No UVM, no classes</td><td>formal does not need them</td></tr><tr><td>Solver performance</td><td>abstraction as in @fvconv</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What does mode prove do in a SymbiYosys task?
+<details class="ans"><summary>Answer</summary><div><p>Attempts an unbounded proof (induction or PDR), not only a bounded search.</p></div></details></li>
+<li>Why are Proving Ground property sets checked against mutants?
+<details class="ans"><summary>Answer</summary><div><p>To make sure the properties are strong enough that any incorrect design fails them.</p></div></details></li>
+<li>Where should you start reading a counterexample?
+<details class="ans"><summary>Answer</summary><div><p>At the failing cycle, tracing backwards to the first wrong internal value.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fvbugs" title="Bugs formal finds that simulation misses">
+<p class="lede">Formal tools find a recognisable class of bugs: rare combinations, long-tail corner cases and illegal states reached by legal inputs. Knowing the class tells a team where to point formal first.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Recognise bug patterns suited to formal</li><li>Target formal at high-risk logic</li><li>Turn a simulation escape into a property</li><li>Measure formal's return on effort</li></ul></div>
+
+<h3>The pattern catalogue</h3>
+<div class="tw"><table class="tight">
+<tr><th>Pattern</th><th>Example</th></tr>
+<tr><td>Simultaneous events</td><td>push and pop at full in the same cycle</td></tr><tr><td>Counter wrap</td><td>a pointer or credit counter wrapping exactly at a boundary</td></tr><tr><td>Back-pressure corner</td><td>ready drops on the last beat of a burst</td></tr><tr><td>Reset mid-operation</td><td>reset during an outstanding transaction</td></tr><tr><td>Rare priority combination</td><td>three requesters with a lock held</td></tr><tr><td>Configuration corner</td><td>an unusual but legal register combination</td></tr><tr><td>Dead state</td><td>an FSM state with no exit under some input</td></tr>
+</table></div>
+
+<h3>Where to point formal first</h3>
+<p>Blocks with many interacting control conditions and little arithmetic: arbiters, credit managers, interrupt controllers, DMA descriptors, power controllers, protocol bridges.</p>
+
+<h3>From escape to property</h3>
+<p>When a bug escapes to emulation or silicon, write the property that would have caught it and run it on the fixed and unfixed RTL; keep it in the regression to stop it returning.</p>
+
+<h3>Return on effort</h3>
+<div class="tw"><table class="tight">
+<tr><th>Measure</th><th>Meaning</th></tr>
+<tr><td>Bugs per engineer-week</td><td>compared with simulation on the same block</td></tr><tr><td>Bugs by severity</td><td>formal finds fewer but deeper bugs</td></tr><tr><td>Time to first bug</td><td>formal often finds bugs in days on new RTL</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why do simultaneous events escape simulation?
+<details class="ans"><summary>Answer</summary><div><p>Random tests rarely line up two rare events in the same cycle; formal considers every combination.</p></div></details></li>
+<li>What should you do with a bug that escaped to silicon?
+<details class="ans"><summary>Answer</summary><div><p>Write a property that catches it, confirm it fails on the old RTL and passes on the fix, and keep it in regression.</p></div></details></li>
+<li>Which blocks benefit most from formal?
+<details class="ans"><summary>Answer</summary><div><p>Control-dominated blocks with many interacting conditions, such as arbiters and credit managers.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v23-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>For</th></tr>
+<tr><td>Clarke, Grumberg and Peled, <i>Model Checking</i></td><td>model checking theory</td></tr><tr><td>Seligman, Schubert and Kumar, <i>Formal Verification: An Essential Toolkit for Modern VLSI Design</i></td><td>properties, convergence, apps, sign-off</td></tr><tr><td>Bradley, <i>SAT-Based Model Checking without Unrolling</i></td><td>IC3/PDR</td></tr><tr><td>Arm AMBA AXI and ACE specification; AMBA CHI specification</td><td>protocol rules and coherent flows</td></tr><tr><td>Sorin, Hill and Wood, <i>A Primer on Memory Consistency and Cache Coherence</i></td><td>coherence invariants</td></tr><tr><td>YosysHQ SymbiYosys documentation</td><td>open-source formal flow</td></tr><tr><td>PCI-SIG and USB-IF compliance programme documents</td><td>certification of serial standards</td></tr>
+</table></div>
+</chapter>
+

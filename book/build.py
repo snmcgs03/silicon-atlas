@@ -62,6 +62,18 @@ VOLS = [
     dict(n=19, short="Timing", title="Static Timing Analysis", sub="The timing graph, cell and wire delay, every timing check, clocks and I/O in SDC, exceptions, corners and on-chip variation, signal integrity, modes, latches and multiple clocks, reading reports, closure and sign-off", march="rv32i_zicsr",
          proof="Worked reports and constraints; the STA algorithm itself runs in Volume 13 and on SKY130 in Volume 12",
          checked="OpenSTA (Volume 12), Python (Volume 13)"),
+    dict(n=20, short="DFT", title="Design for Test", sub="Test economics and fault models, scan and ATPG, at-speed test and clock control, compression, test points, memory and logic BIST, JTAG and IJTAG, diagnosis, in-system test and the tester", march="rv32i_zicsr",
+         proof="Fault simulation, March tests, LFSR and MISR blocks are Proving Ground problems graded by formal proof; the yield and defect-level tables are computed",
+         checked="Proving Ground (Yosys), Python"),
+    dict(n=21, short="Implementation", title="Physical Implementation", sub="Floorplanning, the power grid with IR and EM, placement, clock tree synthesis, routing, timing closure, physical verification, hierarchical and low-power implementation, sign-off and tape-out", march="rv32i_zicsr",
+         proof="Every step runs on SKY130 in the Workbench's place-and-route tool and in Volume 12",
+         checked="OpenROAD flow (SKY130), KLayout"),
+    dict(n=22, short="Mixed-signal", title="Analog and Mixed-Signal Design", sub="gm/ID sizing, noise, stability and compensation, matching and layout, converter specifications, SAR, sigma-delta, pipeline and interleaved ADCs, PLL design, real-number models, calibration, sensors and analog IP integration", march="rv32i_zicsr",
+         proof="Noise, converter and loop numbers computed; analog building blocks simulated with ngspice in the Workbench",
+         checked="ngspice, Python"),
+    dict(n=23, short="Formal & compliance", title="Formal Verification and Protocol Compliance", sub="How model checkers prove properties, writing and converging formal properties, equivalence checking, formal apps, CDC and RDC, formal sign-off, verification IP and certification, AXI rules as properties and coherence protocols", march="rv32i_zicsr",
+         proof="Properties are proved and refuted by Yosys formal on Proving Ground designs and their mutants",
+         checked="Proving Ground (Yosys SBY-style BMC and induction)"),
 ]
 HERE, REPO = L.HERE, L.REPO
 import os
@@ -240,7 +252,7 @@ def page(title, desc, inner, css, js, fname="index.html"):
 <meta property="og:url" content="{url}"><meta property="og:image" content="{SITE}assets/social.png">
 <meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image"><meta name="author" content="{AUTHOR}">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIHNjYWxlKDEuMCkiPjxyZWN0IHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiByeD0iMjIiIGZpbGw9IiMwYzExMWQiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjUgLTYuNSkiPjxwYXRoIGQ9Ik0zOC42IDM5QzM3LjIgMzUgMzMuOSAzMi41IDI5LjggMzIuNUMyNSAzMi41IDIxLjggMzUuNCAyMS44IDM5LjVDMjEuOCA0NC42IDI2LjggNDYuMSAzMC4zIDQ3LjNDMzQuOCA0OC44IDM5LjQgNTAuOCAzOS40IDU3QzM5LjQgNjIgMzUuNiA2Ny41IDMwIDY3LjVDMjUuOCA2Ny41IDIyLjQgNjUuNCAyMC44IDYyIiBmaWxsPSJub25lIiBzdHJva2U9IiNlM2E4NTciIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ2IDY3LjVWMzIuNUw2MCA2Ny41VjMyLjVMNjggNTNMNzYgMzIuNVY2Ny41IiBmaWxsPSJub25lIiBzdHJva2U9IiNmM2VkZTAiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTIxIDgxSDMzVjc1LjVINDVWODFINTdWNzUuNUg2Ny41IiBmaWxsPSJub25lIiBzdHJva2U9IiNlM2E4NTciIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSI3MSIgY3k9Ijc1LjUiIHI9IjMuNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTNhODU3IiBzdHJva2Utd2lkdGg9IjIuNCIvPjwvZz48L2c+PC9zdmc+">
 {FONTS}
 <script>try{{var t=localStorage.getItem("atlas.theme");if(t)document.documentElement.dataset.theme=t}}catch(e){{}}</script>
 <style>
@@ -254,6 +266,7 @@ def page(title, desc, inner, css, js, fname="index.html"):
 </script>
 {WIDGET_TAG if WDG_MARK in inner else ''}
 <script>{ACTIVITY_JS}</script>
+<script src="account.js" defer></script>
 <script>{THEME_JS}</script>
 </body>
 </html>
@@ -367,6 +380,7 @@ def main():
         (REPO / fn).write_text(h)
     (REPO / "search.json").write_text(plat_ctx["search_json"])
     (REPO / "widgets.js").write_text((REPO / "book" / "widgets.js").read_text())
+    (REPO / "account.js").write_text((REPO / "book" / "js" / "account.js").read_text())
     for v, _ in vols_out:
         (REPO / f"vol{v['n']}.html").write_text(v["html"])
     (REPO / "index.html").write_text(page(f"{BOOK_NAME}: {TAGLINE}", f"{TAGLINE}. By {AUTHOR}.", cat_html, css,

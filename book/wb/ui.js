@@ -24,7 +24,8 @@ const TOOLS = [
     ['prove', 'Prove', 'Every assert inside `ifdef FORMAL holds for every input, N cycles from reset', ['A', 'cycles']],
     ['equiv', 'Equivalence', 'Prove design A and design B produce the same outputs', ['A', 'B', 'cycles']]]],
   ['Implement', [
-    ['sta', 'Timing (STA)', 'Arrival times, slack, the critical path and Fmax from your SDC', ['A', 'sdc']]]],
+    ['sta', 'Timing (STA)', 'Arrival times, slack, the critical path and Fmax from your SDC', ['A', 'sdc']],
+    ['gds', 'Place & route (SKY130)', 'A real OpenROAD flow to GDSII: layout picture, timing, area, power (sign in)', ['A', 'gds']]]],
   ['Test (DFT)', [
     ['fsim', 'Fault simulation', 'Grade your stimulus: which stuck-at faults would it catch?', ['A', 'stim']],
     ['atpg', 'ATPG', 'Generate stuck-at tests with PODEM, prove redundancy, compact the set', ['A']],
@@ -355,6 +356,57 @@ sim.setNetList(e.data.net);const r=await sim.runSim();postMessage({t:'done',r});
   out(`<div class="wbleg">${series.map((s, k) => `<span><i style="background:${col[k % col.length]}"></i>${esc(s.name)}${isAC ? ' (dB)' : ''}</span>`).join('')}</div>${svg}` +
     (meas.length ? table(['Measurement', 'Value'], meas) : '') + `<p class="wbnote">ngspice 45 compiled to WebAssembly (EEcircuit engine), ${r.numPoints} points. Level-1 MOSFET models keep the examples readable; paste any SPICE deck.</p>`);
 };
+/* ---------------- place and route (server: GitHub Actions + OpenROAD) ---------------- */
+const api = async (path, opt = {}) => { const r = await fetch(path, { credentials: 'same-origin', ...opt });
+  const ct = r.headers.get('content-type') || ''; if (!ct.includes('json')) throw new Error('This copy of the site has no back end for layout jobs.');
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; };
+const fmtNum = (v, d = 2) => (typeof v === 'number' ? (Math.abs(v) >= 1000 ? v.toFixed(0) : v.toFixed(d)) : esc(v));
+function jobView(j) {
+  const m = j.metrics || {}, files = Object.fromEntries((j.files || []).map((f) => [f.name, f]));
+  const url = (n) => `/api/gds/files/${encodeURIComponent(j.id)}/${n}`;
+  const took = j.finished && j.started ? ` in ${Math.round((j.finished - j.started) / 60)} min` : '';
+  if (j.status === 'queued' || j.status === 'running') return box('', `<b>${j.status === 'queued' ? 'Queued: waiting for a free runner' : 'Running: synthesis, floorplan, placement, clock tree, routing, finishing'}</b> (${Math.round((Date.now() / 1000 - j.created) / 60)} min so far, usually 4 to 10 minutes). This page checks every 15 seconds; you can leave and come back.`);
+  if (j.status !== 'done') return box('err', '<b>The flow failed.</b>') + `<pre class="lerr">${esc((j.log || '').slice(-6000))}</pre>` + (files['flow.log'] ? `<div class="lbtns"><a class="btn-ghost2" href="${url('flow.log')}" target="_blank">Full flow log</a></div>` : '');
+  const kvs = [['setup slack (WNS)', m.setup_wns_ns !== undefined ? fmtNum(m.setup_wns_ns) + ' ns' : '&#8212;', m.setup_wns_ns < 0 ? 'neg' : ''], ['cell area', m.cell_area_um2 !== undefined ? fmtNum(m.cell_area_um2, 0) + ' &#181;m&#178;' : '&#8212;'],
+    ['instances', m.instances ?? '&#8212;'], ['routing DRC errors', m.drc_errors ?? '&#8212;', m.drc_errors > 0 ? 'neg' : '']];
+  const rows = Object.entries(m).filter(([k]) => k !== 'raw_keys').map(([k, v]) => [esc(k.replace(/_/g, ' ')), fmtNum(v, 4)]);
+  return box('ok', `<b>&#10003; Layout finished${took}</b>: ${esc(j.top)} at ${j.period} ns, ${j.utilization} % utilisation, SKY130 HD.`) + kv(kvs) +
+    (files['layout.png'] ? `<a href="${url('layout.png')}" target="_blank"><img class="wblayout" src="${url('layout.png')}" alt="Final layout of ${esc(j.top)}"></a>` : '<p>No layout picture (KLayout was not available in the runner).</p>') +
+    '<div class="lbtns">' + [['final.gds.gz', 'GDSII (gzip)'], ['netlist.v', 'Gate-level netlist'], ['timing.rpt', 'Timing report'], ['drc.rpt', 'DRC report'], ['flow.log', 'Flow log']]
+      .filter(([n]) => files[n]).map(([n, t]) => `<a class="btn-ghost2" href="${url(n)}" download>${t}</a>`).join('') + '</div>' +
+    table(['Metric', 'Value'], rows) +
+    '<p class="wbnote">OpenROAD-flow-scripts on the SkyWater SKY130 HD library: Yosys synthesis, floorplan, global and detailed placement, clock-tree synthesis, global and detailed routing, parasitic extraction and sign-off timing. Real tools and a real PDK; DRC and LVS here are the flow\'s own checks, not a foundry sign-off.</p>';
+}
+let gdsTimer = null;
+async function gdsPoll(id) {
+  clearTimeout(gdsTimer);
+  const j = await api('/api/gds/jobs/' + encodeURIComponent(id));
+  if (S.tool !== 'gds') return;
+  $('wbGdsJob').innerHTML = jobView(j);
+  if (j.status === 'queued' || j.status === 'running') gdsTimer = setTimeout(() => gdsPoll(id).catch(() => {}), 15000);
+  else gdsList().catch(() => {});
+}
+async function gdsList() {
+  const r = await api('/api/gds/jobs');
+  const el = $('wbGdsList'); if (!el) return r;
+  el.innerHTML = r.jobs.length ? `<h4>Your layout jobs</h4>` + table(['Started', 'Top', 'Period', 'Status', ''], r.jobs.map((j) => [new Date(j.created * 1000).toLocaleString(), esc(j.top), j.period + ' ns', esc(j.status), `<button class="btn-ghost2" data-job="${esc(j.id)}">Open</button>`])) + `<p class="wbnote">${r.left} of ${r.perDay} jobs left today.</p>` : '';
+  el.onclick = (e) => { const b = e.target.closest('[data-job]'); if (b) { $('wbGdsJob').innerHTML = box('', 'Loading&#8230;'); gdsPoll(b.dataset.job).catch((x) => { $('wbGdsJob').innerHTML = box('err', esc(x.message)); }); } };
+  return r;
+}
+R.gds = async () => {
+  const acct = window.atlasAccount;
+  if (!acct || !acct.configured || !acct.configured.gds) return out(box('bad', '<b>Layout jobs are not switched on for this copy of the site.</b> Every other tool works without a server; this one runs OpenROAD on a GitHub Actions runner. On your own copy, see DEPLOY.md, section "Accounts and layout jobs".'));
+  if (!acct.user) return out(box('', `<b>Sign in to run a layout.</b> Place and route runs the real OpenROAD flow on a server for about 5 minutes, so it needs an account (free, GitHub sign-in, ${'5'} jobs a day).`) + `<div class="lbtns"><a class="btn-gold" href="/api/auth/login?next=${encodeURIComponent('/playground#gds')}">Sign in with GitHub</a></div>`);
+  const A = $('wbA').value, top = (A.match(/\bmodule\s+(top)\b/) ? 'top' : ((A.match(/\bmodule\s+([A-Za-z_]\w*)/) || [])[1] || 'top'));
+  out(box('', 'Submitting&#8230;') + '<div id="wbGdsJob"></div><div id="wbGdsList"></div>');
+  try {
+    const r = await api('/api/gds/jobs', { method: 'POST', headers: { 'x-atlas': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ top, verilog: A, period: +$('wbGdsP').value || 10, utilization: +$('wbGdsU').value || 40 }) });
+    $('wbR').firstChild.remove();
+    $('wbGdsJob').innerHTML = box('', 'Queued.');
+    await gdsPoll(r.id); await gdsList();
+  } catch (e) { $('wbR').innerHTML = box('bad', esc(e.message)) + '<div id="wbGdsJob"></div><div id="wbGdsList"></div>'; gdsList().catch(() => {}); }
+};
 R.script = async () => {
   const d = await yosys({ 'a.v': $('wbA').value, 'b.v': $('wbB').value }, $('wbScript').value, []);
   out(`<pre class="lerr">${esc((d.log || d.m || '').slice(-30000))}</pre>`);
@@ -369,10 +421,11 @@ function pick(t) {
   S.tool = t; const T = ALL[t];
   document.querySelectorAll('#wbRail button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
   $('wbTitle').innerHTML = `<span>${T.group}</span>${T.name}`; $('wbDesc').textContent = T.desc;
-  for (const p of ['A', 'B', 'stim', 'sdc', 'spice', 'march', 'script', 'cycles', 'schem', 'fpga', 'scan', 'lbist']) document.querySelectorAll(`[data-p="${p}"]`).forEach((el) => { el.hidden = !T.panes.includes(p); });
+  for (const p of ['A', 'B', 'stim', 'sdc', 'spice', 'march', 'script', 'cycles', 'schem', 'fpga', 'scan', 'lbist', 'gds']) document.querySelectorAll(`[data-p="${p}"]`).forEach((el) => { el.hidden = !T.panes.includes(p); });
   $('wbEx').hidden = t === 'spice' || t === 'mbist'; $('wbExS').hidden = t !== 'spice';
   if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
   out(''); status(''); save();
+  if (t === 'gds') { $('wbR').innerHTML = '<div id="wbGdsJob"></div><div id="wbGdsList"></div>'; if (window.atlasAccount && window.atlasAccount.user) gdsList().catch(() => {}); }
 }
 function loadPreset(name) {
   const p = WB_PRESETS[name]; if (!p) return; S.preset = name;
@@ -397,6 +450,7 @@ function init() {
   if (!$('wbSpice').value) $('wbSpice').value = Object.values(WB_SPICE)[0];
   if (!$('wbMarch').value) $('wbMarch').value = WB.MARCH['March C-'];
   rail(); $('wbRun').onclick = run;
+  document.addEventListener('atlas:account', () => { if (S.tool === 'gds') pick('gds'); });
   document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); } });
   const h = location.hash.slice(1); pick(ALL[h] ? h : (ALL[S.tool] ? S.tool : 'sim'));
 }

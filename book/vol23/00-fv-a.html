@@ -1,0 +1,156 @@
+<part n="I" title="Model checking">
+</part>
+
+<chapter id="fvbasics" title="How a model checker works">
+<p class="lede">A formal tool proves a property for every input sequence, not just the ones a test happens to try. This chapter opens the engine: state spaces, bounded model checking, induction and the SAT solvers underneath.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Model a design as a transition system</li><li>Run bounded model checking by unrolling</li><li>Prove a property by k-induction</li><li>Explain why some proofs do not converge</li></ul></div>
+
+<h3>The model</h3>
+<p>A design is a transition system: state (all flops and memories), initial states (reset), inputs, and a transition relation (the next-state logic). A safety property says that no reachable state is bad.</p>
+
+<h3>Bounded model checking (BMC)</h3>
+<p>Unroll the transition relation k cycles from reset, assert that the bad state occurs somewhere, and ask a SAT solver. SAT returns a counterexample trace; UNSAT means no failure within k cycles, which is not yet a proof.</p>
+<div class="tw"><table class="tight">
+<tr><th>Result</th><th>Meaning</th></tr>
+<tr><td>SAT</td><td>real bug, with a waveform of exactly k cycles or less</td></tr><tr><td>UNSAT at depth k</td><td>bounded proof: no failure in k cycles from reset</td></tr>
+</table></div>
+
+<h3>k-induction</h3>
+<p>Base: no failure in the first k cycles (BMC). Step: from any k consecutive good states (not only reachable ones), the next is good. Both pass → full proof. The step can fail on unreachable states: a spurious induction counterexample.</p>
+
+<h3>Strengthening</h3>
+<p>When induction fails from an unreachable state, add helper invariants (assertions that are themselves provable) that exclude it, e.g. "FIFO count equals write pointer minus read pointer". Tools find many automatically.</p>
+
+<h3>IC3 / PDR</h3>
+<p>Property-directed reachability builds inductive invariants incrementally, frame by frame, without unrolling. It is the main proof engine of modern tools and often converges where k-induction does not.</p>
+
+<h3>Why proofs stall</h3>
+<div class="tw"><table class="tight">
+<tr><th>Cause</th><th>Symptom</th></tr>
+<tr><td>Large state (deep counters, memories)</td><td>BMC depth grows slowly</td></tr><tr><td>Weak properties needing many invariants</td><td>induction fails repeatedly</td></tr><tr><td>Complex arithmetic (multipliers)</td><td>SAT solving explodes</td></tr><tr><td>Unconstrained inputs</td><td>real-looking but illegal counterexamples</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What does UNSAT from a BMC run at depth 20 tell you?
+<details class="ans"><summary>Answer</summary><div><p>No input sequence violates the property within 20 cycles from reset; it is not a proof for longer runs.</p></div></details></li>
+<li>Why can the induction step fail even if the design is correct?
+<details class="ans"><summary>Answer</summary><div><p>It starts from arbitrary good states, some unreachable, from which a failure is possible.</p></div></details></li>
+<li>What does a helper invariant do?
+<details class="ans"><summary>Answer</summary><div><p>Restricts the induction step to states that satisfy it, removing unreachable counterexamples.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fvprops" title="Writing properties for formal">
+<p class="lede">Properties for formal must be complete, precise and constrained by correct assumptions. Poor assumptions hide bugs; missing ones flood you with false failures. This chapter is the discipline of writing a formal test plan.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Separate assertions, assumptions and covers</li><li>Write interface assumptions from a protocol spec</li><li>Avoid over-constraining</li><li>Build end-to-end properties with auxiliary logic</li></ul></div>
+
+<h3>The three directives</h3>
+<div class="tw"><table class="tight">
+<tr><th>Directive</th><th>Role</th></tr>
+<tr><td>assert</td><td>must hold; formal tries to violate it</td></tr><tr><td>assume</td><td>restricts inputs; formal never violates it</td></tr><tr><td>cover</td><td>must be reachable; proves the scenario is possible</td></tr>
+</table></div>
+
+<h3>Assumptions from the interface</h3>
+<p>Inputs are constrained only by the protocol the block's neighbours obey: valid stays high until ready (AXI), no write to a full FIFO if the spec forbids it, one-hot selects. Write them from the spec, not from the implementation.</p>
+
+<h3>Over-constraining</h3>
+<p>An assumption that forbids legal behaviour hides real bugs. Defences:</p>
+<ul><li>Covers for every important scenario (they fail if assumptions make it unreachable).</li><li>Review assumptions against the spec, like code.</li><li>Turn assumptions into assertions on the neighbouring block (assume-guarantee).</li></ul>
+
+<h3>End-to-end properties</h3>
+<p>Check what goes in comes out: a data item entering a FIFO leaves in order and unchanged. Use auxiliary code (a scoreboard modelled in RTL, often with a symbolic or "watched" data value) instead of a reference model of the full design.</p>
+
+<h3>The symbolic value technique</h3>
+<p>Pick an arbitrary but fixed value (a free variable held constant); track only items with that value. Proving it for one arbitrary value proves it for all, with tiny auxiliary logic.</p>
+
+<h3>Liveness versus safety</h3>
+<div class="tw"><table class="tight">
+<tr><th>Kind</th><th>Example</th><th>Notes</th></tr>
+<tr><td>Safety</td><td>the FIFO never overflows</td><td>a finite counterexample exists</td></tr><tr><td>Liveness</td><td>every request is eventually granted</td><td>needs fairness assumptions; often bounded instead</td></tr>
+</table></div>
+<p>Bounded liveness (granted within 16 cycles) is a safety property, easier to prove and closer to the real requirement.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>An assumption makes a cover unreachable. What does that indicate?
+<details class="ans"><summary>Answer</summary><div><p>The assumptions over-constrain the inputs: a legal scenario cannot happen in the formal environment.</p></div></details></li>
+<li>Why prove data integrity with a symbolic value instead of a full model?
+<details class="ans"><summary>Answer</summary><div><p>One arbitrary watched value covers all values with very little auxiliary state, keeping proofs tractable.</p></div></details></li>
+<li>Convert "every request is eventually granted" to a safety property.
+<details class="ans"><summary>Answer</summary><div><p>"Every request is granted within N cycles" for a bound N from the spec.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fvconv" title="Abstraction and convergence">
+<p class="lede">Real blocks rarely prove out of the box. Formal engineers shrink the problem with abstractions that keep the property's truth while removing the state that makes proofs slow.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Cut and blackbox parts of a design</li><li>Abstract counters and memories</li><li>Reduce data widths</li><li>Decompose properties with assume-guarantee</li></ul></div>
+
+<h3>Black boxing</h3>
+<p>Remove a sub-module and leave its outputs as free inputs. Sound for safety properties (more behaviours, never fewer): any proof still holds, though false failures may appear.</p>
+
+<h3>Cut points</h3>
+<p>Free an internal net: the logic behind it is removed. Used for large datapaths whose exact value does not matter to a control property.</p>
+
+<h3>Counter abstraction</h3>
+<p>A 32-bit timeout counter makes depth huge. Replace it with a small counter or a free input "expired" constrained by the counter's legal behaviour.</p>
+
+<h3>Memory abstraction</h3>
+<p>Model only a few tracked addresses (symbolic addresses) instead of the full array; others return free values. Works with the symbolic value technique.</p>
+
+<h3>Data width reduction</h3>
+<p>Many control properties hold for any width. Parameterise and prove at 4 or 8 bits instead of 64; argue soundness from the design's structure.</p>
+
+<h3>Assume-guarantee decomposition</h3>
+<p>Prove block A's outputs satisfy P assuming its inputs satisfy Q; prove B guarantees Q. The system proof is the combination, avoiding the whole design in one run.</p>
+
+<h3>Convergence metrics</h3>
+<div class="tw"><table class="tight">
+<tr><th>Metric</th><th>Use</th></tr>
+<tr><td>Proven / falsified / bounded</td><td>status per property</td></tr><tr><td>Proof depth vs required depth</td><td>is a bounded proof deep enough?</td></tr><tr><td>Cone of influence size</td><td>how much logic a property touches</td></tr><tr><td>Formal coverage (COI, proof core)</td><td>which code the proofs depend on</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Is black-boxing sound for proving a safety property?
+<details class="ans"><summary>Answer</summary><div><p>Yes: it only adds behaviours, so a proof with the black box also holds for the real module; it may produce false failures.</p></div></details></li>
+<li>How do you know a bounded proof is deep enough?
+<details class="ans"><summary>Answer</summary><div><p>Compare its depth with the design's required depth: the longest sequence needed to reach every relevant state, e.g. from covers.</p></div></details></li>
+<li>Why reduce data width for a control property?
+<details class="ans"><summary>Answer</summary><div><p>The property's truth does not depend on width, and fewer bits mean a much smaller state space.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fvequiv" title="Equivalence checking">
+<p class="lede">Equivalence checking proves two designs behave identically without any property: RTL against netlist after synthesis, before and after an ECO, or an optimised against a reference design.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Run combinational equivalence with key-point matching</li><li>Handle retiming and clock gating in equivalence</li><li>Use sequential equivalence for architectural changes</li><li>Debug a non-equivalence</li></ul></div>
+
+<h3>Combinational equivalence (LEC)</h3>
+<p>Match key points (flops, outputs, black-box pins) between the two designs by name and structure; then prove each compare point's logic cone equivalent. Exact and fast, assumes the same state encoding.</p>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Purpose</th></tr>
+<tr><td>Read and set up</td><td>libraries, black boxes, constant inputs (test mode off)</td></tr><tr><td>Map key points</td><td>pair flops and ports</td></tr><tr><td>Compare</td><td>SAT/BDD on each cone</td></tr><tr><td>Debug</td><td>report non-equivalent points with counterexamples</td></tr>
+</table></div>
+
+<h3>What breaks key-point mapping</h3>
+<div class="tw"><table class="tight">
+<tr><th>Change</th><th>Remedy</th></tr>
+<tr><td>Retiming (flops moved)</td><td>sequential equivalence or tool retiming support</td></tr><tr><td>FSM re-encoding</td><td>provide the encoding map</td></tr><tr><td>Flop merging or duplication</td><td>tool handles with guidance</td></tr><tr><td>Clock gating insertion</td><td>model gating as equivalent to enable logic</td></tr><tr><td>Scan insertion</td><td>constrain scan enable off</td></tr>
+</table></div>
+
+<h3>Sequential equivalence (SEC)</h3>
+<p>Compares outputs over time from reset with no requirement that states match. Handles retiming, pipelining changes and power optimisations; much harder, often bounded or using induction.</p>
+
+<h3>Debugging non-equivalence</h3>
+<p>Read the counterexample: the input values that make the cones differ. Common causes: a synthesis directive (full_case, parallel_case) changing semantics, X-assignment differences, uninitialised constants, a real ECO error.</p>
+
+<h3>Where it is used</h3>
+<ul><li>RTL vs synthesised netlist.</li><li>Netlist vs post-layout netlist (after scan, CTS buffers, ECOs).</li><li>Old RTL vs new RTL after a refactoring that should not change behaviour.</li><li>C/C++ algorithm vs RTL (high-level equivalence, with transaction mapping).</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does retiming break combinational equivalence?
+<details class="ans"><summary>Answer</summary><div><p>Flops have moved, so key points no longer correspond one to one.</p></div></details></li>
+<li>Which constraint is needed when comparing a scan-inserted netlist?
+<details class="ans"><summary>Answer</summary><div><p>Scan enable (and test mode) tied to functional value.</p></div></details></li>
+<li>What can full_case cause in equivalence?
+<details class="ans"><summary>Answer</summary><div><p>A mismatch: synthesis treats unlisted cases as don't-care while RTL simulation semantics keep the old value or X.</p></div></details></li>
+</ol>
+</chapter>
+

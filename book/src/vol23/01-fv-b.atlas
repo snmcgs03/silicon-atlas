@@ -1,0 +1,209 @@
+@part II | Formal applications
+
+@chapter fvapps | Formal apps
+> Many verification jobs are routine enough that formal tools package them as apps: you supply a specification table, the tool writes and proves the properties. They replace weeks of simulation for their narrow tasks.
+goals: Name the common formal apps; Verify SoC connectivity from a table; Check X-propagation and register access; Use formal for security information flow
+
+## The app catalogue
+| App | Input | Proves |
+| Connectivity | spreadsheet of source → destination, with conditions | each connection exists and is exclusive under the condition |
+| Register (CSR) | register description (IP-XACT, SystemRDL) | access policies: RW, RO, W1C, reset values |
+| X-propagation | RTL | no X from reset or uninitialised state reaches outputs |
+| Unreachability | coverage holes from simulation | items formal shows can never be hit, to exclude |
+| Sequential equivalence | two RTL versions | same outputs |
+| CDC / RDC structural + formal | clock description | synchronisers and protocols are correct |
+| Security / information flow | source, destination, condition | secret data cannot reach an observable point |
+| Deadlock | FSMs and handshakes | no state with no exit |
+
+## Connectivity checking
+Pad muxing, interrupt mapping, debug, test and clock connections at the top level are spreadsheets in practice. The app proves each row: "when mode = 3, pad 17 drives uart0.rx". Thousands of connections in hours.
+
+## Register checking
+From the register map, the tool generates properties for reset values, read-back after write, read-only behaviour, clear-on-write, and absence of side effects on other registers.
+
+## X-propagation
+Simulation can hide X (an if on X takes the else branch) or create it falsely. Formal X-prop finds where an X from an uninitialised flop can reach a control decision or output.
+
+## Unreachability analysis
+Code-coverage holes that formal proves unreachable are excluded from coverage targets with evidence, closing coverage faster and honestly.
+
+## Information flow
+Tag a secret (a key register) and prove no path, under the allowed modes, carries it to a debug port, a bus, or timing-observable logic. Detects leaks that functional tests never look for.
+
+?? What does a connectivity app need as input? || A table of sources, destinations and the conditions under which each connection must hold.
+?? Why is X-propagation easier to trust in formal than in simulation? || Simulation's X semantics are optimistic or pessimistic depending on coding; formal explores both values of every X.
+?? How does unreachability help coverage closure? || It proves some coverage holes can never be hit so they are excluded with evidence instead of chased.
+
+@chapter fvcdc | Formal clock-domain and reset-domain checking
+> Clock and reset crossings fail on silicon in ways RTL simulation cannot show. Structural checks find missing synchronisers; formal checks prove the protocols around them.
+goals: Classify CDC violations; Verify a handshake and a gray-coded FIFO formally; Check reset-domain crossings; Model metastability in formal
+
+## Structural CDC checks
+| Violation | Fix |
+| No synchroniser on a single-bit crossing | two-flop synchroniser |
+| Combinational logic before the synchroniser | register in the source domain first |
+| Multi-bit bus through separate synchronisers | gray code, handshake or FIFO |
+| Reconvergence of synchronised signals | synchronise once, or use a protocol |
+| Glitch-prone clock mux | glitch-free clock mux |
+
+## Protocol checks (formal)
+| Structure | Property |
+| Handshake (req/ack) | data stable while req is high and until ack is seen |
+| Pulse synchroniser | pulses spaced enough to be captured |
+| Gray-coded pointer | one bit changes per destination clock edge |
+| Async FIFO | no overflow and no underflow with synchronised pointers |
+
+## Metastability modelling
+Replace each synchroniser's first flop with a model that may delay the transition by one cycle, at random. Proofs that pass with this model hold whatever the real resolution delay.
+
+## Reset-domain crossings (RDC)
+A flop reset asynchronously in one domain feeding a flop in another domain that is not reset at the same time can capture a metastable value when the reset asserts. Checks find such paths; fixes isolate them during reset or reset both domains together.
+
+## Reset synchronisers
+Assert asynchronously, de-assert synchronously: two flops in the destination domain release the reset cleanly. Each clock domain needs its own.
+
+?? Why must a multi-bit bus not cross through independent synchronisers? || Bits may resolve on different cycles, producing a value that was never sent.
+?? What does the metastability model in formal add? || A random one-cycle delay on synchronised transitions, so proofs cover every resolution outcome.
+?? What is a reset-domain crossing? || A path from a flop reset in one reset domain to a flop in another that is not reset at the same time.
+
+@chapter fvsignoff | Formal sign-off
+> Formal is accepted as a sign-off method for a block when its property set is complete and its proofs are deep enough. This chapter defines what complete means and how to measure it.
+goals: Define a formal test plan; Measure formal coverage; Use mutation to check the property set; Report formal results for sign-off
+
+## The formal test plan
+For each block: the features, the properties for each, the assumptions with their source in the spec, covers for each scenario, and the abstraction used. Reviewed like a simulation test plan.
+
+## Coverage in formal
+| Measure | Question |
+| Cover properties | can every scenario be reached under the assumptions? |
+| Cone of influence coverage | which code do the assertions observe at all? |
+| Proof core coverage | which code did the proofs actually depend on? |
+| Bounded proof depth | is it beyond the design's sequential depth? |
+
+## Mutation analysis
+Insert small faults into the RTL (invert a condition, change a constant). A complete property set fails on each mutant; mutants that survive reveal missing properties. The Proving Ground in this book grades problems this way.
+
+## Sign-off criteria
+- All assertions proven, or bounded to an agreed depth with justification.
+- All covers reached.
+- Assumptions reviewed and proven on neighbouring blocks or validated in simulation.
+- Coverage targets met; surviving mutants explained.
+- Abstractions documented with soundness arguments.
+
+## Combining with simulation
+Formal signs off control-dominated blocks (arbiters, FIFOs, interface controllers, CSRs); simulation covers data-heavy and system-level behaviour. Each block's plan says which method owns which feature.
+
+?? A mutant survives the property set. What does that mean? || No property detects that change: a property is missing or too weak for that logic.
+?? Why must assumptions be checked on the neighbour block? || An assumption is only valid if the real environment satisfies it; proving it as an assertion there closes the loop.
+?? Which blocks suit formal sign-off best? || Control-dominated blocks: arbiters, FIFOs, interface and protocol controllers, CSR blocks.
+
+@part III | Protocol compliance
+
+@chapter pcomply | Protocol compliance: VIP, checkers and certification
+> A block that works with its own testbench can still fail with another vendor's IP. Compliance verification tests against the specification through independent verification IP, protocol checkers and, for standards, official certification.
+goals: Use verification IP for a standard protocol; Build a protocol checker from the specification; Plan compliance coverage; Know which standards require external certification
+
+## Verification IP
+| Part | Role |
+| Agent (driver, monitor, sequencer) | active or passive on the interface |
+| Protocol checker | assertions for every signal rule |
+| Coverage model | transaction types, lengths, responses, corner cases |
+| Sequences | legal and error scenarios |
+| Scoreboard hooks | transactions to the testbench |
+Independent VIP catches misreadings of the specification that a designer's own testbench shares.
+
+## Protocol checkers
+Written as SVA from the specification's rules, numbered to the clause. The same checker runs in simulation, emulation and formal. A checker on every internal interface of an SoC finds integration errors at their source.
+
+## Compliance coverage
+Every rule of the specification maps to an assertion or a covered scenario: burst types, sizes, alignment, response codes, ordering, outstanding limits, error injection, reset in mid-transfer.
+
+## Certification
+| Standard | Compliance programme |
+| PCI Express | PCI-SIG compliance workshops, Integrators List |
+| USB | USB-IF compliance, logo |
+| Ethernet | IEEE conformance, interoperability plugfests |
+| HDMI, DisplayPort | authorised test centres |
+| MIPI | conformance test suites |
+| Bluetooth | qualification |
+On-chip protocols (AXI, AHB, APB, CHI) have no external certification; compliance is shown with VIP and checkers.
+
+?? Why use independent VIP rather than your own testbench? || The designer's testbench may encode the same misreading of the specification as the RTL.
+?? Which on-chip protocols have external certification? || None: AXI, AHB, APB and CHI compliance is shown with checkers and VIP.
+?? Why tag each checker assertion with a specification clause? || It shows rule-by-rule coverage of the specification and speeds debug.
+
+@chapter paxirules | AXI compliance rules as properties
+> AXI is simple to describe and easy to break. This chapter lists the rules a compliant AXI manager or subordinate must obey, each written as a property that a checker or formal tool can prove.
+goals: Write handshake stability properties; Check burst rules; Check response and ID ordering; Prove deadlock freedom between channels
+
+## Handshake rules
+| Rule | Property |
+| VALID stable until handshake | valid && !ready |=> valid |
+| Payload stable while waiting | valid && !ready |=> $stable(payload) |
+| VALID not dependent on READY | sender may not wait for READY before asserting VALID (checked by a deadlock cover) |
+| No X on VALID after reset | !$isunknown(valid) |
+| VALID low in reset | reset |-> !valid |
+
+## Burst rules
+| Rule | Detail |
+| Length | INCR up to 256 beats (AXI4), FIXED and WRAP up to 16 |
+| WRAP lengths | 2, 4, 8 or 16 beats |
+| WRAP alignment | start address aligned to the transfer size |
+| 4 KB boundary | an INCR burst must not cross a 4 KB boundary |
+| Size | not larger than the data bus width |
+| WLAST | asserted on the last write beat exactly |
+| RLAST | asserted on the last read beat exactly |
+
+## Channel dependencies
+| Dependency | Rule |
+| Write response | B only after the last W beat and the AW handshake |
+| Read data | R only after the AR handshake |
+| Write data before address | allowed: a subordinate must accept W before AW if it can |
+
+## Ordering
+Responses with the same ID return in order; different IDs may be reordered. A checker keeps a queue per ID and asserts that each response matches the oldest outstanding request of its ID.
+
+## Exclusive access
+An exclusive read followed by an exclusive write to the same address and size, with the same ID, gets EXOKAY only if no other manager wrote in between. Checker tracks the monitor per ID.
+
+## Deadlock
+Prove that a manager that never stalls READY on responses always receives them: liveness bounded by the subordinate's maximum latency.
+
+?? Write the stability property for AWADDR. || awvalid && !awready |=> $stable(awaddr).
+?? An INCR burst of 16 beats of 8 bytes starts at 0x0FC0. Is it legal? || It covers 0x0FC0–0x103F, crossing the 4 KB boundary at 0x1000: illegal.
+?? May a subordinate wait for AWVALID before asserting WREADY? || Yes, it may; but a manager must not wait for WREADY or AWREADY before asserting its VALIDs.
+
+@chapter pcoherent | Verifying cache-coherence protocols
+> Coherence protocols are the hardest protocols to get right: many agents, many states, races between messages. They are verified with formal models of the protocol first, then with checkers and stress tests on the RTL.
+goals: State the coherence invariants; Model a protocol in a model checker; Find races between snoops and writebacks; Stress-test coherent RTL
+
+## The invariants
+| Invariant | Meaning |
+| Single writer, multiple readers (SWMR) | at any time, one cache may write a line or many may read it |
+| Data value | a read returns the value of the last write to that line |
+| No deadlock | every request completes |
+| No livelock | progress for every agent |
+
+## Protocol-level verification
+Model the protocol (states, messages, channels) in a model checker (Murphi, TLA+, or SV with formal) with 2–3 caches and 1–2 addresses. Exhaustive exploration finds races that RTL simulation would need billions of cycles to hit.
+
+## Classic races
+| Race | Example |
+| Writeback vs snoop | a cache evicts a dirty line while a snoop for it is in flight |
+| Upgrade vs invalidate | a shared-to-modified upgrade crosses an invalidation from another writer |
+| Request crossing | two caches request exclusive ownership at the same time |
+| Message reordering | network delivers messages out of order on different channels |
+
+## RTL verification
+| Technique | Role |
+| Coherence checker | shadow memory and per-line state tracking, asserting SWMR at every clock |
+| Random stress | many agents, few addresses (high contention) |
+| Directed corner cases | every race in the protocol model |
+| Formal on controllers | each cache controller against the protocol's state table |
+
+## Few addresses, many agents
+False sharing and contention arise only when agents hit the same lines. Random tests restrict addresses to a handful of lines so collisions happen constantly.
+
+?? Why model a protocol with only two or three caches? || Most races need only two or three agents, and the state space stays small enough to explore exhaustively.
+?? What does SWMR forbid? || Two caches holding a line writable at once, or a writer while others hold it readable.
+?? Why restrict stress tests to a few addresses? || Coherence bugs appear when agents contend for the same lines; spreading addresses makes collisions rare.

@@ -1,0 +1,163 @@
+@part I | Analog design method
+
+@chapter amsgmid | Sizing transistors with gm/ID
+> Square-law hand analysis fails in modern short-channel devices. The gm/ID method sizes transistors from simulated lookup tables, trading speed, gain and power with one variable that maps directly to the operating region.
+goals: Explain gm/ID and its range; Pick gm/ID for a speed or efficiency goal; Size W from current density tables; Read intrinsic gain and fT curves
+
+## The variable
+gm/ID (transconductance efficiency, unit 1/V) says how much transconductance each microamp buys.
+| Region | gm/ID (V⁻¹) | Character |
+| Weak inversion | 20–28 | most efficient, slow |
+| Moderate inversion | 10–20 | balanced, the usual choice |
+| Strong inversion | 4–10 | fast, power-hungry |
+Square law gives gm/ID = 2/Vov; weak inversion approaches 1/(n·UT) ≈ 25–28 V⁻¹ at room temperature.
+
+## The lookup tables
+Simulate one device (fixed L) sweeping VGS; tabulate per unit width: ID/W, gm/ID, gm/gds (intrinsic gain), fT. Every table entry is independent of W, so sizing becomes table lookup.
+| Quantity | Trend with gm/ID up |
+| ID/W (current density) | falls |
+| fT | falls |
+| gm/gds | rises then saturates |
+
+## The sizing procedure
+1. From the spec, get required gm (bandwidth: gm = 2π·GBW·CL).
+2. Choose gm/ID for the trade-off (speed vs efficiency).
+3. ID = gm / (gm/ID).
+4. Look up ID/W at that gm/ID and L; W = ID / (ID/W).
+5. Check intrinsic gain and fT at that point; change L if gain is short.
+
+## Channel length
+Longer L raises gm/gds (more gain, better matching) and lowers fT. Minimum L is rarely used in analog cores; 2–5× minimum is common.
+
+## Worked example
+GBW 100 MHz, CL 1 pF → gm = 2π × 10⁸ × 10⁻¹² ≈ 0.63 mS. At gm/ID = 15 V⁻¹, ID ≈ 42 µA. If ID/W at that point is 5 µA/µm, W ≈ 8.4 µm.
+
+## Why designers use it
+- Works across all regions with one method.
+- Transfers between nodes by swapping tables.
+- Makes power directly visible: every choice of gm/ID is a choice of current.
+
+?? A device needs gm = 1 mS at gm/ID = 20 V⁻¹. What current? || ID = 1 mS / 20 V⁻¹ = 50 µA.
+?? Why does fT fall as gm/ID rises? || Higher gm/ID means lower current density: more width (capacitance) per unit transconductance.
+?? What lever raises intrinsic gain without changing gm/ID? || A longer channel length L.
+
+@chapter amsnoise | Noise in circuits
+> Noise sets the floor of every analog signal path: the smallest signal an ADC, amplifier or sensor front end can resolve. This chapter gives the sources, how to refer them to the input, and how much power it costs to lower them.
+goals: Name thermal, flicker and shot noise sources; Refer noise to the input; Compute kT/C noise; Trade noise for power and area
+
+## Sources
+| Source | Spectral density | Where |
+| Thermal (resistor) | 4kTR V²/Hz | resistors, channel resistance |
+| MOSFET channel thermal | 4kTγ/gm V²/Hz at the gate | every transistor |
+| Flicker (1/f) | K/(Cox·W·L·f) V²/Hz | traps at the gate oxide |
+| Shot | 2qI A²/Hz | junctions, weak-inversion devices |
+γ is about 2/3 in long-channel strong inversion and larger in short channels.
+
+## Input-referred noise
+Divide each source's output noise by the gain from the input to that point; add powers (uncorrelated). The first stage dominates when its gain is large, which is why low-noise designs spend power in the input pair.
+
+## The corner frequency
+Flicker noise and thermal noise cross at the 1/f corner; below it flicker dominates. PMOS inputs usually have lower flicker; larger area lowers it as 1/(WL). Chopping and correlated double sampling remove it for low-frequency signals.
+
+## kT/C noise
+Sampling a voltage on capacitor C freezes noise of power kT/C regardless of the switch resistance.
+| C | rms noise at 300 K |
+| 100 fF | 203 µV |
+| 1 pF | 64 µV |
+| 10 pF | 20 µV |
+! Each extra bit in an ADC needs 4× the capacitance for kT/C, and the power to drive it.
+
+## Noise and power
+Thermal noise voltage falls as 1/√gm; to halve noise voltage you need 4× gm, roughly 4× current. This is the basic power cost of resolution in analog.
+
+## Integrated noise and SNR
+Total noise = ∫ PSD over the bandwidth. SNR = signal power / integrated noise. For a full-scale sine in an N-bit ideal ADC: SNR = 6.02N + 1.76 dB.
+
+?? The rms kT/C noise on 400 fF at 300 K? || √(kT/C) = √(4.14e-21 / 4e-13) ≈ 102 µV.
+?? Why is the input stage the noise-critical one? || Later stages' noise is divided by the input stage's gain when referred to the input.
+?? What two techniques remove flicker noise for slow signals? || Chopper stabilisation and correlated double sampling (auto-zero).
+
+@chapter amsstab | Feedback, stability and compensation
+> Amplifiers are used inside feedback loops, and loops oscillate when the phase lag reaches 180° while the gain is still above one. Compensation shapes the loop so it settles quickly without ringing.
+goals: Compute loop gain and phase margin; Place poles and zeros of a two-stage op-amp; Apply Miller compensation with a nulling resistor; Relate phase margin to step response
+
+## Loop gain
+For an amplifier with gain A and feedback factor β, closed-loop gain = A/(1 + Aβ). Stability depends on T = Aβ: at the frequency where |T| = 1 (crossover), phase margin PM = 180° + ∠T.
+| PM | Step response |
+| 45° | ~23 % overshoot |
+| 60° | ~9 % overshoot, common target |
+| 76° | ~1 % overshoot |
+
+## The two-stage op-amp
+| Pole/zero | Location |
+| Dominant pole p1 | output of stage 1, made low by Miller capacitance |
+| Second pole p2 | ≈ gm2/CL at the output |
+| RHP zero z | gm2/Cc, adds phase lag |
+GBW ≈ gm1/Cc. For PM ≈ 60°: p2 ≥ 2.2·GBW and the zero ≥ 10·GBW.
+
+## Miller compensation
+Cc between the second stage's input and output multiplies its effect by the stage gain: p1 drops (pole splitting) while p2 rises. The cost is the right-half-plane zero.
+
+## Removing the RHP zero
+| Method | Result |
+| Nulling resistor Rz in series with Cc | zero at 1/(Cc(1/gm2 − Rz)); Rz = 1/gm2 removes it, larger moves it to the LHP |
+| Voltage buffer in the feedback path | blocks the feedforward path |
+| Current buffer (Ahuja) | better PSRR and bandwidth |
+
+## Other loops that need the same analysis
+- LDO regulators (output capacitor and its ESR create the poles).
+- PLLs (@amspll).
+- Common-mode feedback in fully differential amplifiers.
+- Bandgap references with internal op-amps.
+
+## Checking stability in simulation
+Break the loop with a stability probe (Middlebrook or Tian method) to keep loading; sweep across corners and load capacitance. Transient step tests confirm.
+
+?? GBW 50 MHz with gm1 = 0.5 mS. What Cc? || Cc = gm1 / (2π·GBW) ≈ 0.5e-3 / 3.14e8 ≈ 1.6 pF.
+?? Why is the Miller RHP zero harmful? || It adds magnitude like a zero but phase lag like a pole, eroding phase margin.
+?? What Rz cancels the zero? || Rz = 1/gm2.
+
+@chapter amsmatch | Matching and analog layout
+> Analog accuracy rests on pairs of devices being equal. Random mismatch is reduced by area; systematic mismatch by layout. Most analog failures in silicon are layout, not schematic.
+goals: Apply Pelgrom's law; Choose common-centroid and interdigitated layouts; Avoid gradient, well-proximity and stress effects; Shield and guard sensitive nodes
+
+## Pelgrom's law
+σ(ΔVT) = AVT / √(W·L). AVT is a process constant, a few mV·µm.
+| W·L (µm²) | σ(ΔVT) with AVT = 3 mV·µm |
+| 1 | 3.0 mV |
+| 4 | 1.5 mV |
+| 16 | 0.75 mV |
+! Halving mismatch costs 4× area, and the capacitance that comes with it.
+
+## Systematic mismatch
+| Cause | Fix |
+| Process gradients across the die | common centroid |
+| Orientation (current direction) | same orientation for matched devices |
+| Well proximity effect | keep devices away from well edges |
+| Length-of-diffusion stress | dummy fingers at both ends |
+| Metal over one device only | route symmetrically |
+| Temperature gradients | place matched devices on an isotherm, away from hot blocks |
+
+## Layout patterns
+| Pattern | Example for A, B |
+| Interdigitated | ABAB |
+| Common centroid 1D | ABBA |
+| Common centroid 2D | AB / BA |
+| With dummies | D ABBA D |
+
+## Capacitor arrays
+Unit capacitors in a grid, common centroid, with dummy rings; routing of the top plates balanced. Used in SAR ADCs and switched-capacitor circuits where ratio accuracy sets linearity.
+
+## Isolation
+| Structure | Stops |
+| Guard ring (substrate ties) | substrate noise reaching sensitive devices |
+| Deep N-well | noise into NMOS bodies |
+| Shield lines | capacitive coupling from digital nets |
+| Separate supplies and grounds | digital switching on analog rails |
+
+## Parasitic-aware design
+Post-layout extraction adds wire resistance and capacitance; matched nets must see matched parasitics. Simulate post-layout before tape-out, not just schematic.
+
+?? With AVT = 4 mV·µm, what area gives σ(ΔVT) = 1 mV? || W·L = (4/1)² = 16 µm².
+?? Why does an ABBA layout cancel a linear gradient? || Both devices have the same centroid, so a linear gradient shifts them equally.
+?? Why add dummy fingers at the ends of a matched array? || The outer devices otherwise see different stress and etch environment than the inner ones.

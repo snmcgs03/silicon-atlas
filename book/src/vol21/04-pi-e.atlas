@@ -1,0 +1,68 @@
+@chapter pidfm | Design for manufacturing and yield
+> Rules-clean layouts can still yield poorly. DFM techniques make layouts robust to the variations and defects of real manufacturing, at a small cost in area.
+goals: Use recommended rules; Find lithography hotspots; Apply critical-area reduction; Measure the yield effect of DFM changes
+
+## Rule tiers
+| Tier | Meaning |
+| Mandatory DRC | must pass |
+| Recommended rules | improve yield, used where space allows |
+| DFM scoring | weighted yield-sensitivity checks |
+
+## Critical area
+The area where a defect of a given size would cause a short or open. Spreading wires (less shorts) and widening them (fewer opens) reduces it; critical-area analysis predicts the yield gain.
+
+## Lithography hotspots
+Patterns that print poorly at process extremes (pinching, bridging). Pattern matching or litho simulation finds them; routing changes remove them.
+
+## Via doubling and wire spreading
+Redundant vias protect against single-via failures; wire spreading uses free routing space to increase spacing. Both are standard post-route steps.
+
+## Density uniformity
+Beyond minimum density rules, gradients of density across the die cause thickness variation after polishing; fill balances them (@piverif).
+
+## Measuring the benefit
+Yield models from the foundry estimate the gain per DFM change; teams apply them where the gain per area is highest, usually on dense regions and long parallel wires.
+
+?? What is critical area? || The region where a defect of a given size, if it lands there, causes a short or open.
+?? Why double vias? || A single failing via opens a net; two in parallel survive one failure.
+?? What is a lithography hotspot? || A layout pattern that is rule-clean but prints poorly under process variation.
+
+@chapter pichiplet | Physical design for 2.5D and 3D
+> Chiplets, interposers and stacked dies move part of physical design into the package. Floorplans, power delivery, timing and verification now span several dies and the interconnect between them.
+goals: Compare 2.5D interposers, bridges and 3D stacking; Plan die-to-die interfaces physically; Deliver power through stacks; Verify a multi-die assembly
+
+## Integration styles
+| Style | Interconnect | Density |
+| Organic substrate (MCM) | package traces | low |
+| Silicon interposer (2.5D) | interposer metal, micro-bumps | high |
+| Embedded bridge | small silicon bridges between dies | high, cheaper |
+| 3D face-to-back with TSVs | through-silicon vias | very high |
+| Hybrid bonding (face-to-face) | direct Cu-Cu bonds | highest, µm pitch |
+
+## Die-to-die interfaces
+UCIe or similar PHYs placed at die edges facing each other, with matched bump maps; lane order and spares agreed between the dies' teams.
+
+## Power delivery
+Power for upper dies passes through TSVs in lower dies; TSV arrays and their keep-out zones enter the lower die's floorplan. IR analysis covers the whole stack.
+
+## Thermal
+Stacked dies trap heat: hot blocks are placed away from each other vertically, and thermal analysis drives the floorplan.
+
+## Timing across dies
+Each die is timed with models of the others' interfaces; the die-to-die link is timed by its PHY. Cross-die STA uses a combined netlist with interposer parasitics.
+
+## Verification
+Assembly-level LVS (connectivity between dies through bumps and interposer), DRC for the interposer, and system-level checks of bump alignment.
+
+?? What does hybrid bonding offer over micro-bumps? || Much finer pitch, so many more connections between dies.
+?? Why do TSVs affect the lower die's floorplan? || They need area and keep-out zones where cells cannot be placed.
+?? What does assembly-level LVS check? || That the connections between dies through bumps and the interposer match the system netlist.
+
+@chapter v21-sources | Sources and further reading
+| Source | For |
+| Kahng, Lienig, Markov and Hu, <i>VLSI Physical Design: From Graph Partitioning to Timing Closure</i> | algorithms behind each step |
+| OpenROAD and OpenROAD-flow-scripts documentation | an open implementation flow, used by the Workbench |
+| SkyWater SKY130 PDK documentation | rules, stack and libraries used in examples |
+| Black, electromigration papers; JEDEC JEP122 | EM and aging mechanisms |
+| UCIe specification | die-to-die interfaces |
+| Si2 LEF/DEF reference | physical data formats |

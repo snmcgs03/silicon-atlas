@@ -1,0 +1,174 @@
+<part n="I" title="Analog design method">
+</part>
+
+<chapter id="amsgmid" title="Sizing transistors with gm/ID">
+<p class="lede">Square-law hand analysis fails in modern short-channel devices. The gm/ID method sizes transistors from simulated lookup tables, trading speed, gain and power with one variable that maps directly to the operating region.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Explain gm/ID and its range</li><li>Pick gm/ID for a speed or efficiency goal</li><li>Size W from current density tables</li><li>Read intrinsic gain and fT curves</li></ul></div>
+
+<h3>The variable</h3>
+<p>gm/ID (transconductance efficiency, unit 1/V) says how much transconductance each microamp buys.</p>
+<div class="tw"><table class="tight">
+<tr><th>Region</th><th>gm/ID (V⁻¹)</th><th>Character</th></tr>
+<tr><td>Weak inversion</td><td>20–28</td><td>most efficient, slow</td></tr><tr><td>Moderate inversion</td><td>10–20</td><td>balanced, the usual choice</td></tr><tr><td>Strong inversion</td><td>4–10</td><td>fast, power-hungry</td></tr>
+</table></div>
+<p>Square law gives gm/ID = 2/Vov; weak inversion approaches 1/(n·UT) ≈ 25–28 V⁻¹ at room temperature.</p>
+
+<h3>The lookup tables</h3>
+<p>Simulate one device (fixed L) sweeping VGS; tabulate per unit width: ID/W, gm/ID, gm/gds (intrinsic gain), fT. Every table entry is independent of W, so sizing becomes table lookup.</p>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Trend with gm/ID up</th></tr>
+<tr><td>ID/W (current density)</td><td>falls</td></tr><tr><td>fT</td><td>falls</td></tr><tr><td>gm/gds</td><td>rises then saturates</td></tr>
+</table></div>
+
+<h3>The sizing procedure</h3>
+<p>1. From the spec, get required gm (bandwidth: gm = 2π·GBW·CL). 2. Choose gm/ID for the trade-off (speed vs efficiency). 3. ID = gm / (gm/ID). 4. Look up ID/W at that gm/ID and L; W = ID / (ID/W). 5. Check intrinsic gain and fT at that point; change L if gain is short.</p>
+
+<h3>Channel length</h3>
+<p>Longer L raises gm/gds (more gain, better matching) and lowers fT. Minimum L is rarely used in analog cores; 2–5× minimum is common.</p>
+
+<h3>Worked example</h3>
+<p>GBW 100 MHz, CL 1 pF → gm = 2π × 10⁸ × 10⁻¹² ≈ 0.63 mS. At gm/ID = 15 V⁻¹, ID ≈ 42 µA. If ID/W at that point is 5 µA/µm, W ≈ 8.4 µm.</p>
+
+<h3>Why designers use it</h3>
+<ul><li>Works across all regions with one method.</li><li>Transfers between nodes by swapping tables.</li><li>Makes power directly visible: every choice of gm/ID is a choice of current.</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A device needs gm = 1 mS at gm/ID = 20 V⁻¹. What current?
+<details class="ans"><summary>Answer</summary><div><p>ID = 1 mS / 20 V⁻¹ = 50 µA.</p></div></details></li>
+<li>Why does fT fall as gm/ID rises?
+<details class="ans"><summary>Answer</summary><div><p>Higher gm/ID means lower current density: more width (capacitance) per unit transconductance.</p></div></details></li>
+<li>What lever raises intrinsic gain without changing gm/ID?
+<details class="ans"><summary>Answer</summary><div><p>A longer channel length L.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="amsnoise" title="Noise in circuits">
+<p class="lede">Noise sets the floor of every analog signal path: the smallest signal an ADC, amplifier or sensor front end can resolve. This chapter gives the sources, how to refer them to the input, and how much power it costs to lower them.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Name thermal, flicker and shot noise sources</li><li>Refer noise to the input</li><li>Compute kT/C noise</li><li>Trade noise for power and area</li></ul></div>
+
+<h3>Sources</h3>
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>Spectral density</th><th>Where</th></tr>
+<tr><td>Thermal (resistor)</td><td>4kTR V²/Hz</td><td>resistors, channel resistance</td></tr><tr><td>MOSFET channel thermal</td><td>4kTγ/gm V²/Hz at the gate</td><td>every transistor</td></tr><tr><td>Flicker (1/f)</td><td>K/(Cox·W·L·f) V²/Hz</td><td>traps at the gate oxide</td></tr><tr><td>Shot</td><td>2qI A²/Hz</td><td>junctions, weak-inversion devices</td></tr>
+</table></div>
+<p>γ is about 2/3 in long-channel strong inversion and larger in short channels.</p>
+
+<h3>Input-referred noise</h3>
+<p>Divide each source's output noise by the gain from the input to that point; add powers (uncorrelated). The first stage dominates when its gain is large, which is why low-noise designs spend power in the input pair.</p>
+
+<h3>The corner frequency</h3>
+<p>Flicker noise and thermal noise cross at the 1/f corner; below it flicker dominates. PMOS inputs usually have lower flicker; larger area lowers it as 1/(WL). Chopping and correlated double sampling remove it for low-frequency signals.</p>
+
+<h3>kT/C noise</h3>
+<p>Sampling a voltage on capacitor C freezes noise of power kT/C regardless of the switch resistance.</p>
+<div class="tw"><table class="tight">
+<tr><th>C</th><th>rms noise at 300 K</th></tr>
+<tr><td>100 fF</td><td>203 µV</td></tr><tr><td>1 pF</td><td>64 µV</td></tr><tr><td>10 pF</td><td>20 µV</td></tr>
+</table></div>
+<div class="box rule"><b>Remember</b><p>Each extra bit in an ADC needs 4× the capacitance for kT/C, and the power to drive it.</p></div>
+
+<h3>Noise and power</h3>
+<p>Thermal noise voltage falls as 1/√gm; to halve noise voltage you need 4× gm, roughly 4× current. This is the basic power cost of resolution in analog.</p>
+
+<h3>Integrated noise and SNR</h3>
+<p>Total noise = ∫ PSD over the bandwidth. SNR = signal power / integrated noise. For a full-scale sine in an N-bit ideal ADC: SNR = 6.02N + 1.76 dB.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>The rms kT/C noise on 400 fF at 300 K?
+<details class="ans"><summary>Answer</summary><div><p>√(kT/C) = √(4.14e-21 / 4e-13) ≈ 102 µV.</p></div></details></li>
+<li>Why is the input stage the noise-critical one?
+<details class="ans"><summary>Answer</summary><div><p>Later stages' noise is divided by the input stage's gain when referred to the input.</p></div></details></li>
+<li>What two techniques remove flicker noise for slow signals?
+<details class="ans"><summary>Answer</summary><div><p>Chopper stabilisation and correlated double sampling (auto-zero).</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="amsstab" title="Feedback, stability and compensation">
+<p class="lede">Amplifiers are used inside feedback loops, and loops oscillate when the phase lag reaches 180° while the gain is still above one. Compensation shapes the loop so it settles quickly without ringing.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Compute loop gain and phase margin</li><li>Place poles and zeros of a two-stage op-amp</li><li>Apply Miller compensation with a nulling resistor</li><li>Relate phase margin to step response</li></ul></div>
+
+<h3>Loop gain</h3>
+<p>For an amplifier with gain A and feedback factor β, closed-loop gain = A/(1 + Aβ). Stability depends on T = Aβ: at the frequency where |T| = 1 (crossover), phase margin PM = 180° + ∠T.</p>
+<div class="tw"><table class="tight">
+<tr><th>PM</th><th>Step response</th></tr>
+<tr><td>45°</td><td>~23 % overshoot</td></tr><tr><td>60°</td><td>~9 % overshoot, common target</td></tr><tr><td>76°</td><td>~1 % overshoot</td></tr>
+</table></div>
+
+<h3>The two-stage op-amp</h3>
+<div class="tw"><table class="tight">
+<tr><th>Pole/zero</th><th>Location</th></tr>
+<tr><td>Dominant pole p1</td><td>output of stage 1, made low by Miller capacitance</td></tr><tr><td>Second pole p2</td><td>≈ gm2/CL at the output</td></tr><tr><td>RHP zero z</td><td>gm2/Cc, adds phase lag</td></tr>
+</table></div>
+<p>GBW ≈ gm1/Cc. For PM ≈ 60°: p2 ≥ 2.2·GBW and the zero ≥ 10·GBW.</p>
+
+<h3>Miller compensation</h3>
+<p>Cc between the second stage's input and output multiplies its effect by the stage gain: p1 drops (pole splitting) while p2 rises. The cost is the right-half-plane zero.</p>
+
+<h3>Removing the RHP zero</h3>
+<div class="tw"><table class="tight">
+<tr><th>Method</th><th>Result</th></tr>
+<tr><td>Nulling resistor Rz in series with Cc</td><td>zero at 1/(Cc(1/gm2 − Rz)); Rz = 1/gm2 removes it, larger moves it to the LHP</td></tr><tr><td>Voltage buffer in the feedback path</td><td>blocks the feedforward path</td></tr><tr><td>Current buffer (Ahuja)</td><td>better PSRR and bandwidth</td></tr>
+</table></div>
+
+<h3>Other loops that need the same analysis</h3>
+<ul><li>LDO regulators (output capacitor and its ESR create the poles).</li><li>PLLs (@amspll).</li><li>Common-mode feedback in fully differential amplifiers.</li><li>Bandgap references with internal op-amps.</li></ul>
+
+<h3>Checking stability in simulation</h3>
+<p>Break the loop with a stability probe (Middlebrook or Tian method) to keep loading; sweep across corners and load capacitance. Transient step tests confirm.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>GBW 50 MHz with gm1 = 0.5 mS. What Cc?
+<details class="ans"><summary>Answer</summary><div><p>Cc = gm1 / (2π·GBW) ≈ 0.5e-3 / 3.14e8 ≈ 1.6 pF.</p></div></details></li>
+<li>Why is the Miller RHP zero harmful?
+<details class="ans"><summary>Answer</summary><div><p>It adds magnitude like a zero but phase lag like a pole, eroding phase margin.</p></div></details></li>
+<li>What Rz cancels the zero?
+<details class="ans"><summary>Answer</summary><div><p>Rz = 1/gm2.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="amsmatch" title="Matching and analog layout">
+<p class="lede">Analog accuracy rests on pairs of devices being equal. Random mismatch is reduced by area; systematic mismatch by layout. Most analog failures in silicon are layout, not schematic.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Apply Pelgrom's law</li><li>Choose common-centroid and interdigitated layouts</li><li>Avoid gradient, well-proximity and stress effects</li><li>Shield and guard sensitive nodes</li></ul></div>
+
+<h3>Pelgrom's law</h3>
+<p>σ(ΔVT) = AVT / √(W·L). AVT is a process constant, a few mV·µm.</p>
+<div class="tw"><table class="tight">
+<tr><th>W·L (µm²)</th><th>σ(ΔVT) with AVT = 3 mV·µm</th></tr>
+<tr><td>1</td><td>3.0 mV</td></tr><tr><td>4</td><td>1.5 mV</td></tr><tr><td>16</td><td>0.75 mV</td></tr>
+</table></div>
+<div class="box rule"><b>Remember</b><p>Halving mismatch costs 4× area, and the capacitance that comes with it.</p></div>
+
+<h3>Systematic mismatch</h3>
+<div class="tw"><table class="tight">
+<tr><th>Cause</th><th>Fix</th></tr>
+<tr><td>Process gradients across the die</td><td>common centroid</td></tr><tr><td>Orientation (current direction)</td><td>same orientation for matched devices</td></tr><tr><td>Well proximity effect</td><td>keep devices away from well edges</td></tr><tr><td>Length-of-diffusion stress</td><td>dummy fingers at both ends</td></tr><tr><td>Metal over one device only</td><td>route symmetrically</td></tr><tr><td>Temperature gradients</td><td>place matched devices on an isotherm, away from hot blocks</td></tr>
+</table></div>
+
+<h3>Layout patterns</h3>
+<div class="tw"><table class="tight">
+<tr><th>Pattern</th><th>Example for A, B</th></tr>
+<tr><td>Interdigitated</td><td>ABAB</td></tr><tr><td>Common centroid 1D</td><td>ABBA</td></tr><tr><td>Common centroid 2D</td><td>AB / BA</td></tr><tr><td>With dummies</td><td>D ABBA D</td></tr>
+</table></div>
+
+<h3>Capacitor arrays</h3>
+<p>Unit capacitors in a grid, common centroid, with dummy rings; routing of the top plates balanced. Used in SAR ADCs and switched-capacitor circuits where ratio accuracy sets linearity.</p>
+
+<h3>Isolation</h3>
+<div class="tw"><table class="tight">
+<tr><th>Structure</th><th>Stops</th></tr>
+<tr><td>Guard ring (substrate ties)</td><td>substrate noise reaching sensitive devices</td></tr><tr><td>Deep N-well</td><td>noise into NMOS bodies</td></tr><tr><td>Shield lines</td><td>capacitive coupling from digital nets</td></tr><tr><td>Separate supplies and grounds</td><td>digital switching on analog rails</td></tr>
+</table></div>
+
+<h3>Parasitic-aware design</h3>
+<p>Post-layout extraction adds wire resistance and capacitance; matched nets must see matched parasitics. Simulate post-layout before tape-out, not just schematic.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>With AVT = 4 mV·µm, what area gives σ(ΔVT) = 1 mV?
+<details class="ans"><summary>Answer</summary><div><p>W·L = (4/1)² = 16 µm².</p></div></details></li>
+<li>Why does an ABBA layout cancel a linear gradient?
+<details class="ans"><summary>Answer</summary><div><p>Both devices have the same centroid, so a linear gradient shifts them equally.</p></div></details></li>
+<li>Why add dummy fingers at the ends of a matched array?
+<details class="ans"><summary>Answer</summary><div><p>The outer devices otherwise see different stress and etch environment than the inner ones.</p></div></details></li>
+</ol>
+</chapter>
+

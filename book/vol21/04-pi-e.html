@@ -1,0 +1,77 @@
+<chapter id="pidfm" title="Design for manufacturing and yield">
+<p class="lede">Rules-clean layouts can still yield poorly. DFM techniques make layouts robust to the variations and defects of real manufacturing, at a small cost in area.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Use recommended rules</li><li>Find lithography hotspots</li><li>Apply critical-area reduction</li><li>Measure the yield effect of DFM changes</li></ul></div>
+
+<h3>Rule tiers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Tier</th><th>Meaning</th></tr>
+<tr><td>Mandatory DRC</td><td>must pass</td></tr><tr><td>Recommended rules</td><td>improve yield, used where space allows</td></tr><tr><td>DFM scoring</td><td>weighted yield-sensitivity checks</td></tr>
+</table></div>
+
+<h3>Critical area</h3>
+<p>The area where a defect of a given size would cause a short or open. Spreading wires (less shorts) and widening them (fewer opens) reduces it; critical-area analysis predicts the yield gain.</p>
+
+<h3>Lithography hotspots</h3>
+<p>Patterns that print poorly at process extremes (pinching, bridging). Pattern matching or litho simulation finds them; routing changes remove them.</p>
+
+<h3>Via doubling and wire spreading</h3>
+<p>Redundant vias protect against single-via failures; wire spreading uses free routing space to increase spacing. Both are standard post-route steps.</p>
+
+<h3>Density uniformity</h3>
+<p>Beyond minimum density rules, gradients of density across the die cause thickness variation after polishing; fill balances them (@piverif).</p>
+
+<h3>Measuring the benefit</h3>
+<p>Yield models from the foundry estimate the gain per DFM change; teams apply them where the gain per area is highest, usually on dense regions and long parallel wires.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What is critical area?
+<details class="ans"><summary>Answer</summary><div><p>The region where a defect of a given size, if it lands there, causes a short or open.</p></div></details></li>
+<li>Why double vias?
+<details class="ans"><summary>Answer</summary><div><p>A single failing via opens a net; two in parallel survive one failure.</p></div></details></li>
+<li>What is a lithography hotspot?
+<details class="ans"><summary>Answer</summary><div><p>A layout pattern that is rule-clean but prints poorly under process variation.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="pichiplet" title="Physical design for 2.5D and 3D">
+<p class="lede">Chiplets, interposers and stacked dies move part of physical design into the package. Floorplans, power delivery, timing and verification now span several dies and the interconnect between them.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Compare 2.5D interposers, bridges and 3D stacking</li><li>Plan die-to-die interfaces physically</li><li>Deliver power through stacks</li><li>Verify a multi-die assembly</li></ul></div>
+
+<h3>Integration styles</h3>
+<div class="tw"><table class="tight">
+<tr><th>Style</th><th>Interconnect</th><th>Density</th></tr>
+<tr><td>Organic substrate (MCM)</td><td>package traces</td><td>low</td></tr><tr><td>Silicon interposer (2.5D)</td><td>interposer metal, micro-bumps</td><td>high</td></tr><tr><td>Embedded bridge</td><td>small silicon bridges between dies</td><td>high, cheaper</td></tr><tr><td>3D face-to-back with TSVs</td><td>through-silicon vias</td><td>very high</td></tr><tr><td>Hybrid bonding (face-to-face)</td><td>direct Cu-Cu bonds</td><td>highest, µm pitch</td></tr>
+</table></div>
+
+<h3>Die-to-die interfaces</h3>
+<p>UCIe or similar PHYs placed at die edges facing each other, with matched bump maps; lane order and spares agreed between the dies' teams.</p>
+
+<h3>Power delivery</h3>
+<p>Power for upper dies passes through TSVs in lower dies; TSV arrays and their keep-out zones enter the lower die's floorplan. IR analysis covers the whole stack.</p>
+
+<h3>Thermal</h3>
+<p>Stacked dies trap heat: hot blocks are placed away from each other vertically, and thermal analysis drives the floorplan.</p>
+
+<h3>Timing across dies</h3>
+<p>Each die is timed with models of the others' interfaces; the die-to-die link is timed by its PHY. Cross-die STA uses a combined netlist with interposer parasitics.</p>
+
+<h3>Verification</h3>
+<p>Assembly-level LVS (connectivity between dies through bumps and interposer), DRC for the interposer, and system-level checks of bump alignment.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What does hybrid bonding offer over micro-bumps?
+<details class="ans"><summary>Answer</summary><div><p>Much finer pitch, so many more connections between dies.</p></div></details></li>
+<li>Why do TSVs affect the lower die's floorplan?
+<details class="ans"><summary>Answer</summary><div><p>They need area and keep-out zones where cells cannot be placed.</p></div></details></li>
+<li>What does assembly-level LVS check?
+<details class="ans"><summary>Answer</summary><div><p>That the connections between dies through bumps and the interposer match the system netlist.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v21-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>For</th></tr>
+<tr><td>Kahng, Lienig, Markov and Hu, <i>VLSI Physical Design: From Graph Partitioning to Timing Closure</i></td><td>algorithms behind each step</td></tr><tr><td>OpenROAD and OpenROAD-flow-scripts documentation</td><td>an open implementation flow, used by the Workbench</td></tr><tr><td>SkyWater SKY130 PDK documentation</td><td>rules, stack and libraries used in examples</td></tr><tr><td>Black, electromigration papers; JEDEC JEP122</td><td>EM and aging mechanisms</td></tr><tr><td>UCIe specification</td><td>die-to-die interfaces</td></tr><tr><td>Si2 LEF/DEF reference</td><td>physical data formats</td></tr>
+</table></div>
+</chapter>
+

@@ -1,0 +1,204 @@
+@part I | From netlist to a placed design
+
+@chapter pifloor | Floorplanning in depth
+> The floorplan fixes the die, the blocks, the macros and the power before a single cell is placed. Most timing and congestion problems found weeks later were decided here, which is why senior engineers spend their time on it.
+goals: Size a die from cell area, utilisation and I/O; Place macros by dataflow and pin access; Define blockages, halos and channels; Review a floorplan against a checklist
+
+## Inputs and outputs
+| Input | Output |
+| Synthesised netlist, SDC | die and core boundary |
+| Technology LEF, cell and macro LEF | rows and sites |
+| I/O list, package constraints | I/O pad or pin placement |
+| UPF power intent | power domains, voltage areas |
+| Macro list (SRAM, PLL, analog) | macro placement, halos, blockages |
+
+## Die size
+Core area = standard-cell area / target utilisation + macro area + channels. Die area = core + I/O ring (pad-limited) or the minimum the bump pitch allows (flip-chip).
+| Utilisation | Character |
+| 50–60 % | easy routing, low risk, large die |
+| 65–75 % | typical production target |
+| 80 %+ | dense, congestion risk, small die |
+! A die is pad-limited if the I/O count, not the logic, sets its size; then raising utilisation does not shrink it.
+
+## Aspect ratio and rows
+Rows are the cell-height strips placement uses; sites are the minimum placement width. Aspect ratio near 1 keeps wires short; extreme ratios suit long datapaths or package constraints.
+
+## Macro placement rules
+| Rule | Reason |
+| Macros at the edges or in clusters | leave a contiguous area for standard cells |
+| Pins facing the logic they talk to | short nets, less congestion |
+| Follow the dataflow | a pipeline of memories laid out in order |
+| Keep channels between macros wide enough | for routing and buffers |
+| Avoid notches and narrow alleys | they congest and trap cells |
+| Respect orientation rules | some macros only in N/FN, poly direction |
+
+## Halos and blockages
+| Kind | Effect |
+| Halo (keepout) | no cells near a macro edge, leaves room for pin access |
+| Hard placement blockage | no cells at all |
+| Soft blockage | no cells by initial placement; buffers allowed later |
+| Partial blockage | caps local density, e.g. 40 % |
+| Routing blockage | stops routing on chosen layers |
+
+## Pins and I/O
+Block-level: pins on the edges where the top level connects, on allowed layers, spaced for routing. Chip-level: pad ring order from package and signal integrity (power pads interleaved with I/O, sensitive analog pads isolated).
+
+## Power domains in the floorplan
+Each switchable or different-voltage domain gets a voltage area: a region where only its cells go, with its own rails, power switches, isolation and level shifters on its boundary.
+
+## Floorplan review checklist
+- Utilisation and density map within target.
+- Macro pins reachable; no macro blocks a channel needed by a bus.
+- Clock source (PLL) central to its loads.
+- Analog blocks shielded and away from noisy logic.
+- Power grid plan meets IR targets (@pipower).
+- Early placement shows no congestion hotspots.
+- Timing of the longest inter-macro paths feasible.
+
+?? Cell area 2 mm², macro area 1 mm², target utilisation 70 %. Estimate core area. || 2 / 0.7 + 1 ≈ 3.86 mm², plus channels.
+?? What is a halo for? || It keeps standard cells away from a macro's edge so its pins can be accessed and routed.
+?? Why lay memories out along the dataflow? || Nets between consecutive stages stay short, which helps timing and congestion.
+
+@chapter pipower | The power grid, IR drop and electromigration
+> Every cell needs its supply within a few percent of nominal at every instant. The power delivery network is designed early, verified with static and dynamic IR analysis, and checked for electromigration over the product's life.
+goals: Lay out rings, stripes and rails; Budget static and dynamic IR drop; Place decaps and power switches; Check EM and fix hotspots
+
+## Structure
+| Element | Layer | Role |
+| Bumps or pads | top | entry from the package |
+| Rings | upper metals | around the core or blocks |
+| Stripes (straps) | upper and middle metals, alternating direction | spread current across the die |
+| Vias stacks | between layers | connect stripes down to rails |
+| Rails (followpins) | M1 or M0 | along each row, feed cells |
+
+## IR drop budget
+Total budget typically 5–10 % of VDD split between package, grid and local. Delay rises roughly with drop: 5 % less voltage can cost 5–10 % delay at low voltage.
+| Analysis | What it models | Catches |
+| Static | average current per instance | grid too thin |
+| Dynamic vectorless | statistical switching windows | local hotspots |
+| Dynamic vector-based | activity from simulation (VCD/FSDB) | worst real event |
+
+## Sizing the grid
+Current density J = I / (width × thickness). Choose stripe width and pitch so resistance from bump to the worst cell keeps drop within budget; denser, wider stripes cost routing tracks. Typical: 10–20 % of upper-metal tracks for power.
+
+## Decoupling capacitance
+Decap cells near switching hot spots supply charge for fast current peaks that the grid inductance cannot. Gate-oxide decaps leak; placed in gaps after placement and in filler positions.
+
+## Power gating hardware
+| Element | Role |
+| Header switch (PMOS) | between VDD and virtual VDD |
+| Footer switch (NMOS) | between VSS and virtual VSS |
+| Daisy-chain enable | turns switches on gradually to limit inrush |
+| Always-on buffers | carry control through a gated domain |
+Inrush current when a domain wakes can droop the neighbouring domains: switch on in stages.
+
+## Electromigration
+Current pushes metal atoms; voids form over years. Limits are per layer and width, for average (DC) current in power nets and for RMS and peak current in signal nets. Higher temperature lowers the limit sharply (Black's equation: MTTF ∝ J⁻ⁿ·e^(Ea/kT)).
+| Fix | Where |
+| Wider wire or more vias | power and clock nets |
+| Non-default rule (double width) | high-activity signals |
+| Split the driver load | long, heavily loaded nets |
+
+## IR fixes
+- Add stripes or widen them over hotspots.
+- Spread high-activity cells (lower local density).
+- Add decaps near the hotspot.
+- More bumps or pads; move bumps closer.
+- Reduce simultaneous switching (clock skew scheduling, staggered gating).
+
+?? Why is dynamic IR drop larger than static? || Switching currents peak far above the average, and inductance in the package and grid cannot supply them instantly.
+?? What limits inrush when a power domain wakes? || Daisy-chained switches that turn on progressively.
+?? Name two fixes for an IR hotspot that do not touch the grid. || Spread the switching cells by lowering density, and add decap cells nearby.
+
+@chapter piplace | Placement and optimisation
+> Placement puts every standard cell on a legal site while minimising wirelength, honouring timing and avoiding congestion. Modern placers optimise timing at the same time, resizing and buffering as they go.
+goals: Follow global placement, legalisation and detailed placement; Read a congestion map; Use timing-driven options; Control density, buffering and scan reordering
+
+## The stages
+| Stage | Action |
+| Global placement | analytic: minimise a smooth wirelength function with a density penalty; cells overlap |
+| Legalisation | snap to rows and sites, remove overlaps, minimal movement |
+| Detailed placement | local swaps and shifts to cut wirelength |
+| Optimisation | resize, buffer, restructure on timing-critical paths |
+
+## Wirelength models
+Half-perimeter wirelength (HPWL) of each net's bounding box is the standard estimate; analytic placers use smooth approximations (log-sum-exp, weighted average) so gradients exist.
+
+## Density and spreading
+A density target (e.g. 0.7) spreads cells into bins; too dense causes congestion, too sparse lengthens wires. Placement blockages and padding on specific cells control local density.
+
+## Timing-driven placement
+Net weights rise on critical nets so the placer pulls their cells together. Each iteration re-times with estimated wires (virtual routes) and updates weights.
+
+## Optimisation moves
+| Move | Effect |
+| Gate sizing | stronger cell for speed, weaker for power and area |
+| Vt swap | low-Vt for speed, high-Vt for leakage |
+| Buffer insertion | split long or heavily loaded nets |
+| Logic restructuring | rebalance critical cones |
+| Pin swapping | put the late signal on the fast input pin |
+| Cloning | duplicate a driver to split its fan-out |
+
+## Congestion
+Global routing estimates demand per routing tile against capacity. Overflow regions are reported as a congestion map; ignoring them leads to detours, DRC violations and timing loss after routing.
+| Cause | Fix |
+| High pin density cells (big muxes, AOIs) | cell padding, avoid those cells |
+| Macro corners and channels | wider channels, blockages |
+| Crossbar and wide buses | floorplan change, pipeline, partition |
+| High utilisation | lower target |
+
+## Scan and placement
+Scan chains are reordered after placement by physical location (@scaninsert). Spare cells are sprinkled for later metal-only ECOs.
+
+## Tie cells, end caps, well taps
+| Cell | Purpose |
+| Tap cells | tie wells to supply, prevent latch-up, at a fixed pitch |
+| End caps | row ends, protect edge devices |
+| Tie-hi/tie-lo | drive constant inputs, never direct to the rail (ESD on gates) |
+| Fillers | fill gaps for continuous wells and rails |
+
+?? What does HPWL measure? || Half the perimeter of the bounding box of a net's pins: a fast wirelength estimate.
+?? Why are constants driven from tie cells rather than wired to VDD/VSS? || A gate directly on the rail is exposed to ESD and noise; the tie cell isolates it.
+?? Name a fix for congestion caused by many high-pin-count cells. || Cell padding or keepout around them, or restricting their use in synthesis.
+
+@chapter picts | Clock tree synthesis
+> The clock reaches every flop through a tree built after placement. CTS balances arrival times, limits transitions, and spends power: the clock network often burns a third of the dynamic power.
+goals: Set CTS targets for skew, latency and transition; Compare tree topologies; Use useful skew safely; Handle clock gates, multiple clocks and NDR routing
+
+## Targets
+| Target | Typical |
+| Skew | within tens of ps across a domain |
+| Insertion delay (latency) | as low as practical |
+| Max transition | tight, e.g. ≤ 10 % of the period |
+| Max fan-out | per buffer |
+| Clock cells | dedicated, balanced rise/fall buffers and inverters |
+
+## Topologies
+| Topology | Skew | Power | Use |
+| Buffered tree (CTS default) | moderate | low | most blocks |
+| H-tree | low by symmetry | medium | top levels, regular loads |
+| Mesh (grid) | very low, tolerant to variation | high | high-performance CPUs |
+| Multi-source CTS | low | medium | big domains: H-tree to taps, trees below |
+
+## Skew, good and bad
+Skew hurts setup when the capture clock is early and hold when it is late. Useful skew deliberately delays a capture clock to borrow time for a slow path, paid by the next stage. CTS engines do concurrent clock and data optimisation (CCD) to exploit it.
+
+## Clock gating in CTS
+ICG cells are placed close to their flops so the gated branch is short; CTS balances through them. Enable paths to ICGs are timing-critical (the clock arrives early at the ICG).
+
+## Non-default routing rules
+Clock nets use double width and double spacing, sometimes shielding, on upper layers: lower resistance, less crosstalk, better EM margin, at the cost of tracks.
+
+## Clock exceptions
+| Item | Treatment |
+| Generated clocks (dividers) | define in SDC; CTS balances through the divider |
+| Clock muxes | balance both inputs or define each mode |
+| Exclude pins | stop CTS from balancing into non-clock loads |
+| Stop / float pins | macro clock pins with internal delay specified |
+
+## After CTS
+Hold violations appear (real clock skew now known): fix with delay buffers on short data paths. Timing changes from ideal to propagated clocks: rerun optimisation before routing.
+
+?? Why does a clock mesh tolerate variation better than a tree? || Many parallel drivers short together, averaging out the delay differences between branches.
+?? What does useful skew trade? || Slack on one stage for slack on the next: delaying a capture flop helps the path into it and hurts the path out of it.
+?? Why do hold violations appear after CTS? || Before CTS clocks were ideal; real skew makes some capture clocks later than launch clocks.

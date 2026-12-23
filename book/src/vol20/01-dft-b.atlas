@@ -1,0 +1,220 @@
+@part II | Generating patterns
+
+@chapter atpgalg | ATPG algorithms
+> Automatic test pattern generation finds, for each fault, an input that makes the faulty and good circuits differ at an observable point. This chapter builds the algorithms from the D-calculus up to the SAT-based engines inside modern tools.
+goals: Use the five-valued D-calculus; Excite, propagate and justify a fault by hand; Compare D-algorithm, PODEM and FAN; Explain fault simulation, compaction and why some faults are untestable
+
+## The three jobs for one fault
+| Step | Meaning |
+| Excite (activate) | drive the faulty net to the opposite of its stuck value |
+| Propagate (sensitise) | create a path that carries the difference to a scan flop or output |
+| Justify | find primary and scan inputs that produce all required internal values |
+
+## The D-calculus
+Roth's five values express good/faulty pairs: 0, 1, X, D (good 1, faulty 0) and D̄ (good 0, faulty 1). Gates evaluate D like a variable: AND(D, 1) = D, AND(D, 0) = 0, AND(D, D̄) = 0, NOT(D) = D̄.
+| AND | 0 | 1 | D | D̄ |
+| 0 | 0 | 0 | 0 | 0 |
+| 1 | 0 | 1 | D | D̄ |
+| D | 0 | D | D | 0 |
+| D̄ | 0 | D̄ | 0 | D̄ |
+
+## Non-controlling values
+To pass D through a gate, its other inputs must take the non-controlling value: 1 for AND/NAND, 0 for OR/NOR. XOR has no controlling value, so any known side value propagates.
+
+## The D-algorithm
+Roth (1966): place D at the fault site, keep a D-frontier (gates with D on an input and X on the output) and a J-frontier (values still to justify), and search both with backtracking. Complete but it decides values on internal nets, so the search space is large.
+
+## PODEM
+Goel (1981): decide only primary inputs. Choose an objective (excite or advance the D-frontier), backtrace it to an unassigned input, assign, simulate, and backtrack on conflict. Smaller search space; the basis of practical ATPG.
+| Algorithm | Decides on | Strength |
+| D-algorithm | any net | complete, first |
+| PODEM | primary inputs only | far fewer backtracks |
+| FAN | inputs plus headlines and fan-out stems | multiple backtrace, faster still |
+| SAT-based | CNF of good and faulty circuit | hard faults, proofs of untestability |
+
+## SAT-based ATPG
+Build a miter: the good circuit, a copy with the fault, XOR of the outputs, required to be 1. Translate to CNF (each gate a few clauses) and call a SAT solver. UNSAT proves the fault redundant. Modern tools run a structural engine first and fall back to SAT for aborted faults.
+
+## Fault simulation
+Every generated pattern is simulated against all remaining faults, and every fault it detects is dropped. Parallel-pattern simulation packs 64 patterns in a machine word; deductive and concurrent methods simulate many faults at once. Most faults are detected by random-looking patterns; deterministic ATPG is needed only for the rest.
+
+## Pattern compaction
+| Kind | How |
+| Dynamic | after targeting one fault, keep unassigned inputs as X and target more faults in the same pattern |
+| Static | after generation, merge compatible patterns and drop those whose faults others already cover |
+| Reverse-order simulation | re-simulate patterns backwards, drop those that detect nothing new |
+
+## Fault classes in a coverage report
+| Class | Meaning |
+| DT detected | some pattern detects it |
+| PT possibly detected | good is known, faulty is X |
+| UD undetectable | redundant, tied, blocked, unused: no pattern can detect it |
+| AU ATPG untestable | not detectable under the test constraints |
+| ND not detected | aborted or not attempted |
+Test coverage = detected / (all − undetectable). Fault coverage = detected / all.
+! Report test coverage for a quality decision and fault coverage for an audit; know which number a customer is asking for.
+
+## Redundancy
+A redundant fault cannot be detected because the logic it sits in does not affect any output (often a consensus term from a hazard-free design or a constant input). It is a hint that logic can be removed, and it hides other faults: a redundant fault can mask a detectable one in the same cone.
+
+?? Evaluate OR(D, 0) and OR(D, 1). || OR(D, 0) = D; OR(D, 1) = 1 (the difference is blocked).
+?? Why does PODEM backtrack less than the D-algorithm? || It only assigns primary inputs, and every internal value follows by simulation, so it never makes inconsistent internal decisions.
+?? A fault aborts in structural ATPG and the SAT engine returns UNSAT. What is it? || Redundant (undetectable): no input can make good and faulty outputs differ.
+
+@chapter atspeed | At-speed test and on-chip clock control
+> A chip that passes slow scan tests can still fail at its rated frequency. At-speed test launches transitions and captures them one functional period later, with fast clocks generated on chip because the tester cannot supply them.
+goals: Compare launch-on-shift and launch-on-capture; Design the pulse sequence an OCC must produce; Handle multiple clock domains and timing exceptions in at-speed ATPG; Manage power during capture
+
+## Two-pattern tests
+A transition fault needs V1 to set the node and V2 to launch the change; the capture edge comes one at-speed period after the launch edge. The question is how V2 is produced from a scan chain.
+
+## Launch-on-shift (LOS)
+V2 is V1 shifted by one more bit: the last shift edge is the launch, and SE must fall within one fast cycle before capture. Higher coverage and fewer patterns, but SE must be timed like an at-speed signal.
+
+## Launch-on-capture (LOC, broadside)
+V2 is the circuit's own response to V1: two functional clock pulses with SE held low, the first launching and the second capturing. SE has a whole slow cycle to settle. Lower coverage (V2 limited to reachable-looking states) but easy timing; the default in most flows.
+| | LOS | LOC |
+| V2 from | one extra shift | functional response |
+| SE timing | at-speed | slow |
+| Coverage | higher | lower |
+| Over-test risk | higher (non-functional states) | lower |
+
+## Why the tester cannot provide the clock
+Tester channels at hundreds of MHz with precise edge placement are expensive, and a GHz clock cannot be brought through a probe card or socket with good integrity. The PLL on the die already makes the fast clock; the DFT job is to gate it.
+
+## On-chip clock controller (OCC)
+A small block per clock domain between the PLL and the clock tree. In shift it passes the slow tester clock; in capture it releases a programmed number of fast pulses from the PLL, then returns to the slow clock.
+| Phase | Clock to flops | SE |
+| Shift | slow scan clock from a pin | 1 |
+| Wait | none | 0 |
+| Launch | fast pulse 1 | 0 |
+| Capture | fast pulse 2 | 0 |
+| Shift out | slow scan clock | 1 |
+The pulse count and which domains pulse are set by bits in the scan chain (the OCC's own control flops), so ATPG chooses them per pattern.
+
+## Synchronising the trigger
+The scan-enable fall is in the slow domain and the pulses are in the fast domain: the OCC uses a synchroniser to start the pulse train cleanly and a glitch-free gate on the PLL clock. A runt pulse in the capture window makes the result meaningless.
+
+## Multiple clock domains
+| Strategy | Effect |
+| One domain per pattern | simplest, more patterns |
+| Several non-interacting domains together | fewer patterns |
+| Inter-domain launch and capture | tests CDC paths; needs both clocks' timing known |
+Asynchronous crossings are masked in at-speed capture, because their timing is not defined.
+
+## Timing exceptions
+False paths and multicycle paths would fail a single-cycle at-speed capture. ATPG reads the SDC exceptions and masks the capturing flops (X) for those paths; otherwise good dies fail.
+
+## Power during capture
+Shift and capture can toggle far more flops than the function does. The IR drop slows the circuit and good dies fail at speed (yield loss).
+| Technique | How |
+| Low-power fill | fill don't-care bits with repeats (0000 1111) instead of random |
+| Capture power budget | ATPG limits toggles per pattern |
+| Clock-domain staggering | not all domains pulse at once |
+| Slower shift | lowers average power |
+
+## Small-delay defects
+A transition test along a short path may not catch a small extra delay. Timing-aware ATPG chooses the longest sensitisable path through each fault site, so the slack left is small and small delays are caught. More patterns, better quality.
+
+?? Why is LOC the default when LOS gives better coverage? || LOS needs scan enable to switch within one fast cycle, which means routing SE like an at-speed clock; LOC lets SE settle over a slow cycle.
+?? What are the OCC's control bits and who sets them? || Pulse count and domain-enable bits held in scan flops; ATPG fills them per pattern.
+?? Why must multicycle paths be masked in at-speed capture? || They are designed to take more than one cycle, so a single-cycle capture would fail good silicon.
+
+@chapter dftcomp | Test compression
+> Scan chains are limited by pins, and test time grows with chain length. Compression feeds many short internal chains from a few pins and compacts their outputs, cutting test time and pattern memory by 10 to 200 times.
+goals: Explain why ATPG patterns are compressible; Describe a linear decompressor and an XOR compactor; Handle X values in compacted responses; Size a compression ratio
+
+## Why patterns compress
+A deterministic pattern specifies only a few percent of its bits (care bits); the rest are don't-care. A decompressor can expand a short input stream into a long pattern that meets the care bits, filling the rest with whatever it produces.
+
+## The architecture
+| Block | Function |
+| Scan-in pins | few external channels, e.g. 8 |
+| Decompressor | linear (XOR) network or LFSR-based, expands 8 to 400 chains |
+| Internal chains | many short chains, e.g. 400 × 250 flops |
+| Compactor | XOR tree merging 400 chain outputs into 8 |
+| Scan-out pins | few external channels |
+Chain length drops from 12,500 to 250 in this example: 50× fewer shift cycles per pattern.
+
+## Linear decompressors
+Each internal chain bit is an XOR of some input bits over time. Generating a pattern means solving a linear system over GF(2): care bits are equations, input bits are variables. A solution exists if the care bits per shift are fewer than the input bits available.
+
+## Sequential decompressors
+A ring generator or LFSR is continuously fed by the input channels (EDT-style). Its state carries bits forward, so care bits can draw on inputs from earlier cycles. Higher compression for the same pins.
+
+## Compactors
+An XOR tree: each output is the parity of several chains. A single error in one chain flips the output. Two errors in chains sharing an output in the same cycle cancel (aliasing), which is rare for single faults but designed against by spreading chains.
+
+## The X problem
+An unknown value XORed into a compactor makes that output unknown, masking every other chain on it for that cycle.
+| Remedy | How |
+| X-free design | bound X sources at RTL (@scaninsert) |
+| X-masking | per-chain mask bits loaded with the pattern block X chains |
+| X-tolerant compactor | output codes that still identify errors with a few X |
+| Response MISR with masking | signature only from known bits |
+
+## Compression ratio
+Compression ratio ≈ internal chains / external channels; real reduction in data and time is somewhat lower because patterns increase (fewer free bits per pattern). Typical production ratios are 30–150×.
+| Limit | Reason |
+| Care-bit density | too many care bits cannot be encoded |
+| X density | masking costs bits and coverage |
+| Routing | hundreds of chains converge on the compactor |
+
+## Diagnosis with compression
+Compacted failures do not say which chain failed. Diagnosis tools reverse the XOR mapping using many failing patterns, or the tester reruns failing patterns in bypass mode (compression off) to read chains directly.
+
+## Hierarchical compression
+Each core gets its own decompressor/compactor and wrapper; the top level routes channels to cores and can test several cores in parallel. Cores are signed off once and reused (core-based test, IEEE 1500 wrappers, @jtagijtag).
+
+?? Why can 8 pins drive 400 chains without losing coverage? || ATPG patterns have few care bits; the decompressor only needs to satisfy those, and the linear system has enough variables to do so.
+?? What is aliasing in an XOR compactor? || Two errors on chains sharing an output in the same cycle cancel, so the faulty response looks good.
+?? Why does an X in one chain affect others? || The compactor XORs chains together; one unknown input makes the output unknown for every chain on it.
+
+@chapter testpoints | Testability analysis and test points
+> Some logic is hard to set or hard to see even with full scan: deep AND cones, wide comparators, logic behind a random-resistant structure. Testability measures find it and test points fix it.
+goals: Compute SCOAP controllability and observability; Identify random-pattern-resistant faults; Insert control and observe points; Weigh test-point cost against pattern count
+
+## SCOAP
+Goldstein's measures count how many assignments it takes to set or observe a net.
+| Measure | Meaning | Primary input / scan flop |
+| CC0(n) | cost to set n = 0 | 1 |
+| CC1(n) | cost to set n = 1 | 1 |
+| CO(n) | cost to observe n | 0 at an output or scan flop |
+
+| Gate | Rule |
+| AND output CC1 | sum of input CC1 + 1 |
+| AND output CC0 | min of input CC0 + 1 |
+| AND input CO | output CO + sum of other inputs' CC1 + 1 |
+High numbers mark hard nets.
+
+## Random-pattern resistance
+A 32-input AND tree has output 1 with probability 2⁻³². Random or pseudo-random patterns (LBIST, compression fill) will practically never test the output's s-a-0. Signal probabilities from COP-style analysis find these nodes.
+
+## Control points
+| Type | Gate inserted | Effect in test |
+| AND control | AND with a test signal | can force 0 |
+| OR control | OR with a test signal | can force 1 |
+| XOR control | XOR with a scan flop | can invert, either value |
+The test signal comes from a dedicated scan flop; functionally it is held at the non-controlling value.
+
+## Observe points
+A tap from a hard-to-observe net into a new scan flop (or an XOR into a shared observe flop). No change to function, only load and area.
+
+## Where to put them
+Tools rank candidates by the faults they would make detectable per gate added. A few hundred to a few thousand points on a million-gate design are typical; they cut deterministic pattern count by 2–4× or lift LBIST coverage from ~85 % to ~95 %.
+
+## Costs
+| Cost | Mitigation |
+| Timing on critical paths | exclude critical nets, use observe points there |
+| Area | prioritise by benefit |
+| Functional risk | static test signals held by test_mode |
+
+## Other testability fixes
+- Break long counters into scannable segments.
+- Provide bypass around memories so surrounding logic is testable (shadow logic).
+- Make analog-to-digital boundaries observable with wrapper cells.
+- Initialise every flop through reset or scan.
+
+?? Compute CC1 of a 3-input AND with all inputs from scan flops. || Each input CC1 = 1; output CC1 = 1 + 1 + 1 + 1 = 4.
+?? Why does an observe point not risk timing? || It only adds a fan-out load on the net; it inserts no gate in the functional path.
+?? Which fault on a 32-input AND is random-pattern resistant? || Output stuck-at-0 (and each input stuck-at-1), because detecting them needs all 32 inputs at 1.

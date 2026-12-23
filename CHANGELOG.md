@@ -3,6 +3,45 @@
 Every release lists what changed in the book and in the RTL, and which regressions were re-run on the final RTL.
 Errata (mistakes found after a release) are listed with the release that fixes them.
 
+## 2026-12-23 · release 16: four new volumes, sign-in, real layouts, a new mark
+
+- **Four new volumes, 78 chapters and 4 source lists, 484 lessons.** Volume 20, Design for Test (20 chapters, from test economics and
+  fault models through scan, ATPG algorithms, at-speed test, compression, test points, memory and logic BIST, JTAG and
+  IJTAG, diagnosis, in-system test, tester patterns, chiplet and analog test, hierarchical DFT and secure test access).
+  Volume 21, Physical Implementation (18 chapters: floorplan, power grid, placement, CTS, routing, closure,
+  physical verification, hierarchy, low power, sign-off, extraction, advanced nodes, the flow, macros, I/O and package,
+  reliability, DFM, 2.5D/3D). Volume 22, Analog and Mixed-Signal Design (21 chapters: gm/ID, noise, stability,
+  matching, converter specs, SAR, sigma-delta, pipeline and interleaved ADCs, PLLs, real-number models, calibration,
+  sensors, analog IP integration, switched capacitors, references and LDOs, DACs, oscillators, SerDes front ends,
+  ESD, bias, filters). Volume 23, Formal Verification and Protocol Compliance (19 chapters: model checking, properties,
+  convergence, equivalence, formal apps, CDC/RDC, formal sign-off, VIP and certification, AXI rules, coherence,
+  datapaths, security, serial compliance, worked arbiter and FIFO proofs, liveness, CHI, SoC formal, open-source formal,
+  bug patterns). Every chapter has a "Before you read" line and Check-yourself questions.
+  Chapter sources are written in a compact format (`book/src/volNN/*.atlas`) and converted by `tools/content/dsl2html.py`.
+- **Counts:** 1,529 lessons in 14 domains, 2,210 graded problems, 815 interview questions with 1,650 follow-ups.
+- **Proving Ground:** 38 new reference designs (`book/lab_problems4.py`): scan registers, MISR, PRPG with phase
+  shifter, an OCC pulse gate, March address generation, MBIST fail capture, the JTAG TAP, a JTAG data register, an IJTAG
+  SIB, X-masking compaction, a linear decompressor, spare-row repair, fuse loading, flush checking, an LBIST controller;
+  SAR logic, a sigma-delta modulator, bubble-corrected thermometer decoding, DWA, a lock detector, a frequency counter,
+  hysteresis, segmented DAC decoding, chopping; power-gating and DVFS sequencers; a compliant VALID/READY source, AXI
+  burst legality, WLAST, response merging, PRBS7, an exclusive monitor, link credits, a four-phase handshake; SECDED
+  encode and decode. 575 new Debug problems from proven mutants. Validation: 172 of 172 references pass, 172 of 172
+  starters fail (build/lab_validation.txt).
+- **Interview Room:** 227 new questions (`book/interviews_src/*.txt`, converted by `tools/content/iv2py.py`): a new
+  DFT area plus physical implementation, analog and mixed-signal, formal and protocol compliance.
+- **Sign in with GitHub (optional).** Progress syncs across devices; a public profile page (`profile.html?u=login`) is
+  off until the reader turns it on; Delete account erases everything. No scopes are requested and no e-mail, password
+  or token is stored (DEPLOY.md lists exactly what is). Cloudflare Pages Functions in `functions/`, shared code in
+  `server/`, the D1 schema in `db/schema.sql`. Without the setup in DEPLOY.md the site works exactly as before.
+- **Place & route (SKY130): the Workbench's 16th tool.** A signed-in reader sends a small design; a GitHub Actions
+  runner (`.github/workflows/gds.yml`, `tools/gds/run_job.py`) runs OpenROAD-flow-scripts on SKY130 HD and returns a
+  layout picture, GDS, DEF, netlist and timing, area, power and DRC reports. 5 a day per reader, one at a time.
+- **Tests:** `tools/api/run.sh` runs the whole API against a local Pages emulator and a fake GitHub: 31 passed,
+  0 failed (sign-in, CSRF refusal, progress, privacy default, profile, job limits, runner authentication, results,
+  deletion). Workbench tests still 46 passed.
+- **New mark.** The gold S and cream NM on a navy tile, with a signal trace ending in a via, beside the name
+  Silicon Atlas (`assets/brand/`). Code no longer shows `<=` as a ligature.
+
 ## 2026-12-22 · release 15: Cloudflare Pages and a 15-tool Workbench
 
 - **New home: `https://silicon-atlas.pages.dev/`** (Cloudflare Pages, rebuilt on every push). The old

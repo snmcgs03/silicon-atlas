@@ -1,0 +1,114 @@
+<part n="IV" title="Models, nodes and the flow itself">
+</part>
+
+<chapter id="piextract" title="Parasitic extraction">
+<p class="lede">Every timing, power and noise number after routing depends on the extracted resistance and capacitance. Extraction turns geometry into an RC network and its accuracy decides whether sign-off can be trusted.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Explain what extraction computes</li><li>Compare rule-based and field-solver extraction</li><li>Choose extraction corners</li><li>Read SPEF</li></ul></div>
+
+<h3>What is extracted</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Source</th></tr>
+<tr><td>Wire resistance</td><td>sheet resistance, width, thickness, temperature</td></tr><tr><td>Via resistance</td><td>per via type</td></tr><tr><td>Ground capacitance</td><td>to substrate and to shapes on other layers</td></tr><tr><td>Coupling capacitance</td><td>to neighbours on the same and adjacent layers</td></tr>
+</table></div>
+
+<h3>Methods</h3>
+<div class="tw"><table class="tight">
+<tr><th>Method</th><th>Accuracy</th><th>Speed</th><th>Use</th></tr>
+<tr><td>Rule-based (pattern tables)</td><td>~5 %</td><td>fast</td><td>implementation</td></tr><tr><td>Sign-off extractor (pattern + fitting)</td><td>1–3 %</td><td>moderate</td><td>sign-off</td></tr><tr><td>3D field solver</td><td>reference</td><td>very slow</td><td>critical nets, calibration</td></tr>
+</table></div>
+
+<h3>Corners</h3>
+<p>Interconnect varies separately from devices.</p>
+<div class="tw"><table class="tight">
+<tr><th>Corner</th><th>Means</th></tr>
+<tr><td>Cworst</td><td>maximum capacitance</td></tr><tr><td>Cbest</td><td>minimum capacitance</td></tr><tr><td>RCworst</td><td>maximum RC product, for long wires</td></tr><tr><td>RCbest</td><td>minimum RC product</td></tr>
+</table></div>
+<p>Paired with device corners in the sign-off scenario list (@stammmc).</p>
+
+<h3>SPEF</h3>
+<p>Standard Parasitic Exchange Format: for each net, its pins, internal nodes, capacitances (to ground and coupling) and resistances. STA tools read it with the netlist.</p>
+
+<h3>Reduction</h3>
+<p>Full RC networks are huge; reduction preserves delay at the pins with far fewer elements. Coupling capacitances can be kept or grounded (with Miller factors) depending on whether SI analysis follows.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which extraction corner is usually worst for long wires?
+<details class="ans"><summary>Answer</summary><div><p>RCworst, the maximum resistance-times-capacitance product.</p></div></details></li>
+<li>Why keep coupling capacitance in SPEF?
+<details class="ans"><summary>Answer</summary><div><p>Signal-integrity analysis needs it to compute delta delay and glitches.</p></div></details></li>
+<li>What does a field solver add?
+<details class="ans"><summary>Answer</summary><div><p>Exact capacitance from Maxwell's equations, used to calibrate faster extractors and check critical nets.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="piadv" title="Implementation at advanced nodes">
+<p class="lede">FinFET and nanosheet nodes changed physical design: multi-patterning colours, fixed fin grids, local interconnect layers, strong via resistance and new power delivery. Each adds rules the tools must follow.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Explain multi-patterning and colouring</li><li>Describe fin and gate grid constraints</li><li>Handle via resistance and pin access</li><li>Plan for backside power delivery</li></ul></div>
+
+<h3>Multi-patterning</h3>
+<p>Lines closer than one exposure can print are split onto two or more masks (double, triple patterning) or made by self-aligned processes. Routing must assign colours without conflicts; same-colour spacing is larger than different-colour spacing.</p>
+
+<h3>Grids everywhere</h3>
+<div class="tw"><table class="tight">
+<tr><th>Grid</th><th>Effect</th></tr>
+<tr><td>Fin grid</td><td>transistor widths in whole fins</td></tr><tr><td>Gate (poly) grid</td><td>cells placed on a fixed pitch</td></tr><tr><td>Track grid</td><td>wires only on allowed tracks</td></tr><tr><td>Cut layers</td><td>line ends defined by separate cut masks</td></tr>
+</table></div>
+
+<h3>Pin access</h3>
+<p>Small cells with pins on the lowest metal and very few tracks make some placements unroutable. Placers check pin access during legalisation; cell libraries offer pin-access-friendly variants.</p>
+
+<h3>Resistance dominates</h3>
+<p>Narrow wires and small vias have high resistance; via pillars and wider upper-layer routing for critical nets, with timing-driven layer assignment, are standard.</p>
+
+<h3>Local layout effects</h3>
+<p>Device performance depends on neighbours (diffusion breaks, gate cut positions). Libraries characterise context, and placers honour abutment rules.</p>
+
+<h3>Backside power delivery</h3>
+<p>Power rails move to the wafer's back side, freeing front-side tracks for signals and cutting IR drop. Implementation tools model front and back stacks, nano-TSVs and new thermal paths.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is same-colour spacing larger than different-colour spacing?
+<details class="ans"><summary>Answer</summary><div><p>Two shapes on the same mask must be printed by one exposure and need the full single-exposure spacing.</p></div></details></li>
+<li>What makes pin access a placement problem at advanced nodes?
+<details class="ans"><summary>Answer</summary><div><p>Few routing tracks and pins on low metals mean some neighbouring placements leave no legal path to a pin.</p></div></details></li>
+<li>What does backside power free up?
+<details class="ans"><summary>Answer</summary><div><p>Front-side metal tracks previously used by power rails and stripes.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="piflow" title="Building and running an implementation flow">
+<p class="lede">An implementation flow is software: scripts, configuration, run directories and checks. Teams that treat it as code, versioned and tested, close designs faster and repeat results.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Structure a flow into steps with inputs and outputs</li><li>Map steps to open-source and commercial tools</li><li>Organise run directories and logs</li><li>Automate quality-of-result checks</li></ul></div>
+
+<h3>The steps and their files</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Input</th><th>Output</th></tr>
+<tr><td>Synthesis</td><td>RTL, SDC, libraries</td><td>netlist</td></tr><tr><td>Floorplan</td><td>netlist, LEF, SDC, UPF</td><td>DEF/database with floorplan</td></tr><tr><td>Placement</td><td>floorplan database</td><td>placed database</td></tr><tr><td>CTS</td><td>placed database</td><td>clock-tree database</td></tr><tr><td>Route</td><td>CTS database</td><td>routed database</td></tr><tr><td>Finishing</td><td>routed database</td><td>GDS, SPEF, final netlist</td></tr><tr><td>Sign-off</td><td>GDS, SPEF, netlist</td><td>reports</td></tr>
+</table></div>
+
+<h3>Tools at each step</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Open source (ORFS)</th><th>Commercial examples</th></tr>
+<tr><td>Synthesis</td><td>Yosys + ABC</td><td>Genus, Design Compiler, Fusion Compiler</td></tr><tr><td>Place, CTS, route</td><td>OpenROAD (RePlAce, TritonCTS, TritonRoute)</td><td>Innovus, IC Compiler II</td></tr><tr><td>STA</td><td>OpenSTA</td><td>Tempus, PrimeTime</td></tr><tr><td>Extraction</td><td>OpenRCX</td><td>Quantus, StarRC</td></tr><tr><td>DRC/LVS</td><td>KLayout, Magic, Netgen</td><td>Pegasus, Calibre, IC Validator</td></tr>
+</table></div>
+<p>The Workbench's place-and-route tool runs the open-source column on SKY130.</p>
+
+<h3>Run directories</h3>
+<p>One directory per run with the exact inputs (or hashes), the tool versions, the scripts used and all logs and reports. Results are never overwritten.</p>
+
+<h3>Quality-of-results tracking</h3>
+<p>Extract key numbers after each step (WNS, TNS, hold violations, DRC count, utilisation, power, runtime) into a table across runs; a change in the flow is judged by its effect on these.</p>
+
+<h3>Flow hygiene</h3>
+<ul><li>Every step stops on errors and reports warnings by class.</li><li>Constraints checked (unconstrained endpoints, missing clocks) before any optimisation.</li><li>Scripts reviewed and versioned like RTL.</li><li>Regular runs on a reference design to catch tool or library changes.</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which open-source tool does detailed routing in ORFS?
+<details class="ans"><summary>Answer</summary><div><p>TritonRoute, inside OpenROAD.</p></div></details></li>
+<li>Why keep inputs and tool versions in each run directory?
+<details class="ans"><summary>Answer</summary><div><p>So any result can be reproduced and compared exactly.</p></div></details></li>
+<li>What should a flow check before optimisation?
+<details class="ans"><summary>Answer</summary><div><p>Constraint quality: missing clocks, unconstrained paths, bad exceptions.</p></div></details></li>
+</ol>
+</chapter>
+

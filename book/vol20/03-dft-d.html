@@ -1,0 +1,117 @@
+<part n="V" title="DFT for the designer">
+</part>
+
+<chapter id="dftrtl" title="Writing testable RTL">
+<p class="lede">Most DFT problems are created in RTL and found weeks later by the DFT engineer's design-rule checker. A designer who knows the rules writes RTL that scans cleanly the first time.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Apply the RTL rules that keep scan and ATPG clean</li><li>Add test-mode control in the right places</li><li>Avoid X sources</li><li>Write a DFT section in the block specification</li></ul></div>
+
+<h3>Clocks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Do</th><th>Avoid</th></tr>
+<tr><td>Use the clocks given by the clock generator</td><td>dividers made from flops in the block</td></tr><tr><td>Gate clocks only with library ICG cells</td><td>AND/OR gates on clocks</td></tr><tr><td>Give generated clocks a test-mode bypass</td><td>clocks from data paths</td></tr>
+</table></div>
+
+<h3>Resets</h3>
+<div class="tw"><table class="tight">
+<tr><th>Do</th><th>Avoid</th></tr>
+<tr><td>Asynchronous reset from the reset controller, synchronised</td><td>resets decoded from logic</td></tr><tr><td>Add test-mode override on internally generated resets</td><td>flops reset by other flops' outputs</td></tr>
+</table></div>
+
+<h3>Latches and loops</h3>
+<p>Latches only where intended and with a test-mode transparent control; no combinational loops; no self-timed logic (pulse generators) without a test bypass.</p>
+
+<h3>Memories and black boxes</h3>
+<p>Provide a bypass or a wrapper so the logic around a memory is observable when the memory is in BIST or blocked. Analog outputs must be registered or blocked with a test-mode mux to stop X.</p>
+
+<h3>Tristates and buses</h3>
+<p>Use multiplexers, not tristate buses, inside the chip. At pads, enables come from scan-controllable logic with one-hot decode in test mode.</p>
+
+<h3>Test-mode signals</h3>
+<p>Bring test_mode and scan_enable as dedicated ports through the hierarchy; never decode test mode locally from functional registers.</p>
+
+<h3>The DFT section of a block spec</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Content</th></tr>
+<tr><td>Clock domains</td><td>list, sources, test clocks</td></tr><tr><td>Resets</td><td>sources, test control</td></tr><tr><td>Memories</td><td>sizes, BIST plan, repair</td></tr><tr><td>Test modes</td><td>scan, BIST, bypass, IJTAG instruments</td></tr><tr><td>Exceptions</td><td>flops excluded from scan, with reasons</td></tr><tr><td>Coverage targets</td><td>stuck-at, transition</td></tr>
+</table></div>
+
+<h3>Linting for DFT</h3>
+<p>Run the DFT lint rules (the same as the DRC classes in @scaninsert) on RTL in continuous integration, so violations are fixed by the author while the code is fresh.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why should a block not decode test mode from a functional register?
+<details class="ans"><summary>Answer</summary><div><p>Scan shifting changes the register's value, so test mode would switch on and off during the test.</p></div></details></li>
+<li>What makes a divider made from flops a test problem?
+<details class="ans"><summary>Answer</summary><div><p>Its output clock is driven by data logic, not controllable from a pin during scan.</p></div></details></li>
+<li>Where should a memory's X be blocked?
+<details class="ans"><summary>Answer</summary><div><p>At its outputs, with a test-mode mux or a registered bypass, before it reaches scan flops.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dftchiplet" title="Testing chiplets and 3D stacks">
+<p class="lede">A multi-die package is only as good as its worst die and its worst interconnect. Known-good-die testing, die-to-die interface test and stack-level access standards make chiplets economical.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Explain known-good-die economics</li><li>Test die-to-die interfaces</li><li>Describe IEEE 1838 access</li><li>Plan repair of interconnect lanes</li></ul></div>
+
+<h3>Known good die (KGD)</h3>
+<p>Package yield = product of die yields × assembly yield. Four dies at 95 % each give 81 % before assembly losses, so each die must be tested close to final-test quality at wafer sort, including at-speed and memory repair.</p>
+
+<h3>Access to stacked dies</h3>
+<p>Only the bottom die touches the package. IEEE 1838 defines a die wrapper with a serial control path (based on 1149.1) and an optional flexible parallel port that pass test access up through the stack.</p>
+
+<h3>Die-to-die interface test</h3>
+<div class="tw"><table class="tight">
+<tr><th>Test</th><th>Finds</th></tr>
+<tr><td>Continuity and leakage</td><td>open or shorted micro-bumps</td></tr><tr><td>Loopback</td><td>lane works at speed</td></tr><tr><td>PRBS with error counters</td><td>bit error rate per lane</td></tr><tr><td>Eye margining</td><td>timing and voltage margin</td></tr>
+</table></div>
+
+<h3>Lane repair</h3>
+<p>UCIe and similar interfaces include spare lanes; test finds bad lanes and remaps them, stored in fuses or recomputed at boot.</p>
+
+<h3>Test flow for a multi-die product</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Test</th></tr>
+<tr><td>Wafer sort</td><td>each die, KGD level</td></tr><tr><td>After stacking (mid-stack)</td><td>interconnect and partial stack</td></tr><tr><td>Package</td><td>full stack, system-level</td></tr><tr><td>In system</td><td>lane monitoring, periodic BIST</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Four dies each with 97 % yield: package yield before assembly losses?
+<details class="ans"><summary>Answer</summary><div><p>0.97⁴ ≈ 88.5 %.</p></div></details></li>
+<li>Why must die-to-die lanes support repair?
+<details class="ans"><summary>Answer</summary><div><p>Micro-bump defects are likely across thousands of connections; spare lanes recover packages instead of scrapping them.</p></div></details></li>
+<li>What does IEEE 1838 provide?
+<details class="ans"><summary>Answer</summary><div><p>A standard die wrapper and access path to test dies that do not touch the package pins.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dftams" title="Testing analog and mixed-signal blocks">
+<p class="lede">Analog blocks have no fault model as clean as stuck-at; they are tested by measuring specifications. Reducing analog test time and making analog testable through digital access are active DFT problems.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>List specification-based analog tests</li><li>Use loopback and histogram BIST</li><li>Apply analog defect simulation</li><li>Access analog instruments through IJTAG</li></ul></div>
+
+<h3>Specification-based test</h3>
+<p>Each block's datasheet parameters are measured on the tester: offset, gain, linearity, noise, frequency, jitter. Accurate but slow and needs precise tester instruments.</p>
+
+<h3>Structural and defect-oriented test</h3>
+<p>IEEE P2427 defines analog defect models (shorts, opens on devices and nets); defect simulation measures which defects the test program detects, giving an analog coverage number.</p>
+
+<h3>BIST techniques</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>BIST</th></tr>
+<tr><td>ADC</td><td>on-chip ramp or sine + code histogram</td></tr><tr><td>DAC → ADC</td><td>loopback</td></tr><tr><td>PLL</td><td>lock detect, frequency counter, jitter via on-chip TDC</td></tr><tr><td>SerDes</td><td>PRBS loopback, eye monitor</td></tr><tr><td>Regulators, references</td><td>on-chip ADC measures through an analog test bus</td></tr>
+</table></div>
+
+<h3>The analog test bus</h3>
+<p>An analog multiplexer network routes internal nodes to a test pad or an on-chip ADC; IEEE 1149.4 standardises it, though many designs use custom buses controlled through IJTAG.</p>
+
+<h3>Trimming during test</h3>
+<p>Measure, compute the trim, write fuses, re-measure: test and calibration are one flow at the tester (@amscal).</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is analog test usually specification-based?
+<details class="ans"><summary>Answer</summary><div><p>Analog failures are parametric and have no simple logical fault model like stuck-at.</p></div></details></li>
+<li>What does a code histogram show for an ADC?
+<details class="ans"><summary>Answer</summary><div><p>The width of each code, giving DNL and INL.</p></div></details></li>
+<li>What does analog defect simulation measure?
+<details class="ans"><summary>Answer</summary><div><p>The share of modelled device and net defects that the test program would detect.</p></div></details></li>
+</ol>
+</chapter>
+

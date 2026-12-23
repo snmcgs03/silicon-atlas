@@ -245,6 +245,30 @@ T = [
     ("noc", "Crossbar, NoCs, chiplets", "AXI4 crossbar RTL, ring, mesh, UCIe", "soc", "built", "noc", ["xbar"], "How large SoCs connect agents and dice, and what this SoC would change to scale."),
     ("fpgabuild", "On an FPGA board", "Arty A7: clocks, QSPI boot, JTAG, Linux path", "soc", "built", "fpgabuild", ["fpga-sim"], "The board top simulated at 115200 baud; Vivado script and constraints ready."),
     ("signoff", "Sign-off", "Lint, bus checkers, Spike lock-step, synthesis", "soc", "built", "signoff", ["soc-cosim", "lint"], "The audit, and every check one command away."),
+    # ---- design for test (Volume 20) ----
+    ("dftfaults", "Fault models and test economics", "Stuck-at, transition, cell-aware, yield, DPPM", "pd", "taught", "dftfault", [], "Which defects each model catches and what escapes; Williams-Brown with worked numbers."),
+    ("scandft", "Scan design and insertion", "Mux-D scan, chains, lockup latches, test DRC", "pd", "built", "scandesign", [], "Scan rules and their fixes; scan registers graded in the Proving Ground."),
+    ("atpgdft", "ATPG algorithms", "D-calculus, PODEM, FAN, SAT, compaction", "pd", "run", "atpgalg", [], "The algorithms by hand; PODEM runs in the Workbench's ATPG tool."),
+    ("atspeeddft", "At-speed test and OCC", "LOS, LOC, clock controllers, test power", "pd", "built", "atspeed", [], "Launch and capture schemes; an OCC pulse gate in the Proving Ground."),
+    ("compdft", "Test compression", "Decompressors, compactors, X-masking", "pd", "built", "dftcomp", [], "Why patterns compress; decompressor and X-masking compactor problems."),
+    ("bistdft", "Memory and logic BIST", "March tests, repair, LFSR, MISR, STUMPS", "pd", "run", "mbistrep", [], "March algorithms, repair and LBIST; run in the Workbench's BIST tools."),
+    ("jtagdft", "JTAG, IEEE 1500 and IJTAG", "TAP, wrappers, SIBs, ICL/PDL", "pd", "built", "jtagijtag", [], "The TAP controller, a data register and a SIB, graded by proof."),
+    ("diagdft", "Diagnosis and in-system test", "Chain and logic diagnosis, ISO 26262, lifecycle", "pd", "taught", "diagnosis", [], "From fail logs to yield learning, and DFT in the field."),
+    # ---- physical implementation (Volume 21) ----
+    ("floorpi", "Floorplan and power grid", "Utilisation, macros, IR drop, EM, power gating", "pd", "taught", "pifloor", [], "Die sizing, macro rules and the power delivery network."),
+    ("placepi", "Placement, CTS and routing", "Optimisation moves, congestion, skew, antennas", "pd", "run", "piplace", [], "Each step with its knobs; run on SKY130 by the Workbench's place-and-route tool."),
+    ("closepi", "Timing closure and sign-off", "Correlation, fix order, hold, ECO, tape-out", "pd", "taught", "piclose", [], "The playbook for the last weeks before tape-out."),
+    ("adv3dpi", "Advanced nodes, packages and 3D", "Multi-patterning, backside power, bumps, chiplets", "pd", "taught", "piadv", [], "What FinFET and nanosheet nodes, flip chip and stacking change."),
+    # ---- analog and mixed-signal (Volume 22) ----
+    ("gmidams", "Analog design method", "gm/ID, noise, stability, matching", "ana", "taught", "amsgmid", [], "Sizing from lookup tables, noise budgets, compensation and layout matching."),
+    ("convams", "Data converters in depth", "SAR, sigma-delta, pipeline, interleaving, DACs", "ana", "built", "amssar", [], "Architectures and specs; SAR logic, modulators and DWA in the Proving Ground."),
+    ("pllams", "PLL and oscillator design", "Loop dynamics, phase noise, fractional-N, ADPLL", "ana", "built", "amspll", [], "Loop bandwidth and noise; lock detection and frequency counting graded by proof."),
+    ("intams", "Mixed-signal integration", "RNM, calibration, sensors, ESD, analog IP", "ana", "taught", "amsrnm", [], "Verifying and integrating analog blocks in a digital SoC."),
+    # ---- formal and compliance (Volume 23) ----
+    ("mcfv", "Model checking", "BMC, k-induction, IC3/PDR, abstraction", "impl", "run", "fvbasics", [], "How the engines work; the Proving Ground runs them in the browser."),
+    ("eqfv", "Equivalence and formal apps", "LEC, SEC, connectivity, X-prop, CDC", "impl", "taught", "fvequiv", [], "Combinational and sequential equivalence and packaged formal apps."),
+    ("signfv", "Formal sign-off", "Test plans, coverage, mutation, liveness", "impl", "built", "fvsignoff", [], "When a block is done by proof; arbiter and FIFO property sets."),
+    ("compfv", "Protocol compliance", "VIP, AXI rules, coherence, CHI, PCIe/USB compliance", "impl", "built", "paxirules", [], "Every AXI rule as a property, coherence invariants and certification."),
 ]
 
 def render(name, tagline, author, vols, where, ev, stats, search, checks, problems):
@@ -296,6 +320,10 @@ def render(name, tagline, author, vols, where, ev, stats, search, checks, proble
                                for t in T if t[5] in where], separators=(",", ":")).replace("</", "<\\/")
     ICON = {
         19: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+        20: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3M9 12l2 2 4-4"/>',
+        21: '<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h7v12M10 13h11M14 3v10"/>',
+        22: '<path d="M2 12c2.5-6 5-6 7.5 0s5 6 7.5 0 3.5-4 5-3"/>',
+        23: '<path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
         18: '<path d="M4 7h16M4 12h10M4 17h16"/><path d="M17 9l3 3-3 3"/>',
         17: '<path d="M9 12l2 2 4-4"/><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
         9: '<path d="M3 17l5-10 4 8 3-5 6 7"/>',
@@ -324,7 +352,7 @@ def render(name, tagline, author, vols, where, ev, stats, search, checks, proble
         "proof": '<path d="M5 5h14v14H5z"/><path d="m8 12 3 3 5-6"/><path d="M5 9h3M16 5v3"/>',
         "harts": '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     }
-    VCOL = {19: "#0091ff", 18: "#e5484d", 17: "#2fbf8f", 0: "#8f6cf5", 7: "#e2b65a", 8: "#f07a6a", 9: "#5ad1a0", 10: "#6aa8f0", 11: "#f0a05a", 12: "#b98af5", 13: "#5ac8e2", 14: "#e2d15a", 15: "#f06aa8", 16: "#9ab0c8", 1: "#22b8cf", 2: "#e2b65a", 3: "#5b95f5", 4: "#f07a6a", 5: "#5ad6a4", 6: "#b07ce8"}
+    VCOL = {23: "#7c6cff", 22: "#e3a857", 21: "#4fb3a9", 20: "#d9607a", 19: "#0091ff", 18: "#e5484d", 17: "#2fbf8f", 0: "#8f6cf5", 7: "#e2b65a", 8: "#f07a6a", 9: "#5ad1a0", 10: "#6aa8f0", 11: "#f0a05a", 12: "#b98af5", 13: "#5ac8e2", 14: "#e2d15a", 15: "#f06aa8", 16: "#9ab0c8", 1: "#22b8cf", 2: "#e2b65a", 3: "#5b95f5", 4: "#f07a6a", 5: "#5ad6a4", 6: "#b07ce8"}
     def svg(k): return f'<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICON[k]}</svg>'
     live = [v for v in vols if not v.get("empty")]
     themes = "".join(f'<a class="theme" style="--tc:{VCOL[v["n"]]}" href="vol{v["n"]}.html">{svg(v["n"])}<span>{html.escape(v.get("short", v["title"]))}</span><small>VOL {v["n"]}</small></a>'

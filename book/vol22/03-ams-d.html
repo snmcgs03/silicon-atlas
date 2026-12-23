@@ -1,0 +1,108 @@
+<part n="IV" title="More building blocks">
+</part>
+
+<chapter id="amssc" title="Switched-capacitor circuits">
+<p class="lede">Switched-capacitor circuits replace resistors with capacitors and clocked switches. Their gains and filter coefficients are capacitor ratios, accurate to a fraction of a percent on any CMOS process.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Model a switched capacitor as a resistor</li><li>Analyse a sample-and-hold and an integrator</li><li>Handle charge injection and clock feedthrough</li><li>Use non-overlapping clocks</li></ul></div>
+
+<h3>A switched capacitor as a resistor</h3>
+<p>A capacitor C switched between two nodes at frequency fs moves charge C·ΔV per cycle: equivalent R = 1/(fs·C). 1 pF at 1 MHz behaves like 1 MΩ, without the area of a real 1 MΩ.</p>
+
+<h3>Sample-and-hold</h3>
+<p>Phase 1: the switch connects the input to C; phase 2: the switch opens and C holds. Bottom-plate sampling opens the switch on the grounded side first so the input-dependent charge injection is avoided.</p>
+
+<h3>The integrator</h3>
+<p>An op-amp with feedback capacitor C2 and switched input capacitor C1; each cycle adds (C1/C2)·Vin to the output. Parasitic-insensitive versions switch both plates so stray capacitance does not change the gain.</p>
+
+<h3>Non-ideal switches</h3>
+<div class="tw"><table class="tight">
+<tr><th>Effect</th><th>Mitigation</th></tr>
+<tr><td>Charge injection</td><td>bottom-plate sampling, dummy switches, differential circuits</td></tr><tr><td>Clock feedthrough</td><td>small switches, differential</td></tr><tr><td>On-resistance varies with input</td><td>bootstrapped switches (constant VGS)</td></tr><tr><td>Leakage</td><td>short hold times, low-leakage devices</td></tr>
+</table></div>
+
+<h3>Non-overlapping clocks</h3>
+<p>Two phases that are never high together, with a dead time; otherwise charge leaks between the nodes the phases separate. Generated with cross-coupled NOR gates and delay chains.</p>
+
+<h3>Applications</h3>
+<p>Sample-and-hold amplifiers, ADC front ends and MDACs, discrete-time sigma-delta loops, filters, bandgap chopping, and capacitive sensor interfaces.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What resistance does 2 pF switched at 500 kHz emulate?
+<details class="ans"><summary>Answer</summary><div><p>R = 1/(5e5 × 2e-12) = 1 MΩ.</p></div></details></li>
+<li>Why does bottom-plate sampling reduce distortion?
+<details class="ans"><summary>Answer</summary><div><p>The first switch to open is at a fixed potential, so its charge injection does not depend on the input.</p></div></details></li>
+<li>What is a bootstrapped switch for?
+<details class="ans"><summary>Answer</summary><div><p>It keeps the gate-source voltage constant so on-resistance does not vary with the signal.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="amsref2" title="Designing references and LDOs">
+<p class="lede">Every analog block depends on a stable voltage reference and a clean supply. This chapter goes past the block diagrams of Volume 9 to the design choices: curvature, start-up, PSRR and load transients.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Design a bandgap's temperature compensation</li><li>Add start-up circuits</li><li>Design an LDO loop for stability and transient response</li><li>Trade quiescent current against performance</li></ul></div>
+
+<h3>The bandgap principle</h3>
+<p>VBE falls about −2 mV/°C (CTAT); ΔVBE rises with temperature (PTAT). VREF = VBE + K·ΔVBE ≈ 1.2 V cancels the first-order slope. Residual curvature gives a few ppm/°C bow; curvature correction adds a temperature-squared term.</p>
+
+<h3>Sub-1 V references</h3>
+<p>Sum currents instead of voltages (current-mode bandgap) and convert with a resistor, giving references below 1 V for low-voltage nodes.</p>
+
+<h3>Start-up</h3>
+<p>A bandgap has a stable zero-current state. A start-up circuit injects current when the core is off and turns off once it runs; it must never disturb the operating point.</p>
+
+<h3>LDO architecture</h3>
+<div class="tw"><table class="tight">
+<tr><th>Part</th><th>Role</th></tr>
+<tr><td>Error amplifier</td><td>compares feedback with reference</td></tr><tr><td>Pass device</td><td>PMOS (low dropout) or NMOS (needs higher gate drive)</td></tr><tr><td>Feedback divider</td><td>sets output voltage</td></tr><tr><td>Output capacitor</td><td>holds output during load steps</td></tr>
+</table></div>
+
+<h3>Stability</h3>
+<p>Two dominant poles: error amplifier output (pass gate capacitance) and the output node (load and capacitor). External capacitor designs use the capacitor's ESR zero; capacitor-less LDOs use internal Miller compensation and fast inner loops.</p>
+
+<h3>Specifications</h3>
+<div class="tw"><table class="tight">
+<tr><th>Spec</th><th>Meaning</th></tr>
+<tr><td>Dropout</td><td>minimum VIN − VOUT at full load</td></tr><tr><td>Load regulation</td><td>ΔVOUT per ΔILOAD</td></tr><tr><td>Line regulation</td><td>ΔVOUT per ΔVIN</td></tr><tr><td>PSRR</td><td>rejection of input ripple vs frequency</td></tr><tr><td>Transient undershoot</td><td>droop on a load step</td></tr><tr><td>Quiescent current</td><td>supply current of the regulator itself</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a bandgap need a start-up circuit?
+<details class="ans"><summary>Answer</summary><div><p>It has a second stable state with zero current; without a kick it may stay there.</p></div></details></li>
+<li>What is the trade-off of a PMOS pass device?
+<details class="ans"><summary>Answer</summary><div><p>Low dropout, but a large gate capacitance that creates a slow pole and needs careful compensation.</p></div></details></li>
+<li>What does PSRR measure?
+<details class="ans"><summary>Answer</summary><div><p>How well the output rejects ripple on the input supply, as a function of frequency.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="amsdac" title="DAC architectures">
+<p class="lede">DACs turn codes into voltages or currents for audio, video, communications and the feedback paths of ADCs. Architecture is chosen by speed, resolution and how mismatch errors appear.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Compare resistor-string, R-2R, current-steering and capacitive DACs</li><li>Use segmentation to limit glitches</li><li>Explain DEM for linearity</li><li>List DAC dynamic specs</li></ul></div>
+
+<h3>Architectures</h3>
+<div class="tw"><table class="tight">
+<tr><th>Type</th><th>Strength</th><th>Weakness</th></tr>
+<tr><td>Resistor string</td><td>monotonic, simple</td><td>2ⁿ resistors, slow at high n</td></tr><tr><td>R-2R ladder</td><td>few resistors</td><td>switch resistance, glitches</td></tr><tr><td>Current steering</td><td>fastest, GS/s</td><td>matching of current cells, output impedance</td></tr><tr><td>Capacitive (charge redistribution)</td><td>low power, used in SARs</td><td>needs a buffer to drive loads</td></tr><tr><td>Sigma-delta (1-bit + filter)</td><td>high resolution, audio</td><td>needs oversampling and reconstruction filter</td></tr>
+</table></div>
+
+<h3>Segmentation</h3>
+<p>MSBs as thermometer-coded unary elements, LSBs binary. Major-carry transitions (0111…→1000…) no longer switch all elements at once, reducing glitch energy and DNL errors.</p>
+
+<h3>Current-steering details</h3>
+<p>Each cell steers a fixed current to the positive or negative output. Output impedance of the cells sets linearity at high frequency; cascodes and careful switch drivers keep it high. Cells are placed in common-centroid or random-walk patterns to cancel gradients.</p>
+
+<h3>Dynamic element matching</h3>
+<p>Rotate or randomise which unary elements represent a code, turning mismatch into noise (spread or shaped out of band) instead of harmonic distortion.</p>
+
+<h3>Dynamic specifications</h3>
+<p>SFDR versus output frequency, glitch energy (pV·s), settling time, and noise spectral density at the output.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why are the MSBs of a fast DAC thermometer-coded?
+<details class="ans"><summary>Answer</summary><div><p>So a code change switches only a few equal elements, avoiding large glitches at major carries.</p></div></details></li>
+<li>What limits a current-steering DAC's high-frequency linearity?
+<details class="ans"><summary>Answer</summary><div><p>The finite, signal-dependent output impedance of the current cells.</p></div></details></li>
+<li>What does dynamic element matching convert mismatch into?
+<details class="ans"><summary>Answer</summary><div><p>Noise (white or shaped), instead of harmonic distortion.</p></div></details></li>
+</ol>
+</chapter>
+

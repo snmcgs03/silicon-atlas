@@ -1,0 +1,101 @@
+@chapter dfthier | Hierarchical DFT and test scheduling
+> A billion-gate SoC cannot run ATPG flat. Hierarchical DFT signs off each core in isolation, reuses its patterns at the top level and schedules cores in parallel within power and pin limits.
+goals: Wrap cores for isolated test; Retarget core patterns to the chip; Schedule core tests under power limits; Test the logic between cores
+
+## Why hierarchical
+| Flat ATPG | Hierarchical |
+| whole netlist in memory | one core at a time |
+| patterns regenerated for every change | core patterns reused |
+| late in the schedule | as soon as each core is done |
+| one huge pattern set | parallel tests, shorter total time |
+
+## Core wrapping
+Wrapper cells on core ports (dedicated or shared with functional flops) give internal test (core logic) and external test (logic between cores) modes, per IEEE 1500.
+
+## Pattern retargeting
+Core-level patterns refer to the core's scan pins. The top-level tool maps them through the chip's channel routing and test access network, so they run unchanged on silicon.
+
+## Channel broadcasting
+Identical cores receive the same input channels (broadcast) and compare outputs separately, so ten copies of a CPU test in the time of one.
+
+## Test scheduling
+| Constraint | Effect |
+| Scan channels at the top | how many cores can run at once |
+| Peak power | limits concurrent cores |
+| Thermal | spreads cores across the die |
+| Shared resources (memories under BIST) | ordering |
+Scheduling is a bin-packing problem solved by the DFT tool with these limits.
+
+## Top-level glue logic
+After cores are tested internally, the logic and interconnect between cores are tested with the wrappers in external mode, plus top-level ATPG on the remaining logic.
+
+?? What does channel broadcasting exploit? || Identical cores can share the same stimulus; only their responses need separate channels.
+?? Why limit how many cores test at once? || Peak test power and available scan channels.
+?? What does a wrapper's external mode test? || The logic and wiring between cores, with wrapper cells driving and capturing at core boundaries.
+
+@chapter dftsec | Secure test access and device lifecycle
+> Test access reads and writes everything on a chip, which makes it an attack path. Production silicon controls test access with lifecycle states, authentication and design rules that keep secrets out of scan.
+goals: Define device lifecycle states; Authenticate test and debug access; Keep secrets out of scan; Balance security with failure analysis
+
+## Lifecycle states
+| State | Test and debug |
+| Manufacturing (blank) | full access |
+| Provisioned | keys loaded, access limited |
+| Production (locked) | test disabled or authenticated |
+| Return (RMA) | secrets erased, access restored for analysis |
+| End of life | permanently disabled |
+States are stored in one-time programmable fuses and can only move forward.
+
+## Authenticated access
+A challenge-response protocol through JTAG: the chip sends a nonce, the tester returns a signature from a key held by the manufacturer, and the test controller unlocks instructions only on a valid response.
+
+## Scan and secrets
+| Risk | Defence |
+| Key registers in scan chains | exclude them from scan |
+| Scan-based attack (switch to test mode mid-operation) | reset and clear secrets on entering test mode |
+| Mixed-mode attacks | lock test mode until reset |
+
+## Secure IJTAG
+Instruments behind locked SIBs require authentication; the network hides security-sensitive instruments from unauthenticated access.
+
+## Failure analysis needs
+Returned parts must be analysable: an RMA state that erases keys and then reopens test access satisfies both needs.
+
+?? Why must lifecycle state transitions only move forward? || So an attacker cannot return a locked device to the open manufacturing state.
+?? What happens to secrets on entering test mode in a secure design? || They are cleared (and the logic reset), so scan cannot read them.
+?? Why have an RMA state? || To allow failure analysis on returned parts without exposing their secrets.
+
+@chapter dftblocks | DFT for difficult blocks
+> Some blocks resist standard scan: register files, caches, clock generators, analog-digital boundaries and high-speed datapaths. Each has an established DFT pattern.
+goals: Test register files and small arrays; Handle caches and their tags; Test clock generation logic; Test asynchronous and timing-critical logic
+
+## Register files
+Small multi-port arrays built from latches or custom cells: either scanned as flops (area cost), tested by memory BIST through their ports, or covered by ATPG with the array modelled as a RAM primitive.
+
+## Caches
+Data and tag arrays by MBIST with repair; the comparison and hit logic by ATPG with the arrays in bypass or modelled; replacement state (LRU bits) often scanned.
+
+## Clock generation
+Dividers and clock muxes tested in a mode where their outputs are observable (counters or scan flops sampling divided clocks); PLLs by BIST (@dftams).
+
+## Asynchronous logic and synchronisers
+Synchroniser flops are scanned like any flop; the asynchronous crossing is masked in capture. Truly asynchronous circuits (handshake pipelines) need dedicated test modes that make them synchronous.
+
+## Timing-critical datapaths
+Scan mux delay on every flop hurts the critical path; options are partial scan with sequential ATPG, scan flops with lower-delay data paths, or test points placed off the critical path.
+
+## Analog-digital boundary
+Digital outputs of analog blocks are captured by wrapper flops; digital controls to analog blocks are driven by wrapper flops in test, so the digital logic is tested without the analog.
+
+?? Why mask synchroniser paths in at-speed capture? || The crossing has no defined timing relation, so the captured value is not predictable.
+?? How is a cache's hit logic tested? || By ATPG with the arrays bypassed or modelled, while the arrays themselves use MBIST.
+?? What does a wrapper do at an analog block boundary? || Lets scan drive the analog block's digital inputs and capture its digital outputs, isolating the digital logic for test.
+
+@chapter v20-sources | Sources and further reading
+| Source | For |
+| Bushnell and Agrawal, <i>Essentials of Electronic Testing</i> | fault models, ATPG, BIST, memory test |
+| Wang, Wu and Wen, <i>VLSI Test Principles and Architectures</i> | scan, compression, logic and memory BIST, diagnosis |
+| van de Goor, <i>Testing Semiconductor Memories</i> | memory fault models and March tests |
+| IEEE 1149.1, IEEE 1500, IEEE 1687, IEEE 1838 | boundary scan, core wrappers, IJTAG, 3D test access |
+| IEEE 1450 (STIL) | tester pattern format |
+| ISO 26262 part 5 and part 11 | hardware safety metrics and semiconductor guidance |

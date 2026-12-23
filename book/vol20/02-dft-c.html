@@ -1,0 +1,286 @@
+<part n="III" title="Built-in self-test">
+</part>
+
+<chapter id="mbistrep" title="Memory BIST and repair">
+<p class="lede">Memories fill half of a modern die and are its densest layout, so they carry most defects. Memory BIST runs March algorithms from an on-chip controller at speed, and redundancy analysis repairs failing rows and columns with spares.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>List memory fault models</li><li>Write and read March notation</li><li>Choose an algorithm by fault coverage and length</li><li>Describe repair analysis, fuses and soft repair</li></ul></div>
+
+<h3>Why memories need their own test</h3>
+<p>A scan pattern cannot reach each bit cell; memories are tested through their own ports with algorithmic patterns generated on chip. One controller can serve many memories, serially or in parallel.</p>
+
+<h3>Memory fault models</h3>
+<div class="tw"><table class="tight">
+<tr><th>Fault</th><th>Description</th></tr>
+<tr><td>SAF stuck-at</td><td>a cell always reads 0 or 1</td></tr><tr><td>TF transition</td><td>a cell cannot change 0→1 or 1→0</td></tr><tr><td>CF coupling</td><td>an operation on one cell changes another (idempotent, inversion, state)</td></tr><tr><td>AF address decoder</td><td>an address reaches no cell, several cells, or the wrong cell</td></tr><tr><td>SOF stuck-open</td><td>a cell's access transistor is open; the read returns the previous value</td></tr><tr><td>DRF retention</td><td>a cell loses its value after a pause</td></tr><tr><td>NPSF neighbourhood pattern</td><td>a cell is affected by the pattern in its neighbours</td></tr><tr><td>Read-disturb, write-disturb</td><td>an access weakens the cell or a neighbour</td></tr>
+</table></div>
+
+<h3>March notation</h3>
+<p>A March test is a sequence of elements; each element visits every address in order ⇑ (up), ⇓ (down) or ⇕ (either), applying a list of operations. w0 writes 0, r1 reads expecting 1.</p>
+<div class="tw"><table class="tight">
+<tr><th>Algorithm</th><th>Elements</th><th>Length</th><th>Detects</th></tr>
+<tr><td>MATS+</td><td>⇕(w0); ⇑(r0,w1); ⇓(r1,w0)</td><td>5n</td><td>SAF, AF</td></tr><tr><td>March X</td><td>⇕(w0); ⇑(r0,w1); ⇓(r1,w0); ⇕(r0)</td><td>6n</td><td>+ TF, inversion CF</td></tr><tr><td>March C−</td><td>⇕(w0); ⇑(r0,w1); ⇑(r1,w0); ⇓(r0,w1); ⇓(r1,w0); ⇕(r0)</td><td>10n</td><td>SAF, TF, AF, unlinked CF</td></tr><tr><td>March SS</td><td>22n variant</td><td>22n</td><td>static simple faults including read-disturb</td></tr><tr><td>March LR</td><td>14n</td><td>14n</td><td>linked faults</td></tr>
+</table></div>
+
+<h3>Background patterns</h3>
+<p>Word-oriented memories are tested with several data backgrounds (all 0, checkerboard, column stripes) so coupling between bits of the same word is exercised.</p>
+
+<h3>The BIST controller</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Function</th></tr>
+<tr><td>Address generator</td><td>up/down counter, sometimes in physical (scrambled) order</td></tr><tr><td>Data generator</td><td>backgrounds and their inverses</td></tr><tr><td>FSM</td><td>sequences elements and operations</td></tr><tr><td>Comparator</td><td>checks read data, flags pass/fail and failing address/bit</td></tr><tr><td>Interface</td><td>JTAG/IJTAG to start, select algorithm, read results</td></tr>
+</table></div>
+<p>A memory collar (wrapper) multiplexes BIST onto the memory ports in test.</p>
+
+<h3>Logical versus physical order</h3>
+<p>The logical address is scrambled to rows and columns in the array, and adjacent bits may be interleaved. Coupling tests need physical neighbours, so the controller is given the memory's scrambling map.</p>
+
+<h3>Redundancy and repair</h3>
+<p>Large memories have spare rows and columns. BIST records failing cells; built-in redundancy analysis (BIRA) chooses which spares replace them. Optimal allocation is NP-complete in general; on-chip heuristics (must-repair first, then greedy) are used.</p>
+<div class="tw"><table class="tight">
+<tr><th>Repair</th><th>Storage</th><th>When</th></tr>
+<tr><td>Hard repair</td><td>laser or eFuse blown at wafer test</td><td>permanent</td></tr><tr><td>Soft repair</td><td>repair signature computed at every power-up by BIST</td><td>adapts, no fuse step</td></tr><tr><td>Combined</td><td>fuses hold wafer-test repair, soft repair adds field fails</td><td>common in large SoCs</td></tr>
+</table></div>
+
+<h3>Repair yield</h3>
+<p>With redundancy, a memory with a few defective cells is still sold. Memory yield with repair can be raised from, for example, 60 % to 95 % for a large cache, which is why every big SRAM carries spares.</p>
+
+<h3>Retention and pause tests</h3>
+<p>DRF needs a pause (milliseconds) between write and read; often done at elevated temperature at final test, or with weak-write techniques that stress the cell without waiting.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How long is March C− on a 64K-word memory?
+<details class="ans"><summary>Answer</summary><div><p>10 × 65,536 = 655,360 operations.</p></div></details></li>
+<li>Why does BIST need to know the physical scrambling?
+<details class="ans"><summary>Answer</summary><div><p>Coupling and neighbourhood faults are between physically adjacent cells, which may not be adjacent addresses.</p></div></details></li>
+<li>What does soft repair avoid?
+<details class="ans"><summary>Answer</summary><div><p>Blowing fuses: the repair is recomputed by BIST at each power-up.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="lbist" title="Logic BIST">
+<p class="lede">Logic BIST tests the logic with pseudo-random patterns generated and compacted on chip. It needs no tester data, so it can run in the field, which is why safety-critical chips rely on it.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Build an LFSR pattern generator and MISR signature register</li><li>Explain aliasing</li><li>Design an LBIST controller around scan chains</li><li>Make a design LBIST-ready</li></ul></div>
+
+<h3>The STUMPS architecture</h3>
+<p>Self-Test Using MISR and Parallel Shift register sequence generator: an LFSR (PRPG) feeds all scan chains through a phase shifter; a MISR compacts all chain outputs. A controller counts patterns and compares the final signature with the expected one.</p>
+
+<h3>LFSRs</h3>
+<p>An n-bit linear feedback shift register with a primitive characteristic polynomial cycles through 2ⁿ − 1 states. A phase shifter (XOR network) gives each chain a differently shifted sequence so neighbouring chains are not correlated.</p>
+<div class="tw"><table class="tight">
+<tr><th>n</th><th>Primitive polynomial (example)</th></tr>
+<tr><td>4</td><td>x⁴ + x³ + 1</td></tr><tr><td>8</td><td>x⁸ + x⁶ + x⁵ + x⁴ + 1</td></tr><tr><td>16</td><td>x¹⁶ + x¹⁵ + x¹³ + x⁴ + 1</td></tr><tr><td>32</td><td>x³² + x²² + x² + x + 1</td></tr>
+</table></div>
+
+<h3>The MISR</h3>
+<p>A multiple-input signature register: an LFSR whose stages also XOR in the chain outputs. After all patterns its state is the signature. Aliasing probability for an n-bit MISR is about 2⁻ⁿ; 32 bits or more is standard.</p>
+
+<h3>X values are fatal</h3>
+<p>One X captured into the MISR makes the signature unknown. LBIST designs must be X-free: bounded memories, analog outputs, uninitialised flops and multicycle paths are blocked or masked with X-bounding logic.</p>
+
+<h3>Coverage of random patterns</h3>
+<p>Random patterns detect most faults quickly, then saturate on random-resistant faults (@testpoints).</p>
+<div class="tw"><table class="tight">
+<tr><th>Patterns</th><th>Typical stuck-at coverage</th></tr>
+<tr><td>1,000</td><td>70–80 %</td></tr><tr><td>10,000</td><td>85–90 %</td></tr><tr><td>100,000</td><td>90–93 %</td></tr><tr><td>with test points</td><td>95–98 %</td></tr>
+</table></div>
+
+<h3>Hybrid BIST</h3>
+<p>Some systems also store a few deterministic seeds (reseeding) that the PRPG expands into patterns for the hard faults, combining LBIST's autonomy with ATPG's coverage.</p>
+
+<h3>The LBIST controller</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Content</th></tr>
+<tr><td>Pattern counter</td><td>number of patterns</td></tr><tr><td>Shift counter</td><td>chain length</td></tr><tr><td>Clock control</td><td>shift, launch, capture via the OCCs</td></tr><tr><td>Signature</td><td>expected value stored or compared off-chip</td></tr><tr><td>Interface</td><td>start, done, pass/fail through JTAG or registers</td></tr>
+</table></div>
+
+<h3>Running in the field</h3>
+<p>Automotive and industrial chips run LBIST at power-up (key-on) or periodically, with the tested core isolated from the system. Results feed the safety mechanism metrics (latent fault coverage, @dftsafety).</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How many states does a 16-bit LFSR with a primitive polynomial visit?
+<details class="ans"><summary>Answer</summary><div><p>2¹⁶ − 1 = 65,535 (all except all-zeros).</p></div></details></li>
+<li>What is the aliasing probability of a 32-bit MISR?
+<details class="ans"><summary>Answer</summary><div><p>About 2⁻³², roughly 2.3 × 10⁻¹⁰.</p></div></details></li>
+<li>Why can LBIST tolerate no X values?
+<details class="ans"><summary>Answer</summary><div><p>The MISR folds every captured bit into the signature, so one unknown makes the whole signature unknown.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="IV" title="Access, diagnosis and the field">
+</part>
+
+<chapter id="jtagijtag" title="Boundary scan, IEEE 1500 and IJTAG">
+<p class="lede">All the test logic on a chip must be reached through a handful of pins. IEEE 1149.1 JTAG provides the port, IEEE 1500 wraps cores, and IEEE 1687 IJTAG connects hundreds of instruments into a reconfigurable network.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Walk the JTAG TAP state machine</li><li>Name the mandatory instructions and registers</li><li>Describe core wrappers</li><li>Build a SIB-based IJTAG network and its retargeting</li></ul></div>
+
+<h3>IEEE 1149.1: the TAP</h3>
+<p>Four or five pins: TCK, TMS, TDI, TDO, optional TRST. A 16-state FSM controlled by TMS on TCK rising edges selects the instruction register (IR) path or a data register (DR) path.</p>
+<div class="tw"><table class="tight">
+<tr><th>Path</th><th>States</th></tr>
+<tr><td>DR</td><td>Select-DR → Capture-DR → Shift-DR → Exit1 → (Pause) → Exit2 → Update-DR</td></tr><tr><td>IR</td><td>Select-IR → Capture-IR → Shift-IR → Exit1 → (Pause) → Exit2 → Update-IR</td></tr><tr><td>Reset</td><td>Test-Logic-Reset: five TMS = 1 clocks from any state</td></tr>
+</table></div>
+
+<h3>Mandatory instructions</h3>
+<div class="tw"><table class="tight">
+<tr><th>Instruction</th><th>Register</th><th>Use</th></tr>
+<tr><td>BYPASS</td><td>1-bit bypass</td><td>shorten the chain through this chip</td></tr><tr><td>SAMPLE/PRELOAD</td><td>boundary scan</td><td>snapshot or preset pin values</td></tr><tr><td>EXTEST</td><td>boundary scan</td><td>drive and sense board interconnect</td></tr><tr><td>IDCODE (optional, near-universal)</td><td>32-bit ID</td><td>identify the device</td></tr>
+</table></div>
+
+<h3>Boundary scan for board test</h3>
+<p>Each I/O has a boundary cell. EXTEST drives pins from one chip and captures them on another, testing solder joints and traces without probes. BSDL files describe each chip's cells for the board-test tool.</p>
+
+<h3>IEEE 1500 core wrappers</h3>
+<p>Wrapper boundary cells on a core's ports, a wrapper instruction register and a serial interface (plus optional parallel ports). Modes: inward-facing (test the core), outward-facing (test the logic around it), bypass. A wrapped core is tested the same way wherever it is placed.</p>
+
+<h3>IEEE 1687 IJTAG</h3>
+<p>Instruments (BIST controllers, sensors, PLL controls, fuses) sit on a scan network reached through the TAP. Segment Insertion Bits (SIBs) include or exclude a sub-network, so the active chain length is only what is needed.</p>
+<div class="tw"><table class="tight">
+<tr><th>Element</th><th>Role</th></tr>
+<tr><td>SIB</td><td>one bit; when set, splices a segment into the chain</td></tr><tr><td>ScanMux</td><td>selects between segments</td></tr><tr><td>TDR</td><td>test data register of an instrument</td></tr><tr><td>ICL</td><td>Instrument Connectivity Language: describes the network</td></tr><tr><td>PDL</td><td>Procedural Description Language: operations at an instrument's own interface</td></tr>
+</table></div>
+
+<h3>Retargeting</h3>
+<p>PDL is written once per instrument (iWrite/iRead at its registers). The tool uses ICL to compute the full TAP sequence to reach it in this chip's network. The same instrument test moves unchanged from core to SoC to board.</p>
+
+<h3>Security of test access</h3>
+<p>JTAG reaches everything: memories, keys, debug. Production parts lock or authenticate test access (challenge-response, fuses that disable instructions after manufacturing).</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How do you reach Test-Logic-Reset from any state?
+<details class="ans"><summary>Answer</summary><div><p>Hold TMS = 1 for five TCK rising edges.</p></div></details></li>
+<li>What does a SIB do?
+<details class="ans"><summary>Answer</summary><div><p>A one-bit register that, when set, inserts its sub-network into the active scan path; cleared, the sub-network is bypassed.</p></div></details></li>
+<li>Why separate ICL and PDL?
+<details class="ans"><summary>Answer</summary><div><p>PDL describes an instrument's test locally; ICL describes how it is connected, so tools can retarget the same PDL to any chip.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="diagnosis" title="Diagnosis and yield learning">
+<p class="lede">When dies fail, the failing patterns hold the clue to where and why. Diagnosis turns tester fail logs into suspect locations; volume diagnosis across many dies turns them into yield improvements.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Explain cause-effect and effect-cause diagnosis</li><li>Diagnose chain failures</li><li>Use layout-aware diagnosis</li><li>Run volume diagnosis to find systematic defects</li></ul></div>
+
+<h3>The fail log</h3>
+<p>For each failing pattern: the pattern number, the scan cell or output that miscompared, and the cycle. Collected at the tester, often with a limit per die (e.g. first 256 fails).</p>
+
+<h3>Logic diagnosis</h3>
+<div class="tw"><table class="tight">
+<tr><th>Approach</th><th>Method</th></tr>
+<tr><td>Cause-effect</td><td>simulate candidate faults from a dictionary and match their failing signatures</td></tr><tr><td>Effect-cause</td><td>trace back from failing observation points through the logic cones, intersect candidates, then simulate to score</td></tr>
+</table></div>
+<p>Candidates are ranked by how well their simulated fails match: those explaining all fails and predicting no passes that failed rank highest.</p>
+
+<h3>Chain diagnosis</h3>
+<p>If the chain integrity test fails, logic patterns cannot be trusted. Shifted values reveal a stuck or slow cell: a flush of 0011 coming out as 0000 from a point onwards, at a given position. Hold-time or clock-tree defects show as intermittent shifts.</p>
+
+<h3>Layout-aware diagnosis</h3>
+<p>Map logic candidates to their physical nets and vias; separate open, bridge and cell-internal hypotheses by which nets are neighbours and which vias are on the path. The result is a short list of physical locations for failure analysis.</p>
+
+<h3>Physical failure analysis</h3>
+<p>Candidate locations go to the lab: deprocessing layer by layer, SEM imaging, focused ion beam cross-sections, photon emission, laser voltage probing. Accurate diagnosis cuts the number of sites the lab must cut.</p>
+
+<h3>Volume diagnosis</h3>
+<p>Diagnose thousands of failing dies; aggregate suspects by cell type, via type, layer, layout pattern and wafer position. A systematic cause (a weak via in one layer, a lithography hotspot, a cell sensitive to a process corner) stands out as a cluster.</p>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Points at</th></tr>
+<tr><td>One cell type over-represented</td><td>cell layout or characterisation</td></tr><tr><td>One via layer</td><td>process step</td></tr><tr><td>Wafer edge clustering</td><td>process uniformity</td></tr><tr><td>One layout pattern</td><td>lithography hotspot, DFM rule</td></tr>
+</table></div>
+
+<h3>Yield ramp</h3>
+<p>In early production, volume diagnosis plus failure analysis drive the fab's fixes and design DFM changes; yield rises from tens of percent to mature levels. Test data is the main input to that ramp.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What is the first test run when diagnosing a failing die?
+<details class="ans"><summary>Answer</summary><div><p>The chain integrity (flush) test, to know whether scan data can be trusted.</p></div></details></li>
+<li>Why limit the fail log per die?
+<details class="ans"><summary>Answer</summary><div><p>Tester memory and time; a few hundred fails are usually enough to diagnose.</p></div></details></li>
+<li>What does a cluster of suspects on one via layer suggest?
+<details class="ans"><summary>Answer</summary><div><p>A systematic process problem in that via step rather than random defects.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dftsafety" title="In-system test and functional safety">
+<p class="lede">Cars, aircraft and industrial controllers must detect faults that appear during the product's life, not just at the factory. DFT structures are reused in the field and measured with safety metrics.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Relate DFT to ISO 26262 metrics</li><li>Plan key-on and periodic in-system test</li><li>Describe the in-system test controller</li><li>Combine BIST with ECC, lock-step and monitors</li></ul></div>
+
+<h3>Faults in the field</h3>
+<p>Wear-out (electromigration, oxide breakdown, NBTI ageing), latent manufacturing defects that become hard fails, and soft errors. A safe system detects and reacts within the fault-tolerant time interval.</p>
+
+<h3>ISO 26262 metrics</h3>
+<div class="tw"><table class="tight">
+<tr><th>Metric</th><th>Meaning</th><th>ASIL D target</th></tr>
+<tr><td>SPFM single-point fault metric</td><td>share of faults covered by a safety mechanism</td><td>≥ 99 %</td></tr><tr><td>LFM latent fault metric</td><td>share of multiple-point faults that are detected</td><td>≥ 90 %</td></tr><tr><td>PMHF</td><td>probability of a dangerous failure per hour</td><td>&lt; 10 FIT</td></tr>
+</table></div>
+<p>DFT contributes mainly to LFM: periodic BIST finds faults in the safety mechanisms themselves.</p>
+
+<h3>In-system test (IST)</h3>
+<div class="tw"><table class="tight">
+<tr><th>When</th><th>What</th></tr>
+<tr><td>Key-on</td><td>LBIST and MBIST before the system starts</td></tr><tr><td>Periodic</td><td>a core is taken offline, tested in milliseconds, returned</td></tr><tr><td>Key-off</td><td>longer tests while shutting down</td></tr>
+</table></div>
+<p>An IST controller sequences tests, isolates the core under test, compares signatures and reports to the safety manager.</p>
+
+<h3>Deterministic in-system test</h3>
+<p>Compressed ATPG patterns stored in on-chip or external flash are applied by an on-chip controller: higher coverage than LBIST and still no tester. Pattern storage is the cost.</p>
+
+<h3>Complementary safety mechanisms</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mechanism</th><th>Covers</th></tr>
+<tr><td>ECC on memories</td><td>soft errors and bit faults during operation</td></tr><tr><td>Lock-step cores</td><td>any transient or permanent fault in the core</td></tr><tr><td>Parity, CRC on buses</td><td>transport errors</td></tr><tr><td>Watchdogs, monitors</td><td>timing and control-flow faults</td></tr><tr><td>Voltage, clock, temperature monitors</td><td>environmental faults</td></tr><tr><td>LBIST/MBIST</td><td>latent faults in all of the above</td></tr>
+</table></div>
+
+<h3>Design constraints for IST</h3>
+<ul><li>Core isolation so the test does not disturb the running system.</li><li>Bounded test time (fits the fault-tolerant time interval).</li><li>Power and thermal limits during field test.</li><li>Secure, authenticated access so test modes cannot be abused.</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which ISO 26262 metric does periodic LBIST mainly improve?
+<details class="ans"><summary>Answer</summary><div><p>The latent fault metric, by detecting faults in logic and safety mechanisms before a second fault makes them dangerous.</p></div></details></li>
+<li>Why isolate a core during in-system test?
+<details class="ans"><summary>Answer</summary><div><p>Test patterns put the core in arbitrary states; its outputs must not affect the running system.</p></div></details></li>
+<li>What is the cost of deterministic in-system test over LBIST?
+<details class="ans"><summary>Answer</summary><div><p>On-chip or flash storage for compressed patterns and a controller to apply them.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="atepat" title="Patterns on the tester">
+<p class="lede">The final product of DFT is a set of tester programs. This chapter covers the formats, timing and pattern validation that turn ATPG output into something an ATE runs at wafer sort and final test.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Read a STIL pattern</li><li>Define tester timing sets</li><li>Validate patterns in timing simulation</li><li>Organise a production test program</li></ul></div>
+
+<h3>Pattern formats</h3>
+<div class="tw"><table class="tight">
+<tr><th>Format</th><th>Content</th></tr>
+<tr><td>STIL (IEEE 1450)</td><td>signals, timing, scan structures, patterns in text</td></tr><tr><td>WGL</td><td>older waveform format</td></tr><tr><td>Tester native</td><td>each ATE vendor's own binary</td></tr><tr><td>Testbench (Verilog)</td><td>the same patterns for simulation</td></tr>
+</table></div>
+
+<h3>Timing sets</h3>
+<p>Each tester cycle has a period and, for each pin, a drive format and strobe time.</p>
+<div class="tw"><table class="tight">
+<tr><th>Element</th><th>Example</th></tr>
+<tr><td>Period</td><td>20 ns shift (50 MHz)</td></tr><tr><td>Drive format</td><td>NRZ (non-return to zero), RZ for clocks</td></tr><tr><td>Input edges</td><td>data changes at 0 ns, clock pulses 10–15 ns</td></tr><tr><td>Output strobe</td><td>compare at 18 ns</td></tr>
+</table></div>
+
+<h3>Pattern validation</h3>
+<p>Before silicon, every pattern is simulated on the gate-level netlist with SDF timing (zero-delay for speed, then timing-annotated for a sample) to catch timing errors in shift, capture and OCC sequences. Failures in simulation mean wrong constraints, not wrong silicon.</p>
+
+<h3>The production test program</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Content</th></tr>
+<tr><td>Continuity, opens/shorts</td><td>pin diodes</td></tr><tr><td>Leakage, IDDQ</td><td>parametrics</td></tr><tr><td>Scan chain test</td><td>flush</td></tr><tr><td>Stuck-at, transition, cell-aware</td><td>ATPG</td></tr><tr><td>MBIST, LBIST</td><td>BIST runs, repair</td></tr><tr><td>Analog, PLL, SerDes</td><td>parametric and BIST</td></tr><tr><td>Speed binning</td><td>at-speed at several frequencies</td></tr>
+</table></div>
+<p>Tests run in order of fail likelihood and cost so bad dies are binned early (stop-on-fail).</p>
+
+<h3>Multi-site and test time</h3>
+<p>Testing 4–32 dies in parallel shares the tester's cost; pin count per die limits sites, which is another reason for compression.</p>
+
+<h3>Bins</h3>
+<p>Each die ends in a bin: pass (by speed grade) or a fail category. Bin statistics are the first yield monitor of a product.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why simulate patterns with SDF before tape-out?
+<details class="ans"><summary>Answer</summary><div><p>To confirm shift, capture and clock-controller timing with real delays, so patterns do not fail good silicon.</p></div></details></li>
+<li>Why run the scan chain test before ATPG patterns?
+<details class="ans"><summary>Answer</summary><div><p>If chains are broken, every ATPG pattern fails and wastes test time; chain failures are binned early.</p></div></details></li>
+<li>Why does compression help multi-site test?
+<details class="ans"><summary>Answer</summary><div><p>Fewer scan pins per die means more dies fit on the tester's channels at once.</p></div></details></li>
+</ol>
+</chapter>
+

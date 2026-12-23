@@ -1,0 +1,88 @@
+@part IV | Harder targets
+
+@chapter fvarith | Verifying datapaths and arithmetic
+> Multipliers, dividers and floating-point units break SAT-based model checking: the logic is too wide and too XOR-heavy. They are verified with specialised equivalence engines, decomposition and C-to-RTL comparison.
+goals: Explain why arithmetic is hard for SAT; Verify against a C reference with high-level equivalence; Decompose a datapath proof; Combine formal and exhaustive simulation
+
+## Why multipliers are hard
+The output bits of a multiplier depend on all input bits through long XOR chains; SAT solvers and BDDs blow up beyond about 16–24 bits for direct equivalence.
+
+## High-level (C-to-RTL) equivalence
+Compare the RTL against a C or C++ model of the operation, mapping transactions (inputs at cycle 0, outputs at cycle N). Tools use word-level reasoning, rewriting and case splitting to handle wide arithmetic, including IEEE 754 floating point.
+
+## Decomposition
+| Technique | Example |
+| Case splitting | separate proofs for normal, subnormal, infinity, NaN |
+| Lemmas | prove partial products correct, then the adder tree |
+| Abstraction | treat the multiplier as an uninterpreted function in control proofs |
+
+## Exhaustive simulation where possible
+Units with 16 or fewer input bits per operand (half precision, 8-bit integers) can be simulated exhaustively; TestFloat-style generated vectors cover corner cases for larger formats.
+
+## Control around the datapath
+Pipelines, stalls, flushes and handshakes around the datapath are verified with ordinary model checking, abstracting the arithmetic.
+
+?? Why does direct SAT equivalence fail on a 64-bit multiplier? || The XOR-rich structure makes the SAT search space explode; solvers do not finish.
+?? How is a floating-point unit's proof usually split? || By operand class: normals, subnormals, zeros, infinities, NaNs, and rounding modes.
+?? When is exhaustive simulation a proof? || When every input combination is simulated, e.g. a unit with 16 input bits total.
+
+@chapter fvsec | Security verification
+> Security bugs are not functional failures: the design does what the spec says, and also something it should not. Verifying security needs threat models, information-flow properties and checks on debug and test paths.
+goals: Write a hardware threat model; Specify confidentiality and integrity as flow properties; Verify lock and debug features; Find timing side channels structurally
+
+## Threat model
+| Item | Example |
+| Assets | keys, secure boot state, protected memory |
+| Adversary | software in user mode, a debugger, physical access |
+| Entry points | bus masters, debug, test, fault injection |
+| Security objectives | confidentiality, integrity, availability |
+
+## Information-flow properties
+| Property | Statement |
+| Confidentiality | key bits never influence outputs visible to untrusted masters |
+| Integrity | untrusted masters never influence the secure configuration |
+Proved by tracking taint through the logic (formal apps or instrumented simulation).
+
+## Lock bits and one-way registers
+Registers locked after boot must stay locked until reset: property "lock && write |=> $stable(reg)". Check every path, including debug and test writes.
+
+## Debug and test paths
+JTAG, scan and BIST can read state the bus cannot. Verify that production lifecycle states disable them or require authentication, and that scan does not expose keys (key registers excluded from scan or cleared on scan entry).
+
+## Side channels
+Constant-time requirements (no data-dependent latency in crypto blocks) become properties: latency is independent of the secret input. Power side channels are evaluated on silicon or with power simulation, not formal.
+
+?? State integrity for a secure boot configuration register as a flow property. || No signal from an untrusted master can influence the register's value after it is locked.
+?? Why must key registers be excluded from scan or cleared on scan entry? || Scan shifts out every flop's contents; a key in a scan chain can be read by anyone with test access.
+?? How do you express a constant-time requirement formally? || Two runs with different secrets and the same public inputs produce outputs at the same cycles.
+
+@chapter pcomplyser | Compliance testing for serial standards
+> PCIe, USB and Ethernet products must pass electrical and protocol compliance before they can carry the standard's name. The tests are fixed, published and run with specific equipment, so the design and its test plan are built to pass them.
+goals: List electrical and protocol compliance tests; Use the PHY's compliance modes; Plan interoperability testing; Prepare a product for a compliance workshop
+
+## Electrical tests
+| Test | Measures |
+| Transmitter eye | eye height and width with a reference receiver equaliser |
+| Jitter | total, random and deterministic jitter at a BER |
+| Receiver tolerance | stressed eye (jitter, noise, ISI) the receiver must accept |
+| Return loss | impedance match of the package and board |
+| Spread-spectrum clock | modulation profile |
+
+## Compliance modes in the PHY
+Transmit compliance patterns (PCIe compliance pattern, USB CP patterns), loopback modes for receiver tests, and presets for equalisation. These are design features, controlled through registers or link-training states.
+
+## Protocol and link-layer tests
+Link training and state machine behaviour, configuration space, power management states, error handling and recovery, run with protocol exercisers and analysers.
+
+## Interoperability
+Plug tests with many partners' products (plugfests, compliance workshops) catch differences in interpretation that no single test suite does.
+
+## Preparing the product
+- Compliance modes reachable through documented registers or the standard's own mechanism.
+- Test fixtures and reference boards designed with the chip.
+- Pre-compliance runs in the lab with the same test software.
+- Firmware that does not block compliance states.
+
+?? What is a receiver tolerance test? || Feeding the receiver a deliberately degraded (stressed) signal and checking it still meets the bit error rate.
+?? Why must a PHY implement compliance patterns? || Electrical tests measure the transmitter on known patterns defined by the standard.
+?? What does interoperability testing find that compliance suites do not? || Different interpretations between implementations that each pass the suite.

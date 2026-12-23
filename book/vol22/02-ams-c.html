@@ -1,0 +1,140 @@
+<part n="III" title="Mixed-signal integration">
+</part>
+
+<chapter id="amsrnm" title="Mixed-signal verification and real-number models">
+<p class="lede">Analog blocks in an SoC are verified with the digital system around them. SPICE is too slow for that, so analog behaviour is modelled in SystemVerilog with real numbers, checked against the transistor-level circuit.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Choose between SPICE, AMS co-simulation and RNM</li><li>Write a real-number model</li><li>Validate a model against SPICE</li><li>Plan mixed-signal coverage</li></ul></div>
+
+<h3>The speed ladder</h3>
+<div class="tw"><table class="tight">
+<tr><th>Method</th><th>Speed</th><th>Accuracy</th><th>Use</th></tr>
+<tr><td>SPICE (transistor)</td><td>1×</td><td>reference</td><td>block design</td></tr><tr><td>Fast SPICE</td><td>10–100×</td><td>good</td><td>large analog, memories</td></tr><tr><td>AMS (Verilog-AMS + SPICE)</td><td>10–1,000×</td><td>mixed</td><td>interface checks</td></tr><tr><td>Real-number model (SV real, wreal, nettypes)</td><td>1,000–100,000×</td><td>modelled</td><td>SoC regressions</td></tr><tr><td>Logic only</td><td>fastest</td><td>none for analog</td><td>digital-only checks</td></tr>
+</table></div>
+
+<h3>Real-number modelling</h3>
+<p>A signal is a real value updated at events, not a continuous waveform. SystemVerilog user-defined nettypes carry voltage, current or impedance and resolve multiple drivers.</p>
+
+<h3>A model's content</h3>
+<div class="tw"><table class="tight">
+<tr><th>Part</th><th>Example for an LDO</th></tr>
+<tr><td>Ports and supplies</td><td>vin, enable, vout, power-good</td></tr><tr><td>Static behaviour</td><td>vout = min(vin − dropout, vref·gain) when enabled</td></tr><tr><td>Dynamics</td><td>first-order settling with a time constant, sampled by events</td></tr><tr><td>Checks</td><td>assertions on vin range, enable sequencing, load limits</td></tr><tr><td>Fault behaviour</td><td>vout = 0 when disabled or unpowered</td></tr>
+</table></div>
+
+<h3>Model validation</h3>
+<p>Run the same stimuli on the model and on the SPICE netlist; compare key outputs within tolerances. Re-validate when the circuit changes. Unvalidated models are the main risk of RNM.</p>
+
+<h3>Typical mixed-signal bugs</h3>
+<ul><li>Wrong polarity or bit order on a digital trim bus.</li><li>Enable or reset sequencing violated at power-up.</li><li>Level shifting missing between analog and digital supplies.</li><li>Calibration loop logic that never converges with real block behaviour.</li><li>Register map and analog control mismatch.</li></ul>
+
+<h3>Coverage</h3>
+<p>Coverage of analog modes (trims, gains, power states) and of their transitions; assertions on supply ranges and settling times.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why are real-number models validated against SPICE?
+<details class="ans"><summary>Answer</summary><div><p>They are written by hand; only comparison with the transistor-level circuit shows they behave like it.</p></div></details></li>
+<li>What does a user-defined nettype add over a plain real?
+<details class="ans"><summary>Answer</summary><div><p>A resolution function and multiple fields (voltage, impedance), so several drivers on one net combine correctly.</p></div></details></li>
+<li>Name a common integration bug that RNM regressions find.
+<details class="ans"><summary>Answer</summary><div><p>A reversed trim bus, missing level shifter, or wrong power-up sequence.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="amscal" title="Calibration and digital assistance">
+<p class="lede">In fine nodes, analog precision is expensive and digital logic is cheap. Modern mixed-signal blocks are built imprecise and corrected by digital calibration loops, at start-up and in the background.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Classify trims and calibrations</li><li>Design a foreground offset calibration</li><li>Run a background LMS calibration</li><li>Store trims in OTP or fuses</li></ul></div>
+
+<h3>Kinds of correction</h3>
+<div class="tw"><table class="tight">
+<tr><th>Kind</th><th>When</th><th>Example</th></tr>
+<tr><td>Factory trim</td><td>at test, stored in OTP/fuses</td><td>bandgap voltage, oscillator frequency</td></tr><tr><td>Foreground calibration</td><td>at power-up, block offline</td><td>ADC capacitor weights, comparator offset</td></tr><tr><td>Background calibration</td><td>during operation</td><td>pipeline gain, interleaving skew</td></tr><tr><td>Temperature compensation</td><td>continuous, from a sensor</td><td>oscillator drift</td></tr>
+</table></div>
+
+<h3>Foreground offset calibration</h3>
+<p>Short the inputs, measure the output with the block's own comparator or ADC, and adjust a trim DAC by binary search until the output flips. Store the code in a register.</p>
+
+<h3>Background calibration with LMS</h3>
+<p>Inject a known pseudo-random signal or use a reference path; correlate the error with it and update a digital coefficient: w ← w + µ·e·x. Converges slowly but tracks temperature and voltage without stopping the block.</p>
+
+<h3>Trim storage</h3>
+<div class="tw"><table class="tight">
+<tr><th>Storage</th><th>Property</th></tr>
+<tr><td>eFuse</td><td>one-time, blown at test, small</td></tr><tr><td>Anti-fuse OTP</td><td>one-time, more bits, secure</td></tr><tr><td>Flash or EEPROM</td><td>rewritable, needs a process option</td></tr><tr><td>Register loaded by firmware</td><td>from external memory at boot</td></tr>
+</table></div>
+
+<h3>Digital design concerns</h3>
+<ul><li>Calibration state machines must be tested and covered like any logic.</li><li>Trim values pass through CDC between the digital clock and analog block control.</li><li>Safe defaults if calibration fails (and a flag for software).</li><li>Test modes to override and read every trim.</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why prefer background calibration for interleaved ADCs?
+<details class="ans"><summary>Answer</summary><div><p>Timing and gain mismatches drift with temperature and voltage; background loops track them without stopping conversion.</p></div></details></li>
+<li>What does the LMS step size µ trade?
+<details class="ans"><summary>Answer</summary><div><p>Larger µ converges faster but leaves more residual noise in the coefficient.</p></div></details></li>
+<li>Why store a bandgap trim in fuses rather than calibrate at power-up?
+<details class="ans"><summary>Answer</summary><div><p>A precise reference is needed to calibrate anything else; it is measured accurately on the tester once.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="amsmon" title="On-chip sensors and monitors">
+<p class="lede">Every large SoC carries sensors for temperature, voltage and process speed. They protect the chip, enable adaptive voltage scaling and give the test and safety teams visibility.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Describe a temperature sensor built from bipolar transistors</li><li>Build process monitors from ring oscillators</li><li>Detect supply droop with fast monitors</li><li>Use monitors for AVS and safety</li></ul></div>
+
+<h3>Temperature sensors</h3>
+<p>ΔVBE between two bipolar transistors at a current ratio n is proportional to absolute temperature: ΔVBE = (kT/q)·ln(n). An ADC digitises ΔVBE against VBE (or a bandgap); accuracy ±1–2 °C after one-point trim.</p>
+
+<h3>Process monitors</h3>
+<p>Ring oscillators of different cell types and Vt flavours; their frequency counted against the reference clock classifies the die as slow, typical or fast and drives speed binning and voltage setting.</p>
+
+<h3>Voltage and droop monitors</h3>
+<div class="tw"><table class="tight">
+<tr><th>Monitor</th><th>Speed</th><th>Use</th></tr>
+<tr><td>ADC on a supply</td><td>slow</td><td>telemetry</td></tr><tr><td>Comparator against a threshold</td><td>fast</td><td>under-voltage alarm</td></tr><tr><td>Delay-line droop detector</td><td>cycle-level</td><td>clock stretching on droop</td></tr><tr><td>Critical-path replica</td><td>cycle-level</td><td>timing margin measurement</td></tr>
+</table></div>
+
+<h3>Adaptive voltage scaling</h3>
+<p>Read the process monitor at boot (or the critical-path monitor continuously); set the regulator to the lowest voltage that meets timing for this die. Fast dies run at lower voltage and save power.</p>
+
+<h3>Safety and security uses</h3>
+<p>Temperature and voltage monitors detect conditions out of the safe envelope (safety) and fault-injection attacks via glitching (security).</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is ΔVBE useful for temperature?
+<details class="ans"><summary>Answer</summary><div><p>It equals (kT/q)·ln(n): proportional to absolute temperature with no process-dependent term to first order.</p></div></details></li>
+<li>What does adaptive voltage scaling exploit?
+<details class="ans"><summary>Answer</summary><div><p>Die-to-die process variation: fast dies meet timing at lower voltage.</p></div></details></li>
+<li>Why does a droop detector need to be cycle-level fast?
+<details class="ans"><summary>Answer</summary><div><p>Droops last nanoseconds; reacting in time (clock stretching) needs detection within a cycle.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="amsint" title="Integrating analog IP in an SoC">
+<p class="lede">Most SoC teams buy or reuse analog IP. Integrating it well is a digital and physical task: interfaces, power, floorplan, test and documentation must all line up.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Read an analog IP's integration guide</li><li>Plan supplies and grounds for analog blocks</li><li>Define its digital interface and CDC</li><li>Plan its test and characterisation</li></ul></div>
+
+<h3>The integration checklist</h3>
+<div class="tw"><table class="tight">
+<tr><th>Area</th><th>Questions</th></tr>
+<tr><td>Supplies</td><td>which domains, voltage ranges, ramp order, noise limits</td></tr><tr><td>Clocks</td><td>reference quality, clock domains crossing to digital</td></tr><tr><td>Interface</td><td>registers, trims, enables, status, timing model (Liberty)</td></tr><tr><td>Physical</td><td>LEF, keepouts, shielding, pin layers, orientation</td></tr><tr><td>Test</td><td>analog test bus, BIST, observability through JTAG</td></tr><tr><td>Models</td><td>RNM or behavioural, validated against SPICE</td></tr><tr><td>Deliverables</td><td>GDS, LVS netlist, CDL, timing, integration guide</td></tr>
+</table></div>
+
+<h3>Supply and ground planning</h3>
+<p>Separate analog supply pins or LDOs, star-connected grounds at the package, decoupling close to the block, and no digital switching current returned through analog grounds.</p>
+
+<h3>The digital boundary</h3>
+<p>Analog outputs (comparator flags, ADC data) are asynchronous to the digital clock unless the IP provides a synchronous interface: synchronise or use the IP's data-valid handshake. Level shift any signal between voltage domains.</p>
+
+<h3>Physical placement</h3>
+<p>Near its pads, away from noisy digital and the clock tree's strongest drivers, with guard rings and keepouts as the IP requires. Long analog nets routed with shielding on specified layers.</p>
+
+<h3>Test</h3>
+<p>An analog test bus brings internal nodes to a pad; BIST for converters (histogram, loopback DAC→ADC) reduces tester cost. Characterisation across voltage and temperature before production.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does an analog IP need its own Liberty file?
+<details class="ans"><summary>Answer</summary><div><p>So STA can time the digital pins at its boundary.</p></div></details></li>
+<li>What is the risk of returning digital current through an analog ground?
+<details class="ans"><summary>Answer</summary><div><p>Ground bounce appears as noise in the analog signal path.</p></div></details></li>
+<li>How can an ADC be tested without a precision source on the tester?
+<details class="ans"><summary>Answer</summary><div><p>Loopback from an on-chip DAC and histogram BIST.</p></div></details></li>
+</ol>
+</chapter>
+

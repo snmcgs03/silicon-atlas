@@ -1,0 +1,106 @@
+@part IV | Models, nodes and the flow itself
+
+@chapter piextract | Parasitic extraction
+> Every timing, power and noise number after routing depends on the extracted resistance and capacitance. Extraction turns geometry into an RC network and its accuracy decides whether sign-off can be trusted.
+goals: Explain what extraction computes; Compare rule-based and field-solver extraction; Choose extraction corners; Read SPEF
+
+## What is extracted
+| Quantity | Source |
+| Wire resistance | sheet resistance, width, thickness, temperature |
+| Via resistance | per via type |
+| Ground capacitance | to substrate and to shapes on other layers |
+| Coupling capacitance | to neighbours on the same and adjacent layers |
+
+## Methods
+| Method | Accuracy | Speed | Use |
+| Rule-based (pattern tables) | ~5 % | fast | implementation |
+| Sign-off extractor (pattern + fitting) | 1–3 % | moderate | sign-off |
+| 3D field solver | reference | very slow | critical nets, calibration |
+
+## Corners
+Interconnect varies separately from devices.
+| Corner | Means |
+| Cworst | maximum capacitance |
+| Cbest | minimum capacitance |
+| RCworst | maximum RC product, for long wires |
+| RCbest | minimum RC product |
+Paired with device corners in the sign-off scenario list (@stammmc).
+
+## SPEF
+Standard Parasitic Exchange Format: for each net, its pins, internal nodes, capacitances (to ground and coupling) and resistances. STA tools read it with the netlist.
+
+## Reduction
+Full RC networks are huge; reduction preserves delay at the pins with far fewer elements. Coupling capacitances can be kept or grounded (with Miller factors) depending on whether SI analysis follows.
+
+?? Which extraction corner is usually worst for long wires? || RCworst, the maximum resistance-times-capacitance product.
+?? Why keep coupling capacitance in SPEF? || Signal-integrity analysis needs it to compute delta delay and glitches.
+?? What does a field solver add? || Exact capacitance from Maxwell's equations, used to calibrate faster extractors and check critical nets.
+
+@chapter piadv | Implementation at advanced nodes
+> FinFET and nanosheet nodes changed physical design: multi-patterning colours, fixed fin grids, local interconnect layers, strong via resistance and new power delivery. Each adds rules the tools must follow.
+goals: Explain multi-patterning and colouring; Describe fin and gate grid constraints; Handle via resistance and pin access; Plan for backside power delivery
+
+## Multi-patterning
+Lines closer than one exposure can print are split onto two or more masks (double, triple patterning) or made by self-aligned processes. Routing must assign colours without conflicts; same-colour spacing is larger than different-colour spacing.
+
+## Grids everywhere
+| Grid | Effect |
+| Fin grid | transistor widths in whole fins |
+| Gate (poly) grid | cells placed on a fixed pitch |
+| Track grid | wires only on allowed tracks |
+| Cut layers | line ends defined by separate cut masks |
+
+## Pin access
+Small cells with pins on the lowest metal and very few tracks make some placements unroutable. Placers check pin access during legalisation; cell libraries offer pin-access-friendly variants.
+
+## Resistance dominates
+Narrow wires and small vias have high resistance; via pillars and wider upper-layer routing for critical nets, with timing-driven layer assignment, are standard.
+
+## Local layout effects
+Device performance depends on neighbours (diffusion breaks, gate cut positions). Libraries characterise context, and placers honour abutment rules.
+
+## Backside power delivery
+Power rails move to the wafer's back side, freeing front-side tracks for signals and cutting IR drop. Implementation tools model front and back stacks, nano-TSVs and new thermal paths.
+
+?? Why is same-colour spacing larger than different-colour spacing? || Two shapes on the same mask must be printed by one exposure and need the full single-exposure spacing.
+?? What makes pin access a placement problem at advanced nodes? || Few routing tracks and pins on low metals mean some neighbouring placements leave no legal path to a pin.
+?? What does backside power free up? || Front-side metal tracks previously used by power rails and stripes.
+
+@chapter piflow | Building and running an implementation flow
+> An implementation flow is software: scripts, configuration, run directories and checks. Teams that treat it as code, versioned and tested, close designs faster and repeat results.
+goals: Structure a flow into steps with inputs and outputs; Map steps to open-source and commercial tools; Organise run directories and logs; Automate quality-of-result checks
+
+## The steps and their files
+| Step | Input | Output |
+| Synthesis | RTL, SDC, libraries | netlist |
+| Floorplan | netlist, LEF, SDC, UPF | DEF/database with floorplan |
+| Placement | floorplan database | placed database |
+| CTS | placed database | clock-tree database |
+| Route | CTS database | routed database |
+| Finishing | routed database | GDS, SPEF, final netlist |
+| Sign-off | GDS, SPEF, netlist | reports |
+
+## Tools at each step
+| Step | Open source (ORFS) | Commercial examples |
+| Synthesis | Yosys + ABC | Genus, Design Compiler, Fusion Compiler |
+| Place, CTS, route | OpenROAD (RePlAce, TritonCTS, TritonRoute) | Innovus, IC Compiler II |
+| STA | OpenSTA | Tempus, PrimeTime |
+| Extraction | OpenRCX | Quantus, StarRC |
+| DRC/LVS | KLayout, Magic, Netgen | Pegasus, Calibre, IC Validator |
+The Workbench's place-and-route tool runs the open-source column on SKY130.
+
+## Run directories
+One directory per run with the exact inputs (or hashes), the tool versions, the scripts used and all logs and reports. Results are never overwritten.
+
+## Quality-of-results tracking
+Extract key numbers after each step (WNS, TNS, hold violations, DRC count, utilisation, power, runtime) into a table across runs; a change in the flow is judged by its effect on these.
+
+## Flow hygiene
+- Every step stops on errors and reports warnings by class.
+- Constraints checked (unconstrained endpoints, missing clocks) before any optimisation.
+- Scripts reviewed and versioned like RTL.
+- Regular runs on a reference design to catch tool or library changes.
+
+?? Which open-source tool does detailed routing in ORFS? || TritonRoute, inside OpenROAD.
+?? Why keep inputs and tool versions in each run directory? || So any result can be reproduced and compared exactly.
+?? What should a flow check before optimisation? || Constraint quality: missing clocks, unconstrained paths, bad exceptions.

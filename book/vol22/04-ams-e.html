@@ -1,0 +1,108 @@
+<part n="V" title="Clocks, links and protection">
+</part>
+
+<chapter id="amsosc" title="Oscillators">
+<p class="lede">Every clock starts at an oscillator: a crystal for accuracy, an RC or relaxation oscillator for cheap always-on timing, a ring or LC oscillator inside a PLL. Each has its own noise and stability character.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Compare crystal, RC, ring and LC oscillators</li><li>State the Barkhausen condition</li><li>Estimate ring oscillator frequency</li><li>Relate Q to phase noise</li></ul></div>
+
+<h3>The oscillation condition</h3>
+<p>Loop gain of magnitude at least one with total phase shift of 360° at the oscillation frequency (Barkhausen). Start-up needs gain above one; amplitude limiting brings it to exactly one.</p>
+
+<h3>Types</h3>
+<div class="tw"><table class="tight">
+<tr><th>Type</th><th>Accuracy</th><th>Phase noise</th><th>Use</th></tr>
+<tr><td>Crystal (Pierce)</td><td>ppm</td><td>excellent</td><td>reference clocks</td></tr><tr><td>MEMS</td><td>ppm with compensation</td><td>good</td><td>crystal replacement</td></tr><tr><td>RC / relaxation</td><td>±1–2 % after trim</td><td>poor</td><td>low-power timers, MCU clocks</td></tr><tr><td>Ring</td><td>poor alone</td><td>poor</td><td>inside PLLs, sensors</td></tr><tr><td>LC</td><td>good</td><td>good</td><td>high-frequency PLLs, RF</td></tr>
+</table></div>
+
+<h3>Ring oscillators</h3>
+<p>N inverters (N odd) in a loop: f = 1/(2·N·td). Tuned by supply (current-starved) or load. Cheap, wide tuning, but noisy.</p>
+
+<h3>LC oscillators</h3>
+<p>A tank with inductance L and capacitance C oscillates at 1/(2π√LC); a cross-coupled pair cancels the tank loss. Higher tank Q means lower phase noise (Leeson's model).</p>
+
+<h3>The Pierce crystal oscillator</h3>
+<p>An inverter with the crystal in feedback and two load capacitors. The load capacitance must match the crystal specification or the frequency shifts; drive level must stay within limits.</p>
+
+<h3>Low-power always-on clocks</h3>
+<p>A 32.768 kHz crystal or an RC oscillator runs in sleep for real-time clocks and wake-up timers, drawing well under a microamp.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Frequency of a 5-stage ring with 20 ps per stage?
+<details class="ans"><summary>Answer</summary><div><p>1/(2 × 5 × 20 ps) = 5 GHz.</p></div></details></li>
+<li>Why does an LC oscillator have lower phase noise than a ring?
+<details class="ans"><summary>Answer</summary><div><p>Its tank has high quality factor Q, which filters noise around the oscillation frequency.</p></div></details></li>
+<li>Why must a Pierce oscillator's load capacitors match the crystal spec?
+<details class="ans"><summary>Answer</summary><div><p>The crystal is cut to oscillate at its nominal frequency with that load; other values pull the frequency.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="amsserfe" title="The SerDes analog front end">
+<p class="lede">Behind every PCIe or Ethernet lane is an analog front end that recovers bits from a channel that destroyed them. Equalisers, clock recovery and the transmitter driver each fight a specific impairment.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Explain channel loss and inter-symbol interference</li><li>Compare FFE, CTLE and DFE</li><li>Describe a CDR loop</li><li>Connect PAM4 to its analog cost</li></ul></div>
+
+<h3>The channel</h3>
+<p>Loss rises with frequency (skin effect, dielectric loss), smearing each symbol into its neighbours (ISI). Reflections from connectors and vias add more.</p>
+
+<h3>Equalisation</h3>
+<div class="tw"><table class="tight">
+<tr><th>Equaliser</th><th>Where</th><th>How</th></tr>
+<tr><td>FFE (feed-forward, pre-emphasis)</td><td>transmitter</td><td>FIR filter boosts transitions</td></tr><tr><td>CTLE</td><td>receiver input</td><td>analog high-pass peaking</td></tr><tr><td>DFE</td><td>receiver after slicer</td><td>subtracts post-cursor ISI using past decisions</td></tr><tr><td>ADC + DSP</td><td>receiver</td><td>digital FFE/DFE after a high-speed ADC</td></tr>
+</table></div>
+
+<h3>Clock and data recovery</h3>
+<p>A phase detector (bang-bang or Mueller–Müller) compares data edges with the sampling clock; a loop adjusts a phase interpolator or oscillator. CDR bandwidth tracks low-frequency jitter while rejecting high-frequency jitter.</p>
+
+<h3>The transmitter</h3>
+<p>Current-mode (CML) or voltage-mode (SST) drivers with segments for FFE taps and termination matched to the channel.</p>
+
+<h3>PAM4</h3>
+<p>Four levels carry two bits per symbol at half the symbol rate, but each eye is a third of the height: about 9.5 dB less SNR, which pushes designs to ADC-based receivers with DSP.</p>
+
+<h3>Adaptation</h3>
+<p>Equaliser coefficients adapt during link training using LMS-style algorithms on error samples.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why can a DFE remove ISI without amplifying noise?
+<details class="ans"><summary>Answer</summary><div><p>It subtracts post-cursor ISI using already decided bits, so it does not boost high-frequency noise like a linear equaliser.</p></div></details></li>
+<li>What does a CTLE do?
+<details class="ans"><summary>Answer</summary><div><p>Boosts high frequencies relative to low ones, partly inverting the channel's loss.</p></div></details></li>
+<li>Why does PAM4 cost SNR?
+<details class="ans"><summary>Answer</summary><div><p>Three eyes share the same swing, so each is about one third the height of an NRZ eye.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="amsesd" title="ESD protection design">
+<p class="lede">Electrostatic discharge delivers amperes in nanoseconds through pins never meant for it. ESD protection must divert that current safely without disturbing normal signals, and it is designed with the I/O and the power network together.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Name the ESD test models</li><li>Design a rail-based protection scheme</li><li>Size clamps and discharge paths</li><li>Handle cross-domain and high-speed pins</li></ul></div>
+
+<h3>Test models</h3>
+<div class="tw"><table class="tight">
+<tr><th>Model</th><th>Represents</th><th>Typical target</th></tr>
+<tr><td>HBM (human body)</td><td>a charged person touching a pin</td><td>2 kV</td></tr><tr><td>CDM (charged device)</td><td>the chip itself discharging to ground</td><td>250–500 V</td></tr><tr><td>System-level (IEC 61000-4-2)</td><td>discharge into the finished product</td><td>8 kV contact, handled at board level</td></tr>
+</table></div>
+
+<h3>Rail-based protection</h3>
+<p>Each I/O has diodes to VDD and VSS; a large power clamp between VDD and VSS conducts during ESD events. Current flows pad → diode → rail → clamp → other rail → diode → grounded pin.</p>
+
+<h3>The power clamp</h3>
+<p>An RC-triggered big NMOS: the fast ESD edge turns it on, normal power-up (slow) does not. Size sets the voltage drop during the event.</p>
+
+<h3>The design window</h3>
+<p>Protection must turn on above the maximum operating voltage and clamp below the voltage that damages the gate oxide or junctions of the protected circuit.</p>
+
+<h3>Cross-domain and high-speed pins</h3>
+<p>Signals between power domains need local clamps at the receiver; high-speed pins need low-capacitance protection (small diodes, T-coils) to keep bandwidth.</p>
+
+<h3>Layout</h3>
+<p>Wide metal, many vias and short paths in the discharge route; resistance in the path shows up directly as clamp voltage. ESD path checks verify this on the final layout (@pirel).</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why must an ESD power clamp not trigger during normal power-up?
+<details class="ans"><summary>Answer</summary><div><p>Power-up is slow; the RC trigger only responds to fast ESD edges, avoiding a short across the supply.</p></div></details></li>
+<li>Which model is about the chip discharging itself?
+<details class="ans"><summary>Answer</summary><div><p>The charged device model (CDM).</p></div></details></li>
+<li>Why is ESD capacitance critical on SerDes pins?
+<details class="ans"><summary>Answer</summary><div><p>Extra capacitance lowers bandwidth and degrades the eye.</p></div></details></li>
+</ol>
+</chapter>
+

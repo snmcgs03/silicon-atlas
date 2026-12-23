@@ -1,0 +1,240 @@
+<part n="I" title="Why test, and what can go wrong">
+</part>
+
+<chapter id="dfteco" title="Test economics and the test flow">
+<p class="lede">Every die that leaves the fab is tested, and test is a design problem: a chip that cannot be tested cheaply cannot be sold cheaply. This chapter fixes the vocabulary and the numbers that drive every DFT decision in the rest of the volume.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Separate verification from manufacturing test</li><li>Compute defect level from yield and fault coverage</li><li>Name every test insertion from wafer sort to system test</li><li>Explain why DFT is decided at architecture time</li></ul></div>
+
+<h3>Verification versus test</h3>
+<p>Verification asks whether the design is right; manufacturing test asks whether this particular piece of silicon was built right. Test assumes the design is correct and looks for physical defects introduced by the fab.</p>
+<div class="tw"><table class="tight">
+<tr><th></th><th>Verification</th><th>Manufacturing test</th></tr>
+<tr><td>Question</td><td>Is the design correct?</td><td>Is this die built correctly?</td></tr><tr><td>Runs on</td><td>RTL, netlist, models</td><td>every manufactured die</td></tr><tr><td>Unit of work</td><td>bug</td><td>defect</td></tr><tr><td>Done</td><td>once per design</td><td>millions of times</td></tr><tr><td>Cost driver</td><td>engineer time</td><td>tester seconds</td></tr>
+</table></div>
+
+<h3>What a defect is</h3>
+<p>A defect is a physical imperfection: a particle bridging two wires, a void in a via, a missing contact, gate-oxide damage, a resistive open. Most defects are random and their density is measured as D0 (defects per cm²).</p>
+<div class="tw"><table class="tight">
+<tr><th>Defect</th><th>Typical cause</th><th>Electrical effect</th></tr>
+<tr><td>Bridge</td><td>particle, under-etch</td><td>two nets shorted</td></tr><tr><td>Open</td><td>missing via, void</td><td>net floating or high-resistance</td></tr><tr><td>Resistive via</td><td>partial fill</td><td>extra delay only</td></tr><tr><td>Gate-oxide short</td><td>ESD, thin spot</td><td>leakage, slow transistor</td></tr><tr><td>Parametric shift</td><td>process variation</td><td>too slow or too leaky at the corner</td></tr>
+</table></div>
+
+<h3>Yield</h3>
+<p>The fraction of good dies. The simplest model is Poisson: Y = e^(−A·D0) with A the die area. The negative-binomial model adds a clustering factor α: Y = (1 + A·D0/α)^(−α), which fits real fabs better because defects cluster.</p>
+<div class="tw"><table class="tight">
+<tr><th>Die area</th><th>D0 = 0.1 /cm²</th><th>D0 = 0.5 /cm²</th></tr>
+<tr><td>0.25 cm²</td><td>97.5 %</td><td>88.2 %</td></tr><tr><td>1 cm²</td><td>90.5 %</td><td>60.7 %</td></tr><tr><td>4 cm²</td><td>67.0 %</td><td>13.5 %</td></tr>
+</table></div>
+<div class="box rule"><b>Remember</b><p>Big dies are expensive twice: fewer per wafer and a lower fraction of them good. This is the economic case for chiplets.</p></div>
+
+<h3>Defect level: what escapes</h3>
+<p>Defect level (DL) is the fraction of shipped parts that are bad. The Williams–Brown relation links it to yield Y and fault coverage T: DL = 1 − Y^(1−T).</p>
+<div class="tw"><table class="tight">
+<tr><th>Yield</th><th>Coverage 95 %</th><th>99 %</th><th>99.9 %</th></tr>
+<tr><td>90 %</td><td>5,254 DPPM</td><td>1,053 DPPM</td><td>105 DPPM</td></tr><tr><td>50 %</td><td>34,064 DPPM</td><td>6,908 DPPM</td><td>693 DPPM</td></tr>
+</table></div>
+<p>Automotive customers ask for single-digit DPPM: that needs coverage beyond 99 % on several fault models, not one.</p>
+
+<h3>Where test happens</h3>
+<div class="tw"><table class="tight">
+<tr><th>Insertion</th><th>On</th><th>Checks</th><th>Equipment</th></tr>
+<tr><td>Wafer sort (probe)</td><td>every die on the wafer</td><td>scan, BIST, IDDQ, basic parametrics</td><td>ATE + probe card</td></tr><tr><td>Final test</td><td>packaged part</td><td>full scan, at-speed, memories, analog</td><td>ATE + handler + socket</td></tr><tr><td>Burn-in</td><td>packaged part at high T and V</td><td>weeds out early-life failures</td><td>burn-in ovens</td></tr><tr><td>System-level test (SLT)</td><td>part on a real board</td><td>boots software, runs workloads</td><td>SLT racks</td></tr><tr><td>In-system test</td><td>in the field</td><td>periodic BIST for safety</td><td>the chip itself</td></tr>
+</table></div>
+
+<h3>The cost of a tester second</h3>
+<p>Automatic test equipment (ATE) costs millions of dollars; amortised it costs roughly cents per second per site. A one-second test across 100 million units is a real line in the product's cost. Every DFT technique in this volume is judged by three numbers: test time, pattern memory on the tester, and the pins it needs.</p>
+
+<h3>The rule of ten</h3>
+<p>A defect caught at wafer sort costs about one unit; at package test ten; on the board a hundred; in the field a thousand or more (recalls, returns, reputation). It is the reason test is planned at the architecture stage, not added at tape-out.</p>
+
+<h3>DFT in the design flow</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>DFT work</th></tr>
+<tr><td>Architecture</td><td>test modes, pins, clocks for test, memory repair plan, safety in-system test</td></tr><tr><td>RTL</td><td>test-mode logic, clock-control blocks, BIST controllers, IJTAG network, design rules</td></tr><tr><td>Synthesis</td><td>scan replacement, test points, compression logic</td></tr><tr><td>Place and route</td><td>scan chain reordering, test clock tree</td></tr><tr><td>Sign-off</td><td>ATPG, coverage, pattern simulation with timing, tester files</td></tr><tr><td>Post-silicon</td><td>pattern bring-up, diagnosis, yield learning</td></tr>
+</table></div>
+
+<h3>What DFT costs</h3>
+<ul><li>Area: scan flops are 10–20 % bigger; total overhead typically 2–8 %.</li><li>Timing: the scan multiplexer adds delay on every flop's data path.</li><li>Pins: scan in/out, test enable, test clocks (shared with function pins through a test-mode mux).</li><li>Power: shifting toggles far more flops than the function does.</li><li>Schedule: DFT insertion and pattern generation on the critical path to tape-out.</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A 1 cm² die at D0 = 0.2 /cm² has which Poisson yield?
+<details class="ans"><summary>Answer</summary><div><p>e^(−0.2) ≈ 81.9 %.</p></div></details></li>
+<li>Why does a fab quote D0 and not just yield?
+<details class="ans"><summary>Answer</summary><div><p>Yield depends on die area; D0 is the process property that lets any design predict its own yield.</p></div></details></li>
+<li>With yield 80 % and coverage 99 %, what is the defect level?
+<details class="ans"><summary>Answer</summary><div><p>1 − 0.8^0.01 ≈ 0.22 %, about 2,200 DPPM.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dftfault" title="Fault models">
+<p class="lede">Testing for every possible physical defect is impossible, so DFT works with fault models: simple logical abstractions that patterns can target and that correlate with real defects. Each model catches defects the others miss.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Define stuck-at, transition, path-delay, bridging, cell-aware and IDDQ faults</li><li>Explain fault equivalence and dominance</li><li>Count a collapsed fault list</li><li>Choose fault models for a quality target</li></ul></div>
+
+<h3>Stuck-at faults</h3>
+<p>A net is fixed at 0 (s-a-0) or 1 (s-a-1). Two faults per net, and for fan-out stems, two per branch. Simple, tool-friendly and still the backbone of production test: a pattern set with high stuck-at coverage also exercises most of the circuit.</p>
+<div class="tw"><table class="tight">
+<tr><th>Gate</th><th>Faults on a 2-input gate</th></tr>
+<tr><td>inputs</td><td>A s-a-0, A s-a-1, B s-a-0, B s-a-1</td></tr><tr><td>output</td><td>Y s-a-0, Y s-a-1</td></tr><tr><td>total</td><td>6 before collapsing</td></tr>
+</table></div>
+
+<h3>Fault equivalence</h3>
+<p>Two faults are equivalent if no input pattern distinguishes them. For an AND gate, any input s-a-0 is equivalent to the output s-a-0: keep one. Collapsing by equivalence shrinks the list without losing anything.</p>
+<div class="tw"><table class="tight">
+<tr><th>Gate</th><th>Equivalent class</th></tr>
+<tr><td>AND</td><td>inputs s-a-0 ≡ output s-a-0</td></tr><tr><td>OR</td><td>inputs s-a-1 ≡ output s-a-1</td></tr><tr><td>NAND</td><td>inputs s-a-0 ≡ output s-a-1</td></tr><tr><td>NOR</td><td>inputs s-a-1 ≡ output s-a-0</td></tr><tr><td>buffer</td><td>input s-a-v ≡ output s-a-v</td></tr><tr><td>inverter</td><td>input s-a-v ≡ output s-a-(not v)</td></tr>
+</table></div>
+
+<h3>Fault dominance</h3>
+<p>Fault f dominates g if every test for g also detects f. Then only g needs to be targeted. For an AND gate the output s-a-1 dominates each input s-a-1. Dominance collapsing is more aggressive than equivalence and is used for pattern generation, not for coverage reporting.</p>
+
+<h3>Transition faults</h3>
+<p>A node is slow to rise or slow to fall: the logic value is right but arrives too late. Detected with two patterns: the first sets the node, the second launches a transition and captures the result one at-speed clock later. They model resistive opens and vias, the most common small-delay defects in modern nodes.</p>
+
+<h3>Path-delay faults</h3>
+<p>The cumulative delay along a specific path exceeds the clock period. Targets the slowest paths from static timing. The number of paths is exponential, so only critical paths are targeted.</p>
+<div class="tw"><table class="tight">
+<tr><th>Model</th><th>Targets</th><th>Patterns</th><th>Use</th></tr>
+<tr><td>Transition</td><td>each node</td><td>linear in nodes</td><td>standard at-speed test</td></tr><tr><td>Path delay</td><td>listed paths</td><td>per path, robust or non-robust</td><td>critical paths, speed binning</td></tr><tr><td>Small-delay defect (timing-aware)</td><td>each node via its longest path</td><td>more</td><td>high-quality at-speed</td></tr>
+</table></div>
+
+<h3>Bridging faults</h3>
+<p>Two nets shorted. Behaviour depends on drive strengths: wired-AND, wired-OR, or dominant (one driver wins). Candidate pairs come from layout extraction (nets that run close for a long distance), so bridge ATPG needs layout data.</p>
+
+<h3>Cell-aware faults</h3>
+<p>Defects inside a standard cell (a transistor open, a short between two internal nodes) that do not behave like stuck-at faults on the cell's pins. The cell library is characterised by SPICE-simulating every intra-cell defect; ATPG then targets the resulting truth-table changes. Typically adds a few percent coverage of real defects for a modest pattern increase.</p>
+
+<h3>IDDQ</h3>
+<p>Quiescent supply current: a bridge or a gate-oxide short makes a static CMOS circuit leak. Measure supply current after each of a few vectors; an abnormal value flags a defect. Powerful in older nodes, weaker in deep sub-micron where normal leakage is large and varies, so it is used with delta and ratio techniques.</p>
+
+<h3>Faults in memories</h3>
+<p>Memories are tested with their own fault models (stuck-at cell, transition, coupling, address decoder, retention, stuck-open) and March algorithms, in @mbistrep. Their density makes them the most defect-prone area of the die.</p>
+
+<h3>Choosing models for a target</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quality target</th><th>Typical fault models</th></tr>
+<tr><td>Consumer</td><td>stuck-at ≥ 98 %, transition ≥ 90 %, memory BIST</td></tr><tr><td>Data centre</td><td>+ timing-aware transition, cell-aware, path delay on critical paths</td></tr><tr><td>Automotive (ISO 26262)</td><td>+ cell-aware, bridging, in-system BIST, latent fault metrics</td></tr>
+</table></div>
+<div class="box rule"><b>Remember</b><p>Coverage on one fault model is not quality. Escapes are defects the chosen models did not represent.</p></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How many uncollapsed stuck-at faults does a 3-input NAND have, counting its pins?
+<details class="ans"><summary>Answer</summary><div><p>Eight: two on each of the three inputs and two on the output.</p></div></details></li>
+<li>Why is the transition fault test called a two-pattern test?
+<details class="ans"><summary>Answer</summary><div><p>The first pattern initialises the node; the second launches the transition, and the result is captured one functional clock period later.</p></div></details></li>
+<li>Which fault model needs layout data, and why?
+<details class="ans"><summary>Answer</summary><div><p>Bridging: the plausible bridges are between nets that are physically adjacent.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="scandesign" title="Scan design">
+<p class="lede">Sequential circuits are hard to test because their state is hidden. Scan makes every flip-flop controllable and observable by linking them into shift registers in test mode, turning sequential ATPG into combinational ATPG.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Draw a mux-D scan flip-flop and its timing</li><li>Run the shift-capture-shift cycle</li><li>Size chains and test time</li><li>List the scan design rules and why each exists</li></ul></div>
+
+<h3>The idea</h3>
+<p>In functional mode flip-flops take their D input. In test mode (scan enable high) each flop takes the previous flop's output instead, so all flops form one or more shift registers. The tester shifts a state in, runs one functional clock (capture), and shifts the result out while shifting the next state in.</p>
+
+<h3>The mux-D scan cell</h3>
+<div class="tw"><table class="tight">
+<tr><th>Pin</th><th>Function</th></tr>
+<tr><td>D</td><td>functional data</td></tr><tr><td>SI</td><td>scan in, from the previous flop</td></tr><tr><td>SE</td><td>scan enable: 0 functional, 1 shift</td></tr><tr><td>CK</td><td>clock</td></tr><tr><td>Q</td><td>output, also the scan out to the next flop</td></tr>
+</table></div>
+<p>Cost: one 2:1 mux per flop (often merged into the flop cell), and extra setup time on D.</p>
+
+<h3>Other scan styles</h3>
+<div class="tw"><table class="tight">
+<tr><th>Style</th><th>How</th><th>Where used</th></tr>
+<tr><td>Mux-D</td><td>mux in front of D</td><td>nearly all ASIC flows</td></tr><tr><td>Clocked scan</td><td>separate scan clock port</td><td>some libraries</td></tr><tr><td>LSSD</td><td>level-sensitive, two non-overlapping clocks</td><td>IBM heritage, latch-based designs</td></tr>
+</table></div>
+
+<h3>The test sequence</h3>
+<p>1. Set SE = 1, shift N cycles to load the chain (N = chain length). 2. Set SE = 0, apply primary inputs, pulse the capture clock (one or two pulses). 3. Set SE = 1, shift N cycles to unload: the tester compares the outputs while the next pattern loads. Test cycles ≈ (patterns + 1) × N + patterns.</p>
+
+<h3>Chains and test time</h3>
+<div class="tw"><table class="tight">
+<tr><th>Flops</th><th>Chains</th><th>Chain length</th><th>5,000 patterns at 50 MHz shift</th></tr>
+<tr><td>100,000</td><td>8</td><td>12,500</td><td>1.25 s</td></tr><tr><td>100,000</td><td>64</td><td>1,563</td><td>0.16 s</td></tr><tr><td>100,000</td><td>64 pins, 100× compression</td><td>16 (6,400 internal chains)</td><td>1.7 ms</td></tr>
+</table></div>
+<p>Chains are limited by scan pins, so modern designs compress (@dftcomp).</p>
+
+<h3>Scan design rules</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>All flops scannable</td><td>an unscanned flop is an uncontrollable, unobservable state</td></tr><tr><td>Clocks controllable from pins in test</td><td>the tester must clock every scan flop</td></tr><tr><td>Asynchronous set/reset controllable</td><td>a reset firing during shift corrupts the chain</td></tr><tr><td>No combinational loops</td><td>ATPG cannot evaluate them</td></tr><tr><td>Latches transparent or scanned</td><td>latches break the shift path</td></tr><tr><td>Tristate buses with one driver in test</td><td>contention during shift damages the chip</td></tr><tr><td>Gated clocks with a test override</td><td>clock gates must be forced open during shift</td></tr>
+</table></div>
+
+<h3>Clock gating in test</h3>
+<p>Integrated clock-gating cells have a test-enable pin (TE). During shift TE forces the gate open so every scanned flop receives clocks; during capture TE may stay off so the gating logic itself is tested.</p>
+
+<h3>Lockup latches</h3>
+<p>When a chain crosses from one clock domain to another, clock skew can let the second flop capture the first flop's new value in the same shift cycle (a hold failure). A lockup latch on the opposite clock phase between the domains delays the data by half a cycle.</p>
+
+<h3>Scan chain integrity test</h3>
+<p>The first test run on silicon: shift a pattern such as 0011 0011 through each chain with no capture and check it comes out unchanged. It proves the chains work before any ATPG pattern is believed; failures are localised to a chain and roughly a position.</p>
+
+<h3>Partial scan</h3>
+<p>Leaving some flops out of the chain saves area and timing but needs sequential ATPG, which is slower and covers less. Used for timing-critical datapaths or register files with their own tests. Full scan is the default.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does every pattern cost about N extra cycles, not just one?
+<details class="ans"><summary>Answer</summary><div><p>Loading a pattern shifts the whole chain: N cycles per pattern, overlapped with unloading the previous response.</p></div></details></li>
+<li>What goes wrong if an asynchronous reset is not controllable during shift?
+<details class="ans"><summary>Answer</summary><div><p>Any pattern that toggles the reset logic can clear flops mid-shift and corrupt the chain contents.</p></div></details></li>
+<li>Why does a chain crossing clock domains need a lockup latch?
+<details class="ans"><summary>Answer</summary><div><p>To avoid a shift-mode hold violation caused by skew between the two clocks.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="scaninsert" title="Scan insertion and test DRC">
+<p class="lede">Scan is inserted by tools, but the rules it depends on are written in RTL. This chapter follows a design through scan insertion and test design-rule checking, and the fixes for each violation class.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Run the insertion steps in order</li><li>Read a test DRC report</li><li>Fix uncontrollable clocks, resets and X sources</li><li>Reorder chains after placement</li></ul></div>
+
+<h3>The insertion flow</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Tool action</th></tr>
+<tr><td>Test protocol</td><td>define test clocks, scan enable, test mode, reset values</td></tr><tr><td>Pre-DRC</td><td>check rules on the unscanned netlist</td></tr><tr><td>Scan replacement</td><td>swap flops for scan flops</td></tr><tr><td>Stitching</td><td>connect SI/Q into chains, balanced by length and clock domain</td></tr><tr><td>Test points</td><td>insert control and observe points (@testpoints)</td></tr><tr><td>Compression</td><td>insert decompressor and compactor (@dftcomp)</td></tr><tr><td>Post-DRC</td><td>re-check, write scan definition files for ATPG</td></tr>
+</table></div>
+
+<h3>Test DRC classes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Class</th><th>Example</th><th>Typical fix</th></tr>
+<tr><td>Clock</td><td>flop clocked by internally generated clock</td><td>test mux selecting a test clock</td></tr><tr><td>Reset</td><td>async reset from logic</td><td>gate with test mode, or make it a primary input in test</td></tr><tr><td>X source</td><td>uninitialised RAM output, analog block output</td><td>bypass or capture-disable in test</td></tr><tr><td>Bus contention</td><td>two tristate drivers on</td><td>decode enables with test mode</td></tr><tr><td>Combinational loop</td><td>ring oscillator, latch pair</td><td>break with test-mode gate</td></tr><tr><td>Shift path</td><td>flop with inverted or blocked SI</td><td>fix stitching or tie</td></tr>
+</table></div>
+
+<h3>X sources</h3>
+<p>An X (unknown) value reaching a scan flop corrupts the response: the tester cannot compare it. Sources: uninitialised memories, analog macros, floating buses, timing exceptions (multicycle and false paths captured at speed), black boxes. With compression, one X can mask many outputs, so X control is a first-class design task.</p>
+
+<h3>Test mode signals</h3>
+<div class="tw"><table class="tight">
+<tr><th>Signal</th><th>Meaning</th></tr>
+<tr><td>test_mode</td><td>static: the chip is in test configuration for the whole session</td></tr><tr><td>scan_enable</td><td>dynamic: shift (1) or capture (0), switches every pattern</td></tr><tr><td>test clocks</td><td>from pins or an on-chip clock controller</td></tr>
+</table></div>
+<p>Keep scan_enable timing in mind: it fans out to every flop, so it is buffered like a clock tree and given a timing constraint.</p>
+
+<h3>Wrapper and IP scan</h3>
+<p>Hard IP (SerDes, PLL, analog) is wrapped with test collars: wrapper cells on its boundary make the IP's ports controllable and observable so the surrounding logic is tested without the IP, and the IP is tested by itself.</p>
+
+<h3>Chain balancing</h3>
+<p>Chains are balanced to equal length; test time is set by the longest. Mixing clock domains in one chain needs lockup latches; mixing edges (rising and falling flops) places falling-edge flops first in the chain.</p>
+
+<h3>Placement-aware reordering</h3>
+<p>Stitching before placement connects flops arbitrarily; after placement the chain may zig-zag across the die. Reordering by location shortens scan wires dramatically (often 5–10× less scan wirelength) and is standard in place-and-route.</p>
+
+<h3>Scan and timing</h3>
+<div class="tw"><table class="tight">
+<tr><th>Path</th><th>Issue</th><th>Fix</th></tr>
+<tr><td>SI pins</td><td>hold violations (short Q to SI paths)</td><td>hold buffers, inserted by P&amp;R</td></tr><tr><td>scan_enable</td><td>slow transition across thousands of flops</td><td>buffer tree, multicycle in shift</td></tr><tr><td>shift clock</td><td>lower frequency than function</td><td>constrain shift mode separately</td></tr>
+</table></div>
+
+<h3>Outputs for ATPG</h3>
+<p>Insertion writes the test protocol (STIL or tool-specific), the scan chain definitions (chain, length, scan in/out pins) and the netlist with test logic. ATPG reads exactly these; any change to the netlist means re-running insertion checks.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is an X in the capture data worse with compression than without?
+<details class="ans"><summary>Answer</summary><div><p>A compactor XORs many chains into one output; one X makes every combined bit unknown, masking good responses.</p></div></details></li>
+<li>Why reorder scan chains after placement?
+<details class="ans"><summary>Answer</summary><div><p>Original stitching ignores location, so scan wires can cross the die; reordering by position cuts wirelength and routing congestion.</p></div></details></li>
+<li>What is the difference between test_mode and scan_enable?
+<details class="ans"><summary>Answer</summary><div><p>test_mode is static for the session; scan_enable toggles between shift and capture for every pattern.</p></div></details></li>
+</ol>
+</chapter>
+

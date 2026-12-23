@@ -1,0 +1,114 @@
+<part n="V" title="Worked formal practice">
+</part>
+
+<chapter id="fvarb" title="Proving an arbiter and a FIFO">
+<p class="lede">Two blocks appear in every SoC and suit formal perfectly. This chapter writes their full property sets, the kind used in the Proving Ground, and shows what each property catches.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Write mutual exclusion, fairness and no-grant-without-request properties</li><li>Prove FIFO ordering with a symbolic value</li><li>Add covers</li><li>Use mutants to check completeness</li></ul></div>
+
+<h3>The arbiter's properties</h3>
+<div class="tw"><table class="tight">
+<tr><th>Property</th><th>SVA</th></tr>
+<tr><td>At most one grant</td><td>$onehot0(gnt)</td></tr><tr><td>No grant without request</td><td>gnt[i] |-&gt; req[i] (for each i)</td></tr><tr><td>Work conserving</td><td>(req != 0) |-&gt; (gnt != 0), if the spec requires it</td></tr><tr><td>Bounded fairness</td><td>req[i] &amp;&amp; !gnt[i] |-&gt; ##[1:N] gnt[i]</td></tr><tr><td>Hold while busy</td><td>gnt[i] &amp;&amp; lock |=&gt; gnt[i]</td></tr>
+</table></div>
+
+<h3>What each catches</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mutant</th><th>Caught by</th></tr>
+<tr><td>Two grants when two requesters collide</td><td>one-hot</td></tr><tr><td>Grant to the wrong index</td><td>no grant without request</td></tr><tr><td>Priority pointer never rotates</td><td>bounded fairness</td></tr><tr><td>Grant drops during a lock</td><td>hold</td></tr>
+</table></div>
+
+<h3>The FIFO's properties</h3>
+<div class="tw"><table class="tight">
+<tr><th>Property</th><th>SVA</th></tr>
+<tr><td>No overflow</td><td>full |-&gt; !push_accepted</td></tr><tr><td>No underflow</td><td>empty |-&gt; !pop_accepted</td></tr><tr><td>Count correct</td><td>count == pushes − pops (auxiliary counters)</td></tr><tr><td>Ordering and data integrity</td><td>symbolic tracked value leaves exactly once, after earlier entries</td></tr>
+</table></div>
+
+<h3>The symbolic value harness</h3>
+<p>A free constant <code>d</code> and a flag "tracked": when a push carries <code>d</code> and nothing is tracked, start tracking and record the number of entries ahead of it; decrement on pops; assert that when the count reaches zero, the popped data equals <code>d</code>.</p>
+
+<h3>Covers</h3>
+<p>Full, empty, simultaneous push and pop at full and empty, wrap of pointers, every requester granted, every requester starved for N − 1 cycles.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which arbiter property catches a priority pointer that never moves?
+<details class="ans"><summary>Answer</summary><div><p>Bounded fairness: a waiting requester must be granted within N cycles.</p></div></details></li>
+<li>Why does the FIFO harness count entries ahead of the tracked value?
+<details class="ans"><summary>Answer</summary><div><p>So it knows exactly which pop must return the tracked data, proving order.</p></div></details></li>
+<li>Write "no grant without request" for requester 2.
+<details class="ans"><summary>Answer</summary><div><p>gnt[2] |-&gt; req[2].</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="fvlive" title="Liveness, fairness and deadlock">
+<p class="lede">Safety says nothing bad happens; liveness says something good eventually happens. Liveness proofs need fairness assumptions and are usually converted into bounded properties, but some deadlocks only show as liveness failures.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Write liveness properties with s_eventually</li><li>Add fairness assumptions</li><li>Convert liveness to safety</li><li>Find deadlocks and livelocks</li></ul></div>
+
+<h3>Liveness in SVA</h3>
+<p>req |-&gt; s_eventually gnt. A counterexample is an infinite trace: a lasso, a prefix and a loop in which gnt never comes.</p>
+
+<h3>Fairness</h3>
+<p>Liveness often depends on the environment: a consumer must eventually be ready. Assume it: assume property (s_eventually ready). Without fairness, formal finds a trivial counterexample where the environment stalls forever.</p>
+
+<h3>Liveness to safety</h3>
+<p>Track whether a request has been pending longer than N cycles with a counter and assert it never exceeds N. Easier to prove and matches the real requirement for latency.</p>
+
+<h3>Deadlock</h3>
+<p>A state with no exit for some part of the system (two agents each waiting for the other). Shows as a liveness failure, or as a safety property "no state in which both wait and neither can progress".</p>
+
+<h3>Livelock</h3>
+<p>The system moves but never completes (retries forever). Only liveness or bounded-progress properties catch it.</p>
+
+<h3>Practical pattern</h3>
+<div class="tw"><table class="tight">
+<tr><th>Requirement</th><th>Property</th></tr>
+<tr><td>Response within 32 cycles</td><td>bounded safety with counter</td></tr><tr><td>Eventual response, latency unbounded by spec</td><td>liveness with fairness</td></tr><tr><td>No deadlock in protocol</td><td>liveness on every channel or explicit deadlock states</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a liveness proof need fairness assumptions?
+<details class="ans"><summary>Answer</summary><div><p>Otherwise the environment can stall forever, making the property fail for reasons outside the design.</p></div></details></li>
+<li>What does a liveness counterexample look like?
+<details class="ans"><summary>Answer</summary><div><p>A lasso: a finite prefix leading into a loop that repeats forever without the expected event.</p></div></details></li>
+<li>What is the difference between deadlock and livelock?
+<details class="ans"><summary>Answer</summary><div><p>Deadlock stops all progress; livelock keeps changing state without ever completing.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="pchi" title="CHI and ACE: coherent interconnect protocols">
+<p class="lede">Arm's ACE extends AXI with snoops for small clusters; CHI is a layered, packetised protocol for large coherent meshes. Verifying them uses everything in this volume: checkers, formal on controllers, and protocol-level models.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Compare ACE and CHI</li><li>Describe CHI's layers and node types</li><li>List CHI transaction flows</li><li>Plan coherent interconnect verification</li></ul></div>
+
+<h3>ACE vs CHI</h3>
+<div class="tw"><table class="tight">
+<tr><th></th><th>ACE</th><th>CHI</th></tr>
+<tr><td>Basis</td><td>AXI channels + snoop channels</td><td>layered packets: protocol, network, link</td></tr><tr><td>Topology</td><td>crossbar, small clusters</td><td>mesh, ring, large systems</td></tr><tr><td>Scalability</td><td>tens of agents</td><td>hundreds of nodes</td></tr><tr><td>Coherence</td><td>snoop-based</td><td>directory or snoop filter at home nodes</td></tr>
+</table></div>
+
+<h3>CHI node types</h3>
+<div class="tw"><table class="tight">
+<tr><th>Node</th><th>Role</th></tr>
+<tr><td>RN (request node)</td><td>CPU, cluster, coherent master</td></tr><tr><td>HN (home node)</td><td>owns addresses, serialises requests, has snoop filter</td></tr><tr><td>SN (subordinate node)</td><td>memory controller</td></tr><tr><td>MN (misc node)</td><td>DVM and barriers</td></tr>
+</table></div>
+
+<h3>CHI channels</h3>
+<p>REQ (requests), RSP (responses without data), SNP (snoops), DAT (data). Each with link-layer credits for flow control.</p>
+
+<h3>Typical flows</h3>
+<div class="tw"><table class="tight">
+<tr><th>Flow</th><th>Steps</th></tr>
+<tr><td>ReadShared</td><td>RN → HN request, HN snoops if needed, data to RN, completion acknowledgement</td></tr><tr><td>WriteBack</td><td>RN → HN, HN grants buffer, RN sends data</td></tr><tr><td>Snoop</td><td>HN → RN snoop, RN responds with state and possibly data</td></tr><tr><td>DMT/DCT</td><td>direct memory or cache transfer straight to the requester</td></tr>
+</table></div>
+
+<h3>Verification plan</h3>
+<ul><li>Link-layer credit and flow control checkers.</li><li>Protocol checkers for each channel's rules and state transitions.</li><li>Home node formal against the protocol tables.</li><li>System coherence checker with SWMR and data value invariants (@pcoherent).</li><li>High-contention random stress across many RNs.</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What does a CHI home node do?
+<details class="ans"><summary>Answer</summary><div><p>It owns a range of addresses, orders requests to them and tracks sharers with a snoop filter or directory.</p></div></details></li>
+<li>Why does CHI use credits on its channels?
+<details class="ans"><summary>Answer</summary><div><p>Flow control at the link layer: a sender transmits only when the receiver has buffer space.</p></div></details></li>
+<li>What is direct cache transfer?
+<details class="ans"><summary>Answer</summary><div><p>Data for a request is sent from the cache that has it straight to the requester, skipping the home node.</p></div></details></li>
+</ol>
+</chapter>
+

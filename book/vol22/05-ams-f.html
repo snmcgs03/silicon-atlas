@@ -1,0 +1,71 @@
+<chapter id="amsbias" title="Bias circuits and current mirrors">
+<p class="lede">Every analog block runs on bias currents copied from one reference. Mirrors, cascodes and bias generators decide accuracy, headroom and how the block behaves across supply and temperature.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Size a simple and a cascode mirror</li><li>Compute output resistance and headroom</li><li>Build a constant-gm bias</li><li>Distribute bias currents across a chip</li></ul></div>
+
+<h3>The simple mirror</h3>
+<p>Two matched transistors share VGS: IOUT = IREF·(W/L)2/(W/L)1. Accuracy limited by VDS mismatch (channel-length modulation) and VT mismatch.</p>
+
+<h3>Cascode mirrors</h3>
+<div class="tw"><table class="tight">
+<tr><th>Mirror</th><th>Output resistance</th><th>Headroom</th></tr>
+<tr><td>Simple</td><td>ro</td><td>VDSAT</td></tr><tr><td>Cascode</td><td>gm·ro²</td><td>VT + 2·VDSAT</td></tr><tr><td>Wide-swing cascode</td><td>gm·ro²</td><td>2·VDSAT</td></tr><tr><td>Regulated (gain-boosted)</td><td>A·gm·ro²</td><td>2·VDSAT</td></tr>
+</table></div>
+
+<h3>Constant-gm bias</h3>
+<p>A self-biased loop with a resistor sets gm = 1/R (scaled) independent of supply and process, keeping amplifier bandwidth stable across corners. Needs a start-up circuit.</p>
+
+<h3>PTAT and CTAT currents</h3>
+<p>Bias currents can be chosen to rise with temperature (PTAT, from ΔVBE/R), fall (CTAT, from VBE/R) or stay flat (a weighted sum), depending on what the biased block needs.</p>
+
+<h3>Distribution</h3>
+<p>Send currents, not voltages, across a chip: a voltage bias shifts with ground drops, while a current re-mirrored locally is robust. Local mirrors near each block, with decoupling.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A mirror with ratio 4:1 and IREF = 10 µA gives what output?
+<details class="ans"><summary>Answer</summary><div><p>40 µA.</p></div></details></li>
+<li>What does a wide-swing cascode improve over a standard cascode?
+<details class="ans"><summary>Answer</summary><div><p>Output headroom: 2·VDSAT instead of VT + 2·VDSAT.</p></div></details></li>
+<li>Why distribute bias as currents?
+<details class="ans"><summary>Answer</summary><div><p>Voltages shift with ground drops along the way; a current is re-mirrored locally and stays accurate.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="amsfilt" title="Continuous-time filters">
+<p class="lede">Anti-aliasing before an ADC, reconstruction after a DAC, channel selection in a receiver: filters are everywhere in mixed-signal chips. On-chip they are built from op-amps, transconductors and capacitors, and tuned against process spread.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Choose a filter response</li><li>Build Sallen-Key and active-RC biquads</li><li>Use gm-C filters at high frequency</li><li>Tune filters on chip</li></ul></div>
+
+<h3>Responses</h3>
+<div class="tw"><table class="tight">
+<tr><th>Response</th><th>Property</th></tr>
+<tr><td>Butterworth</td><td>flattest passband</td></tr><tr><td>Chebyshev</td><td>steeper roll-off, passband ripple</td></tr><tr><td>Bessel</td><td>linear phase, gentle roll-off</td></tr><tr><td>Elliptic</td><td>steepest, ripple in both bands</td></tr>
+</table></div>
+
+<h3>Active-RC</h3>
+<p>Op-amp integrators with resistors and capacitors: linear, large swing, limited by op-amp bandwidth. Biquad sections (Tow-Thomas, Sallen-Key) build higher orders.</p>
+
+<h3>gm-C</h3>
+<p>Transconductors driving capacitors: fast (hundreds of MHz), less linear, lower power at high frequency.</p>
+
+<h3>Process spread and tuning</h3>
+<p>On-chip R and C vary ±20 % or more, so the corner frequency does too. A master-slave tuning loop locks a replica filter or oscillator to a reference clock and applies the same control to the main filter; or a one-time trim at test.</p>
+
+<h3>Anti-aliasing for ADCs</h3>
+<p>The filter must attenuate everything above fs/2 that would fold into the band. Oversampling relaxes it (sigma-delta CT loops include it inherently).</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which response preserves pulse shapes best?
+<details class="ans"><summary>Answer</summary><div><p>Bessel, because of its nearly linear phase.</p></div></details></li>
+<li>Why do on-chip filters need tuning?
+<details class="ans"><summary>Answer</summary><div><p>Absolute R and C values vary widely with process and temperature, shifting the corner frequency.</p></div></details></li>
+<li>When is gm-C preferred over active-RC?
+<details class="ans"><summary>Answer</summary><div><p>At high frequencies where op-amp bandwidth limits active-RC filters.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v22-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>For</th></tr>
+<tr><td>Razavi, <i>Design of Analog CMOS Integrated Circuits</i></td><td>amplifiers, noise, stability, references</td></tr><tr><td>Jespers and Murmann, <i>Systematic Design of Analog CMOS Circuits</i></td><td>the gm/ID method</td></tr><tr><td>Pelgrom, <i>Analog-to-Digital Conversion</i></td><td>converter specifications and architectures</td></tr><tr><td>Schreier and Temes, <i>Understanding Delta-Sigma Data Converters</i></td><td>sigma-delta modulators</td></tr><tr><td>Gardner, <i>Phaselock Techniques</i>; Razavi, <i>Design of CMOS Phase-Locked Loops</i></td><td>PLL loops and noise</td></tr><tr><td>Hastings, <i>The Art of Analog Layout</i></td><td>matching and layout</td></tr><tr><td>ESDA/JEDEC JS-001 and JS-002</td><td>HBM and CDM test models</td></tr>
+</table></div>
+</chapter>
+

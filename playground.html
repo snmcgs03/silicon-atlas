@@ -5,14 +5,14 @@
 <script>var SA_HOME='https://silicon-atlas.pages.dev/';if(/github\.io$/.test(location.hostname))location.replace(SA_HOME+location.pathname.replace(/^\/silicon-atlas\/?/,'')+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Silicon Atlas · Workbench</title>
-<meta name="description" content="Fifteen chip-design tools in the browser: synthesis, schematics, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis and SPICE. No server.">
+<meta name="description" content="Sixteen chip-design tools: synthesis, schematics, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis, SPICE in the browser, and a real OpenROAD RTL-to-GDSII flow on SKY130.">
 <link rel="canonical" href="https://silicon-atlas.pages.dev/playground.html">
 <meta property="og:type" content="book"><meta property="og:site_name" content="Silicon Atlas">
-<meta property="og:title" content="Silicon Atlas · Workbench"><meta property="og:description" content="Fifteen chip-design tools in the browser: synthesis, schematics, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis and SPICE. No server.">
+<meta property="og:title" content="Silicon Atlas · Workbench"><meta property="og:description" content="Sixteen chip-design tools: synthesis, schematics, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis, SPICE in the browser, and a real OpenROAD RTL-to-GDSII flow on SKY130.">
 <meta property="og:url" content="https://silicon-atlas.pages.dev/playground.html"><meta property="og:image" content="https://silicon-atlas.pages.dev/assets/social.png">
 <meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image"><meta name="author" content="Shashank Nadig M">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIHNjYWxlKDEuMCkiPjxyZWN0IHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiByeD0iMjIiIGZpbGw9IiMwYzExMWQiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjUgLTYuNSkiPjxwYXRoIGQ9Ik0zOC42IDM5QzM3LjIgMzUgMzMuOSAzMi41IDI5LjggMzIuNUMyNSAzMi41IDIxLjggMzUuNCAyMS44IDM5LjVDMjEuOCA0NC42IDI2LjggNDYuMSAzMC4zIDQ3LjNDMzQuOCA0OC44IDM5LjQgNTAuOCAzOS40IDU3QzM5LjQgNjIgMzUuNiA2Ny41IDMwIDY3LjVDMjUuOCA2Ny41IDIyLjQgNjUuNCAyMC44IDYyIiBmaWxsPSJub25lIiBzdHJva2U9IiNlM2E4NTciIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ2IDY3LjVWMzIuNUw2MCA2Ny41VjMyLjVMNjggNTNMNzYgMzIuNVY2Ny41IiBmaWxsPSJub25lIiBzdHJva2U9IiNmM2VkZTAiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTIxIDgxSDMzVjc1LjVINDVWODFINTdWNzUuNUg2Ny41IiBmaWxsPSJub25lIiBzdHJva2U9IiNlM2E4NTciIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSI3MSIgY3k9Ijc1LjUiIHI9IjMuNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTNhODU3IiBzdHJva2Utd2lkdGg9IjIuNCIvPjwvZz48L2c+PC9zdmc+">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Lato:wght@700;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
 <script>try{var t=localStorage.getItem("atlas.theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
@@ -108,7 +108,7 @@ nav.toc { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y
     linear-gradient(180deg, var(--n1), var(--n2));
   background-size: auto, auto, 28px 28px, 28px 28px, auto; background-attachment: local; }
 nav.toc .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 900 22px/1.1 var(--display); letter-spacing: .01em; color: #fff; text-decoration: none; }
-nav.toc .brand::before { content: ""; width: 34px; height: 34px; flex: none; background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==") center / contain no-repeat; filter: drop-shadow(0 4px 12px rgba(154, 124, 255, .35)); }
+nav.toc .brand::before { content: ""; width: 34px; height: 34px; flex: none; background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIHNjYWxlKDEuMCkiPjxyZWN0IHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiByeD0iMjIiIGZpbGw9IiMwYzExMWQiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjUgLTYuNSkiPjxwYXRoIGQ9Ik0zOC42IDM5QzM3LjIgMzUgMzMuOSAzMi41IDI5LjggMzIuNUMyNSAzMi41IDIxLjggMzUuNCAyMS44IDM5LjVDMjEuOCA0NC42IDI2LjggNDYuMSAzMC4zIDQ3LjNDMzQuOCA0OC44IDM5LjQgNTAuOCAzOS40IDU3QzM5LjQgNjIgMzUuNiA2Ny41IDMwIDY3LjVDMjUuOCA2Ny41IDIyLjQgNjUuNCAyMC44IDYyIiBmaWxsPSJub25lIiBzdHJva2U9IiNlM2E4NTciIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ2IDY3LjVWMzIuNUw2MCA2Ny41VjMyLjVMNjggNTNMNzYgMzIuNVY2Ny41IiBmaWxsPSJub25lIiBzdHJva2U9IiNmM2VkZTAiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTIxIDgxSDMzVjc1LjVINDVWODFINTdWNzUuNUg2Ny41IiBmaWxsPSJub25lIiBzdHJva2U9IiNlM2E4NTciIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSI3MSIgY3k9Ijc1LjUiIHI9IjMuNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTNhODU3IiBzdHJva2Utd2lkdGg9IjIuNCIvPjwvZz48L2c+PC9zdmc+") center / contain no-repeat; filter: drop-shadow(0 4px 12px rgba(154, 124, 255, .35)); }
 nav.toc .brand small { flex-basis: 100%; font: 600 11px/1.4 var(--mono); color: var(--n-muted); margin-top: 4px; letter-spacing: .06em; text-transform: uppercase; }
 nav.toc h4 { font: 800 10.5px/1.3 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-1); margin: 24px 0 8px 10px; opacity: .9; }
 nav.toc ol { list-style: none; margin: 0; padding: 0; }
@@ -304,7 +304,7 @@ footer.end { margin: 90px auto 0; max-width: 1010px; padding-top: 20px; border-t
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 22px; padding: 12px clamp(16px, 4vw, 40px);
   background: color-mix(in srgb, var(--n1) 86%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(166, 139, 255, .18); }
 .topbar .mark { display: flex; align-items: center; gap: 10px; font: 900 18px/1 var(--display); color: #fff; text-decoration: none; margin-right: auto; }
-.topbar .mark::before { content: ""; width: 32px; height: 32px; flex: none; background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==") center / contain no-repeat; filter: drop-shadow(0 4px 12px rgba(154, 124, 255, .35)); }
+.topbar .mark::before { content: ""; width: 32px; height: 32px; flex: none; background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIHNjYWxlKDEuMCkiPjxyZWN0IHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiByeD0iMjIiIGZpbGw9IiMwYzExMWQiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjUgLTYuNSkiPjxwYXRoIGQ9Ik0zOC42IDM5QzM3LjIgMzUgMzMuOSAzMi41IDI5LjggMzIuNUMyNSAzMi41IDIxLjggMzUuNCAyMS44IDM5LjVDMjEuOCA0NC42IDI2LjggNDYuMSAzMC4zIDQ3LjNDMzQuOCA0OC44IDM5LjQgNTAuOCAzOS40IDU3QzM5LjQgNjIgMzUuNiA2Ny41IDMwIDY3LjVDMjUuOCA2Ny41IDIyLjQgNjUuNCAyMC44IDYyIiBmaWxsPSJub25lIiBzdHJva2U9IiNlM2E4NTciIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ2IDY3LjVWMzIuNUw2MCA2Ny41VjMyLjVMNjggNTNMNzYgMzIuNVY2Ny41IiBmaWxsPSJub25lIiBzdHJva2U9IiNmM2VkZTAiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTIxIDgxSDMzVjc1LjVINDVWODFINTdWNzUuNUg2Ny41IiBmaWxsPSJub25lIiBzdHJva2U9IiNlM2E4NTciIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSI3MSIgY3k9Ijc1LjUiIHI9IjMuNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTNhODU3IiBzdHJva2Utd2lkdGg9IjIuNCIvPjwvZz48L2c+PC9zdmc+") center / contain no-repeat; filter: drop-shadow(0 4px 12px rgba(154, 124, 255, .35)); }
 .topbar nav { display: flex; gap: 4px; }
 .topbar nav a { color: #d4deef; text-decoration: none; font: 600 14px/1 var(--body); padding: 9px 12px; border-radius: 999px; }
 .topbar nav a:hover { color: var(--gold-1); background: rgba(255, 255, 255, .05); }
@@ -874,6 +874,19 @@ nav.toc .sitelinks { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 10px
 .topbar .ksearch kbd { white-space: nowrap; }
 @media (max-width: 1500px) { .topbar nav a { padding: 9px 9px; } .topbar nav a.gh { display: none; } }
 @media (max-width: 1180px) { .topbar .ksearch span { display: none; } }
+code, pre, kbd, samp, textarea, .mono, .lerr, .codebox { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+/* accounts */
+.topbar .acct { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; margin-right: 8px; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; color: #e8ecf6; font: 600 13px var(--body); text-decoration: none; white-space: nowrap; }
+.topbar .acct:hover { border-color: #9a7cff; } .topbar .acct img { border-radius: 50%; }
+.acrow { display: flex; gap: 12px; align-items: center; margin: 6px 0 12px; } .acrow img { border-radius: 50%; } .acrow span { display: block; color: var(--muted); font-size: 13px; }
+.acsw { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 8px 0; }
+.profh { display: flex; gap: 18px; align-items: center; } .profh img { border-radius: 50%; border: 2px solid rgba(255,255,255,.3); }
+.profh h1 { margin: 0; } .profh p { margin: 4px 0 0; opacity: .8; }
+.pstats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; } .pstats div { border: 1px solid rgba(255,255,255,.18); border-radius: 12px; padding: 10px 16px; font-size: 13px; }
+.pstats b { display: block; font: 800 26px var(--display); }
+.wbbar { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--good) var(--p), var(--rule) var(--p)); }
+/* text never turns operators like |=> or -> into arrow glyphs (contextual alternates off everywhere) */
+body { font-feature-settings: "calt" 0; }
 
 </style>
 </head>
@@ -889,7 +902,7 @@ ol.innerHTML=hits.map((e,i)=>'<li class="'+(i?'':'on')+'"><a href="'+e[2]+'"><sp
 document.querySelector('.ksearch').onclick=open;inp.oninput=draw;pal.onclick=e=>{if(e.target===pal)close();};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();pal.hidden?open():close();}
 else if(!pal.hidden){if(e.key==='Escape')close();else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();cur=Math.max(0,Math.min(hits.length-1,cur+(e.key==='ArrowDown'?1:-1)));[...ol.children].forEach((l,i)=>l.classList.toggle('on',i===cur));ol.children[cur]&&ol.children[cur].scrollIntoView({block:'nearest'});}
-else if(e.key==='Enter'&&hits[cur]){location.href=hits[cur][2];close();}}});})();</script><header class="hero phero navy-bg on-navy"><div class="hero-in one"><div><span class="pillk">Workbench</span><h1><span class="g1">Your bench,</span><span class="g2">in the browser</span></h1><p class="tag">Fifteen chip-design tools on one page: synthesis, schematics, FPGA mapping, simulation with waveforms and coverage, formal proof and equivalence, static timing, fault simulation, ATPG, scan, logic and memory BIST, fault diagnosis and SPICE. Everything runs on your machine in WebAssembly and JavaScript: no account, no server, no queue, and your code never leaves the browser.</p><div class=pstats><div><b>15</b><span>tools</span></div><div><b>0</b><span>servers</span></div><div><b>0</b><span>sign-ups</span></div><div><b>Yosys + ngspice</b><span>real engines</span></div></div></div></div></header><style>
+else if(e.key==='Enter'&&hits[cur]){location.href=hits[cur][2];close();}}});})();</script><header class="hero phero navy-bg on-navy"><div class="hero-in one"><div><span class="pillk">Workbench</span><h1><span class="g1">Your bench,</span><span class="g2">in the browser</span></h1><p class="tag">Sixteen chip-design tools on one page. Fifteen run on your machine in WebAssembly and JavaScript, with no account and no upload: synthesis, schematics, FPGA mapping, simulation with waveforms and coverage, formal proof and equivalence, static timing, fault simulation, ATPG, scan, logic and memory BIST, fault diagnosis and SPICE. The sixteenth turns your design into a real SKY130 layout with OpenROAD; it runs on a build server and needs you to sign in with GitHub.</p><div class=pstats><div><b>16</b><span>tools</span></div><div><b>15</b><span>in your browser</span></div><div><b>SKY130</b><span>real layouts</span></div><div><b>Yosys · ngspice · OpenROAD</b><span>real engines</span></div></div></div></div></header><style>
 .wb [hidden] { display: none !important; }
 .wb { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 22px; align-items: start; }
 @media (max-width: 900px) { .wb { grid-template-columns: minmax(0, 1fr); } }
@@ -946,6 +959,7 @@ else if(e.key==='Enter'&&hits[cur]){location.href=hits[cur][2];close();}}});})()
 .wbbar { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--good) var(--p), var(--rule) var(--p)); }
 .wbchain div { font: 12px/2 var(--mono); margin: 6px 0; overflow-x: auto; white-space: nowrap; }
 .wbchain span { border: 1px solid var(--rule); border-radius: 6px; padding: 2px 6px; background: var(--surface); }
+.wblayout { display: block; max-width: 100%; width: 560px; border-radius: 12px; border: 1px solid var(--rule); margin: 12px 0; background: #0b1020; }
 .wbwhy { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 26px 0 0; }
 .wbwhy div { border: 1px solid var(--rule); border-radius: 12px; padding: 14px; background: var(--surface); font-size: 14px; }
 .wbwhy b { display: block; font: 800 15px var(--display); margin-bottom: 4px; }
@@ -964,6 +978,8 @@ else if(e.key==='Enter'&&hits[cur]){location.href=hits[cur][2];close();}}});})()
 <label data-p="lbist">Patterns <input id="wbLb" type="number" min="32" max="20000" value="1024"></label>
 <label data-p="lbist">LFSR seed <input id="wbSeed" type="number" min="1" value="1"></label>
 <label data-p="march">Algorithm <select id="wbMarchX"></select></label>
+<label data-p="gds">Clock period (ns) <input id="wbGdsP" type="number" min="2" max="100" step="0.5" value="10"></label>
+<label data-p="gds">Core utilisation (%) <input id="wbGdsU" type="number" min="10" max="70" value="40"></label>
 <label data-p="march">Words <input id="wbWords" type="number" min="8" max="256" value="16"></label>
 </div>
 <div class="wbed">
@@ -980,10 +996,10 @@ stat
 </div>
 <div id="wbR" aria-live="polite"></div>
 <div class="wbwhy">
-<div><b>Private by design</b>Your RTL is processed in this tab. Nothing is uploaded, so you can try ideas from work without asking anyone.</div>
+<div><b>Private by design</b>Fifteen tools process your RTL in this tab; nothing is uploaded. Only Place &amp; route sends the design to the layout runner, and only when you press Run.</div>
 <div><b>Real engines</b>Yosys does synthesis and proofs, ngspice runs circuits; the simulation, timing and test engine is open source in <code>book/wb/engine.js</code>.</div>
 <div><b>Works offline</b>After the first run the engines are cached by your browser; a train or a lab without internet is fine.</div>
-<div><b>Linked to the book</b>Every tool has chapters behind it: Volume 0 for logic and timing, 12 for DFT and scan, 13 for STA and ATPG inside, 9 for analog, 17 for verification.</div>
+<div><b>Linked to the book</b>Every tool has chapters behind it: Volume 0 for logic and timing, 12 for DFT and scan, 13 for STA and ATPG inside, 9 and 22 for analog, 17 and 23 for verification and formal, 20 for test, 21 for place and route.</div>
 </div>
 </section></div></main><footer class="foot navy-bg"><p><b>Silicon Atlas</b> &#169; 2026 Shashank Nadig M. Text and figures: CC BY-SA 4.0. RTL, software and tools: Apache-2.0. Proving Ground grading runs <a href="https://yowasp.org/" style="color:#c9b8ff">YoWASP Yosys</a> (ISC licence) in your browser. Source: <a href="https://github.com/snmcgs03/silicon-atlas" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas</a>.</p></footer>
 <script>
@@ -1822,7 +1838,8 @@ const TOOLS = [
     ['prove', 'Prove', 'Every assert inside `ifdef FORMAL holds for every input, N cycles from reset', ['A', 'cycles']],
     ['equiv', 'Equivalence', 'Prove design A and design B produce the same outputs', ['A', 'B', 'cycles']]]],
   ['Implement', [
-    ['sta', 'Timing (STA)', 'Arrival times, slack, the critical path and Fmax from your SDC', ['A', 'sdc']]]],
+    ['sta', 'Timing (STA)', 'Arrival times, slack, the critical path and Fmax from your SDC', ['A', 'sdc']],
+    ['gds', 'Place & route (SKY130)', 'A real OpenROAD flow to GDSII: layout picture, timing, area, power (sign in)', ['A', 'gds']]]],
   ['Test (DFT)', [
     ['fsim', 'Fault simulation', 'Grade your stimulus: which stuck-at faults would it catch?', ['A', 'stim']],
     ['atpg', 'ATPG', 'Generate stuck-at tests with PODEM, prove redundancy, compact the set', ['A']],
@@ -2153,6 +2170,57 @@ sim.setNetList(e.data.net);const r=await sim.runSim();postMessage({t:'done',r});
   out(`<div class="wbleg">${series.map((s, k) => `<span><i style="background:${col[k % col.length]}"></i>${esc(s.name)}${isAC ? ' (dB)' : ''}</span>`).join('')}</div>${svg}` +
     (meas.length ? table(['Measurement', 'Value'], meas) : '') + `<p class="wbnote">ngspice 45 compiled to WebAssembly (EEcircuit engine), ${r.numPoints} points. Level-1 MOSFET models keep the examples readable; paste any SPICE deck.</p>`);
 };
+/* ---------------- place and route (server: GitHub Actions + OpenROAD) ---------------- */
+const api = async (path, opt = {}) => { const r = await fetch(path, { credentials: 'same-origin', ...opt });
+  const ct = r.headers.get('content-type') || ''; if (!ct.includes('json')) throw new Error('This copy of the site has no back end for layout jobs.');
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; };
+const fmtNum = (v, d = 2) => (typeof v === 'number' ? (Math.abs(v) >= 1000 ? v.toFixed(0) : v.toFixed(d)) : esc(v));
+function jobView(j) {
+  const m = j.metrics || {}, files = Object.fromEntries((j.files || []).map((f) => [f.name, f]));
+  const url = (n) => `/api/gds/files/${encodeURIComponent(j.id)}/${n}`;
+  const took = j.finished && j.started ? ` in ${Math.round((j.finished - j.started) / 60)} min` : '';
+  if (j.status === 'queued' || j.status === 'running') return box('', `<b>${j.status === 'queued' ? 'Queued: waiting for a free runner' : 'Running: synthesis, floorplan, placement, clock tree, routing, finishing'}</b> (${Math.round((Date.now() / 1000 - j.created) / 60)} min so far, usually 4 to 10 minutes). This page checks every 15 seconds; you can leave and come back.`);
+  if (j.status !== 'done') return box('err', '<b>The flow failed.</b>') + `<pre class="lerr">${esc((j.log || '').slice(-6000))}</pre>` + (files['flow.log'] ? `<div class="lbtns"><a class="btn-ghost2" href="${url('flow.log')}" target="_blank">Full flow log</a></div>` : '');
+  const kvs = [['setup slack (WNS)', m.setup_wns_ns !== undefined ? fmtNum(m.setup_wns_ns) + ' ns' : '&#8212;', m.setup_wns_ns < 0 ? 'neg' : ''], ['cell area', m.cell_area_um2 !== undefined ? fmtNum(m.cell_area_um2, 0) + ' &#181;m&#178;' : '&#8212;'],
+    ['instances', m.instances ?? '&#8212;'], ['routing DRC errors', m.drc_errors ?? '&#8212;', m.drc_errors > 0 ? 'neg' : '']];
+  const rows = Object.entries(m).filter(([k]) => k !== 'raw_keys').map(([k, v]) => [esc(k.replace(/_/g, ' ')), fmtNum(v, 4)]);
+  return box('ok', `<b>&#10003; Layout finished${took}</b>: ${esc(j.top)} at ${j.period} ns, ${j.utilization} % utilisation, SKY130 HD.`) + kv(kvs) +
+    (files['layout.png'] ? `<a href="${url('layout.png')}" target="_blank"><img class="wblayout" src="${url('layout.png')}" alt="Final layout of ${esc(j.top)}"></a>` : '<p>No layout picture (KLayout was not available in the runner).</p>') +
+    '<div class="lbtns">' + [['final.gds.gz', 'GDSII (gzip)'], ['netlist.v', 'Gate-level netlist'], ['timing.rpt', 'Timing report'], ['drc.rpt', 'DRC report'], ['flow.log', 'Flow log']]
+      .filter(([n]) => files[n]).map(([n, t]) => `<a class="btn-ghost2" href="${url(n)}" download>${t}</a>`).join('') + '</div>' +
+    table(['Metric', 'Value'], rows) +
+    '<p class="wbnote">OpenROAD-flow-scripts on the SkyWater SKY130 HD library: Yosys synthesis, floorplan, global and detailed placement, clock-tree synthesis, global and detailed routing, parasitic extraction and sign-off timing. Real tools and a real PDK; DRC and LVS here are the flow\'s own checks, not a foundry sign-off.</p>';
+}
+let gdsTimer = null;
+async function gdsPoll(id) {
+  clearTimeout(gdsTimer);
+  const j = await api('/api/gds/jobs/' + encodeURIComponent(id));
+  if (S.tool !== 'gds') return;
+  $('wbGdsJob').innerHTML = jobView(j);
+  if (j.status === 'queued' || j.status === 'running') gdsTimer = setTimeout(() => gdsPoll(id).catch(() => {}), 15000);
+  else gdsList().catch(() => {});
+}
+async function gdsList() {
+  const r = await api('/api/gds/jobs');
+  const el = $('wbGdsList'); if (!el) return r;
+  el.innerHTML = r.jobs.length ? `<h4>Your layout jobs</h4>` + table(['Started', 'Top', 'Period', 'Status', ''], r.jobs.map((j) => [new Date(j.created * 1000).toLocaleString(), esc(j.top), j.period + ' ns', esc(j.status), `<button class="btn-ghost2" data-job="${esc(j.id)}">Open</button>`])) + `<p class="wbnote">${r.left} of ${r.perDay} jobs left today.</p>` : '';
+  el.onclick = (e) => { const b = e.target.closest('[data-job]'); if (b) { $('wbGdsJob').innerHTML = box('', 'Loading&#8230;'); gdsPoll(b.dataset.job).catch((x) => { $('wbGdsJob').innerHTML = box('err', esc(x.message)); }); } };
+  return r;
+}
+R.gds = async () => {
+  const acct = window.atlasAccount;
+  if (!acct || !acct.configured || !acct.configured.gds) return out(box('bad', '<b>Layout jobs are not switched on for this copy of the site.</b> Every other tool works without a server; this one runs OpenROAD on a GitHub Actions runner. On your own copy, see DEPLOY.md, section "Accounts and layout jobs".'));
+  if (!acct.user) return out(box('', `<b>Sign in to run a layout.</b> Place and route runs the real OpenROAD flow on a server for about 5 minutes, so it needs an account (free, GitHub sign-in, ${'5'} jobs a day).`) + `<div class="lbtns"><a class="btn-gold" href="/api/auth/login?next=${encodeURIComponent('/playground#gds')}">Sign in with GitHub</a></div>`);
+  const A = $('wbA').value, top = (A.match(/\bmodule\s+(top)\b/) ? 'top' : ((A.match(/\bmodule\s+([A-Za-z_]\w*)/) || [])[1] || 'top'));
+  out(box('', 'Submitting&#8230;') + '<div id="wbGdsJob"></div><div id="wbGdsList"></div>');
+  try {
+    const r = await api('/api/gds/jobs', { method: 'POST', headers: { 'x-atlas': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ top, verilog: A, period: +$('wbGdsP').value || 10, utilization: +$('wbGdsU').value || 40 }) });
+    $('wbR').firstChild.remove();
+    $('wbGdsJob').innerHTML = box('', 'Queued.');
+    await gdsPoll(r.id); await gdsList();
+  } catch (e) { $('wbR').innerHTML = box('bad', esc(e.message)) + '<div id="wbGdsJob"></div><div id="wbGdsList"></div>'; gdsList().catch(() => {}); }
+};
 R.script = async () => {
   const d = await yosys({ 'a.v': $('wbA').value, 'b.v': $('wbB').value }, $('wbScript').value, []);
   out(`<pre class="lerr">${esc((d.log || d.m || '').slice(-30000))}</pre>`);
@@ -2167,10 +2235,11 @@ function pick(t) {
   S.tool = t; const T = ALL[t];
   document.querySelectorAll('#wbRail button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
   $('wbTitle').innerHTML = `<span>${T.group}</span>${T.name}`; $('wbDesc').textContent = T.desc;
-  for (const p of ['A', 'B', 'stim', 'sdc', 'spice', 'march', 'script', 'cycles', 'schem', 'fpga', 'scan', 'lbist']) document.querySelectorAll(`[data-p="${p}"]`).forEach((el) => { el.hidden = !T.panes.includes(p); });
+  for (const p of ['A', 'B', 'stim', 'sdc', 'spice', 'march', 'script', 'cycles', 'schem', 'fpga', 'scan', 'lbist', 'gds']) document.querySelectorAll(`[data-p="${p}"]`).forEach((el) => { el.hidden = !T.panes.includes(p); });
   $('wbEx').hidden = t === 'spice' || t === 'mbist'; $('wbExS').hidden = t !== 'spice';
   if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
   out(''); status(''); save();
+  if (t === 'gds') { $('wbR').innerHTML = '<div id="wbGdsJob"></div><div id="wbGdsList"></div>'; if (window.atlasAccount && window.atlasAccount.user) gdsList().catch(() => {}); }
 }
 function loadPreset(name) {
   const p = WB_PRESETS[name]; if (!p) return; S.preset = name;
@@ -2195,6 +2264,7 @@ function init() {
   if (!$('wbSpice').value) $('wbSpice').value = Object.values(WB_SPICE)[0];
   if (!$('wbMarch').value) $('wbMarch').value = WB.MARCH['March C-'];
   rail(); $('wbRun').onclick = run;
+  document.addEventListener('atlas:account', () => { if (S.tool === 'gds') pick('gds'); });
   document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); } });
   const h = location.hash.slice(1); pick(ALL[h] ? h : (ALL[S.tool] ? S.tool : 'sim'));
 }
@@ -2210,6 +2280,7 @@ const hs=[...document.querySelectorAll('section.ch h3[id]')].filter(h=>!/^Check 
 const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting&&e.boundingClientRect.top<0&&Date.now()-t0>4000){const k='vol'+v+'.html#'+e.target.id;if(!R[k]){R[k]=Date.now();p('atlas.read',R);}}
  if(e.isIntersecting){last=e.target;const s=e.target.closest('section.ch'),h2=s&&s.querySelector('h2');p('atlas.last',{v:v,id:e.target.id,lt:e.target.textContent.trim(),ct:h2?h2.textContent.replace(/^\d+/,'').trim():'',t:Date.now()});}}},{threshold:0});
 hs.forEach(h=>io.observe(h));})();</script>
+<script src="account.js" defer></script>
 <script>(function(){const T=[["", "System", "light or dark, as your device", "#f6f7fb", "#081226", "#8f6cf5"], ["iris", "Iris", "the default: paper white and iris", "#f6f7fb", "#0b1a33", "#8f6cf5"], ["midnight", "Midnight", "the default, after dark", "#081226", "#0e1d38", "#74b3ff"], ["wafer", "Wafer", "cream and copper", "#f8f3ec", "#22140c", "#c8693d"], ["cleanroom", "Cleanroom", "white and teal", "#f4f8f8", "#072226", "#17a596"], ["notebook", "Lab notebook", "paper and blue ink", "#f3ecd9", "#141d33", "#2f5cc0"], ["monsoon", "Monsoon", "slate green and rain blue", "#eef1ef", "#13201d", "#468a64"], ["scope", "Oscilloscope", "black and trace green", "#050b07", "#0a140e", "#4cf08a"], ["goldbond", "Gold bond", "black and bond-wire gold", "#0b0a08", "#15130f", "#e9b949"], ["tapeout", "Tape-out night", "magenta and cyan neon", "#12081f", "#7df9ff", "#ff5fc8"], ["hotspot", "Hotspot", "an IR-drop heat map", "#0f0a0a", "#ff7a3d", "#d61f3c"], ["photonic", "Photonic", "deep blue spectrum", "#060a1c", "#59d4ff", "#ff6fb0"], ["contrast", "High contrast", "maximum legibility", "#000000", "#ffffff", "#ffe500"]];const de=document.documentElement;
 const cur=()=>{try{return localStorage.getItem('atlas.theme')||''}catch(e){return ''}};
 const sw=t=>'<i style="--a:'+t[3]+';--b:'+t[4]+';--c:'+t[5]+'"></i>';

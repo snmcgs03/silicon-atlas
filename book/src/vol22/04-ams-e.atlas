@@ -1,0 +1,91 @@
+@part V | Clocks, links and protection
+
+@chapter amsosc | Oscillators
+> Every clock starts at an oscillator: a crystal for accuracy, an RC or relaxation oscillator for cheap always-on timing, a ring or LC oscillator inside a PLL. Each has its own noise and stability character.
+goals: Compare crystal, RC, ring and LC oscillators; State the Barkhausen condition; Estimate ring oscillator frequency; Relate Q to phase noise
+
+## The oscillation condition
+Loop gain of magnitude at least one with total phase shift of 360° at the oscillation frequency (Barkhausen). Start-up needs gain above one; amplitude limiting brings it to exactly one.
+
+## Types
+| Type | Accuracy | Phase noise | Use |
+| Crystal (Pierce) | ppm | excellent | reference clocks |
+| MEMS | ppm with compensation | good | crystal replacement |
+| RC / relaxation | ±1–2 % after trim | poor | low-power timers, MCU clocks |
+| Ring | poor alone | poor | inside PLLs, sensors |
+| LC | good | good | high-frequency PLLs, RF |
+
+## Ring oscillators
+N inverters (N odd) in a loop: f = 1/(2·N·td). Tuned by supply (current-starved) or load. Cheap, wide tuning, but noisy.
+
+## LC oscillators
+A tank with inductance L and capacitance C oscillates at 1/(2π√LC); a cross-coupled pair cancels the tank loss. Higher tank Q means lower phase noise (Leeson's model).
+
+## The Pierce crystal oscillator
+An inverter with the crystal in feedback and two load capacitors. The load capacitance must match the crystal specification or the frequency shifts; drive level must stay within limits.
+
+## Low-power always-on clocks
+A 32.768 kHz crystal or an RC oscillator runs in sleep for real-time clocks and wake-up timers, drawing well under a microamp.
+
+?? Frequency of a 5-stage ring with 20 ps per stage? || 1/(2 × 5 × 20 ps) = 5 GHz.
+?? Why does an LC oscillator have lower phase noise than a ring? || Its tank has high quality factor Q, which filters noise around the oscillation frequency.
+?? Why must a Pierce oscillator's load capacitors match the crystal spec? || The crystal is cut to oscillate at its nominal frequency with that load; other values pull the frequency.
+
+@chapter amsserfe | The SerDes analog front end
+> Behind every PCIe or Ethernet lane is an analog front end that recovers bits from a channel that destroyed them. Equalisers, clock recovery and the transmitter driver each fight a specific impairment.
+goals: Explain channel loss and inter-symbol interference; Compare FFE, CTLE and DFE; Describe a CDR loop; Connect PAM4 to its analog cost
+
+## The channel
+Loss rises with frequency (skin effect, dielectric loss), smearing each symbol into its neighbours (ISI). Reflections from connectors and vias add more.
+
+## Equalisation
+| Equaliser | Where | How |
+| FFE (feed-forward, pre-emphasis) | transmitter | FIR filter boosts transitions |
+| CTLE | receiver input | analog high-pass peaking |
+| DFE | receiver after slicer | subtracts post-cursor ISI using past decisions |
+| ADC + DSP | receiver | digital FFE/DFE after a high-speed ADC |
+
+## Clock and data recovery
+A phase detector (bang-bang or Mueller–Müller) compares data edges with the sampling clock; a loop adjusts a phase interpolator or oscillator. CDR bandwidth tracks low-frequency jitter while rejecting high-frequency jitter.
+
+## The transmitter
+Current-mode (CML) or voltage-mode (SST) drivers with segments for FFE taps and termination matched to the channel.
+
+## PAM4
+Four levels carry two bits per symbol at half the symbol rate, but each eye is a third of the height: about 9.5 dB less SNR, which pushes designs to ADC-based receivers with DSP.
+
+## Adaptation
+Equaliser coefficients adapt during link training using LMS-style algorithms on error samples.
+
+?? Why can a DFE remove ISI without amplifying noise? || It subtracts post-cursor ISI using already decided bits, so it does not boost high-frequency noise like a linear equaliser.
+?? What does a CTLE do? || Boosts high frequencies relative to low ones, partly inverting the channel's loss.
+?? Why does PAM4 cost SNR? || Three eyes share the same swing, so each is about one third the height of an NRZ eye.
+
+@chapter amsesd | ESD protection design
+> Electrostatic discharge delivers amperes in nanoseconds through pins never meant for it. ESD protection must divert that current safely without disturbing normal signals, and it is designed with the I/O and the power network together.
+goals: Name the ESD test models; Design a rail-based protection scheme; Size clamps and discharge paths; Handle cross-domain and high-speed pins
+
+## Test models
+| Model | Represents | Typical target |
+| HBM (human body) | a charged person touching a pin | 2 kV |
+| CDM (charged device) | the chip itself discharging to ground | 250–500 V |
+| System-level (IEC 61000-4-2) | discharge into the finished product | 8 kV contact, handled at board level |
+
+## Rail-based protection
+Each I/O has diodes to VDD and VSS; a large power clamp between VDD and VSS conducts during ESD events. Current flows pad → diode → rail → clamp → other rail → diode → grounded pin.
+
+## The power clamp
+An RC-triggered big NMOS: the fast ESD edge turns it on, normal power-up (slow) does not. Size sets the voltage drop during the event.
+
+## The design window
+Protection must turn on above the maximum operating voltage and clamp below the voltage that damages the gate oxide or junctions of the protected circuit.
+
+## Cross-domain and high-speed pins
+Signals between power domains need local clamps at the receiver; high-speed pins need low-capacitance protection (small diodes, T-coils) to keep bandwidth.
+
+## Layout
+Wide metal, many vias and short paths in the discharge route; resistance in the path shows up directly as clamp voltage. ESD path checks verify this on the final layout (@pirel).
+
+?? Why must an ESD power clamp not trigger during normal power-up? || Power-up is slow; the RC trigger only responds to fast ESD edges, avoiding a short across the supply.
+?? Which model is about the chip discharging itself? || The charged device model (CDM).
+?? Why is ESD capacitance critical on SerDes pins? || Extra capacitance lowers bandwidth and degrades the eye.

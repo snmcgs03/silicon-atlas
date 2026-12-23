@@ -64,6 +64,7 @@ CSS = r"""
 .wbbar { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--good) var(--p), var(--rule) var(--p)); }
 .wbchain div { font: 12px/2 var(--mono); margin: 6px 0; overflow-x: auto; white-space: nowrap; }
 .wbchain span { border: 1px solid var(--rule); border-radius: 6px; padding: 2px 6px; background: var(--surface); }
+.wblayout { display: block; max-width: 100%; width: 560px; border-radius: 12px; border: 1px solid var(--rule); margin: 12px 0; background: #0b1020; }
 .wbwhy { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 26px 0 0; }
 .wbwhy div { border: 1px solid var(--rule); border-radius: 12px; padding: 14px; background: var(--surface); font-size: 14px; }
 .wbwhy b { display: block; font: 800 15px var(--display); margin-bottom: 4px; }
@@ -72,12 +73,13 @@ CSS = r"""
 def page(ctx, topbar, phero, footer, yowasp_ver):
     js_files = ["engine.js", "presets.js", "ui.js"]
     js = "\n".join((HERE / "wb" / f).read_text() for f in js_files).replace("__VER__", yowasp_ver)
-    n_tools = 15
+    n_tools = 16
     inner = (topbar("playground.html") + phero("Workbench", "Your bench,", "in the browser",
-        "Fifteen chip-design tools on one page: synthesis, schematics, FPGA mapping, simulation with waveforms and coverage, "
-        "formal proof and equivalence, static timing, fault simulation, ATPG, scan, logic and memory BIST, fault diagnosis and SPICE. "
-        "Everything runs on your machine in WebAssembly and JavaScript: no account, no server, no queue, and your code never leaves the browser.",
-        stats=((n_tools, "tools"), ("0", "servers"), ("0", "sign-ups"), ("Yosys + ngspice", "real engines")))
+        "Sixteen chip-design tools on one page. Fifteen run on your machine in WebAssembly and JavaScript, with no account and no upload: "
+        "synthesis, schematics, FPGA mapping, simulation with waveforms and coverage, formal proof and equivalence, static timing, "
+        "fault simulation, ATPG, scan, logic and memory BIST, fault diagnosis and SPICE. The sixteenth turns your design into a real "
+        "SKY130 layout with OpenROAD; it runs on a build server and needs you to sign in with GitHub.",
+        stats=((n_tools, "tools"), ("15", "in your browser"), ("SKY130", "real layouts"), ("Yosys · ngspice · OpenROAD", "real engines")))
         + f'''<style>{CSS}</style><main class="band"><div class="band-in wb">
 <nav id="wbRail" aria-label="Tools"></nav>
 <section>
@@ -93,6 +95,8 @@ def page(ctx, topbar, phero, footer, yowasp_ver):
 <label data-p="lbist">Patterns <input id="wbLb" type="number" min="32" max="20000" value="1024"></label>
 <label data-p="lbist">LFSR seed <input id="wbSeed" type="number" min="1" value="1"></label>
 <label data-p="march">Algorithm <select id="wbMarchX"></select></label>
+<label data-p="gds">Clock period (ns) <input id="wbGdsP" type="number" min="2" max="100" step="0.5" value="10"></label>
+<label data-p="gds">Core utilisation (%) <input id="wbGdsU" type="number" min="10" max="70" value="40"></label>
 <label data-p="march">Words <input id="wbWords" type="number" min="8" max="256" value="16"></label>
 </div>
 <div class="wbed">
@@ -109,10 +113,10 @@ stat
 </div>
 <div id="wbR" aria-live="polite"></div>
 <div class="wbwhy">
-<div><b>Private by design</b>Your RTL is processed in this tab. Nothing is uploaded, so you can try ideas from work without asking anyone.</div>
+<div><b>Private by design</b>Fifteen tools process your RTL in this tab; nothing is uploaded. Only Place &amp; route sends the design to the layout runner, and only when you press Run.</div>
 <div><b>Real engines</b>Yosys does synthesis and proofs, ngspice runs circuits; the simulation, timing and test engine is open source in <code>book/wb/engine.js</code>.</div>
 <div><b>Works offline</b>After the first run the engines are cached by your browser; a train or a lab without internet is fine.</div>
-<div><b>Linked to the book</b>Every tool has chapters behind it: Volume 0 for logic and timing, 12 for DFT and scan, 13 for STA and ATPG inside, 9 for analog, 17 for verification.</div>
+<div><b>Linked to the book</b>Every tool has chapters behind it: Volume 0 for logic and timing, 12 for DFT and scan, 13 for STA and ATPG inside, 9 and 22 for analog, 17 and 23 for verification and formal, 20 for test, 21 for place and route.</div>
 </div>
 </section></div></main>''' + footer())
-    return ctx["page"]("Silicon Atlas · Workbench", "Fifteen chip-design tools in the browser: synthesis, schematics, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis and SPICE. No server.", inner, ctx["css"], js, "playground.html")
+    return ctx["page"]("Silicon Atlas · Workbench", "Sixteen chip-design tools: synthesis, schematics, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis, SPICE in the browser, and a real OpenROAD RTL-to-GDSII flow on SKY130.", inner, ctx["css"], js, "playground.html")

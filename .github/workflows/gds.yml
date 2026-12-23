@@ -1,0 +1,45 @@
+# RTL-to-layout jobs for the Workbench "Place & route (SKY130)" tool.
+# Started by the site's /api/gds/jobs function (workflow_dispatch) or by hand with job = selftest.
+# The flow is OpenROAD-flow-scripts on the SKY130 HD library inside the official ORFS container.
+# The design is fetched from the site and the results are posted back with RUNNER_SECRET; the flow's
+# own output goes to a file, so this public log shows only stage names, never the design.
+name: gds
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Job id from the site, or selftest"
+        required: true
+        default: selftest
+      api:
+        description: "Site that sent the job"
+        required: true
+        default: https://silicon-atlas.pages.dev
+permissions:
+  contents: read
+concurrency:
+  group: gds-${{ github.event.inputs.job }}
+  cancel-in-progress: false
+jobs:
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    container:
+      image: ${{ vars.ORFS_IMAGE || 'openroad/orfs:latest' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/gds
+      - name: Build the layout
+        env:
+          JOB: ${{ github.event.inputs.job }}
+          API: ${{ github.event.inputs.api }}
+          RUNNER_SECRET: ${{ secrets.RUNNER_SECRET }}
+        run: python3 tools/gds/run_job.py
+      - name: Keep the self-test results
+        if: ${{ always() && github.event.inputs.job == 'selftest' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-layout
+          path: /tmp/gds/out/
+          if-no-files-found: warn

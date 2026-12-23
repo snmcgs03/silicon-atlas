@@ -1,0 +1,14 @@
+name = "silicon-atlas-test"
+pages_build_output_dir = "./site"
+compatibility_date = "2026-12-01"
+[[d1_databases]]
+binding = "DB"
+database_name = "atlas"
+database_id = "00000000-0000-0000-0000-000000000000"
+[vars]
+GITHUB_CLIENT_ID = "cid"
+GITHUB_CLIENT_SECRET = "csecret"
+GH_DISPATCH_TOKEN = "dtoken"
+RUNNER_SECRET = "runner-secret-123"
+GH_WEB_BASE = "http://127.0.0.1:8790"
+GH_API_BASE = "http://127.0.0.1:8790"

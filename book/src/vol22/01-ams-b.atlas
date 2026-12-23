@@ -1,0 +1,177 @@
+@part II | Data converters and clocks in depth
+
+@chapter amsspec | Converter specifications
+> A converter datasheet is read in two halves: static linearity and dynamic performance. Each number maps to a design cause, and the system designer must know which matters for the application.
+goals: Define DNL, INL, offset and gain error; Define SNR, SNDR, SFDR, THD and ENOB; Compute ENOB from SNDR; Match converter specs to applications
+
+## Static specifications
+| Spec | Meaning |
+| Offset | shift of the whole transfer curve |
+| Gain error | slope error after removing offset |
+| DNL | each code width minus 1 LSB; DNL = −1 is a missing code |
+| INL | deviation of each code from the best-fit or end-point line |
+| Monotonicity | output never decreases as input increases |
+
+## Dynamic specifications
+| Spec | Meaning |
+| SNR | signal to noise, excluding harmonics |
+| THD | total harmonic distortion |
+| SNDR (SINAD) | signal to noise plus distortion |
+| SFDR | signal to the largest spur |
+| ENOB | (SNDR − 1.76) / 6.02 |
+| ERBW | input frequency where ENOB drops by 0.5 bit |
+
+## Measuring with an FFT
+Apply a pure sine with coherent sampling (an integer, prime number of cycles in the record) so no window is needed; compute power in the bin, harmonics and the rest. A histogram of codes for a sine or ramp gives DNL and INL.
+
+## Figures of merit
+| FoM | Formula | Used for |
+| Walden | P / (2^ENOB · fs) J/conv-step | power-limited, low resolution |
+| Schreier | SNDR + 10·log(BW/P) dB | noise-limited, high resolution |
+
+## Choosing a converter
+| Application | Need | Typical architecture |
+| Metering, sensors | high resolution, low speed | sigma-delta |
+| MCU general purpose | 10–12 bit, ~1 MS/s, low power | SAR |
+| Communications | 8–14 bit, 100 MS/s–GS/s | pipeline, time-interleaved SAR |
+| Very high speed | 4–8 bit, GS/s | flash, time-interleaved |
+
+?? An ADC measures SNDR = 62 dB. What is its ENOB? || (62 − 1.76)/6.02 ≈ 10.0 bits.
+?? What DNL value indicates a missing code? || DNL = −1 LSB.
+?? Why use coherent sampling? || An integer number of cycles in the record puts the signal in one FFT bin with no leakage, so no window is needed.
+
+@chapter amssar | The SAR ADC
+> The successive-approximation ADC is the workhorse of modern SoCs: mostly switches, capacitors and one comparator, scaling well with digital process nodes. Its design is a study in capacitor DACs, comparators and asynchronous logic.
+goals: Run the binary search on a capacitive DAC; Choose the switching scheme; Design the comparator and its noise; Add redundancy and calibration
+
+## The algorithm
+Sample the input on the capacitor array, then decide one bit per cycle from MSB to LSB: set the trial bit, compare, keep or clear it. N bits take N comparison cycles.
+
+## The capacitive DAC
+Binary-weighted capacitors (2^(N−1)C … C plus a dummy C). The array samples the input (charge redistribution) and then subtracts the trial voltage. Total capacitance is set by kT/C noise and by matching for linearity.
+| Choice | Effect |
+| Split (bridge) capacitor | reduces total C for high N, adds a parasitic sensitivity |
+| Top-plate sampling | fewer switches, first decision free |
+| Bottom-plate sampling | better linearity |
+
+## Switching schemes
+| Scheme | Energy |
+| Conventional | baseline |
+| Monotonic (set-and-down) | ~81 % less, common-mode shifts |
+| Vcm-based (merged capacitor) | ~87 % less, needs a mid reference |
+
+## The comparator
+A dynamic (StrongARM or double-tail) latch: no static current, regenerates in picoseconds. Its input-referred noise must be below the LSB's share; metastability (too small an input to resolve in time) causes large errors, handled by a timeout.
+
+## Asynchronous SAR
+Each comparison triggers the next as soon as it resolves, instead of waiting for a fast external clock. Common in high-speed SARs.
+
+## Redundancy
+A non-binary array (radix < 2) gives overlapping ranges so an early wrong decision from DAC settling can be corrected by later bits; a digital adder recombines. Allows faster, incomplete settling.
+
+## Calibration
+Mismatch in the large capacitors limits linearity beyond ~10–12 bits. Foreground calibration measures each capacitor's weight with the array itself; background calibration tracks drift during operation.
+
+?? How many comparator decisions does a 12-bit SAR need per sample? || 12, one per bit (plus any redundant cycles).
+?? What sets the minimum total DAC capacitance? || kT/C noise for the target SNR, and matching for linearity.
+?? Why use a non-binary (redundant) array? || Overlapping ranges correct decisions made before the DAC fully settled, so conversion can run faster.
+
+@chapter amssd | Sigma-delta converters
+> Sigma-delta converters trade speed for resolution: oversample with a coarse quantiser in a feedback loop that pushes its error out of the signal band, then filter digitally. They dominate audio, metering and sensing.
+goals: Explain oversampling and noise shaping; Compute in-band SQNR versus order and OSR; Compare discrete- and continuous-time loops; Design the decimation filter
+
+## Oversampling
+Sample at fs = OSR × 2·BW. Quantisation noise spreads over 0 to fs/2, so only 1/OSR of it lies in band: +3 dB (half a bit) per doubling of OSR.
+
+## Noise shaping
+The loop filter makes the noise transfer function high-pass: NTF(z) = (1 − z⁻¹)^L for order L. In-band noise falls by (2L + 1)·3 dB per OSR doubling.
+| Order | SQNR gain per OSR doubling |
+| 1 | 9 dB (1.5 bits) |
+| 2 | 15 dB (2.5 bits) |
+| 3 | 21 dB (3.5 bits) |
+
+## Stability
+Loops above second order with a 1-bit quantiser can become unstable for large inputs; designs limit the NTF's out-of-band gain (Lee's rule: below about 1.5) or use multi-bit quantisers.
+
+## Discrete-time vs continuous-time
+| | DT (switched-capacitor) | CT (RC or gm-C) |
+| Accuracy | coefficients set by capacitor ratios | RC tolerance, needs tuning |
+| Anti-aliasing | needs a filter before | inherent |
+| Speed and power | lower | higher bandwidth, lower power |
+| Sensitivity | settling | clock jitter, excess loop delay |
+
+## The multi-bit DAC
+A multi-bit quantiser lowers noise and improves stability but its feedback DAC must be very linear: dynamic element matching (data-weighted averaging) shapes the DAC mismatch out of band.
+
+## The decimation filter
+Removes out-of-band noise and reduces the rate to the Nyquist rate: a CIC (sinc^(L+1)) filter first, then half-band FIR stages. The digital filter is often bigger than the analog modulator.
+
+?? A second-order modulator with OSR doubled from 64 to 128 gains how much SQNR? || About 15 dB.
+?? Why is a CT sigma-delta sensitive to clock jitter? || Its feedback DAC injects charge over a clock period; timing jitter changes that charge, adding noise directly.
+?? What is data-weighted averaging for? || Rotating the use of DAC unit elements so their mismatch error is shaped out of the signal band.
+
+@chapter amspipe | Flash, pipeline and time-interleaved ADCs
+> For speed, conversions are done in parallel (flash), in stages (pipeline) or by several converters taking turns (time interleaving). Each brings its own error mechanisms and calibration.
+goals: Size a flash ADC; Explain residue amplification in a pipeline; Use 1.5-bit stages and digital correction; Calibrate interleaving mismatches
+
+## Flash
+2ⁿ − 1 comparators against a resistor ladder, a thermometer-to-binary encoder. One clock per conversion, but area and power double per bit. Bubble errors in the thermometer code are fixed by a majority-of-three encoder.
+
+## Pipeline
+Each stage resolves a few bits with a sub-ADC, subtracts their value with a sub-DAC, and amplifies the residue (MDAC) for the next stage. Stages work concurrently on successive samples: one result per clock with a latency of several clocks.
+
+## The 1.5-bit stage
+Two comparators give three levels; the redundant half-bit absorbs comparator offsets up to ±VREF/4 because digital correction adds overlapping stage outputs. Comparator accuracy stops limiting the converter; the residue amplifier's gain and settling do.
+
+## Residue amplifier
+Gain accuracy and settling in each stage must meet the remaining resolution: the first stage needs the most precision. Gain errors are calibrated digitally in modern designs, allowing low-gain, low-power amplifiers.
+
+## Time interleaving
+M converters sample in rotation, each at fs/M. Mismatch between channels creates spurs:
+| Mismatch | Spur |
+| Offset | fixed tones at k·fs/M |
+| Gain | images around k·fs/M ± fin |
+| Timing skew | images growing with input frequency |
+| Bandwidth | frequency-dependent images |
+Calibrated in the background by correlation-based estimators adjusting digital gains, offsets and adjustable delay lines.
+
+?? How many comparators does a 6-bit flash need? || 2⁶ − 1 = 63.
+?? Why does the 1.5-bit stage relax comparator accuracy? || The redundancy lets digital correction absorb comparator offset up to a quarter of the reference.
+?? Which interleaving mismatch worsens with input frequency? || Timing skew, because the error is proportional to the signal's slope.
+
+@chapter amspll | PLL design
+> A PLL multiplies a clean reference into the high-frequency clock every block depends on. Designing it is control theory plus noise: loop bandwidth, phase margin and the noise of each block decide the jitter.
+goals: Model a charge-pump PLL in the phase domain; Set loop bandwidth and the loop filter; Budget phase noise and jitter; Compare integer-N, fractional-N and all-digital PLLs
+
+## The blocks
+| Block | Phase-domain model |
+| Phase-frequency detector + charge pump | ICP/2π A/rad |
+| Loop filter | impedance Z(s): R in series with C1, C2 in parallel |
+| VCO | KVCO/s rad/s per V |
+| Divider | 1/N |
+Open-loop gain: T(s) = ICP·Z(s)·KVCO / (2π·N·s). Type-2, third-order with the usual filter.
+
+## Choosing the bandwidth
+| Noise source | Filtered by the loop |
+| Reference, PFD, charge pump, divider | low-pass: dominates inside the bandwidth |
+| VCO | high-pass: dominates outside |
+Optimal bandwidth puts the crossover where the two contributions meet. Keep bandwidth below about fref/10 for stability of the sampled loop.
+
+## Loop filter design
+Zero ωz = 1/(R·C1) below crossover, extra pole ωp ≈ (C1 + C2)/(R·C1·C2) above, giving phase margin about 55–65°. C1 is usually the largest capacitor on the chip's analog side; it sets area.
+
+## Phase noise and jitter
+Integrate the phase noise L(f) over the offset range: rms jitter σt = √(2·∫10^(L(f)/10) df) / (2π·fc). Different users want different integration ranges (SerDes over its CDR bandwidth, ADC clocks over the full band).
+
+## Integer-N vs fractional-N
+Integer-N: output = N·fref, resolution fref. Fractional-N: the divider alternates N and N+1 under a sigma-delta modulator, giving fine resolution; its quantisation noise is shaped to high frequencies and filtered by the loop.
+
+## All-digital PLLs
+A time-to-digital converter replaces the PFD and charge pump, a digital loop filter replaces R and C, and a digitally controlled oscillator replaces the VCO. Portable across nodes, area-efficient, testable; TDC resolution sets in-band noise.
+
+## Lock detection and spurs
+Lock detect compares reference and feedback edges over many cycles. Reference spurs come from charge-pump mismatch and leakage disturbing the control voltage every reference cycle.
+
+?? Which noise sources dominate inside the loop bandwidth? || Reference, PFD, charge pump and divider; the loop tracks them while suppressing VCO noise.
+?? What does the fractional-N sigma-delta modulator do to quantisation noise? || Shapes it to high offset frequencies where the loop filter removes it.
+?? Why keep the bandwidth below about fref/10? || The PFD samples the phase once per reference cycle; higher bandwidth makes the continuous-time approximation fail and the loop can become unstable.

@@ -1,0 +1,105 @@
+@part V | Worked formal practice
+
+@chapter fvarb | Proving an arbiter and a FIFO
+> Two blocks appear in every SoC and suit formal perfectly. This chapter writes their full property sets, the kind used in the Proving Ground, and shows what each property catches.
+goals: Write mutual exclusion, fairness and no-grant-without-request properties; Prove FIFO ordering with a symbolic value; Add covers; Use mutants to check completeness
+
+## The arbiter's properties
+| Property | SVA |
+| At most one grant | $onehot0(gnt) |
+| No grant without request | gnt[i] |-> req[i] (for each i) |
+| Work conserving | (req != 0) |-> (gnt != 0), if the spec requires it |
+| Bounded fairness | req[i] && !gnt[i] |-> ##[1:N] gnt[i] |
+| Hold while busy | gnt[i] && lock |=> gnt[i] |
+
+## What each catches
+| Mutant | Caught by |
+| Two grants when two requesters collide | one-hot |
+| Grant to the wrong index | no grant without request |
+| Priority pointer never rotates | bounded fairness |
+| Grant drops during a lock | hold |
+
+## The FIFO's properties
+| Property | SVA |
+| No overflow | full |-> !push_accepted |
+| No underflow | empty |-> !pop_accepted |
+| Count correct | count == pushes − pops (auxiliary counters) |
+| Ordering and data integrity | symbolic tracked value leaves exactly once, after earlier entries |
+
+## The symbolic value harness
+A free constant `d` and a flag "tracked": when a push carries `d` and nothing is tracked, start tracking and record the number of entries ahead of it; decrement on pops; assert that when the count reaches zero, the popped data equals `d`.
+
+## Covers
+Full, empty, simultaneous push and pop at full and empty, wrap of pointers, every requester granted, every requester starved for N − 1 cycles.
+
+?? Which arbiter property catches a priority pointer that never moves? || Bounded fairness: a waiting requester must be granted within N cycles.
+?? Why does the FIFO harness count entries ahead of the tracked value? || So it knows exactly which pop must return the tracked data, proving order.
+?? Write "no grant without request" for requester 2. || gnt[2] |-> req[2].
+
+@chapter fvlive | Liveness, fairness and deadlock
+> Safety says nothing bad happens; liveness says something good eventually happens. Liveness proofs need fairness assumptions and are usually converted into bounded properties, but some deadlocks only show as liveness failures.
+goals: Write liveness properties with s_eventually; Add fairness assumptions; Convert liveness to safety; Find deadlocks and livelocks
+
+## Liveness in SVA
+req |-> s_eventually gnt. A counterexample is an infinite trace: a lasso, a prefix and a loop in which gnt never comes.
+
+## Fairness
+Liveness often depends on the environment: a consumer must eventually be ready. Assume it: assume property (s_eventually ready). Without fairness, formal finds a trivial counterexample where the environment stalls forever.
+
+## Liveness to safety
+Track whether a request has been pending longer than N cycles with a counter and assert it never exceeds N. Easier to prove and matches the real requirement for latency.
+
+## Deadlock
+A state with no exit for some part of the system (two agents each waiting for the other). Shows as a liveness failure, or as a safety property "no state in which both wait and neither can progress".
+
+## Livelock
+The system moves but never completes (retries forever). Only liveness or bounded-progress properties catch it.
+
+## Practical pattern
+| Requirement | Property |
+| Response within 32 cycles | bounded safety with counter |
+| Eventual response, latency unbounded by spec | liveness with fairness |
+| No deadlock in protocol | liveness on every channel or explicit deadlock states |
+
+?? Why does a liveness proof need fairness assumptions? || Otherwise the environment can stall forever, making the property fail for reasons outside the design.
+?? What does a liveness counterexample look like? || A lasso: a finite prefix leading into a loop that repeats forever without the expected event.
+?? What is the difference between deadlock and livelock? || Deadlock stops all progress; livelock keeps changing state without ever completing.
+
+@chapter pchi | CHI and ACE: coherent interconnect protocols
+> Arm's ACE extends AXI with snoops for small clusters; CHI is a layered, packetised protocol for large coherent meshes. Verifying them uses everything in this volume: checkers, formal on controllers, and protocol-level models.
+goals: Compare ACE and CHI; Describe CHI's layers and node types; List CHI transaction flows; Plan coherent interconnect verification
+
+## ACE vs CHI
+| | ACE | CHI |
+| Basis | AXI channels + snoop channels | layered packets: protocol, network, link |
+| Topology | crossbar, small clusters | mesh, ring, large systems |
+| Scalability | tens of agents | hundreds of nodes |
+| Coherence | snoop-based | directory or snoop filter at home nodes |
+
+## CHI node types
+| Node | Role |
+| RN (request node) | CPU, cluster, coherent master |
+| HN (home node) | owns addresses, serialises requests, has snoop filter |
+| SN (subordinate node) | memory controller |
+| MN (misc node) | DVM and barriers |
+
+## CHI channels
+REQ (requests), RSP (responses without data), SNP (snoops), DAT (data). Each with link-layer credits for flow control.
+
+## Typical flows
+| Flow | Steps |
+| ReadShared | RN → HN request, HN snoops if needed, data to RN, completion acknowledgement |
+| WriteBack | RN → HN, HN grants buffer, RN sends data |
+| Snoop | HN → RN snoop, RN responds with state and possibly data |
+| DMT/DCT | direct memory or cache transfer straight to the requester |
+
+## Verification plan
+- Link-layer credit and flow control checkers.
+- Protocol checkers for each channel's rules and state transitions.
+- Home node formal against the protocol tables.
+- System coherence checker with SWMR and data value invariants (@pcoherent).
+- High-contention random stress across many RNs.
+
+?? What does a CHI home node do? || It owns a range of addresses, orders requests to them and tracks sharers with a snoop filter or directory.
+?? Why does CHI use credits on its channels? || Flow control at the link layer: a sender transmits only when the receiver has buffer space.
+?? What is direct cache transfer? || Data for a request is sent from the cache that has it straight to the requester, skipping the home node.

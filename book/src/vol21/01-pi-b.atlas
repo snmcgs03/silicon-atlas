@@ -1,0 +1,248 @@
+@part II | Routing and closure
+
+@chapter piroute | Routing
+> Routing turns every logical connection into metal and vias that obey hundreds of design rules. It runs in two passes, global then detailed, and its quality decides whether timing and DRC close.
+goals: Separate global, track and detailed routing; Choose layers by resistance and direction; Fix crosstalk and antenna problems in routing; Interpret DRC counts after routing
+
+## The passes
+| Pass | Result |
+| Global routing | each net assigned to a sequence of routing tiles (gcells) |
+| Track assignment | each segment to a track in its layer |
+| Detailed routing | exact geometry, vias, rule-correct |
+| Search and repair | iterates until DRCs are gone |
+
+## The metal stack
+| Layers | Pitch | Use |
+| M0–M2 | tightest | cell pins, local connections |
+| Intermediate (M3–M6) | 1–2× | block-level signals |
+| Semi-global | 2–4× | long signals, clocks |
+| Global (thick top) | widest | power, clock trunks, long buses |
+Layers alternate preferred direction (horizontal, vertical). Lower layers have higher resistance per length; long, critical nets are promoted to upper layers (layer assignment).
+
+## Wire delay at small nodes
+Resistance per length rises steeply as wires shrink; via resistance becomes significant. A long net on M2 can be many times slower than on an upper layer: layer promotion and buffering together fix it.
+
+## Crosstalk
+Coupling capacitance between neighbours causes delta delay (slower or faster switching) and glitches. Fixes in routing: spacing, shielding with grounded wires, layer change, and limiting parallel run length. STA with SI annotation confirms (@stasi).
+
+## Antenna effect
+During fabrication, a long metal wire connected only to a gate collects charge from plasma etching and can damage the gate oxide. The rule limits metal area to gate area ratio per layer.
+| Fix | How |
+| Layer jumping | break the wire, hop to an upper layer near the gate |
+| Antenna diode | reverse-biased diode at the gate drains the charge |
+| Buffer insertion | splits the net |
+
+## Via rules
+Redundant (double) vias improve yield and EM; tools convert single vias where space allows. Via-pillar structures on advanced nodes reduce resistance for strong drivers.
+
+## Reading the routing result
+| Metric | Healthy |
+| DRC count | zero after repair; hundreds point to congestion |
+| Opens and shorts | zero |
+| Detour ratio | small; large means congestion |
+| Timing after extraction | close to pre-route estimate |
+
+?? Why promote a long critical net to an upper layer? || Upper layers are wider and thicker, with much lower resistance, so the wire is faster.
+?? How does a layer jump fix an antenna violation? || The lower-layer wire attached to the gate is shortened; the long part is built later on the upper layer, after the gate is connected to a diffusion that can discharge it.
+?? What does a high detour ratio indicate? || Congestion forcing nets around blocked regions.
+
+@chapter piclose | Timing closure across the flow
+> Timing closure is iterative: estimates at synthesis, placement, CTS and route converge only if each step's model is close to the next. This chapter is the practical playbook for the last weeks before tape-out.
+goals: Correlate timing between stages; Triage a failing report by cause; Apply fixes in the right order; Close hold without breaking setup
+
+## Correlation
+| Stage | Wire model | Clock model |
+| Synthesis | wire-load or physical-aware | ideal |
+| Placement | virtual routes | ideal |
+| CTS | virtual routes | propagated |
+| Route | extracted RC | propagated |
+| Sign-off | sign-off extraction, SI, OCV | propagated |
+Large jumps between stages mean the earlier model is wrong: fix the model (layer, RC scaling) rather than overfixing.
+
+## Triage a failing path
+| Symptom | Likely cause |
+| Large net delay | long wire, wrong layer, detour |
+| Large cell delay with big load | weak driver, high fan-out |
+| Slow transition | under-sized driver, long wire |
+| Many logic levels | RTL structure: pipeline or restructure |
+| Big clock skew | CTS imbalance, clock gate placement |
+| SI delta delay | coupling with an aggressor |
+
+## Fix order
+1. Floorplan and placement (move cells, macros, regions).
+2. Logical: restructure, pipeline, retime (needs RTL owner).
+3. Sizing and Vt swap.
+4. Buffering and layer promotion.
+5. Useful skew.
+6. Last resort: exceptions only if they are true by design.
+
+## Hold closure
+Hold is fixed after CTS with real clocks, in the fast corner. Insert delay cells on the short path, at the capture side where they do not share a setup-critical path. Fixing hold must be checked in all corners: a delay cell for the fast corner adds setup delay in the slow corner.
+
+## Multi-mode multi-corner
+Optimisation sees all active scenarios at once (functional and test modes, slow and fast corners); a fix in one must not break another. Scenario reduction removes dominated corners to save runtime.
+
+## Leakage and dynamic power recovery
+After timing is met, the tool downsizes and swaps to high-Vt on paths with positive slack. Done last so it uses only the slack that remains.
+
+## ECOs late in the project
+Functional ECOs change logic after the netlist is frozen. Metal-only ECOs reuse spare cells so only metal masks change, saving cost after base layers are fabricated (@ecoch).
+
+?? Why fix hold after CTS rather than before? || Hold depends on real clock skew, which exists only after the clock tree is built.
+?? A path has 30 logic levels and violates by 40 %. Is buffering the fix? || No: the RTL needs pipelining or restructuring; physical fixes cannot recover that much.
+?? Why do power recovery last? || It consumes positive slack; doing it before timing is met would take slack that the fixes need.
+
+@chapter piverif | Physical verification
+> Before tape-out the layout must be manufacturable and must be the circuit that was designed. DRC, LVS, ERC and antenna checks are run by sign-off tools on the full GDS, with merged macros and the fab's rule deck.
+goals: Classify DRC rule types; Debug an LVS mismatch; Run ERC and antenna checks; Know the fill and density requirements
+
+## DRC rule types
+| Rule | Example |
+| Width | minimum line width per layer |
+| Spacing | minimum distance between shapes, often width- and run-length-dependent |
+| Enclosure | via enclosed by metal by a margin |
+| Area | minimum polygon area |
+| Density | metal density within a window, min and max |
+| End-of-line | spacing at line ends |
+| Multi-patterning | colour (mask) assignment conflicts |
+
+## LVS
+Extract devices and connectivity from the layout, compare with the schematic or netlist.
+| Error | Typical cause |
+| Short | two nets touching (often power to signal) |
+| Open | missing via, broken wire |
+| Device mismatch | wrong size, missing device in a macro |
+| Pin or label mismatch | text in wrong layer or position |
+| Missing black box | macro abstract not matched to its full layout |
+Debug shorts first: one short merges nets and produces hundreds of follow-on errors.
+
+## ERC
+Electrical rule checks: floating gates, wells not tied, nets driven by several outputs, power to ground paths, missing ESD connections.
+
+## Antenna check
+Run on the final layout with the fab's ratios per layer and diode credit (@piroute).
+
+## Fill and density
+Chemical-mechanical polishing needs uniform density. Dummy metal fill is inserted after routing (timing-aware fill keeps distance from critical nets), then extraction is rerun with fill.
+
+## Sign-off runs
+| Run | Tool input |
+| Full-chip DRC | merged GDS, foundry deck |
+| LVS | GDS + netlist (with power) |
+| Antenna | GDS |
+| ERC, soft check | GDS + netlist |
+| Density and fill | GDS |
+Waivers are allowed only with the foundry's or IP vendor's approval and documented in the tape-out package.
+
+?? Why debug LVS shorts before other errors? || A short merges two nets and causes many derived mismatches; fixing it often clears them.
+?? Why is extraction rerun after metal fill? || Fill adds capacitance to nearby nets, changing their delay.
+?? What does a density rule protect? || Uniform polishing: too little or too much metal in a window causes thickness variation.
+
+@part III | Large chips and sign-off
+
+@chapter pihier | Hierarchical implementation
+> A large SoC is too big to place and route flat in reasonable time. Hierarchical flows split it into blocks implemented in parallel, with budgets and abstracts linking them to the top level.
+goals: Partition a chip into blocks; Budget timing to block boundaries; Use abstracts and ILMs at the top; Plan the top-level clock, power and buses
+
+## Why hierarchy
+| Benefit | Cost |
+| Runtime and memory per block | budgeting effort |
+| Parallel teams | boundary inefficiency |
+| Reuse of hardened blocks | top-level integration and convergence |
+| Early closure of difficult blocks | pin assignment iterations |
+
+## Partitioning
+Group by function and connectivity, keep the cut small, respect power domains and clocks. Repeated instances (cores, lanes) become one block placed many times.
+
+## Pin assignment and feedthroughs
+Block pins are placed where top-level nets want to cross; nets that must pass through a block become feedthroughs (pins in and out with a buffer inside), negotiated with the block owner.
+
+## Timing budgets
+The top-level path from flop to flop is split: a share inside the source block, the top-level wire, a share inside the sink block. Budgets are written as SDC input and output delays for each block.
+
+## Abstracts
+| Model | Contains | Use |
+| LEF abstract | boundary, pins, blockages | top-level placement and routing |
+| ETM (extracted timing model) | Liberty-like timing arcs | top-level STA, fast |
+| ILM (interface logic model) | only the logic touching the ports | accurate interface timing |
+| Full flat | everything | final sign-off |
+
+## The top level
+Top-level work is the clock distribution to blocks, the power grid connecting block grids, the I/O ring, and the long buses between blocks, often pipelined with repeater flops placed in channels.
+
+## Convergence
+Block teams converge against budgets; at the end, flat or hierarchical STA with real block timing confirms. Budgets are revised as blocks close; a block missing its budget may borrow from the top level.
+
+?? What does an ILM keep? || Only the logic between the block's ports and the first stage of flops, enough for accurate boundary timing.
+?? Why pipeline long top-level buses? || Wires spanning the die exceed one clock period even with repeaters; flops placed in channels split the distance.
+?? What is a feedthrough? || A path through a block that only carries a top-level net across it, with pins and a buffer inside the block.
+
+@chapter pilp | Implementing low-power designs
+> The UPF written at RTL becomes physical structure: voltage areas, switches, isolation and level shifters, retention flops and always-on routing. Each needs placement and routing rules that a normal block does not.
+goals: Map each UPF element to a physical cell and location; Route always-on nets in gated domains; Verify power intent on the netlist; Check multi-voltage timing
+
+## From UPF to layout
+| UPF | Physical result |
+| create_power_domain | voltage area region |
+| create_supply_net, connect | power grid and pins |
+| create_power_switch | header/footer switch cells in the domain |
+| set_isolation | isolation cells on domain outputs, on the always-on side or receiving side |
+| set_level_shifter | level shifters on crossings between voltages |
+| set_retention | retention flops with a second supply |
+
+## Placement rules
+- Isolation and level shifters on the domain boundary, powered by the right supply.
+- Retention flops get their always-on supply pin connected through secondary power routing.
+- Always-on buffers inside gated domains for control signals that must cross them.
+
+## Secondary power pins
+Retention flops, always-on buffers and isolation cells have a second supply pin; it is routed as a signal-like power net from the always-on grid, sized for its current.
+
+## Power-aware checks
+| Check | Finds |
+| Missing isolation | outputs of a gated domain driving on unisolated |
+| Missing level shifter | voltage crossing without shifter |
+| Wrong supply | cell placed in the wrong domain |
+| Unpowered always-on | secondary pin unconnected |
+Run on the netlist (static power-intent checks) after synthesis, after place and route, and at sign-off.
+
+## Timing across voltages
+Each domain has its own operating corners; paths crossing domains are timed with each side at its own voltage, and level shifter delays characterised for the pair. With DVFS, every combination of voltage levels in use is a scenario.
+
+?? Where is an isolation cell placed and what powers it? || At the gated domain's outputs, powered by an always-on supply so it can clamp while the domain is off.
+?? Why does a retention flop need secondary power routing? || Its retention latch must stay powered when the domain's main supply is off.
+?? What makes multi-voltage timing scenarios multiply? || Each domain's voltage level combines with every other domain's levels and the process corners.
+
+@chapter pisignoff | Sign-off and tape-out
+> Tape-out is a checklist, not a moment. Every sign-off criterion has a tool, a corner list and an owner; the chip goes to the fab only when all of them are clean or formally waived.
+goals: List the sign-off criteria; Run equivalence and power-intent checks at the end; Assemble the tape-out package; Plan for the first silicon
+
+## The sign-off matrix
+| Area | Check | Clean means |
+| Timing | STA all modes and corners with SI and OCV | no setup, hold, transition, capacitance violations |
+| Power | static and dynamic IR, EM | within budget, no EM violations |
+| Physical | DRC, LVS, antenna, ERC, density | zero or waived |
+| Logic | equivalence RTL vs final netlist | equivalent |
+| Power intent | UPF checks on final netlist | no missing cells |
+| Test | ATPG coverage, pattern simulation | targets met |
+| Reliability | ESD, latch-up rules, aging margins | met |
+
+## Equivalence at the end
+Formal equivalence (LEC) from the golden RTL to the post-route netlist catches any change introduced by optimisation, scan insertion or ECOs. Every ECO is re-verified.
+
+## The tape-out package
+| Item | Content |
+| GDS (or OASIS) | merged layout with all macros |
+| Sign-off reports | each check above with waivers |
+| Mask information | layers, revisions, frame and seal ring |
+| Fab forms | process options, metal stack, test structures |
+
+## Chip finishing
+Seal ring around the die, scribe line test structures, logo and ID marks, alignment marks, metal fill, and the die-to-package (bump or bond) map.
+
+## After tape-out
+Prepare for silicon: bring-up boards, test programs (@atepat), validation plans, and the ECO strategy if bugs are found (spare cells for metal fixes).
+
+?? Why run equivalence checking at the very end? || Physical optimisation, scan, and ECOs change the netlist; equivalence proves it still implements the RTL.
+?? What is a seal ring? || A continuous metal and via structure around the die edge that blocks cracks and moisture after dicing.
+?? What does a waiver need to be acceptable? || Approval from the foundry or IP owner and documentation in the tape-out package.
