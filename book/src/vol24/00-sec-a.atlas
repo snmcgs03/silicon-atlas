@@ -1,0 +1,232 @@
+@part I | Foundations
+
+@chapter cryfound | Cryptography for hardware engineers
+> A chip designer does not invent ciphers, but decides how they are built, where keys live and what an attacker can touch. This chapter fixes the vocabulary: the four security goals, the three families of primitives, and the security strength each key size buys.
+goals: Map each security goal to a primitive; Compare symmetric, asymmetric and hash primitives; Read security strength in bits; Know which standard defines each algorithm
+
+## Goals and primitives
+| Goal | Question | Primitive |
+| Confidentiality | can others read it? | block cipher (AES) in a mode |
+| Integrity | was it changed? | hash (SHA-2/SHA-3), MAC (HMAC, GMAC) |
+| Authenticity | who made it? | MAC (shared key) or signature (RSA, ECDSA, ML-DSA, LMS) |
+| Key establishment | how do two parties agree a key? | ECDH, RSA-KEM, ML-KEM |
+
+## Symmetric versus asymmetric
+| | Symmetric | Asymmetric (public key) |
+| Keys | one shared secret | private key + public key |
+| Examples | AES, HMAC | RSA, ECDSA, Ed25519, ML-KEM, ML-DSA |
+| Speed in hardware | Gbit/s with small area | thousands of operations per second |
+| Main use | bulk data | signatures, key exchange |
+! Public-key cryptography moves keys and proves identity; symmetric cryptography moves the data.
+
+## Security strength
+| Strength (bits) | Symmetric | Hash (collision) | RSA | ECC | Post-quantum |
+| 112 | AES-128 (more than) | SHA-224 | 2048 | P-224 | — |
+| 128 | AES-128 | SHA-256 | 3072 | P-256, Ed25519 | ML-KEM-512, ML-DSA-44 (category 1–2) |
+| 192 | AES-192 | SHA-384 | 7680 | P-384 | ML-KEM-768, ML-DSA-65 (category 3) |
+| 256 | AES-256 | SHA-512 | 15360 | P-521 | ML-KEM-1024, ML-DSA-87 (category 5) |
+
+## What a quantum computer changes
+| Algorithm | Attack | Effect |
+| RSA, ECC, DH | Shor's algorithm | broken completely at scale |
+| AES | Grover's algorithm | effective key halves: AES-256 keeps ~128-bit strength |
+| SHA-2, SHA-3 | Grover, collision search | longer outputs keep margin |
+Hence: keep AES-256 and SHA-384/512, replace RSA and ECC with post-quantum schemes (@pqc).
+
+## The standards
+| Algorithm | Standard |
+| AES | FIPS 197; modes in SP 800-38A/C/D/E |
+| SHA-2 | FIPS 180-4 |
+| SHA-3, SHAKE | FIPS 202 |
+| HMAC | FIPS 198-1 |
+| RSA, ECDSA, EdDSA | FIPS 186-5 |
+| Random numbers | SP 800-90A/B/C |
+| ML-KEM, ML-DSA, SLH-DSA | FIPS 203, 204, 205 (August 2024) |
+| LMS, XMSS | SP 800-208 |
+| FN-DSA (Falcon) | FIPS 206, still a draft in 2026 |
+
+## Kerckhoffs's principle
+Assume the attacker knows the algorithm and the RTL. Security rests only on the key, so the key's storage, use and erasure are the hardware designer's real job.
+
+?? Which primitive gives authenticity without a shared secret? || A digital signature.
+?? What security strength does AES-256 keep against a large quantum computer? || About 128 bits, because Grover's search halves the effective key length.
+?? Why is RSA-2048 not enough for a product that must stay secure to 2040? || It gives only 112-bit strength classically and is broken by Shor's algorithm on a large quantum computer.
+
+@chapter crysha | SHA-256 and SHA-512 in hardware
+> Hash functions are the workhorse of secure boot, integrity checking and every signature. SHA-256 and SHA-512 share one structure; knowing it well lets you size an engine for any throughput.
+goals: Describe the Merkle–Damgård structure and padding; Write the round functions of SHA-256 and SHA-512; Build a round-per-cycle engine and estimate its throughput; Choose between SHA-256, SHA-384/512 and SHA-3
+
+## Structure
+The message is padded and split into blocks; a compression function updates an internal state with each block; the final state is the digest.
+| | SHA-256 | SHA-512 |
+| Word | 32 bits | 64 bits |
+| Block | 512 bits | 1024 bits |
+| State | 8 words (256 bits) | 8 words (512 bits) |
+| Rounds | 64 | 80 |
+| Digest | 256 bits | 512 bits (SHA-384: truncated, other IV) |
+| Message length field | 64 bits | 128 bits |
+
+## Padding
+Append a 1 bit, then zeros, then the message length, so the total is a multiple of the block size. A 55-byte message fits one SHA-256 block; 56 bytes needs two.
+
+## The round functions (SHA-256)
+| Function | Definition |
+| Ch(e,f,g) | (e AND f) XOR (NOT e AND g) |
+| Maj(a,b,c) | (a AND b) XOR (a AND c) XOR (b AND c) |
+| Σ0(a) | ROTR2 XOR ROTR13 XOR ROTR22 |
+| Σ1(e) | ROTR6 XOR ROTR11 XOR ROTR25 |
+| σ0(w) | ROTR7 XOR ROTR18 XOR SHR3 |
+| σ1(w) | ROTR17 XOR ROTR19 XOR SHR10 |
+
+## The round functions (SHA-512)
+| Function | Definition |
+| Σ0(a) | ROTR28 XOR ROTR34 XOR ROTR39 |
+| Σ1(e) | ROTR14 XOR ROTR18 XOR ROTR41 |
+| σ0(w) | ROTR1 XOR ROTR8 XOR SHR7 |
+| σ1(w) | ROTR19 XOR ROTR61 XOR SHR6 |
+Ch and Maj are the same, on 64-bit words.
+
+## One round
+T1 = h + Σ1(e) + Ch(e,f,g) + K[t] + W[t]; T2 = Σ0(a) + Maj(a,b,c). Then h=g, g=f, f=e, e=d+T1, d=c, c=b, b=a, a=T1+T2. The message schedule: W[t] = σ1(W[t−2]) + W[t−7] + σ0(W[t−15]) + W[t−16] for t ≥ 16.
+
+## Hardware architectures
+| Architecture | Cycles per block | Area | Use |
+| Iterative, 1 round/cycle | 64 (SHA-256) | small | boot ROM, MCUs |
+| Unrolled ×2 or ×4 | 32 or 16 | larger, longer critical path | networking |
+| Fully pipelined | 1 block/cycle | very large | line-rate hashing |
+Throughput = block bits × f / cycles per block. At 200 MHz, 1 round/cycle: 512 × 200e6 / 64 ≈ 1.6 Gbit/s.
+
+## Critical path
+Computing a and e needs several 32-bit (or 64-bit) additions in series. Carry-save adders and precomputing h + K[t] + W[t] one cycle early shorten it.
+
+## SHA-3
+Keccak sponge (FIPS 202): a 1600-bit state, 24 rounds of θ, ρ, π, χ, ι, only XOR, AND, NOT and rotations. Not Merkle–Damgård, so no length extension. ML-KEM and ML-DSA use SHAKE heavily, so post-quantum chips need a Keccak engine.
+
+?? Why does a 56-byte message need two SHA-256 blocks? || Padding adds at least 1 byte (the 1 bit) and 8 bytes of length: 56 + 1 + 8 = 65 > 64.
+?? Throughput of SHA-512 at 300 MHz, one round per cycle? || 1024 × 300e6 / 80 ≈ 3.84 Gbit/s.
+?? Why is SHA-384 preferred over SHA-256 in CNSA 2.0? || It gives about 192-bit collision strength and keeps margin against quantum search.
+
+@chapter crymac | HMAC, key derivation and authenticated encryption
+> A hash alone proves nothing about who made the data. Keyed constructions turn hashes and ciphers into authentication, and key derivation turns one root key into many purpose-specific keys.
+goals: Construct HMAC; Explain length extension and why HMAC avoids it; Derive keys with a KDF; Choose an authenticated encryption mode
+
+## HMAC
+HMAC(K, m) = H((K ⊕ opad) ‖ H((K ⊕ ipad) ‖ m)), with ipad = 0x36 repeated and opad = 0x5C repeated, the key padded to the block size. Two hash passes per message; the inner and outer key states can be precomputed once per key.
+
+## Length extension
+For Merkle–Damgård hashes, H(secret ‖ m) lets an attacker compute H(secret ‖ m ‖ padding ‖ m2) without the secret. HMAC's outer hash and SHA-3's sponge structure prevent this.
+
+## Key derivation
+| KDF | Built on | Use |
+| HKDF | HMAC | general key expansion |
+| SP 800-108 counter mode | HMAC or CMAC | hardware key ladders |
+| KMAC | Keccak | SHA-3 based systems |
+A key ladder derives a boot key, a storage key and a debug key from one fused root key with different labels, so one key compromise does not expose the others.
+
+## Authenticated encryption
+| Mode | Gives | Notes |
+| AES-GCM | confidentiality + integrity | CTR encryption + GHASH; nonce must never repeat |
+| AES-CCM | confidentiality + integrity | CTR + CBC-MAC; small hardware |
+| ChaCha20-Poly1305 | confidentiality + integrity | software-friendly |
+| Encrypt-then-MAC | general construction | MAC over the ciphertext |
+! Encryption without authentication lets an attacker flip ciphertext bits into controlled plaintext changes.
+
+## Constant-time comparison
+Compare MACs over the full length without early exit; an early-exit compare leaks how many bytes matched through timing.
+
+?? What are ipad and opad in HMAC? || 0x36 and 0x5C bytes, XORed with the padded key for the inner and outer hashes.
+?? Why does an AES-GCM nonce repeat break security? || The same keystream encrypts two messages and the GHASH key can be recovered, allowing forgeries.
+?? Why derive separate keys from one root key? || Compromise of one derived key does not expose the others or the root.
+
+@chapter cryaes | AES-128 and AES-256 in hardware
+> AES is the block cipher inside storage encryption, secure channels and boot images. Its four round steps map cleanly onto hardware, and its S-box decides the area, speed and side-channel behaviour of every implementation.
+goals: Walk through the AES round; Expand the key for AES-128 and AES-256; Build the S-box and MixColumns in logic; Choose an architecture and a mode for a use case
+
+## Parameters
+| | AES-128 | AES-192 | AES-256 |
+| Key | 128 bits | 192 bits | 256 bits |
+| Block | 128 bits | 128 bits | 128 bits |
+| Rounds | 10 | 12 | 14 |
+| Round keys | 11 × 128 | 13 × 128 | 15 × 128 |
+| Key schedule words | 44 | 52 | 60 |
+
+## The round
+The 128-bit state is a 4 × 4 byte matrix.
+| Step | Operation |
+| SubBytes | each byte through the S-box |
+| ShiftRows | row r rotates left by r bytes |
+| MixColumns | each column multiplied by [2 3 1 1] in GF(2⁸) |
+| AddRoundKey | XOR with the round key |
+Initial AddRoundKey, then Nr − 1 full rounds, and a final round without MixColumns.
+
+## GF(2⁸) arithmetic
+Bytes are polynomials modulo x⁸ + x⁴ + x³ + x + 1 (0x11B). Multiplication by 2 (xtime) is a left shift, XOR 0x1B if the top bit was set. Multiplication by 3 is xtime(b) XOR b.
+
+## The S-box
+Multiplicative inverse in GF(2⁸) (0 maps to 0), followed by an affine transform with constant 0x63. S(0x00) = 0x63, S(0x01) = 0x7C, S(0x53) = 0xED.
+| Implementation | Area | Notes |
+| 256-entry ROM/LUT | moderate | simple, fast; table-lookup leaks in software caches |
+| Composite field GF((2⁴)²) | smallest | Canright design, used in compact cores |
+| Masked composite field | larger | side-channel protected (@cryside) |
+
+## Key expansion
+AES-128: w[i] = w[i−4] ⊕ temp, where for i mod 4 = 0, temp = SubWord(RotWord(w[i−1])) ⊕ Rcon. AES-256: the same with i mod 8 = 0, plus an extra SubWord (no rotation, no Rcon) when i mod 8 = 4. Rcon: 01, 02, 04, 08, 10, 20, 40, 80, 1B, 36.
+
+## Architectures
+| Architecture | Cycles per block | Use |
+| 8-bit serial | ~160+ | tiny IoT cores |
+| 32-bit column | ~40–50 | MCUs |
+| 128-bit iterative, 1 round/cycle | 10 / 14 | general SoC engines |
+| Fully unrolled pipeline | 1 | line-rate storage and network |
+Iterative AES-128 at 500 MHz: 128 × 500e6 / 10 = 6.4 Gbit/s.
+
+## Modes
+| Mode | Parallel? | Use |
+| ECB | yes | never for data (patterns leak) |
+| CBC | decrypt only | legacy |
+| CTR | yes | streaming, basis of GCM |
+| GCM | yes | network, memory with integrity |
+| XTS | yes | disk and flash encryption (per-sector tweak) |
+| KW (key wrap) | no | wrapping keys for storage |
+
+## Decryption
+Inverse steps (InvSubBytes, InvShiftRows, InvMixColumns) with the round keys in reverse order. CTR and GCM need only the forward cipher, which saves area.
+
+?? How many rounds does AES-256 run and why more than AES-128? || 14; the longer key needs more rounds to diffuse all key bits.
+?? Compute xtime(0x80). || 0x80 << 1 = 0x100; drop bit 8 and XOR 0x1B: 0x1B.
+?? Why does CTR mode not need the AES decryption datapath? || Both encryption and decryption XOR data with AES-encrypted counters.
+
+@chapter cryrsa | RSA and elliptic curves in hardware
+> Signatures in today's secure boot are RSA or ECDSA. Both reduce to big-number arithmetic: modular exponentiation for RSA, point multiplication for curves. Accelerators are built around one fast modular multiplier.
+goals: State RSA key generation, signing and verification; Use Montgomery multiplication and CRT; Explain ECDSA and Ed25519 at the operation level; Size a public-key accelerator
+
+## RSA
+Choose primes p, q; n = p·q; e = 65537; d = e⁻¹ mod λ(n). Sign: s = m^d mod n (with PSS padding of the hash). Verify: s^e mod n equals the padded hash.
+| Key size | Strength | Verify cost | Sign cost |
+| 2048 | 112 bits | 17 modular multiplications (e = 65537) | ~3,000 multiplications |
+| 3072 | 128 bits | same count, bigger numbers | ~4,600 |
+| 4096 | ~140 bits | same | ~6,100 |
+! Verification with e = 65537 is cheap; signing is expensive. A boot ROM only verifies.
+
+## Montgomery multiplication
+Replaces the division in "mod n" with shifts and additions by working in the Montgomery domain (a·R mod n, R = 2^k). Hardware processes the operand word by word (e.g. 64 bits per step), so one multiplier and an adder chain handle any key size.
+
+## CRT for signing
+Compute m^d mod p and m^d mod q with half-size numbers, then recombine: about four times faster. Faults injected during CRT signing leak the key (Bellcore attack), so results are verified before release.
+
+## Elliptic curves
+A point multiply k·P is built from point additions and doublings, each a few field multiplications modulo a ~256-bit prime.
+| Scheme | Curve | Key / signature | Use |
+| ECDSA | P-256, P-384 | 32/64 B, 48/96 B | TLS, secure boot |
+| EdDSA (Ed25519) | Curve25519 | 32 B / 64 B | firmware, SSH |
+| ECDH | P-256, X25519 | 32 B | key agreement |
+
+## Side-channel care
+Exponentiation and point multiplication must not branch on key bits: Montgomery ladder, constant-time scalar processing, exponent and point blinding (@cryside).
+
+## Sizing an accelerator
+A 64-bit Montgomery multiplier at 400 MHz does an RSA-3072 verification in tens of microseconds and an ECDSA P-256 verification in roughly a millisecond or less, depending on width; both are fast enough for boot.
+
+?? Why is RSA verification so much cheaper than signing? || The public exponent 65537 needs only 17 modular multiplications; the private exponent is as long as the modulus.
+?? What does Montgomery multiplication avoid? || Trial division by the modulus; reduction becomes shifts and additions.
+?? Why must CRT signatures be verified before output? || A fault in one half produces a result from which the factors of n can be computed.

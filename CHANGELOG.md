@@ -3,7 +3,7 @@
 Every release lists what changed in the book and in the RTL, and which regressions were re-run on the final RTL.
 Errata (mistakes found after a release) are listed with the release that fixes them.
 
-## 2026-12-23 · release 16: four new volumes, sign-in, real layouts, a new mark
+## 2026-12-23 · release 16: five new volumes, sign-in, real layouts, a new emblem
 
 - **Four new volumes, 78 chapters and 4 source lists, 484 lessons.** Volume 20, Design for Test (20 chapters, from test economics and
   fault models through scan, ATPG algorithms, at-speed test, compression, test points, memory and logic BIST, JTAG and
@@ -18,28 +18,34 @@ Errata (mistakes found after a release) are listed with the release that fixes t
   datapaths, security, serial compliance, worked arbiter and FIFO proofs, liveness, CHI, SoC formal, open-source formal,
   bug patterns). Every chapter has a "Before you read" line and Check-yourself questions.
   Chapter sources are written in a compact format (`book/src/volNN/*.atlas`) and converted by `tools/content/dsl2html.py`.
-- **Counts:** 1,529 lessons in 14 domains, 2,210 graded problems, 815 interview questions with 1,650 follow-ups.
+- **Volume 24, Hardware Security and Cryptography (12 chapters, 76 lessons):** security goals and strength, SHA-256 and SHA-512 in hardware, HMAC, key derivation and authenticated encryption, AES-128 and AES-256 (round, S-box, key expansion, architectures, modes), RSA and elliptic curves (Montgomery, CRT), TRNG and DRBG with health tests, OTP, fuses, PUFs and key hierarchies, secure boot end to end (ROM steps, manifest, anti-rollback, revocation, measured boot, failure paths, glitch defence), post-quantum cryptography (FIPS 203/204/205, LMS/XMSS, draft FIPS 206, sizes, NTT and Keccak hardware, CNSA 2.0, migration), side channels in crypto hardware, the crypto subsystem of an SoC, and certification. 22 new Proving Ground designs (`book/lab_problems5.py`: SHA-2 functions, schedule and round, GF(2^8) arithmetic, MixColumns, ShiftRows, the S-box, AES-128 key expansion, GCM counter, constant-time tag compare, OTP word, lifecycle, anti-rollback, key revocation, glitch-resistant check codes, a repetition count test, an NTT butterfly, Keccak chi) and 418 Debug problems from proven mutants; 33 new interview questions.
+- **Counts:** 1,605 lessons in 14 domains, 2,639 graded problems, 848 interview questions with 1,716 follow-ups.
 - **Proving Ground:** 38 new reference designs (`book/lab_problems4.py`): scan registers, MISR, PRPG with phase
   shifter, an OCC pulse gate, March address generation, MBIST fail capture, the JTAG TAP, a JTAG data register, an IJTAG
   SIB, X-masking compaction, a linear decompressor, spare-row repair, fuse loading, flush checking, an LBIST controller;
   SAR logic, a sigma-delta modulator, bubble-corrected thermometer decoding, DWA, a lock detector, a frequency counter,
   hysteresis, segmented DAC decoding, chopping; power-gating and DVFS sequencers; a compliant VALID/READY source, AXI
   burst legality, WLAST, response merging, PRBS7, an exclusive monitor, link credits, a four-phase handshake; SECDED
-  encode and decode. 575 new Debug problems from proven mutants. Validation: 172 of 172 references pass, 172 of 172
+  encode and decode. 575 new Debug problems from proven mutants. Validation: 193 of 193 references pass, 193 of 193
   starters fail (build/lab_validation.txt).
 - **Interview Room:** 227 new questions (`book/interviews_src/*.txt`, converted by `tools/content/iv2py.py`): a new
   DFT area plus physical implementation, analog and mixed-signal, formal and protocol compliance.
-- **Sign in with GitHub (optional).** Progress syncs across devices; a public profile page (`profile.html?u=login`) is
-  off until the reader turns it on; Delete account erases everything. No scopes are requested and no e-mail, password
-  or token is stored (DEPLOY.md lists exactly what is). Cloudflare Pages Functions in `functions/`, shared code in
-  `server/`, the D1 schema in `db/schema.sql`. Without the setup in DEPLOY.md the site works exactly as before.
+- **Google sign-in, compulsory once configured, and a readers dashboard.** With the DEPLOY.md settings in place every
+  page needs sign-in: *Continue with Google*, then one screen (name pre-filled, optional designation, consent tick).
+  Stored: Google id, verified e-mail, name, picture, optional designation, consent time and active days; never
+  passwords or Google tokens (`/privacy` lists it all). The owner's dashboard (`/admin`, e-mails in `ADMIN_EMAILS`)
+  shows readers, new sign-ups, active today / 7 / 30 days, designations and the reader list with CSV download.
+  Progress syncs across devices; Delete account erases everything. Cloudflare Pages Functions in `functions/`
+  (the gate is `functions/_middleware.js`), shared code in `server/`, the D1 schema in `db/schema.sql`. Without
+  the settings the site stays open exactly as before; `REQUIRE_SIGNIN=0` reopens it while keeping sign-in.
 - **Place & route (SKY130): the Workbench's 16th tool.** A signed-in reader sends a small design; a GitHub Actions
   runner (`.github/workflows/gds.yml`, `tools/gds/run_job.py`) runs OpenROAD-flow-scripts on SKY130 HD and returns a
   layout picture, GDS, DEF, netlist and timing, area, power and DRC reports. 5 a day per reader, one at a time.
-- **Tests:** `tools/api/run.sh` runs the whole API against a local Pages emulator and a fake GitHub: 31 passed,
-  0 failed (sign-in, CSRF refusal, progress, privacy default, profile, job limits, runner authentication, results,
-  deletion). Workbench tests still 46 passed.
-- **New mark.** The gold S and cream NM on a navy tile, with a signal trace ending in a via, beside the name
+- **Tests:** `tools/api/run.sh` runs the whole back end against a local Pages emulator and a fake Google and GitHub:
+  39 passed, 0 failed (the gate, sign-in with PKCE, refusal of wrong state, nonce, audience and unverified e-mail,
+  the profile screen, CSRF refusal, progress, owner-only dashboard and CSV with formula-injection guard, layout jobs,
+  runner authentication, logout and deletion). Workbench tests still 46 passed.
+- **New emblem.** A gold wafer badge (ring with tick marks and a flat notch) with SNM at its centre, beside the name
   Silicon Atlas (`assets/brand/`). Code no longer shows `<=` as a ligature.
 
 ## 2026-12-22 · release 15: Cloudflare Pages and a 15-tool Workbench

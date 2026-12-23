@@ -14,7 +14,7 @@ so links already shared keep working.
 | Largest file | 100 MB | 25 MiB (the biggest here: ngspice, 19.4 MiB) |
 | Preview of a branch before merging | no | every branch gets its own preview address |
 | Visitor numbers | none | Web Analytics, free, no cookies |
-| Later: accounts, saved progress, comments | not possible | Workers + D1 in the same project |
+| Accounts, reader counts, saved progress | not possible | Pages Functions + D1 in the same project |
 
 Every tool on the site (Yosys, ngspice, the Workbench engine) runs in the reader's browser; the host only serves files.
 
@@ -77,67 +77,73 @@ Rebuild the pages after editing `book/`: `python book/build.py` (the full build 
 after editing only the Workbench (`book/wb/`, `book/workbench.py`): `python tools/wb/build_workbench.py`.
 Workbench tests: `bash tools/wb/run_tests.sh` (needs `yosys` and `node`).
 
-## Accounts and real layouts (release 16), about 25 minutes, once
+## Sign-in, reader count and real layouts (release 16), about 30 minutes, once
 
-Everything on the site keeps working without this section. Doing it switches on two things: **Sign in with GitHub**
-(progress saved across devices, an optional public profile) and the Workbench's **Place & route (SKY130)** tool
-(real OpenROAD layouts, run free on GitHub Actions). Never paste any of the secrets below into a chat or a file
-in the repository; they go only into the Cloudflare and GitHub settings pages named here.
+Until you do this section the site stays open to everyone, exactly as before. Once the Google sign-in settings
+below are in place, **every page needs sign-in**: a reader clicks *Continue with Google*, sees one screen
+(name pre-filled, an optional designation, a consent tick) and is in. You get a private **Readers dashboard**
+(`/admin`) with counts and the reader list (CSV download). The Workbench's *Place & route (SKY130)* tool also
+switches on. Never paste any secret below into a chat or a file in the repository; they go only into the
+Cloudflare, Google and GitHub settings pages named here.
 
-What is stored about a reader, and nothing else:
+What is stored about a reader, and nothing else (the same list is on the site at `/privacy`):
 
 | Stored | Not stored |
 |---|---|
-| GitHub numeric id, login, display name, avatar address | e-mail, password, GitHub token (used once at sign-in, then discarded) |
-| Progress (lessons read, problems solved, interview marks) | anything from the reader's GitHub account (no scopes are requested) |
-| Layout jobs: the Verilog submitted and the results, for that reader only | IP addresses or tracking cookies |
+| Google account id, verified e-mail, name, picture address | passwords, Google tokens, anything else from the Google account |
+| Designation, only if the reader picks one | college, city, phone |
+| Consent time, sign-up date, last-seen date, the days they opened the site | page-by-page tracking, advertising cookies |
+| Progress and layout jobs | |
 | Session: a SHA-256 hash of a random token, 30 days | the token itself |
 
-A reader can erase everything with **My Atlas → Account → Delete account** (`DELETE /api/me`).
+A reader can erase everything with **My Atlas → Account → Delete my account and data**.
 
 1. **Database.** https://dash.cloudflare.com → **Storage & Databases** → **D1 SQL Database** → **Create** →
    name `silicon-atlas` → **Create**. Open it → **Console**. Open `C:\Users\shash\Documents\silicon-atlas\db\schema.sql`
-   in Notepad, copy all of it, paste into the console → **Execute**. Five tables appear: `users`, `sessions`, `progress`,
-   `jobs`, `job_files`.
+   in Notepad, copy all of it, paste into the console → **Execute**. Six tables appear: `users`, `sessions`,
+   `activity`, `progress`, `jobs`, `job_files`.
 2. **Bind it to the site.** **Workers & Pages** → `silicon-atlas` → **Settings** → **Bindings** → **Add** →
    **D1 database** → Variable name `DB` → database `silicon-atlas` → **Save**.
-3. **GitHub sign-in app.** https://github.com/settings/developers → **OAuth Apps** → **New OAuth App**:
-   Application name `Silicon Atlas` · Homepage URL `https://silicon-atlas.pages.dev` ·
-   Authorization callback URL `https://silicon-atlas.pages.dev/api/auth/callback` → **Register application**.
-   Copy the **Client ID**. Click **Generate a new client secret** and copy it (it is shown once).
-4. **Token that starts layout jobs.** https://github.com/settings/personal-access-tokens/new → Token name
-   `silicon-atlas-gds` · Expiration 1 year · Repository access **Only select repositories** → `snmcgs03/silicon-atlas` ·
-   Permissions → Repository permissions → **Actions: Read and write** (nothing else) → **Generate token** → copy it.
-5. **A shared secret between the site and the runner.** In PowerShell:
+3. **Google sign-in app.** https://console.cloud.google.com → project picker → **New project** → name `Silicon Atlas` → **Create**, and select it.
+   - **APIs & Services** → **OAuth consent screen** (shown as **Google Auth Platform**) → **Get started**:
+     App name `Silicon Atlas`, support e-mail your Gmail → Audience **External** → contact e-mail your Gmail → agree → **Create**.
+   - **Audience** → **Publish app** → **Confirm** (status *In production*; with only name, e-mail and picture
+     requested, Google needs no review).
+   - **Clients** → **Create client** → Application type **Web application** → name `silicon-atlas` →
+     Authorised redirect URIs → **Add URI** → `https://silicon-atlas.pages.dev/api/auth/google/callback` → **Create**.
+     Copy the **Client ID** and the **Client secret**.
+4. **(For layouts) token that starts layout jobs.** https://github.com/settings/personal-access-tokens/new →
+   Token name `silicon-atlas-gds` · Expiration 1 year · Repository access **Only select repositories** →
+   `snmcgs03/silicon-atlas` · Permissions → Repository permissions → **Actions: Read and write** → **Generate token** → copy it.
+5. **(For layouts) a shared secret between the site and the runner.** In PowerShell:
 ```powershell
 -join ((48..57) + (97..122) | Get-Random -Count 40 | ForEach-Object { [char]$_ })
 ```
-   Copy the 40-character result.
 6. **Give the site its settings.** Cloudflare → `silicon-atlas` → **Settings** → **Variables and Secrets** → **Add**
    (Production), one at a time:
 
 | Name | Type | Value |
 |---|---|---|
-| `GITHUB_CLIENT_ID` | Text | the Client ID from step 3 |
-| `GITHUB_CLIENT_SECRET` | Secret | the client secret from step 3 |
-| `GH_DISPATCH_TOKEN` | Secret | the token from step 4 |
-| `RUNNER_SECRET` | Secret | the string from step 5 |
+| `GOOGLE_CLIENT_ID` | Text | the Client ID from step 3 |
+| `GOOGLE_CLIENT_SECRET` | Secret | the Client secret from step 3 |
+| `ADMIN_EMAILS` | Text | your Gmail address (several: separate with commas) |
+| `GH_DISPATCH_TOKEN` | Secret | the token from step 4 (layouts only) |
+| `RUNNER_SECRET` | Secret | the string from step 5 (layouts only) |
 
-7. **Give the runner the same shared secret.** https://github.com/snmcgs03/silicon-atlas/settings/secrets/actions →
-   **New repository secret** → Name `RUNNER_SECRET` → the same string from step 5 → **Add secret**.
-8. **Redeploy** so the settings take effect: Cloudflare → `silicon-atlas` → **Deployments** → the latest one →
-   **⋯** → **Retry deployment**.
-9. **Check.** Open https://silicon-atlas.pages.dev/api/health. Expected:
-   `"database": true, "schema": true, "githubLogin": true, "layoutJobs": true`. A `false` names the step to redo.
-10. **Test the layout runner by itself.** https://github.com/snmcgs03/silicon-atlas/actions/workflows/gds.yml →
-    **Run workflow** → job `selftest` → **Run workflow**. The first run downloads the OpenROAD container (a few GB) and
-    takes 15-30 minutes; it ends green with an artifact `selftest-layout` holding `layout.png` and the reports.
-11. **Use it.** Open https://silicon-atlas.pages.dev/me.html → **Sign in with GitHub**. Then the Workbench →
-    **Place & route (SKY130)** → **Run**. Limits: 5 layouts a day per reader, one at a time, 24 KB of Verilog, 40 minutes.
+7. **(For layouts) give the runner the same shared secret.** https://github.com/snmcgs03/silicon-atlas/settings/secrets/actions →
+   **New repository secret** → Name `RUNNER_SECRET` → the string from step 5 → **Add secret**.
+8. **Redeploy** so the settings take effect: Cloudflare → `silicon-atlas` → **Deployments** → the latest one → **⋯** → **Retry deployment**.
+9. **Check.** Open https://silicon-atlas.pages.dev/api/health. Expected: `"database": true, "schema": true,
+   "googleLogin": true, "ownerSet": true, "signInRequired": true` (and `"layoutJobs": true` if you did steps 4, 5, 7).
+10. **Sign in yourself.** Open https://silicon-atlas.pages.dev/ → **Continue with Google** → your Gmail → tick the box → **Continue**.
+    Then open https://silicon-atlas.pages.dev/admin : the Readers dashboard (readers, new in 30 days, active today,
+    7 and 30 days, by designation, the list, **Download CSV**). It is also linked from **My Atlas → Account**.
+11. **(For layouts) test the runner.** https://github.com/snmcgs03/silicon-atlas/actions/workflows/gds.yml →
+    **Run workflow** → job `selftest` → **Run workflow**. The first run takes 15-30 minutes and ends with an artifact `selftest-layout`.
 
-If the token in step 4 expires, layout jobs stop with "dispatch failed"; make a new token and replace `GH_DISPATCH_TOKEN`.
-To test the whole API on a laptop without Cloudflare or GitHub: `bash tools/api/run.sh` (needs node and wrangler;
-prints `api 31 passed 0 failed`).
+To open the site to everyone again without removing anything: add the variable `REQUIRE_SIGNIN` = `0` and redeploy
+(sign-in then stays available but optional). With sign-in compulsory, search engines see only the sign-in page.
+To test the whole back end on a laptop: `bash tools/api/run.sh` (needs node and wrangler; prints `api 39 passed 0 failed`).
 
 ## A custom domain later (optional, about Rs 800 a year)
 

@@ -5,7 +5,7 @@ By Shashank Nadig M.
 
 [![Read online](https://img.shields.io/badge/read-online-9a7cff)](https://silicon-atlas.pages.dev/) [![Release](https://img.shields.io/github/v/tag/snmcgs03/silicon-atlas?label=release&color=22b8cf)](https://github.com/snmcgs03/silicon-atlas/tags) ![Text: CC BY-SA 4.0](https://img.shields.io/badge/text-CC%20BY--SA%204.0-lightgrey) ![Code: Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-blue)
 
-Twenty-four volumes (0 to 23), three tested processor cores, an AXI crossbar, a streaming FFT and an INT8 systolic array, a coherent multi-core cluster, a complete SoC, a mini operating system and an RTOS, SKY130 synthesis with a Tiny Tapeout project, EDA algorithms you can run, design verification (SystemVerilog, UVM, formal), on-chip and off-chip protocols, static timing analysis, design for test, physical implementation, analog and mixed-signal design, and formal verification with protocol compliance,
+Twenty-five volumes (0 to 24), three tested processor cores, an AXI crossbar, a streaming FFT and an INT8 systolic array, a coherent multi-core cluster, a complete SoC, a mini operating system and an RTOS, SKY130 synthesis with a Tiny Tapeout project, EDA algorithms you can run, design verification (SystemVerilog, UVM, formal), on-chip and off-chip protocols, static timing analysis, design for test, physical implementation, analog and mixed-signal design, formal verification with protocol compliance, and hardware security and cryptography,
 built so that every claim can be checked: every assembly listing is assembled at build time,
 every runnable example is executed (in the page's own simulator or on QEMU), every RTL listing
 is the tested source, and every performance number comes from a script in `tests/`.
@@ -17,13 +17,13 @@ Offline: download the repository and open [`index.html`](index.html).
 
 | Part | What it is |
 |---|---|
-| [Book](https://silicon-atlas.pages.dev/) | 24 volumes, 303 chapters; every listing tested |
-| [Lessons](https://silicon-atlas.pages.dev/learn.html) | 1,529 lessons (every chapter section) in 14 domains, with 12 live widgets in key chapters |
+| [Book](https://silicon-atlas.pages.dev/) | 25 volumes, 315 chapters; every listing tested |
+| [Lessons](https://silicon-atlas.pages.dev/learn.html) | 1,605 lessons (every chapter section) in 14 domains, with 12 live widgets in key chapters |
 | [Routes](https://silicon-atlas.pages.dev/tracks.html) | 13 role-based routes through the book, the Proving Ground and the Interview Room |
-| [Proving Ground](https://silicon-atlas.pages.dev/lab.html) | 2,210 RTL and verification problems (implement, fix, debug, optimise, verify), graded by formal proof in the browser (Yosys/WebAssembly), with a waveform viewer for every counterexample |
-| [Interview Room](https://silicon-atlas.pages.dev/interviews.html) | 815 questions with model answers and 1,650 follow-ups, in 13 areas, plus a timed mock-interview mode |
-| [Workbench](https://silicon-atlas.pages.dev/playground.html) | 16 tools: synthesis, schematics, FPGA mapping, simulation and coverage, formal, STA, ATPG, scan, BIST, diagnosis, SPICE in the browser, and real SKY130 place-and-route (OpenROAD) for signed-in readers |
-| [My Atlas](https://silicon-atlas.pages.dev/me.html) | Your progress, streak, skill map and next steps, kept in your browser, or synced across devices if you sign in with GitHub; an optional public profile; 13 colour themes |
+| [Proving Ground](https://silicon-atlas.pages.dev/lab.html) | 2,639 RTL and verification problems (implement, fix, debug, optimise, verify), graded by formal proof in the browser (Yosys/WebAssembly), with a waveform viewer for every counterexample |
+| [Interview Room](https://silicon-atlas.pages.dev/interviews.html) | 848 questions with model answers and 1,716 follow-ups, in 13 areas, plus a timed mock-interview mode |
+| [Workbench](https://silicon-atlas.pages.dev/playground.html) | 16 tools: synthesis, schematics, FPGA mapping, simulation and coverage, formal, STA, ATPG, scan, BIST, diagnosis, SPICE in the browser, and real SKY130 place-and-route (OpenROAD) |
+| [My Atlas](https://silicon-atlas.pages.dev/me.html) | Your progress, streak, skill map and next steps, synced across devices with Google sign-in; 13 colour themes |
 | [Legend](https://silicon-atlas.pages.dev/start.html) | What is where; course packs for teachers; onboarding plans for teams |
 
 [![Silicon Atlas: the home page](assets/home.png)](https://silicon-atlas.pages.dev/)
@@ -56,6 +56,7 @@ Offline: download the repository and open [`index.html`](index.html).
 | [21 · Physical Implementation](vol21.html) | Floorplanning, power grid with IR and EM, placement, CTS, routing, timing closure, physical verification, hierarchical and low-power implementation, sign-off and tape-out, extraction, advanced nodes, the flow itself, memories, I/O and package, reliability, DFM, 2.5D and 3D |
 | [22 · Analog and Mixed-Signal Design](vol22.html) | gm/ID sizing, noise, stability and compensation, matching and layout, converter specifications, SAR, sigma-delta, pipeline and interleaved ADCs, PLL design, real-number models, calibration, sensors, analog IP integration, switched capacitors, references and LDOs, DACs, oscillators, the SerDes front end, ESD, bias circuits, filters |
 | [23 · Formal Verification and Protocol Compliance](vol23.html) | How model checkers work, writing properties, abstraction and convergence, equivalence checking, formal apps, formal CDC and RDC, formal sign-off, VIP and certification, AXI rules as properties, coherence protocols, datapaths, security, serial-standard compliance, arbiter and FIFO proofs, liveness, CHI, SoC-level formal, open-source formal, bug patterns |
+| [24 · Hardware Security and Cryptography](vol24.html) | Security goals and strength, SHA-256 and SHA-512, HMAC and key derivation, AES-128 and AES-256 with modes, RSA and elliptic curves, TRNG and DRBG, OTP, fuses, PUFs and key storage, secure boot end to end, post-quantum cryptography (ML-KEM, ML-DSA, SLH-DSA, LMS/XMSS, CNSA 2.0), side channels, the crypto subsystem, certification |
 
 ## What is in the repository
 

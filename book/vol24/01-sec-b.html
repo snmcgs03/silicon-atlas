@@ -1,0 +1,312 @@
+<part n="II" title="Keys and randomness">
+</part>
+
+<chapter id="crytrng" title="Random numbers: TRNG and DRBG">
+<p class="lede">Every key, nonce and blinding value starts as a random number. A hardware entropy source feeds a deterministic generator, with health tests that stop the chip from ever using bad randomness.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Describe entropy sources on silicon</li><li>Apply the SP 800-90B health tests</li><li>Build the TRNG to DRBG chain</li><li>Verify a random number generator</li></ul></div>
+
+<h3>The chain</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Role</th><th>Standard</th></tr>
+<tr><td>Entropy source (noise)</td><td>physical randomness</td><td>SP 800-90B</td></tr><tr><td>Conditioning</td><td>compress to full-entropy bits (hash or CBC-MAC)</td><td>SP 800-90B</td></tr><tr><td>DRBG</td><td>expand a seed into many bits (CTR_DRBG, Hash_DRBG, HMAC_DRBG)</td><td>SP 800-90A</td></tr><tr><td>Construction</td><td>how they combine</td><td>SP 800-90C</td></tr>
+</table></div>
+
+<h3>Entropy sources</h3>
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>Mechanism</th></tr>
+<tr><td>Free-running ring oscillators</td><td>jitter sampled by a slower clock</td></tr><tr><td>Metastable latch</td><td>resolution direction of a balanced latch</td></tr><tr><td>Thermal noise amplifier</td><td>analog noise compared with a threshold</td></tr>
+</table></div>
+<p>Raw bits are biased and correlated; conditioning removes that.</p>
+
+<h3>Health tests</h3>
+<div class="tw"><table class="tight">
+<tr><th>Test</th><th>Catches</th></tr>
+<tr><td>Repetition count</td><td>the same value repeated too many times (stuck source)</td></tr><tr><td>Adaptive proportion</td><td>one value too frequent in a window (bias)</td></tr><tr><td>Start-up tests</td><td>failure before first use</td></tr>
+</table></div>
+<p>On failure the source is flagged and the DRBG must not reseed from it.</p>
+
+<h3>The DRBG</h3>
+<p>CTR_DRBG with AES-256 is common in hardware: instantiate from seed, generate with an internal counter, reseed after a limit, and support prediction resistance where required.</p>
+
+<h3>Verification</h3>
+<p>Statistical test suites cannot prove randomness; they catch gross failures. Real assurance comes from a stochastic model of the noise source, entropy estimation on raw data and the health tests in silicon.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is a DRBG used after the TRNG?
+<details class="ans"><summary>Answer</summary><div><p>The entropy source is slow and imperfect; a DRBG expands a well-conditioned seed into fast, uniform output.</p></div></details></li>
+<li>What does a repetition count test detect?
+<details class="ans"><summary>Answer</summary><div><p>A source stuck at one value.</p></div></details></li>
+<li>Can a statistical test suite prove a TRNG is secure?
+<details class="ans"><summary>Answer</summary><div><p>No; it only detects obvious defects. Assurance needs a model and entropy estimation of the raw source.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="cryotp" title="OTP, fuses, PUFs and key storage">
+<p class="lede">Keys must survive power-off, resist reading and be erasable when needed. One-time programmable memory, physically unclonable functions and key ladders are how chips store and use secrets.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Compare eFuse, anti-fuse OTP, flash and PUF</li><li>Design OTP programming and read-back rules</li><li>Build a key hierarchy with key slots</li><li>Plan zeroisation</li></ul></div>
+
+<h3>Storage options</h3>
+<div class="tw"><table class="tight">
+<tr><th>Storage</th><th>Programmable</th><th>Security</th><th>Notes</th></tr>
+<tr><td>eFuse</td><td>once, by electromigration of a link</td><td>visible under microscope</td><td>small capacity, cheap</td></tr><tr><td>Anti-fuse OTP</td><td>once, by oxide breakdown</td><td>hard to read optically</td><td>kilobits, common for keys</td></tr><tr><td>Embedded flash</td><td>many times</td><td>needs process option</td><td>rare below 28 nm</td></tr><tr><td>PUF (SRAM, ring oscillator)</td><td>not stored at all</td><td>key regenerated each boot</td><td>needs helper data and error correction</td></tr><tr><td>Encrypted in external flash</td><td>many times</td><td>wrapped by an on-chip key</td><td>for many keys</td></tr>
+</table></div>
+
+<h3>OTP rules in hardware</h3>
+<ul><li>Bits only go 0 → 1; a programmed bit can never be cleared.</li><li>Program through a controller that verifies after write and locks regions.</li><li>Read-out of secret regions only to the crypto engine, never to the bus.</li><li>Integrity: ECC or redundant copies plus a digest over each region.</li><li>Lock bits are themselves OTP and checked by hardware at every read.</li></ul>
+
+<h3>The PUF</h3>
+<p>SRAM power-up values differ per chip; enrolment records helper data so later noisy readings decode to the same key with an error-correcting code. The key never exists while the chip is off.</p>
+
+<h3>Key hierarchy</h3>
+<div class="tw"><table class="tight">
+<tr><th>Level</th><th>Example</th><th>Where it lives</th></tr>
+<tr><td>Root key</td><td>hardware unique key</td><td>OTP or PUF, readable only by the key ladder</td></tr><tr><td>Derived keys</td><td>boot decryption, storage, attestation</td><td>derived with a KDF and labels</td></tr><tr><td>Key slots</td><td>keys loaded into the AES engine</td><td>registers not readable by software</td></tr><tr><td>Wrapped keys</td><td>many application keys</td><td>in external memory, encrypted by a derived key</td></tr>
+</table></div>
+<p>Software asks the engine to use slot 3; it never sees the key bits.</p>
+
+<h3>Public-key hashes in OTP</h3>
+<p>Secure boot stores the hash of the vendor's public key (not the key itself) in OTP: 32–48 bytes instead of hundreds. Several slots allow key revocation: a revocation bit disables a slot permanently.</p>
+
+<h3>Zeroisation</h3>
+<p>On tamper detection or a lifecycle change to return or end-of-life, secrets are erased: SRAM keys cleared at once, OTP secrets made unusable (blown "kill" bits or scrambling keys destroyed).</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why store a hash of the public key in OTP instead of the key?
+<details class="ans"><summary>Answer</summary><div><p>It is small (32–48 bytes) and still binds the boot chain to one key; the full key travels with the image.</p></div></details></li>
+<li>How does a PUF avoid storing a key?
+<details class="ans"><summary>Answer</summary><div><p>The key is regenerated from device-unique physical behaviour at every power-up, corrected with stored helper data.</p></div></details></li>
+<li>What is a key slot?
+<details class="ans"><summary>Answer</summary><div><p>A hardware register holding a key that the crypto engine can use but software cannot read.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="III" title="Secure boot end to end">
+</part>
+
+<chapter id="cryboot" title="Secure boot, end to end">
+<p class="lede">Secure boot makes sure every piece of code that runs was approved by the owner, starting from an immutable ROM. This chapter walks the whole chain from reset to the operating system, with every check and every failure path.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>List the stages and what each verifies</li><li>Lay out a signed image and its manifest</li><li>Implement anti-rollback and key revocation</li><li>Define the failure and recovery behaviour</li></ul></div>
+
+<h3>The chain of trust</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Stored in</th><th>Verifies</th><th>With</th></tr>
+<tr><td>Boot ROM</td><td>mask ROM (immutable)</td><td>first-stage bootloader</td><td>public key whose hash is in OTP</td></tr><tr><td>First-stage bootloader (BL1)</td><td>flash, signed</td><td>BL2 or firmware</td><td>key in BL1's manifest, chained to the OTP key</td></tr><tr><td>Second stage (BL2, e.g. U-Boot)</td><td>flash, signed</td><td>OS kernel, device tree</td><td>its own key or a certificate chain</td></tr><tr><td>OS</td><td>flash, signed</td><td>modules, applications</td><td>OS policy</td></tr>
+</table></div>
+<p>Each stage verifies the next before jumping to it; nothing runs unverified.</p>
+
+<h3>Boot ROM steps</h3>
+<p>1. Reset: run from ROM with a minimal stack in on-chip SRAM. 2. Read lifecycle state and boot configuration from OTP. 3. Select boot source (strap pins or OTP): SPI flash, eMMC, UART recovery. 4. Copy the image header and manifest into SRAM. 5. Hash the public key in the manifest; compare with the OTP key hash (and check its revocation bit). 6. Verify the manifest signature (RSA-3072, ECDSA P-384, LMS or ML-DSA). 7. Check the image version against the anti-rollback counter. 8. Hash the image as it is copied into SRAM; compare with the digest in the manifest. 9. Optionally decrypt the image with a key-ladder key. 10. Lock what must not change (OTP regions, debug), then jump.</p>
+
+<h3>The image manifest</h3>
+<div class="tw"><table class="tight">
+<tr><th>Field</th><th>Purpose</th></tr>
+<tr><td>Magic, format version</td><td>parsing</td></tr><tr><td>Image size, load address, entry point</td><td>where it goes</td></tr><tr><td>Image digest (SHA-384)</td><td>integrity of the code</td></tr><tr><td>Security version number</td><td>anti-rollback</td></tr><tr><td>Public key (or certificate)</td><td>who signed it</td></tr><tr><td>Signature over all of the above</td><td>authenticity</td></tr>
+</table></div>
+
+<h3>Anti-rollback</h3>
+<p>A monotonic counter in OTP (a thermometer of fuse bits) holds the minimum accepted security version. An image with a lower version is refused; after a successful update the counter advances. This stops attackers from reinstalling an old, vulnerable signed image.</p>
+
+<h3>Key revocation and rotation</h3>
+<p>Several key-hash slots in OTP; if a signing key leaks, a revocation fuse disables its slot and a new image signed with the next key is accepted.</p>
+
+<h3>Measured boot and attestation</h3>
+<p>Each stage also extends a hash of the next stage into a measurement register (PCR-style: M = H(M ‖ H(next))). A remote verifier later checks a signed report of the measurements (DICE, TPM-style attestation) to know exactly what is running.</p>
+
+<h3>Failure behaviour</h3>
+<div class="tw"><table class="tight">
+<tr><th>Failure</th><th>Response</th></tr>
+<tr><td>Signature or hash mismatch</td><td>try the backup image (A/B slots)</td></tr><tr><td>Both images bad</td><td>recovery mode: signed image over UART/USB only</td></tr><tr><td>OTP integrity error</td><td>halt, no boot</td></tr><tr><td>Tamper or glitch detected</td><td>reset and count; lock after repeated events</td></tr>
+</table></div>
+<p>Never fall back to an unsigned image, and never print secrets in error messages.</p>
+
+<h3>Defending the boot ROM itself</h3>
+<div class="tw"><table class="tight">
+<tr><th>Attack</th><th>Defence</th></tr>
+<tr><td>Voltage or clock glitch to skip a check</td><td>redundant checks, randomised timing, glitch detectors (@amsmon)</td></tr><tr><td>Time-of-check to time-of-use</td><td>verify the copy in SRAM, not the flash</td></tr><tr><td>Debug access during boot</td><td>debug locked until authenticated (@dftsec)</td></tr><tr><td>Parser bugs in the manifest</td><td>minimal fixed-format parsing, bounds checks</td></tr>
+</table></div>
+<p>Boot ROM cannot be patched after tape-out, so it is reviewed, formally checked where possible and fuzzed.</p>
+
+<h3>Encrypted boot</h3>
+<p>Confidentiality of the firmware (protecting IP) is separate from authenticity. Images can be encrypted with AES-256 under a derived key; signing is still required.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why compare the hash of the public key rather than the key with OTP?
+<details class="ans"><summary>Answer</summary><div><p>OTP is small; the hash binds the image's key to the device with 32–48 bytes.</p></div></details></li>
+<li>What attack does the anti-rollback counter prevent?
+<details class="ans"><summary>Answer</summary><div><p>Installing an older, correctly signed image that has a known vulnerability.</p></div></details></li>
+<li>Why verify the image after copying it to SRAM?
+<details class="ans"><summary>Answer</summary><div><p>So the code that runs is the code that was verified; flash contents can change between check and use.</p></div></details></li>
+<li>What should happen if both A and B images fail verification?
+<details class="ans"><summary>Answer</summary><div><p>Enter a recovery mode that accepts only signed images; never run unsigned code.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="pqc" title="Post-quantum cryptography">
+<p class="lede">Shor's algorithm will break RSA and ECC on a large quantum computer. NIST standardised replacements in 2024, and chips designed now ship into the years when they will be required, especially for firmware signing.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Name the NIST post-quantum standards and their roles</li><li>Compare key and signature sizes with RSA and ECC</li><li>Identify the hardware kernels (NTT, Keccak)</li><li>Plan a migration for secure boot</li></ul></div>
+
+<h3>Why now</h3>
+<p>"Harvest now, decrypt later": encrypted data recorded today can be decrypted when quantum computers arrive. For firmware, a device in the field for 10–15 years must accept post-quantum-signed updates during its life, so the boot ROM must support them at tape-out.</p>
+
+<h3>The standards</h3>
+<div class="tw"><table class="tight">
+<tr><th>Standard</th><th>Name</th><th>Type</th><th>Based on</th></tr>
+<tr><td>FIPS 203</td><td>ML-KEM (Kyber)</td><td>key encapsulation</td><td>module lattices</td></tr><tr><td>FIPS 204</td><td>ML-DSA (Dilithium)</td><td>signature</td><td>module lattices</td></tr><tr><td>FIPS 205</td><td>SLH-DSA (SPHINCS+)</td><td>signature, stateless</td><td>hashes only</td></tr><tr><td>SP 800-208</td><td>LMS, XMSS</td><td>signature, stateful</td><td>hashes only</td></tr><tr><td>FIPS 206 (draft)</td><td>FN-DSA (Falcon)</td><td>signature</td><td>NTRU lattices</td></tr>
+</table></div>
+<p>FIPS 203, 204 and 205 were published in August 2024; FIPS 206 was still a draft in 2026.</p>
+
+<h3>Sizes compared</h3>
+<div class="tw"><table class="tight">
+<tr><th>Scheme</th><th>Public key</th><th>Signature or ciphertext</th></tr>
+<tr><td>RSA-3072</td><td>384 B</td><td>384 B</td></tr><tr><td>ECDSA P-256</td><td>64 B</td><td>64 B</td></tr><tr><td>ML-DSA-44</td><td>1,312 B</td><td>2,420 B</td></tr><tr><td>ML-DSA-65</td><td>1,952 B</td><td>3,309 B</td></tr><tr><td>ML-DSA-87</td><td>2,592 B</td><td>4,627 B</td></tr><tr><td>ML-KEM-768</td><td>1,184 B</td><td>1,088 B ciphertext</td></tr><tr><td>ML-KEM-1024</td><td>1,568 B</td><td>1,568 B ciphertext</td></tr><tr><td>LMS (SHA-256/192, h = 20)</td><td>~48 B</td><td>~1–2 KB</td></tr><tr><td>SLH-DSA-128s</td><td>32 B</td><td>7,856 B</td></tr>
+</table></div>
+<div class="box rule"><b>Remember</b><p>Post-quantum keys and signatures are much larger; boot ROM buffers and OTP layout must plan for it.</p></div>
+
+<h3>Hardware kernels</h3>
+<div class="tw"><table class="tight">
+<tr><th>Kernel</th><th>Used by</th><th>Hardware</th></tr>
+<tr><td>NTT (number-theoretic transform)</td><td>ML-KEM (q = 3329, n = 256), ML-DSA (q = 8,380,417)</td><td>butterfly units with modular multipliers, like an FFT</td></tr><tr><td>Keccak (SHAKE128/256)</td><td>ML-KEM, ML-DSA, SLH-DSA</td><td>1600-bit permutation engine</td></tr><tr><td>SHA-256 / SHAKE</td><td>LMS, XMSS, SLH-DSA</td><td>the existing hash engine</td></tr><tr><td>Sampling</td><td>ML-KEM, ML-DSA</td><td>rejection and binomial samplers from Keccak output</td></tr>
+</table></div>
+<p>An ML-DSA verifier in a boot ROM is mostly a Keccak core plus an NTT unit.</p>
+
+<h3>Stateful hash-based signatures for firmware</h3>
+<p>LMS and XMSS rely only on hash security, the best-understood assumption, and verification is just hashing: ideal for boot ROMs that already contain SHA-256. The signer must never reuse a one-time key, so signing state is managed in an HSM. CNSA 2.0 lists LMS and XMSS for firmware and software signing.</p>
+
+<h3>CNSA 2.0 (US national security systems)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Function</th><th>Required</th></tr>
+<tr><td>Symmetric</td><td>AES-256</td></tr><tr><td>Hash</td><td>SHA-384 or SHA-512</td></tr><tr><td>Key establishment</td><td>ML-KEM-1024</td></tr><tr><td>Signatures</td><td>ML-DSA-87; LMS or XMSS for firmware</td></tr><tr><td>Firmware signing timeline</td><td>prefer from 2025, exclusively by 2030</td></tr>
+</table></div>
+<p>Commercial products follow similar timelines in many markets.</p>
+
+<h3>Hybrid and migration</h3>
+<div class="tw"><table class="tight">
+<tr><th>Approach</th><th>Meaning</th></tr>
+<tr><td>Hybrid key exchange</td><td>classical + post-quantum combined; secure if either holds</td></tr><tr><td>Dual signatures</td><td>image signed with ECDSA and ML-DSA; ROM checks both or the one its policy requires</td></tr><tr><td>Crypto agility</td><td>ROM supports more than one algorithm, chosen by OTP policy</td></tr>
+</table></div>
+<p>For a chip taping out now: SHA-384 and AES-256 engines, an LMS or ML-DSA verifier in the boot ROM (alongside ECDSA or RSA), OTP space for larger key hashes, and buffers for multi-kilobyte signatures.</p>
+
+<h3>Side channels in lattice schemes</h3>
+<p>NTT and sampling must be constant time; masking of lattice arithmetic is an active research and product area, and FN-DSA's floating point makes it harder to protect.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which NIST standard is for key exchange and which for signatures?
+<details class="ans"><summary>Answer</summary><div><p>ML-KEM (FIPS 203) for key encapsulation; ML-DSA (FIPS 204), SLH-DSA (FIPS 205), LMS/XMSS (SP 800-208) for signatures.</p></div></details></li>
+<li>Why are LMS and XMSS attractive for boot ROMs?
+<details class="ans"><summary>Answer</summary><div><p>Verification is only hashing, which the ROM can already do, and their security rests on hash functions alone.</p></div></details></li>
+<li>What is the main risk of stateful signatures?
+<details class="ans"><summary>Answer</summary><div><p>Reusing a one-time key breaks security, so the signer's state must be managed carefully.</p></div></details></li>
+<li>What hardware kernel do ML-KEM and ML-DSA share with SLH-DSA?
+<details class="ans"><summary>Answer</summary><div><p>Keccak (SHAKE).</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="IV" title="Building it into a chip">
+</part>
+
+<chapter id="cryside" title="Side channels and faults in crypto hardware">
+<p class="lede">A correct cipher can still leak its key through power, timing, electromagnetic emission or induced faults. Crypto hardware is designed against these from the start.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Classify passive and active physical attacks</li><li>Apply masking, hiding and constant-time design</li><li>Protect RSA and ECC exponentiation</li><li>Detect and respond to faults</li></ul></div>
+
+<h3>Attacks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Attack</th><th>Observes or does</th><th>Target</th></tr>
+<tr><td>Timing</td><td>operation duration</td><td>data-dependent branches, early-exit compares, caches</td></tr><tr><td>SPA</td><td>one power trace</td><td>branches on key bits (square vs multiply)</td></tr><tr><td>DPA / CPA</td><td>many traces, statistics</td><td>S-box outputs in AES</td></tr><tr><td>EM analysis</td><td>local emission</td><td>same as power, finer location</td></tr><tr><td>Fault injection</td><td>glitch, laser, EM pulse</td><td>skip checks, corrupt rounds (DFA on AES, Bellcore on RSA-CRT)</td></tr>
+</table></div>
+
+<h3>Countermeasures</h3>
+<div class="tw"><table class="tight">
+<tr><th>Technique</th><th>How</th></tr>
+<tr><td>Constant time</td><td>no key-dependent branches, memory addresses or latency</td></tr><tr><td>Masking</td><td>split secrets into random shares; compute on shares (Boolean masking for AES, threshold implementations)</td></tr><tr><td>Hiding</td><td>noise generators, random delays, dual-rail logic</td></tr><tr><td>Blinding</td><td>randomise RSA base and exponent, ECC scalar and point</td></tr><tr><td>Redundancy</td><td>compute twice or inverse-check; compare before output</td></tr><tr><td>Sensors</td><td>voltage, clock, temperature, light, EM detectors</td></tr>
+</table></div>
+
+<h3>AES specifics</h3>
+<p>Masked S-box in composite field, fresh randomness each round, shuffled byte order, and a check (encrypt then decrypt, or duplicate datapath) against differential fault analysis on the last rounds.</p>
+
+<h3>RSA and ECC specifics</h3>
+<p>Montgomery ladder (same operations for 0 and 1 bits), exponent and message blinding, scalar blinding and randomised projective coordinates for ECC, and verification of signatures before release.</p>
+
+<h3>Evaluating</h3>
+<p>Leakage assessment with TVLA (t-tests between fixed and random inputs on power traces) at the lab; Common Criteria and EMVCo evaluations attack the product with these methods.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why does a square-and-multiply loop leak under SPA?
+<details class="ans"><summary>Answer</summary><div><p>Multiplications happen only for 1 bits, so the trace shape reveals the exponent.</p></div></details></li>
+<li>What does Boolean masking do?
+<details class="ans"><summary>Answer</summary><div><p>Replaces each secret value with random shares whose XOR is the value, so no single wire correlates with the secret.</p></div></details></li>
+<li>Why compare an AES result with a recomputation before output?
+<details class="ans"><summary>Answer</summary><div><p>To detect injected faults that would enable differential fault analysis.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="cryengine" title="The crypto subsystem in an SoC">
+<p class="lede">Algorithms become useful only inside a subsystem: engines, key slots, DMA, isolation from software and a defined interface. This chapter is the architecture of a root-of-trust and crypto subsystem.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Partition a security subsystem</li><li>Design key isolation from software</li><li>Connect engines with DMA and interrupts</li><li>Define the firmware interface and lifecycle</li></ul></div>
+
+<h3>Building blocks</h3>
+<div class="tw"><table class="tight">
+<tr><th>Block</th><th>Function</th></tr>
+<tr><td>Security processor</td><td>small core running secure firmware (often RISC-V)</td></tr><tr><td>Boot ROM</td><td>first code (@cryboot)</td></tr><tr><td>Hash engine</td><td>SHA-2, SHA-3/SHAKE, HMAC</td></tr><tr><td>Symmetric engine</td><td>AES-128/256 with GCM, XTS, CTR, key wrap</td></tr><tr><td>Public-key engine</td><td>Montgomery multiplier for RSA and ECC; NTT unit for PQC</td></tr><tr><td>TRNG + DRBG</td><td>randomness (@crytrng)</td></tr><tr><td>OTP controller and key manager</td><td>keys and lifecycle (@cryotp)</td></tr><tr><td>Sensors and alerts</td><td>tamper, glitch, temperature</td></tr><tr><td>Mailbox</td><td>requests from the application processors</td></tr>
+</table></div>
+
+<h3>Isolation</h3>
+<p>The subsystem has its own memory and bus segment; application cores reach it only through the mailbox. Bus firewalls (address filters) and a security attribute on transactions (secure/non-secure, as in Arm TrustZone or RISC-V PMP/WorldGuard) stop non-secure masters from reading secure memory.</p>
+
+<h3>Key flow</h3>
+<p>Keys move from OTP to the key manager to key slots without passing through software-visible registers. Software selects a slot by index; the engine reports errors, never key bits.</p>
+
+<h3>Data flow</h3>
+<p>DMA streams buffers through engines; descriptors name source, destination, slot and mode. Results and tags are written to memory; completion raises an interrupt.</p>
+
+<h3>Example open designs</h3>
+<p>OpenTitan is an open-source silicon root of trust with these blocks in SystemVerilog (AES, HMAC, KMAC, OTBN big-number accelerator, OTP controller, key manager, lifecycle controller) and is a useful reference to study.</p>
+
+<h3>Verification</h3>
+<p>Functional tests against known-answer vectors (NIST CAVP), formal properties on key isolation and lock bits (@fvsec), information-flow checks, and fault-injection simulation of the boot ROM.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why should software never read key bits?
+<details class="ans"><summary>Answer</summary><div><p>Any software bug or compromise would then expose the key; with key slots the worst case is misuse, not disclosure.</p></div></details></li>
+<li>What does a bus firewall add?
+<details class="ans"><summary>Answer</summary><div><p>It blocks non-secure masters from secure address ranges regardless of what software asks.</p></div></details></li>
+<li>Where do known-answer tests for AES and SHA come from?
+<details class="ans"><summary>Answer</summary><div><p>NIST's Cryptographic Algorithm Validation Program test vectors.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="crycert" title="Certification and compliance">
+<p class="lede">Customers trust security only when it is evaluated by someone else. Chips and modules are certified against standards whose requirements shape design decisions from the start.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Name the main security certifications</li><li>Know what each evaluates</li><li>Plan design evidence for certification</li><li>Map requirements to design features</li></ul></div>
+
+<h3>Certifications</h3>
+<div class="tw"><table class="tight">
+<tr><th>Scheme</th><th>Evaluates</th><th>Typical for</th></tr>
+<tr><td>NIST CAVP</td><td>algorithm implementations against test vectors</td><td>every crypto engine</td></tr><tr><td>FIPS 140-3 (CMVP)</td><td>the cryptographic module: algorithms, keys, self-tests, roles</td><td>modules, HSMs, SoC security subsystems</td></tr><tr><td>Common Criteria (EAL4+, AVA_VAN.5)</td><td>design and attack resistance against a protection profile</td><td>smart cards, secure elements</td></tr><tr><td>SESIP</td><td>IoT platform security, lighter than CC</td><td>MCUs, IoT chips</td></tr><tr><td>PSA Certified</td><td>Arm-ecosystem IoT security levels</td><td>MCUs</td></tr><tr><td>EMVCo</td><td>payment chip security</td><td>bank cards, payment terminals</td></tr><tr><td>ISO/SAE 21434</td><td>automotive cybersecurity process</td><td>automotive chips</td></tr>
+</table></div>
+
+<h3>What FIPS 140-3 asks of hardware</h3>
+<p>Approved algorithms only in approved mode, power-on self-tests (known-answer tests for every algorithm), continuous health tests on the entropy source, key zeroisation, defined roles and services, and physical security at the claimed level.</p>
+
+<h3>Design evidence</h3>
+<p>Keep requirements traceable to RTL and tests: algorithm test vectors, self-test logic, key flow diagrams, lifecycle state machine, sensor coverage, and formal proofs of isolation properties.</p>
+
+<h3>Choosing a target</h3>
+<p>Decide the certification at architecture time: it fixes the algorithms, self-tests, entropy design and physical protections. Adding them after tape-out is rarely possible.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What does CAVP certify?
+<details class="ans"><summary>Answer</summary><div><p>That an algorithm implementation produces correct results on NIST's test vectors.</p></div></details></li>
+<li>What self-tests does FIPS 140-3 require at power-on?
+<details class="ans"><summary>Answer</summary><div><p>Known-answer tests for each approved algorithm (and integrity checks of firmware), plus entropy source start-up tests.</p></div></details></li>
+<li>Why choose the certification target at architecture time?
+<details class="ans"><summary>Answer</summary><div><p>It decides algorithms, entropy design, self-tests and physical protections that cannot be added later.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="v24-sources" n="A" title="Sources and further reading">
+<div class="tw"><table class="tight">
+<tr><th>Source</th><th>For</th></tr>
+<tr><td>FIPS 180-4 (SHA-2), FIPS 202 (SHA-3), FIPS 197 (AES), FIPS 198-1 (HMAC), FIPS 186-5 (signatures)</td><td>the algorithms</td></tr><tr><td>NIST SP 800-38A/C/D/E, SP 800-90A/B/C, SP 800-108</td><td>modes, random numbers, key derivation</td></tr><tr><td>FIPS 203, 204, 205 (August 2024); SP 800-208; draft FIPS 206</td><td>post-quantum standards</td></tr><tr><td>NSA, CNSA 2.0 algorithms and FAQ</td><td>post-quantum transition timelines</td></tr><tr><td>Paar and Pelzl, <i>Understanding Cryptography</i></td><td>algorithm background for engineers</td></tr><tr><td>Mangard, Oswald and Popp, <i>Power Analysis Attacks</i></td><td>side channels and masking</td></tr><tr><td>OpenTitan documentation</td><td>an open root of trust in SystemVerilog</td></tr><tr><td>TCG DICE specifications</td><td>measured boot and attestation</td></tr>
+</table></div>
+</chapter>
+

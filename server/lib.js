@@ -20,7 +20,7 @@ export async function currentUser(env, request) {
   if (!env.DB) return null;
   const sid = cookies(request).sa_sid;
   if (!sid || sid.length > 100) return null;
-  const row = await env.DB.prepare('SELECT u.id, u.login, u.name, u.avatar, u.public FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?')
+  const row = await env.DB.prepare('SELECT u.id, u.provider, u.email, u.name, u.avatar, u.designation, u.consent FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?')
     .bind(await sha256(sid), now()).first();
   return row || null;
 }
@@ -39,4 +39,26 @@ export async function requireUser(env, request, write = false) {
 }
 export const GH_WEB = (env) => env.GH_WEB_BASE || 'https://github.com';
 export const GH_API = (env) => env.GH_API_BASE || 'https://api.github.com';
-export const safeNext = (n) => (typeof n === 'string' && /^\/(?!\/)[\w\-./?=&#%]*$/.test(n) ? n : '/me.html');
+export const safeNext = (n) => (typeof n === 'string' && /^\/(?!\/)[\w\-./?=&#%]*$/.test(n) && !n.startsWith('/api/') ? n : '/');
+// the profile a reader must complete before using the site
+export const profileDone = (u) => !!(u && u.consent && u.name);
+export const isAdmin = (env, u) => !!(u && u.email && (env.ADMIN_EMAILS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean).includes(String(u.email).toLowerCase()));
+// sign-in is compulsory when Google sign-in and the database are configured (REQUIRE_SIGNIN=0 switches it off)
+export const gateOn = (env) => !!(env.DB && (env.GOOGLE_CLIENT_ID || env.GITHUB_CLIENT_ID) && env.REQUIRE_SIGNIN !== '0');
+export const GOOGLE_AUTH = (env) => env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth';
+export const GOOGLE_TOKEN = (env) => env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token';
+// one session for a user id, as a Set-Cookie value
+export async function startSession(env, userId) {
+  const sid = randomId(32), t = now();
+  await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND expires < ?').bind(userId, t).run();
+  await env.DB.prepare('INSERT INTO sessions (hash, user_id, expires) VALUES (?, ?, ?)').bind(await sha256(sid), userId, t + SESSION_DAYS * 86400).run();
+  return setCookie('sa_sid', sid, SESSION_DAYS * 86400);
+}
+// insert or update a reader by provider id; returns the row id
+export async function upsertUser(env, provider, sub, fields) {
+  const t = now();
+  await env.DB.prepare('INSERT INTO users (provider, sub, email, name, avatar, created, seen) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(provider, sub) DO UPDATE SET email = excluded.email, avatar = excluded.avatar, seen = excluded.seen, name = COALESCE(users.name, excluded.name)')
+    .bind(provider, String(sub), fields.email || null, fields.name ? String(fields.name).slice(0, 80) : null, fields.avatar ? String(fields.avatar).slice(0, 300) : null, t, t).run();
+  const row = await env.DB.prepare('SELECT id FROM users WHERE provider = ? AND sub = ?').bind(provider, String(sub)).first();
+  return row.id;
+}

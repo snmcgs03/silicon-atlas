@@ -71,7 +71,7 @@ SKIP_LESSON = {"Check yourself"}
 DOMAINS = [("Foundations", "From one transistor to a computer", [0]), ("ISA and cores", "RISC-V, assembly, pipelines, privilege", [1, 2, 3]),
            ("Microarchitecture", "Performance, OoO, verification at scale", [4]), ("Design verification", "SystemVerilog, UVM, formal proofs, equivalence, protocol compliance", [17, 23]), ("Multi-core and SoC", "Coherence, buses, devices, boot, sign-off", [5, 6]),
            ("DSP and accelerators", "Signal processing, GPU, NPU, TPU", [7, 8]), ("Analog and interfaces", "Analog, converters, PLLs, SerDes, PCIe, DDR", [9, 22, 10]), ("Protocols", "AMBA, serial buses, USB, Ethernet, PCIe, DDR, MIPI", [18]),
-           ("Power, security, safety", "UPF, root of trust, ISO 26262", [11]), ("Physical design and EDA", "RTL to GDS in depth and the algorithms inside", [12, 21, 13]), ("Static timing analysis", "Delays, checks, SDC, variation, closure, sign-off", [19]), ("Design for test", "Scan, ATPG, compression, BIST, JTAG, diagnosis", [20]),
+           ("Power, security, safety", "UPF, cryptography, secure boot, post-quantum, ISO 26262", [11, 24]), ("Physical design and EDA", "RTL to GDS in depth and the algorithms inside", [12, 21, 13]), ("Static timing analysis", "Delays, checks, SDC, variation, closure, sign-off", [19]), ("Design for test", "Scan, ATPG, compression, BIST, JTAG, diagnosis", [20]),
            ("Software and the frontier", "Firmware to Linux; emerging hardware", [14, 15]), ("Practice and review", "Specs, schedules, economics, review", [16])]
 
 def lessons(vols):
@@ -184,7 +184,10 @@ TRACKS = [
             ("Interview", [("iv", "DFT")])]),
  dict(id="lpsec", name="Low power, security and safety", col="#0091ff", who="Architects and designers of battery, connected and automotive products",
       out="Design for energy, power intent (UPF), a root of trust and functional safety.",
-      mods=[("All of Volume 11", [("vol", 11)]), ("Interview", [("iv", "Low power and security")])]),
+      mods=[("All of Volume 11", [("vol", 11)]),
+            ("Cryptography and secure boot (Volume 24)", [("vol", 24)]),
+            ("Build the blocks", [("labarea", "Security", "Hashes"), ("labarea", "Security", "AES"), ("labarea", "Security", "Keys and boot"), ("labarea", "Security", "Post-quantum")]),
+            ("Interview", [("iv", "Low power and security")])]),
  dict(id="ams", name="Analog and mixed-signal", col="#d6409f", who="Digital engineers who must work next to analog, and analog beginners",
       out="Devices, amplifiers, references, converters, PLLs and the analog-digital boundary.",
       mods=[("Devices", [("ch", "vol0.html#mosfet"), ("ch", "vol0.html#cmosinv")]), ("Analog", [("vol", 9)]),
@@ -857,46 +860,12 @@ def build(ctx):
     learn_html, L = page_learn(ctx, reg)
     pages = {"learn.html": learn_html, "start.html": page_start(ctx, reg, probs), "tracks.html": page_tracks(ctx, reg, probs),
              "lab.html": page_lab(ctx, reg, probs), "interviews.html": page_interviews(ctx, reg, probs),
-             "playground.html": page_playground(ctx), "me.html": page_me(ctx, L), "profile.html": page_profile(ctx, L)}
+             "playground.html": page_playground(ctx), "me.html": page_me(ctx, L)}
+    import accountpages
+    pages.update(accountpages.pages(ctx, topbar, phero, footer))
     for h, (lw) in [(p["ch"], 0) for p in lab.PROBLEMS if p.get("ch")]: reg.title(h)
     ctx["search_json"] = search_index(ctx, L)
     return pages, reg.problems
-
-def page_profile(ctx, L):
-    """Public proof-of-skill profile (profile.html?u=<github login>): only for people who switched it on in My Atlas."""
-    dom_of = {n: i for i, (_, _, vs) in enumerate(DOMAINS) for n in vs}
-    data = dict(L={f"vol{n}.html#{lid}": dom_of.get(n, 0) for n, cid, ct, lid, lt in L}, D=[d[0] for d in DOMAINS],
-                T={d: sum(1 for x in L if dom_of.get(x[0], 0) == i) for i, d in enumerate(d[0] for d in DOMAINS)},
-                P={p["id"]: [p["track"], p["title"], p.get("level", 1), p.get("kind", "")] for p in lab.all_exports()})
-    blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
-    inner = (topbar("") + '<header class="phero navy-bg on-navy"><div class="phero-in"><span class="pillk">Proof of skill</span>'
-             '<div class="prof" id="prof"><p>Loading the profile&#8230;</p></div></div></header>'
-             '<main class="band"><div class="band-in me"><div id="profbody"></div>'
-             '<p class="small">Every solved problem here was graded in the browser by a formal proof against its specification (see the <a href="lab.html">Proving Ground</a>). '
-             'Profiles are public only if their owner switches them on in <a href="me.html">My Atlas</a>.</p></div></main>'
-             f'<script type="application/json" id="prof-data">{blob}</script>' + footer())
-    return ctx["page"]("Silicon Atlas · Profile", "A public Silicon Atlas profile: problems proved, lessons read and layouts built.", inner, ctx["css"], PROFILE_JS, "profile.html")
-
-PROFILE_JS = r"""
-(function(){
-const M=JSON.parse(document.getElementById('prof-data').textContent);
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const u=new URLSearchParams(location.search).get('u')||'';
-const head=document.getElementById('prof'),body=document.getElementById('profbody');
-if(!u){head.innerHTML='<h1>Profiles</h1><p>Open a profile link such as <code>profile.html?u=snmcgs03</code>.</p>';return;}
-fetch('/api/u/'+encodeURIComponent(u)).then(async r=>{const ct=r.headers.get('content-type')||'';if(!ct.includes('json'))throw new Error('Profiles need the site\'s back end.');const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j;}).then(p=>{
-  document.title='Silicon Atlas · '+(p.name||p.login);
-  const solved=p.solved.filter(id=>M.P[id]),byT={};solved.forEach(id=>{const t=M.P[id][0];byT[t]=(byT[t]||0)+1;});
-  const read=p.read.filter(k=>k in M.L),byD={};read.forEach(k=>{const d=M.D[M.L[k]];byD[d]=(byD[d]||0)+1;});
-  const hard=solved.filter(id=>M.P[id][2]===3).length;
-  head.innerHTML=`<div class="profh">${p.avatar?`<img src="${esc(p.avatar)}&s=160" alt="" width="80" height="80">`:''}<div><h1>${esc(p.name||p.login)}</h1><p>@${esc(p.login)} &#183; on Silicon Atlas since ${new Date(p.since*1000).toISOString().slice(0,10)}</p></div></div>
-  <div class="pstats"><div><b>${solved.length}</b>problems proved</div><div><b>${hard}</b>hard ones</div><div><b>${read.length}</b>lessons read</div><div><b>${p.layouts}</b>layouts built</div><div><b>${p.activeDays}</b>active days</div></div>`;
-  const bar=(n,t)=>`<i class="wbbar" style="--p:${Math.min(100,100*n/Math.max(1,t))}%"></i>`;
-  body.innerHTML=`<div class="mecards"><section class="mecard"><div class="meh"><h3>Proving Ground by area</h3><span>problems proved</span></div><table class="wbt">${Object.entries(byT).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<tr><td>${esc(t)}</td><td>${n}</td></tr>`).join('')||'<tr><td>None yet</td></tr>'}</table></section>
-  <section class="mecard"><div class="meh"><h3>Lessons by domain</h3><span>read</span></div><table class="wbt">${M.D.map(d=>`<tr><td>${esc(d)}</td><td>${byD[d]||0} / ${M.T[d]}</td><td>${bar(byD[d]||0,M.T[d])}</td></tr>`).join('')}</table></section></div>`;
-}).catch(e=>{head.innerHTML='<h1>Profile not found</h1><p>'+esc(e.message)+'</p>';});
-})();
-"""
 
 def page_me(ctx, L):
     dom_of = {n: i for i, (_, _, vs) in enumerate(DOMAINS) for n in vs}
@@ -907,7 +876,7 @@ def page_me(ctx, L):
                 V={v["n"]: v["title"] for v in ctx["vols"] if not v.get("empty")})
     blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     inner = (topbar("me.html") + phero("My Atlas", "Your", "progress",
-             "Everything you read, solved and practised, kept in this browser. Sign in with GitHub (optional) to keep it on every device and share a public profile.",
+             "Everything you read, solved and practised. Signed in, it is kept on every device you use.",
              [("&#8211;", "lessons read"), ("&#8211;", "problems solved"), ("&#8211;", "day streak")]).replace("<b>&amp;#8211;</b>", "<b>&#8211;</b>")
              + f"""<main class="band"><div class="band-in me">
 <div class="mecards"><section class="mecard mecont"><h3>Continue where you left off</h3><div id="mcont"></div></section>
@@ -917,7 +886,7 @@ def page_me(ctx, L):
 <section class="mecard"><div class="meh"><h3>Interview practice</h3><span>scored in mock interviews</span></div><div id="miv"></div></section></div>
 <section class="mecard"><div class="meh"><h3>Activity</h3><span>last 20 weeks</span></div><div id="mheat"></div></section>
 <section class="mecard"><div class="meh"><h3>Next up for you</h3><span>picked from your gaps</span></div><ul id="mnext" class="menext"></ul></section>
-<section class="mecard"><div class="meh"><h3>Account</h3><span>optional: sync across devices</span></div><div id="account"><p class="small">Checking&#8230;</p></div></section>
+<section class="mecard"><div class="meh"><h3>Account</h3><span>your profile and sync</span></div><div id="account"><p class="small">Checking&#8230;</p></div></section>
 <section class="mecard"><div class="meh"><h3>Your data</h3><span>in this browser</span></div>
 <div class="lbtns"><button class="btn-gold" id="mshare">Download my progress card</button><button class="btn-ghost2" id="mexp">Export progress</button>
 <label class="btn-ghost2 mimp">Import progress<input type="file" id="mimp" accept="application/json" hidden></label><button class="btn-ghost2" id="mreset">Reset everything</button></div><p id="mmsg" class="note"></p></section>

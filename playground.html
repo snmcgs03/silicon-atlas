@@ -2210,7 +2210,7 @@ async function gdsList() {
 R.gds = async () => {
   const acct = window.atlasAccount;
   if (!acct || !acct.configured || !acct.configured.gds) return out(box('bad', '<b>Layout jobs are not switched on for this copy of the site.</b> Every other tool works without a server; this one runs OpenROAD on a GitHub Actions runner. On your own copy, see DEPLOY.md, section "Accounts and layout jobs".'));
-  if (!acct.user) return out(box('', `<b>Sign in to run a layout.</b> Place and route runs the real OpenROAD flow on a server for about 5 minutes, so it needs an account (free, GitHub sign-in, ${'5'} jobs a day).`) + `<div class="lbtns"><a class="btn-gold" href="/api/auth/login?next=${encodeURIComponent('/playground#gds')}">Sign in with GitHub</a></div>`);
+  if (!acct.user) return out(box('', '<b>Sign in to run a layout.</b> Place and route runs the real OpenROAD flow on a server for about 5 minutes, so it needs an account (free, 5 layouts a day).') + `<div class="lbtns"><a class="btn-gold" href="/login?next=${encodeURIComponent('/playground')}">Sign in</a></div>`);
   const A = $('wbA').value, top = (A.match(/\bmodule\s+(top)\b/) ? 'top' : ((A.match(/\bmodule\s+([A-Za-z_]\w*)/) || [])[1] || 'top'));
   out(box('', 'Submitting&#8230;') + '<div id="wbGdsJob"></div><div id="wbGdsList"></div>');
   try {

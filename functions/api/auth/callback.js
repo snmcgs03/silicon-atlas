@@ -1,6 +1,6 @@
 // GET /api/auth/callback : GitHub sends the user back here. The access token is used once to read
-// the public profile (id, login, name, avatar) and then thrown away; it is never stored.
-import { cookies, randomId, sha256, setCookie, now, fail, GH_WEB, GH_API, SESSION_DAYS, safeNext } from '../../../server/lib.js';
+// the public profile (id, name, avatar) and then thrown away; it is never stored.
+import { cookies, setCookie, fail, GH_WEB, GH_API, safeNext, upsertUser, startSession, profileDone } from '../../../server/lib.js';
 export async function onRequestGet({ request, env }) {
   if (!env.DB || !env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return fail(503, 'Sign-in is not set up on this site yet.');
   const url = new URL(request.url), c = cookies(request);
@@ -14,15 +14,13 @@ export async function onRequestGet({ request, env }) {
   const gh = await fetch(new URL('/user', GH_API(env)), { headers: { authorization: `Bearer ${tok.access_token}`, accept: 'application/vnd.github+json', 'user-agent': 'silicon-atlas' } })
     .then((r) => r.json()).catch(() => ({}));
   if (!gh.id || !gh.login) return fail(400, 'Could not read the GitHub profile.');
-  const t = now();
-  await env.DB.prepare('INSERT INTO users (id, login, name, avatar, created, seen) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET login = excluded.login, name = excluded.name, avatar = excluded.avatar, seen = excluded.seen')
-    .bind(gh.id, String(gh.login).slice(0, 39), gh.name ? String(gh.name).slice(0, 80) : null, gh.avatar_url ? String(gh.avatar_url).slice(0, 300) : null, t, t).run();
-  const sid = randomId(32);
-  await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND expires < ?').bind(gh.id, t).run();
-  await env.DB.prepare('INSERT INTO sessions (hash, user_id, expires) VALUES (?, ?, ?)').bind(await sha256(sid), gh.id, t + SESSION_DAYS * 86400).run();
-  const h = new Headers({ location: safeNext(decodeURIComponent(c.sa_next || '')), 'cache-control': 'no-store' });
-  h.append('set-cookie', setCookie('sa_sid', sid, SESSION_DAYS * 86400));
+  const userId = await upsertUser(env, 'github', gh.id, { name: gh.name || gh.login, avatar: gh.avatar_url });
+  const h = new Headers({ 'cache-control': 'no-store' });
+  h.append('set-cookie', await startSession(env, userId));
   h.append('set-cookie', setCookie('sa_state', '', 0));
   h.append('set-cookie', setCookie('sa_next', '', 0));
+  const row = await env.DB.prepare('SELECT name, consent FROM users WHERE id = ?').bind(userId).first();
+  const next = safeNext(decodeURIComponent(c.sa_next || ''));
+  h.set('location', profileDone(row) ? next : '/welcome?next=' + encodeURIComponent(next));
   return new Response(null, { status: 302, headers: h });
 }

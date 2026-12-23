@@ -7,7 +7,7 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 W="${WRANGLER:-wrangler}"
 T="$(mktemp -d)"
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$T"' EXIT
-mkdir -p "$T/site"; echo '<!doctype html><title>t</title>' > "$T/site/index.html"
+mkdir -p "$T/site"; for f in index login welcome privacy vol1; do echo "<!doctype html><title>$f</title>" > "$T/site/$f.html"; done
 cp -r "$REPO/functions" "$REPO/server" "$T/"
 cp "$REPO/tools/api/wrangler.test.toml" "$T/wrangler.toml"
 cp "$REPO/tools/api/mock.mjs" "$REPO/tools/api/test_api.mjs" "$T/"

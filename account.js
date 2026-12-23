@@ -1,6 +1,6 @@
-/* Silicon Atlas accounts: optional "Sign in with GitHub" that keeps progress in sync across devices.
-   Without signing in nothing changes: progress stays in this browser. Signed in, the site stores your GitHub
-   id, login, name and avatar plus the progress keys below; no e-mail, no password, no GitHub token.
+/* Silicon Atlas accounts: Google sign-in, progress synced across devices, and the reader's account card.
+   Stored for a signed-in reader: Google id, e-mail, name, picture, an optional designation, consent time,
+   the days they used the site, and the progress keys below. No password, no Google token (privacy.html).
    On a host without the API (GitHub Pages, a local file) this script does nothing. Apache-2.0. */
 (function () {
   'use strict';
@@ -33,33 +33,29 @@
   }
   async function push() { if (!me) return; const s = JSON.stringify(local()); if (s === pushed) return;
     try { await api('/api/progress', { method: 'PUT', headers: W, body: s }); pushed = s; } catch (e) {} }
+  const DES = { student: 'Student', fresher: 'Fresher', engineer: 'Engineer', lead: 'Senior / Lead', manager: 'Manager', teacher: 'Teacher', other: 'Other' };
   function button() {
     const bar = document.querySelector('.topbar'); if (!bar || bar.querySelector('.acct')) return;
-    const el = document.createElement(me ? 'a' : 'a'); el.className = 'acct';
-    const next = encodeURIComponent(location.pathname + location.search + location.hash);
-    if (me) { el.href = 'me.html'; el.title = 'Signed in as ' + me.login + ' (progress synced)';
-      el.innerHTML = (me.avatar ? `<img src="${esc(me.avatar)}&s=48" alt="" width="24" height="24">` : '') + `<span>${esc(me.login)}</span>`; }
-    else { el.href = '/api/auth/login?next=' + next; el.title = 'Sign in with GitHub to keep your progress on every device';
-      el.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.6 0 0 3.6 0 8c0 3.5 2.3 6.5 5.5 7.6.4.1.5-.2.5-.4v-1.4c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.4.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8.6-.2 1.3-.3 2-.3s1.4.1 2 .3c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.7-3.6 3.9.3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4C13.7 14.5 16 11.5 16 8c0-4.4-3.6-8-8-8z"/></svg><span>Sign in</span>'; }
-    const before = bar.querySelector('.tstart'); bar.insertBefore(el, before);
+    const el = document.createElement('a'); el.className = 'acct';
+    if (me) { el.href = 'me.html'; el.title = 'Signed in as ' + (me.email || me.name) + ' (progress synced)';
+      const first = String(me.name || me.email || '').split(' ')[0];
+      el.innerHTML = (me.avatar ? `<img src="${esc(me.avatar)}" alt="" width="24" height="24" referrerpolicy="no-referrer">` : '') + `<span>${esc(first)}</span>`; }
+    else { el.href = '/login?next=' + encodeURIComponent(location.pathname + location.search); el.title = 'Sign in to keep your progress on every device'; el.innerHTML = '<span>Sign in</span>'; }
+    bar.insertBefore(el, bar.querySelector('.tstart'));
   }
   function accountCard(cfg) {
     const host = document.getElementById('account'); if (!host) return;
     if (!cfg || !cfg.accounts) { host.innerHTML = '<p class="small">Accounts are not switched on for this copy of the site, so progress stays in this browser. Use Export and Import below to move it.</p>'; return; }
-    if (!me) { host.innerHTML = `<p>Sign in with GitHub to keep this progress on every device and to share a public proof-of-skill profile. Optional: everything works without it.</p>
-      <div class="lbtns"><a class="btn-gold" href="/api/auth/login?next=%2Fme.html">Sign in with GitHub</a></div>
-      <p class="small">Stored if you sign in: your GitHub id, login, name and avatar, and the progress on this page. Never stored: e-mail, password, GitHub token. Delete it all here at any time.</p>`; return; }
-    const url = location.origin + '/profile.html?u=' + encodeURIComponent(me.login);
-    host.innerHTML = `<div class="acrow">${me.avatar ? `<img src="${esc(me.avatar)}&s=96" alt="" width="48" height="48">` : ''}<div><b>${esc(me.name || me.login)}</b><span>@${esc(me.login)} &#183; progress synced</span></div></div>
-      <label class="acsw"><input type="checkbox" id="acpub"${me.public ? ' checked' : ''}> Public profile: show my solved problems, lessons read and layouts at <a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ''))}</a></label>
-      <div class="lbtns"><button class="btn-ghost2" id="acsync">Sync now</button><button class="btn-ghost2" id="acout">Sign out</button><button class="btn-ghost2" id="acdel">Delete my account and data</button></div><p class="small" id="acmsg"></p>`;
+    if (!me) { host.innerHTML = `<p>Sign in to keep this progress on every device.</p><div class="lbtns"><a class="btn-gold" href="/login?next=%2Fme.html">Sign in</a></div>`; return; }
+    host.innerHTML = `<div class="acrow">${me.avatar ? `<img src="${esc(me.avatar)}" alt="" width="48" height="48" referrerpolicy="no-referrer">` : ''}<div><b>${esc(me.name || '')}</b><span>${esc(me.email || '')}${me.designation ? ' &#183; ' + esc(DES[me.designation] || me.designation) : ''} &#183; progress synced</span></div></div>
+      <div class="lbtns"><a class="btn-ghost2" href="/welcome?edit=1&amp;next=%2Fme.html">Edit name and designation</a><button class="btn-ghost2" id="acsync">Sync now</button><button class="btn-ghost2" id="acout">Sign out</button><button class="btn-ghost2" id="acdel">Delete my account and data</button>${me.admin ? '<a class="btn-gold" href="/admin">Readers dashboard</a>' : ''}</div>
+      <p class="small">What is kept and why: <a href="/privacy">privacy notice</a>.</p><p class="small" id="acmsg"></p>`;
     const msg = (t) => { document.getElementById('acmsg').textContent = t; };
-    document.getElementById('acpub').onchange = async (e) => { try { await api('/api/settings', { method: 'POST', headers: W, body: JSON.stringify({ public: e.target.checked }) }); msg(e.target.checked ? 'Your profile is public.' : 'Your profile is private.'); } catch (x) { msg('Could not save: ' + x.message); } };
     document.getElementById('acsync').onclick = async () => { await sync(); msg('Synced.'); };
-    document.getElementById('acout').onclick = async () => { await push(); try { await api('/api/auth/logout', { method: 'POST', headers: W }); } catch (x) {} location.reload(); };
+    document.getElementById('acout').onclick = async () => { await push(); try { await api('/api/auth/logout', { method: 'POST', headers: W }); } catch (x) {} location.href = '/login'; };
     document.getElementById('acdel').onclick = async () => {
-      if (!confirm('Delete your Silicon Atlas account? This erases your saved progress, layout jobs and profile on the server. Progress in this browser stays.')) return;
-      try { await api('/api/me', { method: 'DELETE', headers: W }); location.reload(); } catch (x) { msg('Could not delete: ' + x.message); } };
+      if (!confirm('Delete your Silicon Atlas account? This erases your name, e-mail, saved progress and layout jobs on the server. Progress in this browser stays.')) return;
+      try { await api('/api/me', { method: 'DELETE', headers: W }); location.href = '/login'; } catch (x) { msg('Could not delete: ' + x.message); } };
   }
   async function init() {
     let cfg = null;

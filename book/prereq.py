@@ -363,6 +363,20 @@ PRE.update({
     "v23-sources": ([], ""),
     "dftblocks":  (["dftsec"], "Scan, MBIST and wrappers."),
     "fvbugs":     (["fvopen"], "Everything in this volume."),
+    # ---------------- Volume 24: hardware security and cryptography
+    "cryfound":   (["hwsec"], "Root of trust and secure boot at the level of Volume 11."),
+    "crysha":     (["cryfound", "arith"], "Binary addition and rotations."),
+    "crymac":     (["crysha"], "SHA-2."),
+    "cryaes":     (["crymac"], "XOR and finite fields help."),
+    "cryrsa":     (["cryaes"], "Modular arithmetic."),
+    "crytrng":    (["cryrsa", "amsosc"], "Ring oscillators."),
+    "cryotp":     (["crytrng"], "Non-volatile memories."),
+    "cryboot":    (["cryotp", "bootflow"], "The SoC boot flow of Volume 6."),
+    "pqc":        (["cryboot"], "Lattices are explained as needed; the NTT is the FFT over integers."),
+    "cryside":    (["pqc", "sidechan"], "Side channels at the level of Volume 11."),
+    "cryengine":  (["cryside"], "SoC buses and DMA."),
+    "crycert":    (["cryengine"], "Everything in this volume."),
+    "v24-sources": ([], ""),
 })
 
 PATHS = [

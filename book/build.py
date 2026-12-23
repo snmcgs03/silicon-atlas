@@ -74,6 +74,9 @@ VOLS = [
     dict(n=23, short="Formal & compliance", title="Formal Verification and Protocol Compliance", sub="How model checkers prove properties, writing and converging formal properties, equivalence checking, formal apps, CDC and RDC, formal sign-off, verification IP and certification, AXI rules as properties and coherence protocols", march="rv32i_zicsr",
          proof="Properties are proved and refuted by Yosys formal on Proving Ground designs and their mutants",
          checked="Proving Ground (Yosys SBY-style BMC and induction)"),
+    dict(n=24, short="Security & crypto", title="Hardware Security and Cryptography", sub="Primitives and security strength, SHA-256 and SHA-512, HMAC and key derivation, AES-128 and AES-256, RSA and elliptic curves, TRNG and DRBG, OTP, fuses, PUFs and key storage, secure boot end to end, post-quantum cryptography, side channels, the crypto subsystem and certification", march="rv32i_zicsr",
+         proof="SHA-2 and AES round functions, key expansion, OTP, lifecycle, anti-rollback, entropy health tests and an ML-KEM NTT butterfly are Proving Ground problems graded by formal proof; the SHA-256 core of Volume 11 is tested against hashlib",
+         checked="Proving Ground (Yosys), Python hashlib"),
 ]
 HERE, REPO = L.HERE, L.REPO
 import os
@@ -387,10 +390,10 @@ def main():
                                           (HERE / "js" / "catalog.js").read_text()))
     import datetime
     today = datetime.date.today().isoformat()
-    urls = [SITE] + [f"{SITE}{fn}" for fn in plat_pages] + [f"{SITE}vol{v['n']}.html" for v, _ in vols_out]
+    urls = [SITE] + [f"{SITE}{fn}" for fn in plat_pages if fn not in ("admin.html", "welcome.html")] + [f"{SITE}vol{v['n']}.html" for v, _ in vols_out]
     (REPO / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{u}</loc><lastmod>{today}</lastmod></url>\n" for u in urls) + "</urlset>\n")
-    (REPO / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}sitemap.xml\n")
+    (REPO / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: {SITE}sitemap.xml\n")
     print(f"built index.html + {len(vols_out)} volume(s): {stats['chapters']} chapters, ~{stats['words']} words, "
           f"{n_topics} catalogue topics, {n_ok} assembly blocks assembled, {n_run} run in rv.js, {n_q} run on QEMU")
 

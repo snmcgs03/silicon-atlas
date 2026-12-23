@@ -1,9 +1,13 @@
-// GET /api/me : who is signed in (or {user:null}).  DELETE /api/me : erase the account and everything stored with it.
-import { currentUser, requireUser, json, setCookie } from '../../server/lib.js';
+// GET /api/me : who is signed in (or {user:null}) and what is configured.
+// DELETE /api/me : erase the account and everything stored with it.
+import { currentUser, requireUser, json, setCookie, profileDone, isAdmin, gateOn } from '../../server/lib.js';
 export async function onRequestGet({ request, env }) {
-  const configured = { accounts: !!(env.DB && env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET), gds: !!(env.DB && env.GH_DISPATCH_TOKEN && env.RUNNER_SECRET) };
-  const user = await currentUser(env, request).catch(() => null);
-  return json({ user: user ? { id: user.id, login: user.login, name: user.name, avatar: user.avatar, public: !!user.public } : null, configured });
+  const configured = { google: !!(env.DB && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), github: !!(env.DB && env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
+    gds: !!(env.DB && env.GH_DISPATCH_TOKEN && env.RUNNER_SECRET), required: gateOn(env) };
+  configured.accounts = configured.google || configured.github;
+  const u = await currentUser(env, request).catch(() => null);
+  return json({ user: u ? { id: u.id, provider: u.provider, email: u.email, name: u.name, avatar: u.avatar, designation: u.designation,
+    profileDone: profileDone(u), admin: isAdmin(env, u) } : null, configured });
 }
 export async function onRequestDelete({ request, env }) {
   const { user, error } = await requireUser(env, request, true); if (error) return error;
@@ -12,6 +16,7 @@ export async function onRequestDelete({ request, env }) {
     env.DB.prepare('DELETE FROM job_files WHERE job_id IN (SELECT id FROM jobs WHERE user_id = ?)').bind(id),
     env.DB.prepare('DELETE FROM jobs WHERE user_id = ?').bind(id),
     env.DB.prepare('DELETE FROM progress WHERE user_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM activity WHERE user_id = ?').bind(id),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id),
   ]);
