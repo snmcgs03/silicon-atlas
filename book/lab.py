@@ -1,4 +1,4 @@
-"""Silicon Lab: turn book/lab_problems.py into the graded problem set the browser runs.
+"""Proving Ground: turn book/lab_problems.py into the graded problem set the browser runs.
 
 Each problem becomes a list of Yosys jobs. A job is {files, script, expect}; the browser (and
 tools/lab/validate.mjs, which runs the same WebAssembly Yosys) adds the reader's file and runs it.

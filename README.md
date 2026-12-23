@@ -3,31 +3,32 @@
 **From one transistor to a verified SoC, RISC-V inside: the executable chip-design book.**
 By Shashank Nadig M.
 
-[![Read online](https://img.shields.io/badge/read-online-9a7cff)](https://snmcgs03.github.io/silicon-atlas/) [![Release](https://img.shields.io/github/v/tag/snmcgs03/silicon-atlas?label=release&color=22b8cf)](https://github.com/snmcgs03/silicon-atlas/tags) ![Text: CC BY-SA 4.0](https://img.shields.io/badge/text-CC%20BY--SA%204.0-lightgrey) ![Code: Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-blue)
+[![Read online](https://img.shields.io/badge/read-online-9a7cff)](https://silicon-atlas.pages.dev/) [![Release](https://img.shields.io/github/v/tag/snmcgs03/silicon-atlas?label=release&color=22b8cf)](https://github.com/snmcgs03/silicon-atlas/tags) ![Text: CC BY-SA 4.0](https://img.shields.io/badge/text-CC%20BY--SA%204.0-lightgrey) ![Code: Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-blue)
 
 Twenty volumes (0 to 19), three tested processor cores, an AXI crossbar, a streaming FFT and an INT8 systolic array, a coherent multi-core cluster, a complete SoC, a mini operating system and an RTOS, SKY130 synthesis with a Tiny Tapeout project, EDA algorithms you can run, design verification (SystemVerilog, UVM, formal), on-chip and off-chip protocols, and static timing analysis,
 built so that every claim can be checked: every assembly listing is assembled at build time,
 every runnable example is executed (in the page's own simulator or on QEMU), every RTL listing
 is the tested source, and every performance number comes from a script in `tests/`.
 
-**Read it online: [snmcgs03.github.io/silicon-atlas](https://snmcgs03.github.io/silicon-atlas/)**:
+**Read it online: [silicon-atlas.pages.dev](https://silicon-atlas.pages.dev/)**:
 a searchable catalogue of every topic, how deep the book goes on it, and the test evidence behind it.
 Each volume is one self-contained page; every listing links back to its source file in this repository.
 Offline: download the repository and open [`index.html`](index.html).
 
 | Part | What it is |
 |---|---|
-| [Book](https://snmcgs03.github.io/silicon-atlas/) | 20 volumes, 225 chapters; every listing tested |
-| [Lessons](https://snmcgs03.github.io/silicon-atlas/learn.html) | 1,033 lessons (every chapter section) in 13 domains |
-| [Tracks](https://snmcgs03.github.io/silicon-atlas/tracks.html) | 12 role-based routes through the book, Lab and interviews |
-| [Silicon Lab](https://snmcgs03.github.io/silicon-atlas/lab.html) | 1,548 RTL and verification problems (implement, fix, debug, optimise, verify), graded by formal proof in the browser (Yosys/WebAssembly) |
-| [Interview trees](https://snmcgs03.github.io/silicon-atlas/interviews.html) | 386 questions with model answers and 792 follow-ups, in 12 tracks |
-| [Playground](https://snmcgs03.github.io/silicon-atlas/playground.html) | Synthesise, compare and prove SystemVerilog in the browser |
-| [Guide](https://snmcgs03.github.io/silicon-atlas/start.html) | What is where; course packs for teachers; onboarding plans for teams |
+| [Book](https://silicon-atlas.pages.dev/) | 20 volumes, 225 chapters; every listing tested |
+| [Lessons](https://silicon-atlas.pages.dev/learn.html) | 1,045 lessons (every chapter section) in 13 domains, with 12 live widgets in key chapters |
+| [Routes](https://silicon-atlas.pages.dev/tracks.html) | 12 role-based routes through the book, the Proving Ground and the Interview Room |
+| [Proving Ground](https://silicon-atlas.pages.dev/lab.html) | 1,597 RTL and verification problems (implement, fix, debug, optimise, verify), graded by formal proof in the browser (Yosys/WebAssembly), with a waveform viewer for every counterexample |
+| [Interview Room](https://silicon-atlas.pages.dev/interviews.html) | 588 questions with model answers and 1,196 follow-ups, in 12 areas, plus a timed mock-interview mode |
+| [Workbench](https://silicon-atlas.pages.dev/playground.html) | 15 browser tools: synthesis, schematics, FPGA mapping, simulation and coverage, formal, STA, ATPG, scan, BIST, diagnosis, SPICE |
+| [My Atlas](https://silicon-atlas.pages.dev/me.html) | Your progress, streak, skill map and next steps, kept in your browser; 13 colour themes |
+| [Legend](https://silicon-atlas.pages.dev/start.html) | What is where; course packs for teachers; onboarding plans for teams |
 
-[![Silicon Atlas: the home page](assets/home.png)](https://snmcgs03.github.io/silicon-atlas/)
+[![Silicon Atlas: the home page](assets/home.png)](https://silicon-atlas.pages.dev/)
 
-[![Volume 6, The SoC](assets/volume.png)](https://snmcgs03.github.io/silicon-atlas/vol6.html)
+[![Volume 6, The SoC](assets/volume.png)](https://silicon-atlas.pages.dev/vol6.html)
 
 | Volume | Contents |
 |---|---|
@@ -70,7 +71,7 @@ tb/vol0/                 tb_v0.sv: every Volume 0 block against a reference mode
 tools/vol0/              spice.py (ngspice device and gate measurements), adder_ppa.sh (Yosys gates and depth)
 tb/dv/, rtl/dv/           Volume 17: SystemVerilog types, OOP, threads, a layered FIFO testbench, formal FIFO properties,
                          a UVM environment listing; tests/run_dv.sh runs them (Verilator, Yosys formal)
-tools/lab/               Silicon Lab: validate.py (proves every reference passes and every starter fails),
+tools/lab/               Proving Ground: validate.py (proves every reference passes and every starter fails),
                          mutate.py (generates the Debug problems; only mutants Yosys refutes are kept)
 book/data/               measured data the figures and tables read (vol0_spice.json, vol0_ppa.json)
 book/prereq.py           what every chapter assumes; the build rejects a chapter that depends on a later one

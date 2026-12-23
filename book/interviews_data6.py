@@ -1,4 +1,4 @@
-"""Interview question trees, part 6: a broad sweep across every track."""
+"""Interview questions, part 6: a broad sweep across every track."""
 from interviews_data5 import t
 
 T6 = [

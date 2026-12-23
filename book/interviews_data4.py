@@ -1,4 +1,4 @@
-"""Interview question trees, part 4: design verification in depth (Volume 17), protocols, RISC-V specifics."""
+"""Interview questions, part 4: design verification in depth (Volume 17), protocols, RISC-V specifics."""
 
 T4 = [
 ("Verification", 1, "What is the difference between a mailbox and a queue in SystemVerilog?",

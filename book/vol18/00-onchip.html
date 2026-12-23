@@ -43,7 +43,7 @@ The AMBA family in depth: APB, AHB, AXI4, AXI4-Lite, AXI-Stream, and the coheren
 <tr><td>Read side effects (clear-on-read, FIFO pop) only in the access phase with PREADY</td><td>a read must have exactly one side effect</td></tr>
 <tr><td>Decode only the address bits you own</td><td>the bridge already decoded the slave</td></tr>
 </table></div>
-<p>The Silicon Lab problem <a href="lab.html#apbregs">APB register block</a> grades exactly these rules by proof.</p>
+<p>The Proving Ground problem <a href="lab.html#apbregs">APB register block</a> grades exactly these rules by proof.</p>
 
 <h3>APB versions</h3>
 <div class="tw"><table class="tight">
@@ -221,6 +221,10 @@ The AMBA family in depth: APB, AHB, AXI4, AXI4-Lite, AXI-Stream, and the coheren
 <tr><td>Burst crossing 4 KB</td><td>half the burst goes to the wrong slave</td></tr>
 <tr><td>Response ID not equal to request ID</td><td>master matches the wrong transaction</td></tr>
 </table></div>
+<h3>Try it: the VALID/READY handshake</h3>
+<p>Click cycles to change VALID and READY; the transfers and any rule violation are shown.</p>
+<div class="wdg" data-w="axi"></div>
+
 <h3>Check yourself</h3>
 <ol class="q">
 <li>A DMA issues two reads with different IDs to two slaves. The second returns first. Legal?

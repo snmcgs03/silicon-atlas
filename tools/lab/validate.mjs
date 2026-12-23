@@ -1,4 +1,4 @@
-// Run the Silicon Lab grading jobs with the same WebAssembly Yosys the browser uses.
+// Run the Proving Ground grading jobs with the same WebAssembly Yosys the browser uses.
 // usage: node tools/lab/validate.mjs <jobs.json> <results.json>
 // env: YOWASP = path to @yowasp/yosys/gen/bundle.js (default: resolve the package)
 //      JOB_TIMEOUT_MS = give up on one Yosys run after this long (verdict 'timeout'); default 120000

@@ -1,120 +1,86 @@
 # Deploying Silicon Atlas
 
-## Option A (recommended): everything on GitHub, website on GitHub Pages
+The source lives on GitHub (`github.com/snmcgs03/silicon-atlas`); the website is served by **Cloudflare Pages**
+at `https://silicon-atlas.pages.dev/`, rebuilt automatically on every `git push`. The old GitHub Pages address
+(`snmcgs03.github.io/silicon-atlas`) stays switched on and forwards every page to the same page on Cloudflare,
+so links already shared keep working.
 
-One repository holds the source and serves the website:
-`https://YOUR-USERNAME.github.io/silicon-atlas/` (the book), `https://github.com/YOUR-USERNAME/silicon-atlas` (the source).
-
-Important: on a free GitHub account, Pages works only for a **public** repository, and a Pages site is
-always public. Use Option A when you are ready to publish; until then use the private route in the sections below.
-
-1. github.com → **New repository** → name `silicon-atlas` → **Public** → no README → Create.
-2. In Git Bash:
-
-```bash
-cd /c/Users/DELL/Desktop/silicon-atlas/repo
-git init -b main
-git config user.name  "Shashank Nadig M"
-git config user.email "your-github-email@example.com"
-git add .
-git commit -m "Silicon Atlas 11.1"
-git tag -a v11.1 -m "Silicon Atlas release 11.1"
-git remote add origin https://github.com/YOUR-USERNAME/silicon-atlas.git
-git push -u origin main --tags
-```
-
-3. Repository → **Settings → Pages** → Source: **Deploy from a branch** → Branch: `main`, folder `/ (root)` → Save.
-4. After about a minute the book is live at `https://YOUR-USERNAME.github.io/silicon-atlas/`.
-   Put that address in the repository's About box (gear icon → Website).
-5. Every later change: `python3 book/build.py`, then `git add . && git commit -m "..." && git push`: the site updates itself.
-
-`.nojekyll` (empty file, already in the repository) tells Pages to serve the files as they are.
-The CI workflow (`.github/workflows/ci.yml`) is manual: run it from the Actions tab and turn on automatic runs once it passes on GitHub.
-
-## Option B: private first (GitHub private + Cloudflare Pages with a password)
-
-Two things to publish, from one folder:
-
-| What | Where it goes | Why |
+| | GitHub Pages | Cloudflare Pages (used) |
 |---|---|---|
-| The repository (RTL, tools, tests, book sources) | GitHub, your account | dated history that shows who built it and when; releases; issues |
-| The website (`index.html` + `vol0.html` … `vol16.html`) | Cloudflare Pages (or GitHub Pages) | free hosting, HTTPS, your own address |
+| Traffic | 100 GB/month soft limit | static requests free and unlimited |
+| Response headers (`_headers`) | not possible | security and cache headers set |
+| Redirects (`_redirects`) | not possible | short names (`/workbench`, `/lab`) and old paths |
+| Not-found page | site-wide | `404.html` |
+| Largest file | 100 MB | 25 MiB (the biggest here: ngspice, 19.4 MiB) |
+| Preview of a branch before merging | no | every branch gets its own preview address |
+| Visitor numbers | none | Web Analytics, free, no cookies |
+| Later: accounts, saved progress, comments | not possible | Workers + D1 in the same project |
 
-The website files are already built and sit at the top of the repository. No build step is needed to host them.
+Every tool on the site (Yosys, ngspice, the Workbench engine) runs in the reader's browser; the host only serves files.
 
----
+## First time on a Windows laptop (PowerShell), about 15 minutes
 
-## 0. Unzip and look at it locally (Windows)
+The repository lives in `C:\Users\shash\Documents\silicon-atlas` (outside OneDrive, so OneDrive does not fight Git).
 
-1. Unzip `silicon-atlas.zip` to `C:\Users\DELL\Desktop\silicon-atlas`. You get a folder `repo`.
-2. Double-click `C:\Users\DELL\Desktop\silicon-atlas\repo\index.html`. The whole book opens offline in the browser.
-
-## 1. Put the repository on GitHub, private first
-
-Install Git for Windows (git-scm.com) if it is not installed. Then in **Git Bash**:
-
-```bash
-cd /c/Users/DELL/Desktop/silicon-atlas/repo
-git init -b main
-git config user.name  "Shashank Nadig M"
-git config user.email "your-github-email@example.com"
-git add .
-git commit -m "Silicon Atlas 11.1"
-git tag -a v11.1 -m "Silicon Atlas release 11.1"
+1. Tools (skip any that `git --version` / `python --version` already shows):
+```powershell
+winget install --id Git.Git -e
+winget install --id Python.Python.3.12 -e
 ```
-
-On github.com: **New repository** → name `silicon-atlas` → **Private** → do not add a README (the repo has one) → Create. Then:
-
-```bash
-git remote add origin https://github.com/YOUR-USERNAME/silicon-atlas.git
-git push -u origin main --tags
+   Close and reopen PowerShell after installing.
+2. Who you are in Git (the e-mail must be the one on your GitHub account, so commits show as yours):
+```powershell
+git config --global user.name "Shashank Nadig M"
+git config --global user.email "the e-mail on your GitHub account"
+git config --global core.autocrlf false
 ```
-
-From now on every change is a commit with a date. That history is your best everyday evidence of who built what, and when.
-
-Optional, stronger: sign commits (GitHub → Settings → SSH and GPG keys; `git config commit.gpgsign true`), so each commit shows "Verified".
-
-## 2. Put the website online, private until you are ready
-
-**Cloudflare Pages, direct upload (simplest):**
-
-1. dash.cloudflare.com → Workers & Pages → Create → Pages → **Upload assets**.
-2. Project name: `silicon-atlas`, giving the address `https://silicon-atlas.pages.dev`.
-3. Upload these 18 files only: `index.html`, `vol0.html` … `vol16.html` (from `repo`).
-4. Deploy.
-
-While it is private, protect it with a password (StatiCrypt, the same tool used for the SwadesIC notebook), on copies of the files:
-
-```bash
-npm install -g staticrypt
-mkdir -p /c/Users/DELL/Desktop/silicon-atlas/site && cd /c/Users/DELL/Desktop/silicon-atlas/repo
-cp index.html vol*.html ../site/
-cd ../site && staticrypt *.html -p "YOUR-PASSWORD" --short -d .
+3. Get the repository:
+```powershell
+cd C:\Users\shash\Documents
+git clone https://github.com/snmcgs03/silicon-atlas.git
+cd C:\Users\shash\Documents\silicon-atlas
 ```
-
-Upload the files from `site` instead. Remove the password later by uploading the plain files.
-
-**Or connect GitHub (automatic on every push):** Cloudflare Pages → Connect to Git → pick `silicon-atlas` → build command: *(empty)* → output directory: `/` → Save. Every `git push` redeploys. This serves the whole repository folder, so use it only once the repository itself is public.
-
-## 3. When you decide to make it public
-
-| Step | Action |
-|---|---|
-| 1 | GitHub → repository → Settings → Change visibility → Public |
-| 2 | GitHub → Releases → Draft release from tag `v11.1` |
-| 3 | zenodo.org → log in with GitHub → enable the `silicon-atlas` repository → publish a new GitHub release. Zenodo archives it permanently with a DOI (a citable, dated record). |
-| 4 | Add the DOI badge to README.md |
-| 5 | Upload the plain (not encrypted) site files to Cloudflare Pages; optionally add your own domain (Pages → Custom domains) |
-
-## 4. Updating later
-
-```bash
-cd /c/Users/DELL/Desktop/silicon-atlas/repo
-python3 book/build.py          # rebuild the website files after editing book/
-git add . && git commit -m "describe the change" && git push
+   The first push opens a browser window to sign in to GitHub (Git Credential Manager).
+4. Publish the release zip from Downloads:
+```powershell
+cd C:\Users\shash\Documents\silicon-atlas
+Expand-Archive -Path "$HOME\Downloads\silicon-atlas-release15.zip" -DestinationPath . -Force
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Zip "$HOME\Downloads\silicon-atlas-release15.zip" -Tag v15 -Message "Silicon Atlas release 15: Cloudflare Pages, 15-tool Workbench"
 ```
+5. https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Pages** tab → **Connect to Git** → GitHub →
+   allow access to `snmcgs03/silicon-atlas` → **Begin setup**.
+6. Project name: `silicon-atlas` · Production branch: `main` · Framework preset: **None** ·
+   Build command: *(leave empty)* · Build output directory: `/` → **Save and Deploy**.
+7. Open `https://silicon-atlas.pages.dev/` and check: the home page, a volume, the Proving Ground (run one problem),
+   the Workbench (Simulate, then SPICE).
+8. If Cloudflare gave a different address (the name was taken, for example `silicon-atlas-abc.pages.dev`), point the site at it:
+```powershell
+cd C:\Users\shash\Documents\silicon-atlas
+python tools\set_site_url.py https://silicon-atlas-abc.pages.dev/
+git add -A; git commit -m "Site address"; git push
+```
+9. Cloudflare → the project → **Metrics** → **Web Analytics** → Enable (visitor counts, no cookies).
+10. GitHub → the repository → gear icon next to **About** → Website: `https://silicon-atlas.pages.dev/`.
+11. Keep GitHub Pages on (Settings → Pages: branch `main`, folder `/`): its pages now forward to Cloudflare.
 
-Then re-upload the 18 HTML files (direct upload) or let Pages redeploy (Git-connected).
+## Every later release
+
+Download the new zip to Downloads, then (change the zip name, tag and message):
+```powershell
+cd C:\Users\shash\Documents\silicon-atlas
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Zip "$HOME\Downloads\silicon-atlas-release16.zip" -Tag v16 -Message "Silicon Atlas release 16"
+```
+Cloudflare rebuilds in about a minute. A pushed branch other than `main` gets a preview address
+(`<branch>.silicon-atlas.pages.dev`) to check before merging.
+
+Rebuild the pages after editing `book/`: `python book/build.py` (the full build needs the tools listed in README.md);
+after editing only the Workbench (`book/wb/`, `book/workbench.py`): `python tools/wb/build_workbench.py`.
+Workbench tests: `bash tools/wb/run_tests.sh` (needs `yosys` and `node`).
+
+## A custom domain later (optional, about Rs 800 a year)
+
+Buy a domain (for example `siliconatlas.in`), then Cloudflare → the project → **Custom domains** → Set up a domain,
+and run `python3 tools/set_site_url.py https://siliconatlas.in/`. The `pages.dev` address keeps working.
 
 ## What protects your authorship
 

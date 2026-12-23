@@ -1,4 +1,4 @@
-"""Silicon Lab problem set, part 2: datapath, RISC-V pipeline, caches, protocols, DSP, ECC, timers, more checkers."""
+"""Proving Ground problem set, part 2: datapath, RISC-V pipeline, caches, protocols, DSP, ECC, timers, more checkers."""
 def P(**k): return k
 R = ("rst", 1)
 

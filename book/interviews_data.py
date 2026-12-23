@@ -1,6 +1,6 @@
-"""Interview question trees: a question, a model answer, then the follow-ups an interviewer asks
+"""Interview questions: a question, a model answer, then the follow-ups an interviewer asks
 next, each with its own answer. Every tree links to the chapter that teaches it and, where one
-exists, to a Silicon Lab problem that exercises it.
+exists, to a Proving Ground problem that exercises it.
 Fields: (track, level 1-3, question, answer, [(follow-up, answer), ...], chapter link, lab id or "")
 """
 
@@ -286,3 +286,13 @@ from interviews_data6 import T6
 T += T6
 from interviews_data7 import T7
 T += T7
+from interviews_data8 import T8
+T += T8
+from interviews_data9 import T9
+T += T9
+from interviews_data10 import T10
+T += T10
+from interviews_data11 import T11
+T += T11
+from interviews_data12 import T12
+T += T12

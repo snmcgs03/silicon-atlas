@@ -72,7 +72,7 @@ SystemVerilog Assertions as a language, and formal property checking as a verifi
 <p>The same property is an <code>assume</code> on one side of an interface and an <code>assert</code> on the other: the AXI rules are assumptions when proving a slave and assertions when proving a master.</p>
 
 <h3>Vacuity</h3>
-<p><code>req |-&gt; ##[1:4] gnt</code> passes trivially if <code>req</code> is never 1. Every implication needs a matching <code>cover property (req)</code>; tools report vacuous passes. In the Silicon Lab, Verify problems guard against vacuity the other way: a checker must also <i>fail</i> on each buggy design.</p>
+<p><code>req |-&gt; ##[1:4] gnt</code> passes trivially if <code>req</code> is never 1. Every implication needs a matching <code>cover property (req)</code>; tools report vacuous passes. In the Proving Ground, Verify problems guard against vacuity the other way: a checker must also <i>fail</i> on each buggy design.</p>
 <h3>Check yourself</h3>
 <ol class="q">
 <li>Write: once <code>start</code> is seen, <code>done</code> must arrive within 10 cycles, and <code>start</code> must not come again before <code>done</code>.
@@ -426,7 +426,7 @@ Verifying the integrated chip with software, and closing a verification project:
 <tr><td>Bugs</td><td>open list with severity; bug rate trend</td></tr>
 <tr><td>Gate level</td><td>reset, scan and sample functional tests on the final netlist</td></tr>
 </table></div>
-<p>The Silicon Lab practises the core skill of this chapter at small scale: every failing check shows the first cycle where the design and the specification differ. For the full checklist used on the SoC, see <a href="@signoff">Sign-off</a>.</p>
+<p>The Proving Ground practises the core skill of this chapter at small scale: every failing check shows the first cycle where the design and the specification differ. For the full checklist used on the SoC, see <a href="@signoff">Sign-off</a>.</p>
 <h3>Check yourself</h3>
 <ol class="q">
 <li>300 seeds fail overnight. What do you do first?

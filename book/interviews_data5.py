@@ -1,4 +1,4 @@
-"""Interview question trees, part 5: protocols (Volume 18) and static timing (Volume 19)."""
+"""Interview questions, part 5: protocols (Volume 18) and static timing (Volume 19)."""
 
 def t(track, lvl, q, a, f, ch, lab=""):
     return (track, lvl, q, a, f, ch, lab)

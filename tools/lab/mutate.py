@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Silicon Lab 'Debug' problems by mutating the reference designs.
+"""Generate Proving Ground 'Debug' problems by mutating the reference designs.
 
 Each candidate is a reference design with exactly one realistic bug (an operator, a constant, a
 condition, a bit index, a shift direction). A candidate becomes a problem only if Yosys proves it
@@ -14,7 +14,7 @@ sys.path.insert(0, str(REPO / "book"))
 import lab
 from lab_problems import PROBLEMS
 
-PER_DESIGN = 48          # at most this many debug problems per reference design
+PER_DESIGN = 64          # at most this many debug problems per reference design
 SLOW_MS = 15000          # drop mutants whose refutation takes longer than this
 
 # (name, regex, replacement-function, description shown as a level-2 hint)
@@ -152,7 +152,7 @@ def main():
         if per.get(c["base"], 0) >= PER_DESIGN: continue
         # prefer variety: at most 10 of one operator kind per design
         k = (c["base"], c["op"])
-        if per.get(k, 0) >= 10: continue
+        if per.get(k, 0) >= 16: continue
         per[c["base"]] = per.get(c["base"], 0) + 1; per[k] = per.get(k, 0) + 1
         keep.append(dict(c, ms=(r.get("ms") or [0])[0]))
     (REPO / "book" / "lab_generated.json").write_text(json.dumps(keep, indent=0))

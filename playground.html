@@ -2,17 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>var SA_HOME='https://silicon-atlas.pages.dev/';if(/github\.io$/.test(location.hostname))location.replace(SA_HOME+location.pathname.replace(/^\/silicon-atlas\/?/,'')+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Silicon Atlas · Playground</title>
-<meta name="description" content="Synthesise, compare and formally prove SystemVerilog in the browser.">
-<link rel="canonical" href="https://snmcgs03.github.io/silicon-atlas/playground.html">
+<title>Silicon Atlas · Workbench</title>
+<meta name="description" content="Fifteen chip-design tools in the browser: synthesis, schematics, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis and SPICE. No server.">
+<link rel="canonical" href="https://silicon-atlas.pages.dev/playground.html">
 <meta property="og:type" content="book"><meta property="og:site_name" content="Silicon Atlas">
-<meta property="og:title" content="Silicon Atlas · Playground"><meta property="og:description" content="Synthesise, compare and formally prove SystemVerilog in the browser.">
-<meta property="og:url" content="https://snmcgs03.github.io/silicon-atlas/playground.html"><meta property="og:image" content="https://snmcgs03.github.io/silicon-atlas/assets/social.png">
+<meta property="og:title" content="Silicon Atlas · Workbench"><meta property="og:description" content="Fifteen chip-design tools in the browser: synthesis, schematics, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis and SPICE. No server.">
+<meta property="og:url" content="https://silicon-atlas.pages.dev/playground.html"><meta property="og:image" content="https://silicon-atlas.pages.dev/assets/social.png">
 <meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image"><meta name="author" content="Shashank Nadig M">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Lato:wght@700;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem("atlas.theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 /* Silicon Atlas : "navy & iris" theme.
    Chrome (contents rail, heroes, dark bands) is deep navy with soft blue and iris (violet) glows, glass "HUD" cards
@@ -40,7 +42,7 @@
   --r: 14px; --r-sm: 9px;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme]) {
     color-scheme: dark;
     --bg: #081226; --surface: #0e1d38; --ink: #e5ebf6; --muted: #9eadc8; --rule: #1f3358; --rule-2: #172a4b;
     --accent: #74b3ff; --accent-soft: #13284a; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d27;
@@ -49,7 +51,7 @@
     --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52;
   }
 }
-:root[data-theme="dark"] {
+:root[data-theme="dark"], :root[data-theme="midnight"] {
   color-scheme: dark;
   --bg: #081226; --surface: #0e1d38; --ink: #e5ebf6; --muted: #9eadc8; --rule: #1f3358; --rule-2: #172a4b;
   --accent: #74b3ff; --accent-soft: #13284a; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d27;
@@ -72,8 +74,8 @@ a:hover { text-decoration-thickness: 2px; }
 .navy-bg {
   background-color: var(--n1);
   background-image:
-    radial-gradient(ellipse 60% 50% at 85% 0%, rgba(166, 139, 255, .16), transparent 70%),
-    radial-gradient(ellipse 55% 60% at 0% 100%, rgba(31, 111, 209, .30), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 85% 0%, var(--glow1, rgba(166, 139, 255, .16)), transparent 70%),
+    radial-gradient(ellipse 55% 60% at 0% 100%, var(--glow2, rgba(31, 111, 209, .30)), transparent 70%),
     radial-gradient(ellipse 40% 40% at 55% 55%, rgba(34, 184, 207, .08), transparent 70%),
     linear-gradient(var(--n-line) 1px, transparent 1px), linear-gradient(90deg, var(--n-line) 1px, transparent 1px),
     linear-gradient(180deg, var(--n1), var(--n2));
@@ -300,7 +302,7 @@ footer.end { margin: 90px auto 0; max-width: 1010px; padding-top: 20px; border-t
 
 /* ================= catalogue (index.html) ================= */
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 22px; padding: 12px clamp(16px, 4vw, 40px);
-  background: rgba(9, 22, 44, .82); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(166, 139, 255, .18); }
+  background: color-mix(in srgb, var(--n1) 86%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(166, 139, 255, .18); }
 .topbar .mark { display: flex; align-items: center; gap: 10px; font: 900 18px/1 var(--display); color: #fff; text-decoration: none; margin-right: auto; }
 .topbar .mark::before { content: ""; width: 32px; height: 32px; flex: none; background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==") center / contain no-repeat; filter: drop-shadow(0 4px 12px rgba(154, 124, 255, .35)); }
 .topbar nav { display: flex; gap: 4px; }
@@ -676,8 +678,8 @@ nav.toc .sitelinks { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 10px
 .dhead span + span { color: var(--n-muted); letter-spacing: .08em; }
 .dmap { display: block; width: 100%; height: auto; overflow: visible; }
 .dmap .coords text { font: 600 12px var(--mono); fill: #5d6f92; }
-.dmap .die { fill: #081428; stroke: rgba(166, 139, 255, .55); stroke-width: 1.4; }
-.dmap .pads rect { fill: #6b4fd8; opacity: .75; }
+.dmap .die { fill: #081428; stroke: var(--gold-2); stroke-width: 1.4; }
+.dmap .pads rect { fill: var(--gold-3); opacity: .75; }
 .dmap .ring:hover .die, .dmap .ring:focus .die { stroke: #c9b8ff; stroke-width: 2.4; }
 .dmap .ring:hover .pads rect { fill: #c9b8ff; opacity: 1; }
 .dmap .lay { transition: opacity .25s, stroke .25s; }
@@ -720,11 +722,163 @@ nav.toc .sitelinks { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 10px
 @media (prefers-reduced-motion: reduce) { .dmap .pk { display: none; } }
 .hero-in:has(> .dmapw) { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.1fr); gap: 36px; }
 @media (max-width: 1000px) { .hero-in:has(> .dmapw) { grid-template-columns: 1fr; } }
+/* Lab waveform viewer */
+.wtabs { display: flex; gap: 6px; align-items: center; margin: 6px 0 8px; }
+.wtabs button { font: 700 11.5px var(--mono); padding: 6px 11px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--muted); cursor: pointer; }
+.wtabs button.on { background: var(--gold-soft); border-color: var(--gold-2); color: var(--ink); }
+.wtabs .wz { margin-left: auto; display: flex; gap: 4px; } .wtabs .wz button { width: 30px; padding: 6px 0; }
+.wscroll { overflow-x: auto; border-radius: 12px; background: #0b1a33; border: 1px solid #1f3358; }
+.wscroll svg { display: block; }
+.wg { stroke: #7fe3f2; stroke-opacity: .07; } .wc { font: 600 10px var(--mono); fill: #5d6f92; text-anchor: middle; }
+.wl { font: 600 11.5px var(--mono); fill: #b9c6dd; } .wl.texp { fill: #7fe3f2; } .wl.tyou { fill: #ffd08a; } .wl.tin { fill: #c9b8ff; }
+.wclk { stroke: #5d6f92; fill: none; stroke-width: 1.4; }
+.wbit { fill: none; stroke: #36c28a; stroke-width: 1.8; } .wbit.texp { stroke: #7fe3f2; } .wbit.tyou { stroke: #ffd08a; } .wbit.tin { stroke: #c9b8ff; }
+.wbus { fill: rgba(54, 194, 138, .12); stroke: #36c28a; stroke-width: 1.3; } .wbus.texp { fill: rgba(34, 184, 207, .12); stroke: #7fe3f2; }
+.wbus.tyou { fill: rgba(245, 165, 36, .12); stroke: #ffd08a; } .wbus.tin { fill: rgba(154, 124, 255, .14); stroke: #c9b8ff; }
+.wv { font: 600 10.5px var(--mono); fill: #e6ecf7; text-anchor: middle; pointer-events: none; }
+.wbad { fill: rgba(229, 72, 77, .28); } .wcur { stroke: #ffd08a; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+.wread { display: flex; flex-wrap: wrap; gap: 4px 14px; min-height: 22px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.wread b { color: var(--ink); font: 700 12px var(--mono); } .wread .bad { color: var(--warn); font-weight: 700; }
+/* mock interview */
+.mock { margin: 0 0 28px; padding: 22px 24px; border-radius: 20px; background: linear-gradient(135deg, var(--gold-soft), var(--surface) 60%); border: 1px solid var(--rule); box-shadow: var(--shadow); }
+.mockh { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; align-items: end; } .mockh h2 { margin: 8px 0 6px; } .mockh p { margin: 0; color: var(--muted); }
+.mockc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .mockc label { display: flex; flex-direction: column; gap: 4px; font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.mockc select { font: 500 14px var(--body); padding: 8px 10px; border-radius: 10px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); }
+.mockc .btn-gold { grid-column: 1 / -1; justify-content: center; }
+#mstage { margin-top: 20px; padding: 22px; border-radius: 16px; background: var(--surface); border: 1px solid var(--rule); }
+.mtop { display: flex; align-items: center; gap: 14px; font: 700 12px var(--mono); color: var(--muted); } .mtop span:first-child { margin-right: auto; }
+.mclock { position: relative; font: 800 18px var(--mono); color: var(--ink); padding: 6px 12px 8px; border-radius: 10px; background: var(--code-bg); overflow: hidden; }
+.mclock::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--p); background: var(--gold); transition: width 1s linear; }
+.mclock.late { color: var(--warn); } .mclock.late::after { background: var(--warn); }
+.mbar { height: 4px; border-radius: 4px; background: var(--rule-2); margin: 12px 0 4px; } .mbar i { display: block; height: 100%; border-radius: 4px; background: var(--gold-grad); }
+.mq { font-size: 1.35rem; margin: 16px 0 6px; } .mhint { color: var(--muted); margin: 0 0 14px; }
+.mans { margin-top: 10px; } .mans .ma { padding: 14px 16px; border-radius: 12px; background: var(--good-soft); }
+.mfu { margin-top: 14px; padding: 14px 16px; border-radius: 12px; border: 1px dashed var(--gold-2); } .mfu p { margin: 6px 0 10px; } .mfu .fa { margin-top: 8px; color: var(--muted); }
+.mrate { font-weight: 700; margin: 16px 0 8px; } .mscore { display: flex; flex-wrap: wrap; gap: 8px; }
+.mscore button { font: 700 14px var(--body); padding: 10px 16px; border-radius: 12px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+.mscore button[data-s="2"]:hover { background: var(--good-soft); border-color: var(--good); } .mscore button[data-s="1"]:hover { background: var(--gold-soft); border-color: var(--gold); } .mscore button[data-s="0"]:hover { background: var(--warn-soft); border-color: var(--warn); }
+.mrep { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center; } .mrep h3 { margin: 0 0 4px; } .mrep p { margin: 0 0 10px; color: var(--muted); }
+.mring { width: 112px; height: 112px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: radial-gradient(closest-side, var(--surface) 78%, transparent 79%), conic-gradient(var(--gold) var(--p), var(--rule-2) 0); }
+.mring b { font: 900 26px var(--display); } .mring span { font: 600 11px var(--mono); color: var(--muted); }
+.mtr { display: flex; flex-wrap: wrap; gap: 8px; } .mtr span { position: relative; overflow: hidden; font: 600 12px var(--mono); padding: 5px 10px; border-radius: 999px; border: 1px solid var(--rule); }
+.mtr i { position: absolute; inset: 0 auto 0 0; width: var(--p); background: var(--good-soft); z-index: -1; } .mtr span { z-index: 0; }
+.mweak li { margin: 6px 0; } .mweak .ivlinks, .mweak a + a { font-size: 13px; }
+.mh { margin: 14px 0 0; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 14px; }
+@media (max-width: 800px) { .mockh { grid-template-columns: 1fr; } .mrep { grid-template-columns: 1fr; } }
+/* My Atlas */
+.me { display: grid; gap: 18px; } .mecards { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+.mecard { padding: 20px 22px; border-radius: 18px; background: var(--surface); border: 1px solid var(--rule); box-shadow: var(--shadow); }
+.mecard h3 { margin: 0 0 10px; } .meh { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; } .meh span { font: 600 12px var(--mono); color: var(--muted); }
+.mev { font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); margin: 0 0 8px; }
+.mego { display: block; padding: 14px 16px; border-radius: 14px; background: var(--gold-soft); text-decoration: none; color: var(--ink); border: 1px solid transparent; }
+.mego:hover { border-color: var(--gold-2); } .mego b { display: block; font-size: 1.1rem; } .mego span { color: var(--muted); font-size: 14px; }
+.mesub { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+.mestreak { display: flex; align-items: baseline; gap: 10px; } .mestreak b { font: 900 56px/1 var(--display); background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; } .mestreak span { color: var(--muted); font-weight: 600; }
+.meskill { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: center; }
+#mradar svg { width: 100%; max-width: 340px; } .rg { fill: none; stroke: var(--rule); } .ra { stroke: var(--rule); } .rt { font: 700 11px var(--mono); fill: var(--muted); }
+.rp { fill: rgba(143, 108, 245, .22); stroke: var(--gold); stroke-width: 2; }
+.mebar { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 7px 0; font-size: 13.5px; } .mebar em { font: 600 12px var(--mono); color: var(--muted); font-style: normal; }
+.mebar i { display: inline-block; width: 20px; font: 700 11px var(--mono); color: var(--gold); font-style: normal; }
+.mebar b { grid-column: 1 / -1; height: 6px; border-radius: 6px; background: var(--rule-2); overflow: hidden; } .mebar s { display: block; height: 100%; background: var(--gold-grad); border-radius: 6px; }
+.heat { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; } .heat div { display: grid; gap: 4px; }
+.heat i, .heatk i { display: block; width: 14px; height: 14px; border-radius: 3px; } .heatk i { display: inline-block; vertical-align: middle; margin: 0 1px; }
+.h0 { background: var(--rule-2); } .h1 { background: #d9cdfd; } .h2 { background: #b39bff; } .h3 { background: #8f6cf5; } .h4 { background: #5b3ad1; }
+.menext { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.menext li { display: grid; grid-template-columns: 90px 1fr; gap: 2px 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+.menext span { grid-row: span 2; font: 700 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); align-self: center; }
+.menext a { font-weight: 700; } .menext em { font-style: normal; font-size: 13px; color: var(--muted); }
+.mimp { cursor: pointer; }
+@media (max-width: 860px) { .mecards, .meskill { grid-template-columns: 1fr; } }
+
+/* ---------- colour themes (picker in the top bar; stored per browser) ---------- */
+:root[data-theme="wafer"] { color-scheme: light; --bg: #f8f3ec; --surface: #fffdf9; --ink: #2b1d14; --muted: #7a6656; --rule: #eadfd2; --rule-2: #f2ebe2; --accent: #b4532a; --accent-soft: #f9e8df; --cyan: #d9a441; --warn: #c0442c; --warn-soft: #fbebe6; --good: #12946a; --good-soft: #e3f3ea; --gold-1: #f6d3bd; --gold-2: #e08a5b; --gold-3: #9c4220; --gold: #c8693d; --gold-soft: #fbeee5; --gold-grad: linear-gradient(135deg,#f6c9a8 0%,#d9774a 50%,#8f3a1b 100%); --code-bg: #f1e8de; --code-ink: #3a281c; --n0: #160d08; --n1: #22140c; --n2: #2f1c12; --n3: #40271a; --n-ink: #f6ece3; --n-muted: #c3a995; --glow1: rgba(224,138,91,.22); --glow2: rgba(156,66,32,.35); }
+:root[data-theme="cleanroom"] { color-scheme: light; --bg: #f4f8f8; --surface: #ffffff; --ink: #0f2a2e; --muted: #58727a; --rule: #dce8ea; --rule-2: #ebf3f4; --accent: #0b7f8c; --accent-soft: #e1f4f6; --cyan: #5ad2e6; --warn: #c0442c; --warn-soft: #fbebe6; --good: #12946a; --good-soft: #e3f3ea; --gold-1: #c2f0ea; --gold-2: #3cc4b4; --gold-3: #0a7a70; --gold: #17a596; --gold-soft: #e6f8f5; --gold-grad: linear-gradient(135deg,#b6f2e6 0%,#35bfae 50%,#0b6f75 100%); --code-bg: #e9f2f3; --code-ink: #123137; --n0: #041517; --n1: #072226; --n2: #0b3035; --n3: #114047; --n-ink: #e4f6f6; --n-muted: #8fb7bb; --glow1: rgba(60,196,180,.2); --glow2: rgba(11,127,140,.35); }
+:root[data-theme="notebook"] { color-scheme: light; --bg: #f3ecd9; --surface: #fbf6e8; --ink: #2a2418; --muted: #6f6450; --rule: #e2d6b8; --rule-2: #ece3cb; --accent: #1d4fa8; --accent-soft: #e3e9f5; --cyan: #c99a3a; --warn: #b23a1f; --warn-soft: #fbebe6; --good: #12946a; --good-soft: #e3f3ea; --gold-1: #d7e0f5; --gold-2: #5b7fd0; --gold-3: #1d3f8a; --gold: #2f5cc0; --gold-soft: #e8ecf6; --gold-grad: linear-gradient(135deg,#c9d6f3 0%,#4f74c9 50%,#1d3a80 100%); --code-bg: #ece2c8; --code-ink: #2f2818; --n0: #0d1424; --n1: #141d33; --n2: #1b2744; --n3: #243456; --n-ink: #f1ead6; --n-muted: #a9b2c6; --glow1: rgba(91,127,208,.2); --glow2: rgba(185,140,60,.25); }
+:root[data-theme="monsoon"] { color-scheme: light; --bg: #eef1ef; --surface: #fbfcfb; --ink: #1b2621; --muted: #5d6b64; --rule: #d8dfdb; --rule-2: #e6ebe8; --accent: #2d6a8f; --accent-soft: #e2edf3; --cyan: #7cc3d6; --warn: #c0442c; --warn-soft: #fbebe6; --good: #12946a; --good-soft: #e3f3ea; --gold-1: #cfe3d6; --gold-2: #5f9e7a; --gold-3: #2f6448; --gold: #468a64; --gold-soft: #e7f1eb; --gold-grad: linear-gradient(135deg,#c9e5d3 0%,#5f9e7a 50%,#2d5f8f 100%); --code-bg: #e5eae7; --code-ink: #1e2a25; --n0: #0c1513; --n1: #13201d; --n2: #1a2c28; --n3: #233a34; --n-ink: #e8efeb; --n-muted: #9fb2aa; --glow1: rgba(95,158,122,.22); --glow2: rgba(45,106,143,.35); }
+:root[data-theme="scope"] { color-scheme: dark; --bg: #050b07; --surface: #0a140e; --ink: #cdf7d8; --muted: #7fae8c; --rule: #163322; --rule-2: #0f2618; --accent: #4cf08a; --accent-soft: #0f2a19; --cyan: #ffd166; --warn: #ff8a5c; --warn-soft: #34201d; --good: #4cf08a; --good-soft: #0f2d22; --gold-1: #c8ffd8; --gold-2: #4cf08a; --gold-3: #9dffc0; --gold: #33d675; --gold-soft: #0e2416; --gold-grad: linear-gradient(135deg,#d8ffe5 0%,#4cf08a 50%,#14a352 100%); --code-bg: #07120b; --code-ink: #bff3cc; --n0: #020603; --n1: #040b06; --n2: #07120a; --n3: #0c1c11; --n-ink: #d6ffe1; --n-muted: #7fae8c; --glow1: rgba(76,240,138,.14); --glow2: rgba(20,163,82,.2); --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35); --shadow-lg: 0 20px 50px rgba(0,0,0,.45); --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52; }
+:root[data-theme="goldbond"] { color-scheme: dark; --bg: #0b0a08; --surface: #15130f; --ink: #f1e9d6; --muted: #ad9f84; --rule: #2e281d; --rule-2: #211d15; --accent: #e9b949; --accent-soft: #2a2213; --cyan: #e9b949; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d22; --gold-1: #fbe6ae; --gold-2: #e9b949; --gold-3: #ffd77a; --gold: #d9a531; --gold-soft: #231c10; --gold-grad: linear-gradient(135deg,#fff0c2 0%,#e9b949 50%,#a66f12 100%); --code-bg: #100e0a; --code-ink: #eadfc6; --n0: #050403; --n1: #0c0a07; --n2: #14110c; --n3: #1e1a12; --n-ink: #f6efdd; --n-muted: #ad9f84; --glow1: rgba(233,185,73,.16); --glow2: rgba(166,111,18,.22); --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35); --shadow-lg: 0 20px 50px rgba(0,0,0,.45); --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52; }
+:root[data-theme="tapeout"] { color-scheme: dark; --bg: #12081f; --surface: #1c0f2e; --ink: #f3e8ff; --muted: #b49ccf; --rule: #352152; --rule-2: #271840; --accent: #ff5fc8; --accent-soft: #341a3f; --cyan: #7df9ff; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d22; --gold-1: #ffd1f1; --gold-2: #ff5fc8; --gold-3: #ffa3e3; --gold: #ff3fb8; --gold-soft: #2c1440; --gold-grad: linear-gradient(135deg,#7df9ff 0%,#ff5fc8 55%,#7a2cff 100%); --code-bg: #160a26; --code-ink: #efe0ff; --n0: #0a0414; --n1: #12081f; --n2: #1c0d33; --n3: #2a1449; --n-ink: #f8eeff; --n-muted: #b49ccf; --glow1: rgba(255,95,200,.22); --glow2: rgba(125,249,255,.18); --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35); --shadow-lg: 0 20px 50px rgba(0,0,0,.45); --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52; }
+:root[data-theme="hotspot"] { color-scheme: dark; --bg: #0f0a0a; --surface: #1a1111; --ink: #fbe9e2; --muted: #c09a8e; --rule: #3a2420; --rule-2: #2a1a17; --accent: #ff7a3d; --accent-soft: #33190f; --cyan: #ffd166; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d22; --gold-1: #ffd9b8; --gold-2: #ff8a3d; --gold-3: #ffb36b; --gold: #ff6a2b; --gold-soft: #2d160c; --gold-grad: linear-gradient(135deg,#ffe08a 0%,#ff7a3d 45%,#d61f3c 100%); --code-bg: #140c0c; --code-ink: #f6e0d6; --n0: #080404; --n1: #120a0a; --n2: #1c0f0e; --n3: #2a1513; --n-ink: #ffefe8; --n-muted: #c09a8e; --glow1: rgba(255,122,61,.2); --glow2: rgba(214,31,60,.25); --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35); --shadow-lg: 0 20px 50px rgba(0,0,0,.45); --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52; }
+:root[data-theme="photonic"] { color-scheme: dark; --bg: #060a1c; --surface: #0c1330; --ink: #e7ecff; --muted: #9aa6d6; --rule: #1f2a5a; --rule-2: #151e45; --accent: #59d4ff; --accent-soft: #0f2142; --cyan: #59d4ff; --warn: #ff9a80; --warn-soft: #34201d; --good: #5ad6a4; --good-soft: #0f2d22; --gold-1: #d7f6ff; --gold-2: #59d4ff; --gold-3: #a6e9ff; --gold: #2fb8f0; --gold-soft: #0e1a3c; --gold-grad: linear-gradient(135deg,#59d4ff 0%,#8a7dff 50%,#ff6fb0 100%); --code-bg: #080e26; --code-ink: #dfe6ff; --n0: #03061a; --n1: #060a24; --n2: #0b1233; --n3: #121c48; --n-ink: #edf1ff; --n-muted: #9aa6d6; --glow1: rgba(138,125,255,.25); --glow2: rgba(89,212,255,.2); --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35); --shadow-lg: 0 20px 50px rgba(0,0,0,.45); --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52; }
+:root[data-theme="contrast"] { color-scheme: dark; --bg: #000000; --surface: #000000; --ink: #ffffff; --muted: #e6e6e6; --rule: #ffffff; --rule-2: #7a7a7a; --accent: #ffe500; --accent-soft: #2a2600; --cyan: #00e5ff; --warn: #ff6b6b; --warn-soft: #34201d; --good: #6bff9e; --good-soft: #0f2d22; --gold-1: #ffffff; --gold-2: #ffe500; --gold-3: #ffe500; --gold: #ffe500; --gold-soft: #1c1a00; --gold-grad: linear-gradient(135deg,#ffe500 0%,#ffe500 100%); --code-bg: #000000; --code-ink: #ffffff; --n0: #000; --n1: #000; --n2: #000; --n3: #111; --n-ink: #ffffff; --n-muted: #e6e6e6; --glow1: transparent; --glow2: transparent; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35); --shadow-lg: 0 20px 50px rgba(0,0,0,.45); --f-op: #34405a; --f-rd: #1d4a3a; --f-f3: #574818; --f-rs1: #213e6b; --f-rs2: #40316a; --f-f7: #5c2f24; --f-imm: #174a52; }
+:root[data-theme="contrast"] a { text-decoration-thickness: 2px; } :root[data-theme="contrast"] .mecard, :root[data-theme="contrast"] .iv, :root[data-theme="contrast"] .mock { border-width: 2px; }
+/* theme picker */
+.thbtn { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--n-line); background: rgba(255,255,255,.04); cursor: pointer; padding: 0; }
+.thbtn i, .thlist i { display: block; width: 20px; height: 20px; border-radius: 50%; background: conic-gradient(var(--a) 0 120deg, var(--b) 0 240deg, var(--c) 0); box-shadow: 0 0 0 1.5px rgba(255,255,255,.25); }
+.thbtn.float { position: fixed; z-index: 40; left: 16px; bottom: 16px; width: 44px; height: 44px; background: var(--n1); box-shadow: var(--shadow-lg); }
+.thpop { position: fixed; z-index: 60; width: 260px; max-height: min(560px, 80vh); overflow: auto; padding: 10px; border-radius: 18px; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); box-shadow: var(--shadow-lg); }
+.thpop h4 { margin: 4px 8px 6px; font: 800 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.thlist button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 600 15px var(--body); text-align: left; cursor: pointer; }
+.thlist button:hover { background: var(--rule-2); } .thlist button.on { background: var(--gold-soft); } .thlist button.on::after { content: "\2713"; margin-left: auto; color: var(--gold); font-weight: 800; }
+.thlist small { display: block; font: 500 12px var(--body); color: var(--muted); }
+.thbtn.intoc { width: 26px; height: 26px; vertical-align: middle; margin-left: 4px; } .thbtn.intoc i { width: 16px; height: 16px; }
+/* chapter widgets */
+.wdg { margin: 18px 0 26px; padding: 18px 20px; border-radius: 16px; background: var(--surface); border: 1px solid var(--rule); box-shadow: var(--shadow); }
+.wdg .wh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; } .wdg .wh b { font: 800 15px var(--display); } .wdg .wh span { font-size: 13px; color: var(--muted); }
+.wdg .wc { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0; font-size: 14px; }
+.wdg button, .wdg select, .wdg .waddr { font: 600 13px var(--body); padding: 6px 12px; border-radius: 10px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); cursor: pointer; }
+.wdg .waddr { flex: 1; min-width: 200px; font-family: var(--mono); cursor: text; } .wdg button:hover { border-color: var(--gold-2); }
+.wdg .wcy { font: 600 12px var(--mono); color: var(--muted); } .wdg .wnote { font-size: 14px; color: var(--muted); margin: 10px 0 0; line-height: 1.55; }
+.wdg .ok { color: var(--good); } .wdg .bad { color: var(--warn); } .wdg .wout { overflow-x: auto; }
+.pipe-t { min-width: 0 !important; width: auto !important; font: 600 11.5px var(--mono); border-spacing: 2px; background: none; box-shadow: none; border: 0; }
+.pipe-t th, .pipe-t td { padding: 4px 6px; text-align: center; border: 0; background: none; } .pipe-t td:first-child { text-align: left; white-space: nowrap; }
+.pipe-t th.now { color: var(--gold); } .pipe-t td.fut { opacity: .12; }
+.s-if { background: var(--accent-soft) !important; } .s-id { background: var(--gold-soft) !important; } .s-ex { background: var(--good-soft) !important; }
+.s-mem { background: var(--code-bg) !important; } .s-wb { background: var(--rule) !important; } .s-stall { color: var(--warn); } .s-flush { background: var(--warn-soft) !important; color: var(--warn); }
+.pipe-t tr.fl code { text-decoration: line-through; opacity: .6; }
+.cad { font: 500 13.5px var(--mono); margin: 6px 0 10px; } .cad .ok, .cad .bad { font-weight: 800; }
+.cgrid { display: grid; gap: 4px; } .cset { display: grid; grid-template-columns: 54px repeat(var(--w), 1fr); gap: 4px; align-items: stretch; }
+.cset span { font: 700 11px var(--mono); color: var(--muted); align-self: center; } .cset.cur span { color: var(--gold); }
+.cset i { position: relative; font: 600 12px var(--mono); font-style: normal; padding: 6px 8px; border-radius: 8px; background: var(--bg); border: 1px solid var(--rule); color: var(--muted); }
+.cset i.v { color: var(--ink); } .cset i.hit { background: var(--good-soft); border-color: var(--good); color: var(--ink); } .cset i.miss { background: var(--warn-soft); border-color: var(--warn); color: var(--ink); }
+.cset i em { position: absolute; right: 6px; top: 6px; font: 700 9px var(--mono); font-style: normal; color: var(--gold); }
+.clog { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; } .clog span { font: 600 11px var(--mono); padding: 2px 7px; border-radius: 6px; background: var(--bg); }
+.clog .ok { background: var(--good-soft); } .clog .bad { background: var(--warn-soft); }
+.sgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 22px; } .sgrid label { display: grid; grid-template-columns: 1fr 50px; gap: 0 8px; align-items: center; font-size: 13px; }
+.sgrid label span { grid-column: 1 / -1; color: var(--muted); } .sgrid input { width: 100%; accent-color: var(--gold); } .sgrid b { font: 700 12.5px var(--mono); text-align: right; }
+.ssvg, .axsvg, .fsvg { width: 100%; max-width: 640px; display: block; margin-top: 10px; }
+.ssvg .edge { stroke: var(--muted); stroke-dasharray: 4 3; } .ssvg .sl, .axsvg .sl, .fsvg .sl { font: 600 10.5px var(--mono); fill: var(--muted); }
+.ssvg .b1 { fill: var(--accent-soft); } .ssvg .b2 { fill: var(--gold-soft); stroke: var(--gold-2); } .ssvg .b3 { fill: var(--warn-soft); }
+.ssvg .sl { fill: var(--ink); } .sv { font: 800 12px var(--mono); fill: var(--ink); } .sv.ok, .ok.sv { fill: var(--good); } .sv.bad { fill: var(--warn); }
+.okl { stroke: var(--good); stroke-width: 3; } .badl { stroke: var(--warn); stroke-width: 3; }
+.axsvg .wlab { font: 700 11px var(--mono); fill: var(--ink); } .axsvg .wclk2 { stroke: var(--muted); fill: none; } .axsvg .wsig { stroke: var(--gold); stroke-width: 2; fill: none; }
+.axsvg .hit { fill: transparent; cursor: pointer; } .axsvg .hit:hover { fill: var(--gold-soft); fill-opacity: .6; }
+.axsvg .xfer { fill: var(--good-soft); } .axsvg .xbad { fill: var(--warn-soft); } .axsvg .wbus2 { fill: var(--accent-soft); stroke: var(--accent); }
+.fsvg .fv { fill: var(--gold-soft); stroke: var(--gold-2); } .fsvg .fe { fill: var(--bg); stroke: var(--rule); }
+.fsvg .wpm { stroke: var(--good); fill: var(--good); stroke-width: 2.5; } .fsvg .rpm { stroke: var(--accent); fill: var(--accent); stroke-width: 2.5; } .fsvg text.wpm, .fsvg text.rpm { stroke: none; }
+.fsvg .ftab text { white-space: pre; }
+@media (max-width: 600px) { .sgrid { grid-template-columns: 1fr; } }
+.ssvg .rl { font: 600 11px var(--mono); fill: var(--muted); } .ssvg .b0 { fill: var(--rule-2); }
+@media (max-width: 860px) { .mecards, .meskill { grid-template-columns: minmax(0, 1fr); } .mego, .mecard { overflow-wrap: anywhere; } }
+.codewrap .cap > :first-child { min-width: 0; overflow-wrap: anywhere; } .codewrap .cap { flex-wrap: wrap; }
+.me { grid-template-columns: minmax(0, 1fr); }
+.bfsm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; } .bfsm i { font-style: normal; color: var(--muted); }
+.bst { padding: 6px 10px; border-radius: 10px; border: 1px solid var(--rule); font: 700 13px var(--mono); text-align: center; } .bst small { display: block; font: 500 10.5px var(--body); color: var(--muted); }
+.bst.on { background: var(--gold-soft); border-color: var(--gold); }
+.mrow { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: stretch; }
+.mcache { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--rule); display: grid; gap: 2px; } .mcache span { font: 700 11px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.mcache b { font: 900 30px var(--display); } .mcache em { font-style: normal; font-size: 12.5px; color: var(--muted); } .mcache code { justify-self: start; }
+.mcache.sM { background: var(--warn-soft); border-color: var(--warn); } .mcache.sE { background: var(--accent-soft); border-color: var(--accent); } .mcache.sS { background: var(--good-soft); border-color: var(--good); }
+.mbus { writing-mode: vertical-rl; display: grid; place-items: center; font: 700 11px var(--mono); color: var(--muted); border-left: 3px double var(--rule); border-right: 3px double var(--rule); padding: 0 6px; }
+.mmem { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--code-bg); font-size: 13px; } .wnote .old { opacity: .6; }
+.axsvg .smp { stroke: var(--good); stroke-dasharray: 3 3; } .axsvg .smpbad { stroke: var(--warn); stroke-width: 2; }
+.ssvg .rgrid { stroke: var(--rule); } .ssvg .roof { fill: none; stroke: var(--gold); stroke-width: 3; } .kmb { fill: var(--warn); } .kcb { fill: var(--good); }
+.eccrow { display: flex; flex-wrap: wrap; gap: 6px; } .eccrow .eb { display: grid; gap: 2px; min-width: 52px; padding: 8px 6px; font: 800 18px var(--mono); text-align: center; }
+.eccrow .eb small { font: 600 10px var(--mono); color: var(--muted); } .eccrow .eb.par { background: var(--accent-soft); }
+.eccrow .eb.fl { outline: 2px solid var(--warn); } .eccrow .eb.loc { background: var(--warn-soft); }
+.pipe-t tr.cur td { background: var(--gold-soft); }
+@media (max-width: 600px) { .mrow { grid-template-columns: 1fr; } .mbus { writing-mode: horizontal-tb; border: 0; border-top: 3px double var(--rule); border-bottom: 3px double var(--rule); padding: 4px; } }
+/* top bar: single line, scrolls when narrow */
+.topbar nav { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; } .topbar nav::-webkit-scrollbar { display: none; }
+.topbar nav a, .topbar .ksearch, .topbar .btn-gold, .topbar .mark { white-space: nowrap; flex: none; }
+.topbar .ksearch kbd { white-space: nowrap; }
+@media (max-width: 1500px) { .topbar nav a { padding: 9px 9px; } .topbar nav a.gh { display: none; } }
+@media (max-width: 1180px) { .topbar .ksearch span { display: none; } }
 
 </style>
 </head>
 <body>
-<div class="topbar"><a class="mark" href="index.html">Silicon Atlas</a><nav><a href="index.html">Book</a><a href="learn.html">Lessons</a><a href="tracks.html">Tracks</a><a href="lab.html">Lab</a><a href="interviews.html">Interviews</a><a href="playground.html" class=on>Playground</a><a href="start.html">Guide</a><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">GitHub &#8599;</a></nav><button class="ksearch" type="button" aria-label="Search everything"><span>Search</span><kbd>Ctrl K</kbd></button><a class="btn-gold" href="start.html">Start here &#8594;</a></div><div class="kpal" hidden><div class="kbox"><input type="search" placeholder="Search lessons, chapters, Lab problems, interview questions" aria-label="Search everything"><ol></ol><p class="khelp">&#8593;&#8595; to move &#183; Enter to open &#183; Esc to close</p></div></div>
+<div class="topbar"><a class="mark" href="index.html">Silicon Atlas</a><nav><a href="index.html">Book</a><a href="learn.html">Lessons</a><a href="tracks.html">Routes</a><a href="lab.html">Proving Ground</a><a href="interviews.html">Interview Room</a><a href="playground.html" class=on>Workbench</a><a href="start.html">Legend</a><a href="me.html">My Atlas</a><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener" class="gh" aria-label="Source on GitHub" title="Source on GitHub">GitHub &#8599;</a></nav><button class="ksearch" type="button" aria-label="Search everything"><span>Search</span><kbd>Ctrl K</kbd></button><a class="btn-gold tstart" href="start.html">Start &#8594;</a></div><div class="kpal" hidden><div class="kbox"><input type="search" placeholder="Search lessons, chapters, problems, interview questions" aria-label="Search everything"><ol></ol><p class="khelp">&#8593;&#8595; to move &#183; Enter to open &#183; Esc to close</p></div></div>
 <script>(function(){const pal=document.querySelector('.kpal'),inp=pal.querySelector('input'),ol=pal.querySelector('ol');let idx=null,cur=0,hits=[];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function load(){if(idx)return;try{idx=await (await fetch('search.json')).json();}catch(e){idx=[];}}
@@ -735,70 +889,1340 @@ ol.innerHTML=hits.map((e,i)=>'<li class="'+(i?'':'on')+'"><a href="'+e[2]+'"><sp
 document.querySelector('.ksearch').onclick=open;inp.oninput=draw;pal.onclick=e=>{if(e.target===pal)close();};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();pal.hidden?open():close();}
 else if(!pal.hidden){if(e.key==='Escape')close();else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();cur=Math.max(0,Math.min(hits.length-1,cur+(e.key==='ArrowDown'?1:-1)));[...ol.children].forEach((l,i)=>l.classList.toggle('on',i===cur));ol.children[cur]&&ol.children[cur].scrollIntoView({block:'nearest'});}
-else if(e.key==='Enter'&&hits[cur]){location.href=hits[cur][2];close();}}});})();</script><header class="hero phero navy-bg on-navy"><div class="hero-in one"><div><span class="pillk">Playground</span><h1><span class="g1">Hardware</span><span class="g2">scratchpad</span></h1><p class="tag">Synthesise, compare and prove SystemVerilog in your browser with Yosys (WebAssembly). The top module must be called <code>top</code>. For RISC-V assembly, every runnable listing in the book has its own Run button.</p></div></div></header><main class="band"><div class="band-in pg">
-<div class="pgbar"><label>Example <select id="pgx"></select></label>
-<label>Action <select id="pga"><option value="synth">Synthesise: gates and statistics</option><option value="netlist">Synthesise: gate-level netlist</option>
-<option value="prove">Prove assertions (bounded, from reset)</option><option value="equiv">Equivalence: design A = design B</option><option value="script">Custom Yosys script</option></select></label>
-<label id="pgnl">Cycles <input id="pgn" type="number" min="1" max="60" value="20"></label>
-<button class="btn-gold" id="pgrun">Run</button><span id="pgs" class="lstat"></span></div>
-<div class="pged"><div><div class="lbar"><b>Design A</b><span>top module: <code>top</code></span></div><textarea id="pgA" spellcheck="false"></textarea></div>
-<div id="pgBw"><div class="lbar"><b>Design B</b><span>for equivalence</span></div><textarea id="pgB" spellcheck="false"></textarea></div>
-<div id="pgSw" hidden><div class="lbar"><b>Yosys script</b><span>reads a.v (and b.v)</span></div><textarea id="pgS" spellcheck="false">read_verilog -sv a.v
+else if(e.key==='Enter'&&hits[cur]){location.href=hits[cur][2];close();}}});})();</script><header class="hero phero navy-bg on-navy"><div class="hero-in one"><div><span class="pillk">Workbench</span><h1><span class="g1">Your bench,</span><span class="g2">in the browser</span></h1><p class="tag">Fifteen chip-design tools on one page: synthesis, schematics, FPGA mapping, simulation with waveforms and coverage, formal proof and equivalence, static timing, fault simulation, ATPG, scan, logic and memory BIST, fault diagnosis and SPICE. Everything runs on your machine in WebAssembly and JavaScript: no account, no server, no queue, and your code never leaves the browser.</p><div class=pstats><div><b>15</b><span>tools</span></div><div><b>0</b><span>servers</span></div><div><b>0</b><span>sign-ups</span></div><div><b>Yosys + ngspice</b><span>real engines</span></div></div></div></div></header><style>
+.wb [hidden] { display: none !important; }
+.wb { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 900px) { .wb { grid-template-columns: minmax(0, 1fr); } }
+.wb > section, .wb > nav { min-width: 0; }
+#wbRail { position: sticky; top: 74px; display: grid; gap: 14px; max-height: calc(100vh - 90px); overflow: auto; padding-right: 4px; }
+#wbRail h5 { margin: 0 0 6px; font: 800 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+#wbRail button { display: block; width: 100%; text-align: left; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); border-radius: 10px; padding: 9px 12px; margin: 0 0 6px; cursor: pointer; }
+#wbRail button b { display: block; font: 700 14px var(--body); }
+#wbRail button span { display: block; font: 12px/1.35 var(--body); color: var(--muted); margin-top: 2px; }
+#wbRail button:hover { border-color: var(--accent); }
+#wbRail button.on { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+@media (max-width: 900px) { #wbRail { position: static; max-height: none; display: flex; overflow-x: auto; gap: 6px; padding-bottom: 6px; } .wbg { display: flex; gap: 6px; } #wbRail h5, #wbRail button span { display: none; } #wbRail button { white-space: nowrap; width: auto; margin: 0; } }
+.wbhead { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: end; justify-content: space-between; margin-bottom: 12px; }
+#wbTitle { margin: 0; font: 800 28px/1.1 var(--display); }
+#wbTitle span { display: block; font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+#wbDesc { margin: 4px 0 0; color: var(--muted); }
+.wbctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.wbctl label, .wbopt label { font: 600 13px var(--body); color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+.wbctl select, .wbopt select, .wbopt input { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); font: 13px var(--body); }
+.wbopt input { width: 84px; }
+.wbopt { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 12px; }
+.wbed { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.wbed > div { border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; background: var(--code-bg); }
+.wbed textarea { display: block; width: 100%; min-height: 300px; resize: vertical; border: 0; outline: 0; padding: 14px; font: 13px/1.55 var(--mono); background: var(--code-bg); color: var(--code-ink); tab-size: 2; box-sizing: border-box; }
+.wbed .small textarea { min-height: 300px; }
+#wbR { margin-top: 16px; }
+#wbR h4 { margin: 18px 0 8px; font: 800 15px var(--display); }
+.wbkv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+.wbkv div { border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; background: var(--surface); }
+.wbkv b { display: block; font: 800 22px/1.1 var(--display); color: var(--ink); }
+.wbkv b small { font-size: 12px; color: var(--muted); font-weight: 600; }
+.wbkv span { font: 12px var(--body); color: var(--muted); }
+.wbkv .neg b, b.neg, .neg { color: var(--warn); } b.pos { color: var(--good); }
+.wbt { border-collapse: collapse; margin: 10px 0; font-size: 13.5px; width: 100%; }
+.wbt th { text-align: left; font: 700 12px var(--mono); color: var(--muted); border-bottom: 2px solid var(--rule); padding: 6px 8px; }
+.wbt td { border-bottom: 1px solid var(--rule); padding: 5px 8px; vertical-align: top; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12.5px; }
+.wbt.path td:nth-child(3), .wbt.path td:nth-child(4) { text-align: right; }
+.wbnote { font-size: 13px; color: var(--muted); margin: 12px 0; max-width: 100ch; }
+.wbwavew, .wbsch { overflow: auto; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); padding: 6px; margin: 10px 0; }
+.wbsch svg { max-width: none; background: #fff; }
+.wbwave .wn { font: 12px var(--mono); fill: var(--ink); } .wbwave .wn.output { fill: var(--accent); } .wbwave .wn.internal { fill: var(--muted); }
+.wbwave .wt { font: 10px var(--mono); fill: var(--muted); }
+.wbwave .wc { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+.wbwave .w1 { fill: none; stroke: #2fa86a; stroke-width: 1.8; }
+.wbwave .wb { fill: rgba(47, 168, 106, .10); stroke: #2fa86a; stroke-width: 1.3; }
+.wbwave .wv { font: 10.5px var(--mono); fill: var(--ink); text-anchor: middle; }
+.wbwave .wbad { fill: rgba(226, 80, 60, .25); stroke: #e2503c; }
+.wbhist rect.pos { fill: var(--good); } .wbhist rect.neg { fill: var(--warn); } .wbhist text, .wbcurve text, .wbplot text { font: 11px var(--mono); fill: var(--muted); }
+.wbcurve path { fill: none; stroke: var(--accent); stroke-width: 2.5; } .wbcurve .g { stroke: var(--rule); }
+.wbcurve, .wbhist { max-width: 100%; height: auto; }
+.wbplot { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; max-width: 100%; height: auto; }
+.wbplot .g { stroke: var(--rule); } .wbplot .tr { fill: none; stroke-width: 2; }
+.wbleg { display: flex; flex-wrap: wrap; gap: 14px; font: 12px var(--mono); margin: 8px 0; } .wbleg i { display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; }
+.wbbar { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--good) var(--p), var(--rule) var(--p)); }
+.wbchain div { font: 12px/2 var(--mono); margin: 6px 0; overflow-x: auto; white-space: nowrap; }
+.wbchain span { border: 1px solid var(--rule); border-radius: 6px; padding: 2px 6px; background: var(--surface); }
+.wbwhy { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 26px 0 0; }
+.wbwhy div { border: 1px solid var(--rule); border-radius: 12px; padding: 14px; background: var(--surface); font-size: 14px; }
+.wbwhy b { display: block; font: 800 15px var(--display); margin-bottom: 4px; }
+</style><main class="band"><div class="band-in wb">
+<nav id="wbRail" aria-label="Tools"></nav>
+<section>
+<div class="wbhead"><div><h2 id="wbTitle"></h2><p id="wbDesc"></p></div>
+<div class="wbctl"><span id="wbEx"></span><span id="wbExS" hidden></span>
+<button class="btn-gold" id="wbRun" title="Ctrl+Enter">Run &#9654;</button><span id="wbS" class="lstat"></span></div></div>
+<div class="wbopt">
+<label data-p="cycles">Cycles <input id="wbN" type="number" min="1" max="60" value="10"></label>
+<label data-p="schem">View <select id="wbSchem"><option value="rtl">RTL blocks</option><option value="gates">Gates</option></select></label>
+<label data-p="fpga">Target <select id="wbFpga"><option value="ice40">Lattice iCE40 (LUT4)</option><option value="lut6">6-input LUT (7-series class)</option></select></label>
+<label data-p="scan">Chains <input id="wbChains" type="number" min="1" max="64" value="2"></label>
+<label data-p="scan">Shift clock (MHz) <input id="wbShift" type="number" min="1" max="500" value="50"></label>
+<label data-p="lbist">Patterns <input id="wbLb" type="number" min="32" max="20000" value="1024"></label>
+<label data-p="lbist">LFSR seed <input id="wbSeed" type="number" min="1" value="1"></label>
+<label data-p="march">Algorithm <select id="wbMarchX"></select></label>
+<label data-p="march">Words <input id="wbWords" type="number" min="8" max="256" value="16"></label>
+</div>
+<div class="wbed">
+<div data-p="A"><div class="lbar"><b>Design</b><span>top module: <code>top</code> &#183; one clock</span></div><textarea id="wbA" spellcheck="false" aria-label="Design"></textarea></div>
+<div data-p="B" hidden><div class="lbar"><b>Design B</b><span>same ports as the design</span></div><textarea id="wbB" spellcheck="false" aria-label="Design B"></textarea></div>
+<div data-p="stim" class="small"><div class="lbar"><b>Stimulus</b><span>set &#183; step &#183; reset &#183; expect &#183; random &#183; repeat &#183; show</span></div><textarea id="wbStim" spellcheck="false" aria-label="Stimulus"></textarea></div>
+<div data-p="sdc" class="small" hidden><div class="lbar"><b>Constraints (SDC)</b><span>create_clock &#183; set_input_delay &#183; set_output_delay &#183; set_clock_uncertainty</span></div><textarea id="wbSdc" spellcheck="false" aria-label="Constraints"></textarea></div>
+<div data-p="spice" hidden><div class="lbar"><b>SPICE deck</b><span>.tran &#183; .dc &#183; .ac</span></div><textarea id="wbSpice" spellcheck="false" aria-label="SPICE"></textarea></div>
+<div data-p="march" hidden><div class="lbar"><b>March algorithm</b><span>b(..) u(..) d(..) with w0 w1 r0 r1 del</span></div><textarea id="wbMarch" spellcheck="false" aria-label="March algorithm" style="min-height:120px"></textarea></div>
+<div data-p="script" hidden><div class="lbar"><b>Yosys script</b><span>reads a.v and b.v</span></div><textarea id="wbScript" spellcheck="false" aria-label="Yosys script">read_verilog -sv a.v
 synth -flatten -noabc -top top
 stat
-</textarea></div></div>
-<div id="pgr" class="lres"></div>
-<details class="note"><summary>What each action runs</summary><table>
-<tr><td>Synthesise</td><td><code>read_verilog -sv; synth -flatten -noabc -top top; opt -full; stat</code>: generic gates (AND, OR, XOR, MUX, DFF) after optimisation</td></tr>
-<tr><td>Prove</td><td><code>read_verilog -sv -formal; prep; sat -prove-asserts -seq N</code> with reset (<code>rst</code>) held in cycle 1: every <code>assert</code> inside <code>`ifdef FORMAL</code> must hold for every input sequence</td></tr>
-<tr><td>Equivalence</td><td>a miter of A and B; <code>sat -prove</code> for every input (combinational) or N cycles from reset (with a <code>clk</code> port)</td></tr>
-</table><p>ABC technology mapping is not available in the browser build, so gate counts are before ABC.</p></details>
-</div></main>
-<script id="pg-data" type="application/json">{"Counter with an assertion (prove)": ["prove", "// A mod-10 counter and a property: it never leaves 0..9.\n// \"Prove\" checks every input sequence for N cycles after reset.\nmodule top(input clk, rst, en, output reg [3:0] q);\n  always @(posedge clk)\n    if (rst) q <= 0;\n    else if (en) q <= (q == 9) ? 4'd0 : q + 1'b1;\n`ifdef FORMAL\n  always @(posedge clk) if (!rst) assert (q <= 9);\n`endif\nendmodule\n", ""], "Full adder (synthesise)": ["synth", "module top(input a, b, cin, output s, cout);\n  assign s = a ^ b ^ cin;\n  assign cout = (a & b) | (cin & (a ^ b));\nendmodule\n", ""], "Two adders or one? (equivalence)": ["equiv", "module top(input [7:0] a, b, c, input sel, output [7:0] y);\n  assign y = sel ? a + c : a + b;\nendmodule\n", "module top(input [7:0] a, b, c, input sel, output [7:0] y);\n  assign y = a + (sel ? c : b);\nendmodule\n"], "FSM: sequence detector (synthesise)": ["synth", "module top(input clk, rst, x, output hit);\n  typedef enum logic [1:0] {S0, S1, S10, S101} st_t;\n  st_t s, n;\n  always_comb begin\n    n = s;\n    case (s)\n      S0:   n = x ? S1 : S0;\n      S1:   n = x ? S1 : S10;\n      S10:  n = x ? S101 : S0;\n      S101: n = x ? S1 : S10;\n    endcase\n  end\n  always_ff @(posedge clk) s <= rst ? S0 : n;\n  assign hit = (s == S101) && x;\nendmodule\n", ""], "Find the bug with a proof (prove)": ["prove", "// The spec: count events, saturating at 6 (the value 7 is reserved).\n// The proof finds the input sequence that breaks it. Fix the RTL and prove again.\nmodule top(input clk, rst, inc, output reg [2:0] q);\n  always @(posedge clk)\n    if (rst) q <= 0;\n    else if (inc && q != 3'd7) q <= q + 1'b1;\n`ifdef FORMAL\n  always @(posedge clk) if (!rst) assert (q <= 6);\n`endif\nendmodule\n", ""]}</script><footer class="foot navy-bg"><p><b>Silicon Atlas</b> &#169; 2026 Shashank Nadig M. Text and figures: CC BY-SA 4.0. RTL, software and tools: Apache-2.0. Lab grading runs <a href="https://yowasp.org/" style="color:#c9b8ff">YoWASP Yosys</a> (ISC licence) in your browser. Source: <a href="https://github.com/snmcgs03/silicon-atlas" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas</a>.</p></footer>
+</textarea></div>
+</div>
+<div id="wbR" aria-live="polite"></div>
+<div class="wbwhy">
+<div><b>Private by design</b>Your RTL is processed in this tab. Nothing is uploaded, so you can try ideas from work without asking anyone.</div>
+<div><b>Real engines</b>Yosys does synthesis and proofs, ngspice runs circuits; the simulation, timing and test engine is open source in <code>book/wb/engine.js</code>.</div>
+<div><b>Works offline</b>After the first run the engines are cached by your browser; a train or a lab without internet is fine.</div>
+<div><b>Linked to the book</b>Every tool has chapters behind it: Volume 0 for logic and timing, 12 for DFT and scan, 13 for STA and ATPG inside, 9 for analog, 17 for verification.</div>
+</div>
+</section></div></main><footer class="foot navy-bg"><p><b>Silicon Atlas</b> &#169; 2026 Shashank Nadig M. Text and figures: CC BY-SA 4.0. RTL, software and tools: Apache-2.0. Proving Ground grading runs <a href="https://yowasp.org/" style="color:#c9b8ff">YoWASP Yosys</a> (ISC licence) in your browser. Source: <a href="https://github.com/snmcgs03/silicon-atlas" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas</a>.</p></footer>
 <script>
-
-(function(){
-const X = JSON.parse(document.getElementById('pg-data').textContent);
-const VER='0.71.188-dev.1267'; const qs=new URLSearchParams(location.search);
-const BASES = qs.get('yosys') ? [new URL(qs.get('yosys'), location.href).href] : ['https://cdn.jsdelivr.net/npm/@yowasp/yosys@'+VER+'/gen/', 'https://unpkg.com/@yowasp/yosys@'+VER+'/gen/', new URL('yosys/', location.href).href];
-const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const $ = id => document.getElementById(id);
-let worker=null, pending=null;
-function W(){ if (worker) return worker; worker = new Worker(URL.createObjectURL(new Blob(["\nlet runYosys = null, src = '';\nasync function load(bases){ for (const b of bases){ try { const m = await import(b + 'bundle.js'); runYosys = m.runYosys; src = b; return; } catch(e) { postMessage({t:'note', m:'Could not load from ' + b}); } } throw new Error('Could not load Yosys from any source'); }\nonmessage = async (e) => {\n  const d = e.data;\n  try {\n    if (!runYosys) { postMessage({t:'phase', m:'Loading Yosys (first time only)'}); await load(d.bases); }\n    let log = '';\n    const dec = new TextDecoder();\n    const io = { stdout:(b)=>{ if(b) log += dec.decode(b); }, stderr:(b)=>{ if(b) log += dec.decode(b); },\n      fetchProgress: (p)=>{ if (p && p.totalLength) postMessage({t:'progress', done:p.doneLength, total:p.totalLength}); } };\n    try { await runYosys(['-s', 'run.ys'], Object.assign({}, d.files, {'run.ys': d.script}), io); } catch (err) { log += '\\n[yosys exited: ' + (err && err.code !== undefined ? err.code : err) + ']'; }\n    postMessage({t:'done', id:d.id, log: log.replace(/\\x1b\\[[0-9;]*m/g, '')});\n  } catch (err) { postMessage({t:'fatal', id:d.id, m:String(err && err.message || err)}); }\n};\n"],{type:'text/javascript'})),{type:'module'});
-  worker.onmessage = e=>{ const d=e.data; if (d.t==='progress') $('pgs').textContent='Downloading Yosys: '+Math.round(100*d.done/d.total)+'%'; else if (d.t==='phase') $('pgs').textContent=d.m; else if (d.t!=='note' && pending) { const p=pending; pending=null; p(d); } }; return worker; }
-const run1 = (files, script)=>new Promise(r=>{ pending=r; W().postMessage({id:1, files, script, bases:BASES}); });
-$('pgx').innerHTML = Object.keys(X).map(k=>'<option>'+esc(k)+'</option>').join('');
-function load(){ const [a, A, B] = X[$('pgx').value]; $('pga').value = a; $('pgA').value = A; $('pgB').value = B || A; mode(); }
-function mode(){ const a=$('pga').value; $('pgBw').hidden = a!=='equiv'; $('pgSw').hidden = a!=='script'; $('pgnl').hidden = !(a==='prove'||a==='equiv'); }
-$('pgx').onchange = load; $('pga').onchange = mode;
-const hasClk = s => /\binput\b[^;)]*\bclk\b/.test(s);
-$('pgrun').onclick = async ()=>{
-  const a=$('pga').value, n=Math.max(1, Math.min(60, +$('pgn').value||20)), A=$('pgA').value, B=$('pgB').value;
-  let files={'a.v':A}, s='';
-  if (a==='synth') s='read_verilog -sv a.v\nsynth -flatten -noabc -top top\nopt -full\nopt_clean -purge\nstat\n';
-  if (a==='netlist') s='read_verilog -sv a.v\nsynth -flatten -noabc -top top\nopt -full\nopt_clean -purge\nstat\nwrite_verilog -noattr\n';
-  if (a==='prove') s='read_verilog -sv -formal a.v\nprep -top top -flatten\nasync2sync\nsat -verify -prove-asserts -set-assumes -seq '+n+(/\brst\b/.test(A)?' -set-at 1 rst 1 -prove-skip 1':'')+' -set-init-zero -show-ports top\n';
-  if (a==='equiv') { files['b.v']=B; s='read_verilog -sv a.v\nrename top __a\nread_verilog -sv b.v\nrename top __b\nproc\nmemory\nflatten\nopt_clean\nasync2sync\nmiter -equiv -flatten -make_outputs __a __b __m\nhierarchy -top __m\nsat -verify -prove trigger 0 '+(hasClk(A)?'-seq '+n+(/\brst\b/.test(A)?' -set-at 1 in_rst 1 -prove-skip 1':'')+' -set-init-zero ':'')+'-show-ports __m\n'; }
-  if (a==='script') { files['b.v']=B; s=$('pgS').value; }
-  $('pgrun').disabled=true; const t0=performance.now(); $('pgs').textContent='Running...';
-  const d = await run1(files, s);
-  $('pgrun').disabled=false; $('pgs').textContent='Done in '+((performance.now()-t0)/1000).toFixed(1)+' s';
-  if (d.t==='fatal') { $('pgr').innerHTML='<div class="lr err">Could not start Yosys: '+esc(d.m)+'</div>'; return; }
-  const log=d.log; let head='';
-  if (a==='prove'||a==='equiv') head = /no model found/.test(log) ? '<div class="lr ok"><b>&#10003; Proved'+(a==='equiv'?': the designs are equivalent':': every assertion holds')+'</b></div>' : /model found/.test(log) ? '<div class="lr bad"><b>&#10007; Counterexample found</b> (see the trace in the log below)</div>' : '<div class="lr err"><b>Error</b>: see the log</div>';
-  if (a==='synth'||a==='netlist') { const blk=log.slice(log.lastIndexOf('===')); const m=blk.match(/(\d+)\s+cells/); head = m ? '<div class="lr ok"><b>'+m[1]+' cells</b></div>' : '<div class="lr err"><b>Error</b>: see the log</div>'; }
-  let body = log;
-  if (a==='synth') body = log.slice(log.lastIndexOf('==='));
-  if (a==='netlist') { const i=log.lastIndexOf('module top'); const j=log.indexOf('endmodule', i); const k=log.lastIndexOf('==='); body = i>=0 ? log.slice(i, j+9) + '\n\n' + log.slice(k, log.indexOf('End of script', k)) : log; }
-  if (a==='prove'||a==='equiv') { const i=log.indexOf('Time Signal'); const j=log.search(/SAT (temporal induction )?proof finished/);
-    if (/no model found/.test(log)) body = log.slice(j, log.indexOf('\n', j));
-    else if (i>=0) { const k=log.indexOf('\n\n', i); body = log.slice(i, k>0?k:i+8000).split('\n').filter(x=>!/\$auto\$|\$flatten/.test(x)).join('\n') + '\n\n(values: decimal, hex, binary; cycle 1 holds reset)'; }
-    else { const e=log.split('\n').filter(x=>/ERROR/.test(x)); body = e.length ? e.join('\n') : log.slice(-4000); } }
-  $('pgr').innerHTML = head + '<pre class="lerr">'+esc(body.slice(0, 20000))+'</pre>';
+/* Silicon Atlas Workbench engine: everything that runs on a Yosys gate-level netlist, in the browser.
+   Input: the JSON that Yosys writes after
+     synth -flatten -noabc -top top; async2sync; dfflegalize -cell $_DFF_P_ 01 -cell $_DFF_N_ 01;
+     opt_clean -purge; setundef -undriven -zero; write_json
+   Provides: cycle simulation with a small stimulus language, VCD, toggle coverage, static timing with a
+   SKY130-calibrated delay model, stuck-at faults, parallel-pattern fault simulation, PODEM ATPG with
+   compaction, scan-chain planning, logic BIST (LFSR + MISR), memory BIST (March tests) and fault diagnosis.
+   Pure functions, no DOM: the same file is tested with node (tools/wb/test_engine.mjs). Apache-2.0. */
+const WB = (() => {
+'use strict';
+const ONE = 0xffffffff >>> 0;
+const GATES = { // fine-grained Yosys cells: pins, 32-pattern bit-parallel evaluation
+  $_BUF_: [['A'], (a) => a], $_NOT_: [['A'], (a) => ~a >>> 0],
+  $_AND_: [['A','B'], (a,b) => (a & b) >>> 0], $_NAND_: [['A','B'], (a,b) => ~(a & b) >>> 0],
+  $_OR_: [['A','B'], (a,b) => (a | b) >>> 0], $_NOR_: [['A','B'], (a,b) => ~(a | b) >>> 0],
+  $_XOR_: [['A','B'], (a,b) => (a ^ b) >>> 0], $_XNOR_: [['A','B'], (a,b) => ~(a ^ b) >>> 0],
+  $_ANDNOT_: [['A','B'], (a,b) => (a & ~b) >>> 0], $_ORNOT_: [['A','B'], (a,b) => (a | ~b) >>> 0],
+  $_MUX_: [['A','B','S'], (a,b,s) => ((a & ~s) | (b & s)) >>> 0],
+  $_NMUX_: [['A','B','S'], (a,b,s) => ~((a & ~s) | (b & s)) >>> 0],
+  $_AOI3_: [['A','B','C'], (a,b,c) => ~((a & b) | c) >>> 0], $_OAI3_: [['A','B','C'], (a,b,c) => ~((a | b) & c) >>> 0],
+  $_AOI4_: [['A','B','C','D'], (a,b,c,d) => ~((a & b) | (c & d)) >>> 0], $_OAI4_: [['A','B','C','D'], (a,b,c,d) => ~((a | b) & (c | d)) >>> 0],
 };
-load();
+// delay model (ps): SKY130 HD typical corner, drive 1, intrinsic + per-fanout load; roughly the
+// sky130_fd_sc_hd__*_1 cells at 25 C, 1.8 V with a 20 fF-class load (see the Timing tab notes)
+const DELAY = { $_BUF_: [75, 14], $_NOT_: [35, 16], $_AND_: [110, 14], $_NAND_: [45, 18], $_OR_: [160, 14], $_NOR_: [65, 26],
+  $_XOR_: [140, 20], $_XNOR_: [140, 20], $_ANDNOT_: [120, 16], $_ORNOT_: [170, 16], $_MUX_: [150, 16], $_NMUX_: [130, 18],
+  $_AOI3_: [80, 22], $_OAI3_: [90, 22], $_AOI4_: [95, 24], $_OAI4_: [105, 24] };
+const CELLNAME = { $_BUF_: 'buf_1', $_NOT_: 'inv_1', $_AND_: 'and2_1', $_NAND_: 'nand2_1', $_OR_: 'or2_1', $_NOR_: 'nor2_1',
+  $_XOR_: 'xor2_1', $_XNOR_: 'xnor2_1', $_ANDNOT_: 'and2b_1', $_ORNOT_: 'or2b_1', $_MUX_: 'mux2_1', $_NMUX_: 'mux2i_1',
+  $_AOI3_: 'a21oi_1', $_OAI3_: 'o21ai_1', $_AOI4_: 'a22oi_1', $_OAI4_: 'o22ai_1', $_DFF_P_: 'dfxtp_1', $_DFF_N_: 'dfxtp_1 (neg)' };
+const FF = { clk2q: 310, setup: 120, hold: -40 };
+const nice = (n) => { n = String(n).replace(/^\\/, ''); if (!n.includes('$')) return n; const mm = n.match(/([A-Za-z_]+)\$(\d+)([._A-Za-z0-9[\]]*)$/); return mm ? mm[1] + mm[2] + mm[3] : 'n' + n.length; };
+
+/* ---------- netlist ---------- */
+function build(json, topName) {
+  const mods = json.modules || {};
+  const top = topName && mods[topName] ? topName : Object.keys(mods).find(k => mods[k].attributes && mods[k].attributes.top) || Object.keys(mods)[0];
+  const m = mods[top];
+  if (!m) throw new Error('no module in the netlist');
+  let maxId = 1;
+  const bit = (b) => (b === '1' ? 1 : (typeof b === 'number' ? b : 0)); // '0','x','z' -> 0
+  const seen = (b) => { if (typeof b === 'number' && b > maxId) maxId = b; };
+  for (const p of Object.values(m.ports)) p.bits.forEach(seen);
+  for (const c of Object.values(m.cells)) for (const v of Object.values(c.connections)) v.forEach(seen);
+  for (const n of Object.values(m.netnames || {})) n.bits.forEach(seen);
+  const N = maxId + 1;
+  const names = new Array(N).fill(null); names[0] = "1'b0"; names[1] = "1'b1";
+  const nn = Object.entries(m.netnames || {}).sort((a, b) => (a[1].hide_name - b[1].hide_name) || a[0].length - b[0].length);
+  const signals = [];
+  for (const [name, n] of nn) {
+    const clean = n.hide_name ? nice(name) : name.replace(/^\\/, '');
+    n.bits.forEach((b, i) => { if (typeof b === 'number' && names[b] === null) names[b] = n.bits.length > 1 ? `${clean}[${i + (n.offset || 0)}]` : clean; });
+    if (!n.hide_name && !/\$/.test(name)) signals.push({ name: clean, bits: n.bits.map(bit) });
+  }
+  for (let i = 2; i < N; i++) if (names[i] === null) names[i] = 'n' + i;
+  // flip-flops whose Q net has only a tool-made name take the name of the public signal they feed
+  const pub = new Map(); for (const s of signals) s.bits.forEach((b, i) => { if (b > 1 && !pub.has(b)) pub.set(b, s.bits.length > 1 ? `${s.name}[${i}]` : s.name); });
+  const named = (b) => pub.get(b);
+  const ports = Object.entries(m.ports).map(([name, p]) => ({ name, dir: p.direction, bits: p.bits.map(bit) }));
+  const gates = [], dffs = [];
+  for (const [cname, c] of Object.entries(m.cells)) {
+    const t = c.type, con = c.connections;
+    if (GATES[t]) gates.push({ name: cname, type: t, ins: GATES[t][0].map(p => bit(con[p][0])), out: bit(con.Y[0]), f: GATES[t][1] });
+    else if (t === '$_DFF_P_' || t === '$_DFF_N_') dffs.push({ name: cname, type: t, d: bit(con.D[0]), q: bit(con.Q[0]), clk: bit(con.C[0]),
+      init: (m.netnames && Object.values(m.netnames).some(n => n.attributes && n.attributes.init && n.bits[0] === con.Q[0])) ? 0 : 0 });
+    else throw new Error(`cell type ${t} (${cname}) is not supported by the Workbench engine; keep designs synthesizable, single-clock`);
+  }
+  for (const f of dffs) if (!named(f.q)) { const g = gates.find(x => x.ins.includes(f.q) && named(x.out)); if (g) names[f.q] = named(g.out) + '_reg'; }
+  for (const g of gates) g.label = nice(g.name);
+  // levelize the combinational gates
+  const driver = new Int32Array(N).fill(-1);
+  gates.forEach((g, i) => { driver[g.out] = i; });
+  const level = new Int32Array(gates.length).fill(-1), order = [];
+  const visiting = new Uint8Array(gates.length);
+  function visit(i) {
+    if (level[i] >= 0) return level[i];
+    if (visiting[i]) throw new Error('combinational loop through ' + names[gates[i].out]);
+    visiting[i] = 1; let l = 0;
+    for (const x of gates[i].ins) { const d = driver[x]; if (d >= 0) l = Math.max(l, visit(d) + 1); }
+    visiting[i] = 0; level[i] = l; order.push(i); return l;
+  }
+  for (let i = 0; i < gates.length; i++) visit(i);
+  const fanout = new Int32Array(N);
+  for (const g of gates) for (const x of g.ins) fanout[x]++;
+  for (const f of dffs) fanout[f.d]++;
+  for (const p of ports) if (p.dir === 'output') for (const b of p.bits) fanout[b]++;
+  const clocks = [...new Set(dffs.map(f => f.clk))];
+  const clkPort = ports.find(p => p.dir === 'input' && p.bits.length === 1 && clocks.includes(p.bits[0]));
+  if (clocks.length > 1) throw new Error('more than one clock: the Workbench engine handles single-clock designs');
+  const inputs = ports.filter(p => p.dir === 'input' && p !== clkPort), outputs = ports.filter(p => p.dir === 'output');
+  return { top, N, names, ports, inputs, outputs, clk: clkPort ? clkPort.name : null, gates, order: order.map(i => gates[i]),
+           dffs, driver, fanout, level, signals, depth: gates.length ? Math.max(...level) + 1 : 0 };
+}
+
+function stats(net) {
+  const c = {}; for (const g of net.gates) c[g.type] = (c[g.type] || 0) + 1;
+  for (const f of net.dffs) c[f.type] = (c[f.type] || 0) + 1;
+  return { cells: net.gates.length + net.dffs.length, gates: net.gates.length, flops: net.dffs.length, depth: net.depth, byType: c };
+}
+
+/* ---------- simulation ---------- */
+function evalComb(net, v, fault) { // v: Uint32Array per net (32 patterns); fault: {net, val, gate, pin} or null
+  v[0] = 0; v[1] = ONE;
+  if (fault && fault.gate < 0) v[fault.net] = fault.val ? ONE : 0;
+  for (const g of net.order) {
+    const a = g.ins;
+    let x0 = v[a[0]], x1 = a.length > 1 ? v[a[1]] : 0, x2 = a.length > 2 ? v[a[2]] : 0, x3 = a.length > 3 ? v[a[3]] : 0;
+    if (fault && fault.gate >= 0 && fault.g === g) { const fv = fault.val ? ONE : 0; if (fault.pin === 0) x0 = fv; else if (fault.pin === 1) x1 = fv; else if (fault.pin === 2) x2 = fv; else x3 = fv; }
+    v[g.out] = g.f(x0, x1, x2, x3);
+    if (fault && fault.gate < 0 && fault.net === g.out) v[g.out] = fault.val ? ONE : 0;
+  }
+}
+const parseVal = (s) => {
+  s = String(s).trim().replace(/_/g, '');
+  let m;
+  if ((m = s.match(/^(\d+)?'([bhdo])([0-9a-fA-F]+)$/))) return BigInt((m[2] === 'b' ? '0b' : m[2] === 'h' ? '0x' : m[2] === 'o' ? '0o' : '') + m[3]);
+  if (/^-\d+$/.test(s)) return BigInt(s);
+  return BigInt(s);
+};
+function setPort(net, v, p, val) { const n = BigInt.asUintN(Math.max(1, p.bits.length), val); p.bits.forEach((b, i) => { if (b > 1) v[b] = (n >> BigInt(i)) & 1n ? ONE : 0; }); }
+function getPort(v, p) { let n = 0n; p.bits.forEach((b, i) => { if (v[b] & 1) n |= 1n << BigInt(i); }); return n; }
+
+/* stimulus language, one command per line (# comments):
+     set a=3 b=0x1f        drive inputs (they keep their value)
+     step [n]              n clock cycles (default 1)
+     reset [name] [n]      hold reset (rst, rst_n or reset found automatically) for n cycles (default 2), then release
+     expect y=8 [z=1]      check outputs now (before the next clock edge)
+     random n [seed]       n cycles with random values on every input except the clock and reset
+     repeat n { ... }      repeat the commands inside the braces
+     show name ...         add internal signals to the waveform                                    */
+function parseStim(text) {
+  const toks = text.replace(/#[^\n]*/g, '').replace(/[{}]/g, m => `\n${m}\n`).split('\n').map(s => s.trim()).filter(Boolean);
+  let i = 0;
+  function block() {
+    const out = [];
+    while (i < toks.length) {
+      const line = toks[i++];
+      if (line === '}') return out;
+      const w = line.split(/\s+/), cmd = w[0].toLowerCase();
+      if (cmd === 'repeat') { const n = +w[1]; if (toks[i] !== '{') throw new Error('repeat needs { on the next line or after the count'); i++; out.push({ cmd, n, body: block() }); }
+      else if (line === '{') throw new Error('unexpected {');
+      else out.push({ cmd, args: w.slice(1), line });
+    }
+    return out;
+  }
+  return block();
+}
+
+function simulate(net, text, maxCycles = 5000) {
+  const v = new Uint32Array(net.N), prog = parseStim(text);
+  const byName = Object.fromEntries(net.ports.map(p => [p.name, p]));
+  const rstPort = net.inputs.find(p => /^(rst|reset|rst_n|resetn|reset_n|rstn|arst|arst_n)$/i.test(p.name));
+  const extra = [];
+  const trace = []; const checks = []; let cycle = 0;
+  const tog = new Uint8Array(net.N); // bit0 rose, bit1 fell
+  const last = new Uint8Array(net.N);
+  let rng = 0x12345678;
+  const rand32 = () => { rng ^= rng << 13; rng >>>= 0; rng ^= rng >>> 17; rng ^= rng << 5; rng >>>= 0; return rng; };
+  function sample() {
+    const row = {};
+    for (const p of net.ports) if (p.name !== net.clk) row[p.name] = getPort(v, p);
+    for (const s of extra) { let n = 0n; s.bits.forEach((b, k) => { if (v[b] & 1) n |= 1n << BigInt(k); }); row[s.name] = n; }
+    trace.push(row);
+    for (let b = 2; b < net.N; b++) { const x = v[b] & 1; if (cycle > 0 && x !== last[b]) tog[b] |= x ? 1 : 2; last[b] = x; }
+  }
+  function edge() {
+    evalComb(net, v);
+    sample();
+    const q = net.dffs.map(f => v[f.d]);
+    net.dffs.forEach((f, k) => { v[f.q] = q[k]; });
+    cycle++;
+    if (cycle > maxCycles) throw new Error(`more than ${maxCycles} cycles`);
+  }
+  for (const f of net.dffs) v[f.q] = 0;
+  function run(list) {
+    for (const c of list) {
+      const a = c.args || [];
+      if (c.cmd === 'set') for (const kv of a) { const [k, val] = kv.split('='); const p = byName[k]; if (!p || p.dir !== 'input') throw new Error(`set: ${k} is not an input`); setPort(net, v, p, parseVal(val)); }
+      else if (c.cmd === 'step') { const n = a.length ? +a[0] : 1; for (let k = 0; k < n; k++) edge(); }
+      else if (c.cmd === 'reset') {
+        let p = rstPort, n = 2;
+        for (const x of a) { if (byName[x]) p = byName[x]; else n = +x; }
+        if (!p) throw new Error('reset: no reset input found (name it rst, rst_n or reset, or give the name)');
+        const low = /_?n$/i.test(p.name);
+        setPort(net, v, p, low ? 0n : 1n); for (let k = 0; k < n; k++) edge(); setPort(net, v, p, low ? 1n : 0n);
+      }
+      else if (c.cmd === 'expect') {
+        evalComb(net, v);
+        for (const kv of a) { const [k, val] = kv.split('='); const p = byName[k] || extra.find(s => s.name === k);
+          if (!p) throw new Error(`expect: unknown signal ${k}`);
+          const got = p.dir ? getPort(v, p) : (() => { let n = 0n; p.bits.forEach((b, i) => { if (v[b] & 1) n |= 1n << BigInt(i); }); return n; })();
+          const want = BigInt.asUintN(p.bits.length, parseVal(val));
+          checks.push({ cycle, sig: k, want, got, ok: got === want }); }
+      }
+      else if (c.cmd === 'random') {
+        const n = +a[0] || 1; if (a[1]) rng = (+a[1] >>> 0) || 1;
+        for (let k = 0; k < n; k++) { for (const p of net.inputs) if (p !== rstPort) p.bits.forEach(b => { if (b > 1) v[b] = rand32() & 1 ? ONE : 0; }); edge(); }
+      }
+      else if (c.cmd === 'repeat') { for (let k = 0; k < c.n; k++) run(c.body); }
+      else if (c.cmd === 'show') for (const nm of a) { const s = net.signals.find(x => x.name === nm); if (!s) throw new Error(`show: no signal ${nm}`); if (!extra.includes(s)) extra.push(s); }
+      else throw new Error(`unknown command: ${c.line}`);
+    }
+  }
+  run(prog);
+  evalComb(net, v); sample();
+  // toggle coverage over named bits
+  const cov = [];
+  const clkBits = new Set(net.dffs.map(f => f.clk));
+  for (const s of net.signals) s.bits.forEach((b, i) => { if (b > 1 && !clkBits.has(b)) cov.push({ name: s.bits.length > 1 ? `${s.name}[${i}]` : s.name, rise: !!(tog[b] & 1), fall: !!(tog[b] & 2) }); });
+  const uniq = Object.values(Object.fromEntries(cov.map(c => [c.name, c])));
+  const full = uniq.filter(c => c.rise && c.fall).length;
+  const sigs = [...net.ports.filter(p => p.name !== net.clk).map(p => ({ name: p.name, width: p.bits.length, dir: p.dir })), ...extra.map(s => ({ name: s.name, width: s.bits.length, dir: 'internal' }))];
+  return { trace, checks, cycles: cycle, sigs, coverage: { items: uniq, full, total: uniq.length } };
+}
+
+function vcd(sim, clkName) {
+  const ids = sim.sigs.map((s, i) => { let n = i + 33, id = ''; do { id += String.fromCharCode(33 + (n % 94)); n = Math.floor(n / 94); } while (n > 0); return id; });
+  let out = '$timescale 1ns $end\n$scope module top $end\n';
+  if (clkName) out += `$var wire 1 ! ${clkName} $end\n`;
+  sim.sigs.forEach((s, i) => { out += `$var wire ${s.width} ${ids[i]} ${s.name} $end\n`; });
+  out += '$upscope $end\n$enddefinitions $end\n';
+  sim.trace.forEach((row, t) => {
+    out += `#${t * 10}\n` + (clkName ? '0!\n' : '');
+    sim.sigs.forEach((s, i) => { const x = row[s.name]; out += s.width === 1 ? `${x}${ids[i]}\n` : `b${x.toString(2)} ${ids[i]}\n`; });
+    if (clkName) out += `#${t * 10 + 5}\n1!\n`;
+  });
+  return out;
+}
+
+/* ---------- static timing ---------- */
+function parseSdc(text) {
+  const c = { period: 10, inDelay: 0, outDelay: 0, uncertainty: 0 };
+  for (const raw of text.split('\n')) {
+    const l = raw.replace(/#.*/, '').trim(); if (!l) continue;
+    let m;
+    if ((m = l.match(/create_clock\b.*-period\s+([\d.]+)/))) c.period = +m[1];
+    else if ((m = l.match(/set_input_delay\s+(?:-max\s+)?([\d.]+)/))) c.inDelay = +m[1];
+    else if ((m = l.match(/set_output_delay\s+(?:-max\s+)?([\d.]+)/))) c.outDelay = +m[1];
+    else if ((m = l.match(/set_clock_uncertainty\s+([\d.]+)/))) c.uncertainty = +m[1];
+  }
+  return c;
+}
+function sta(net, sdc) {
+  const T = sdc.period * 1000, unc = sdc.uncertainty * 1000;
+  const N = net.N, arr = new Float64Array(N).fill(-Infinity), amin = new Float64Array(N).fill(Infinity), from = new Int32Array(N).fill(-1);
+  const startOf = new Array(N).fill(null);
+  for (const p of net.inputs) for (const b of p.bits) { arr[b] = amin[b] = sdc.inDelay * 1000; startOf[b] = 'in:' + p.name; }
+  for (const f of net.dffs) { arr[f.q] = amin[f.q] = FF.clk2q; startOf[f.q] = 'ff:' + net.names[f.q]; }
+  arr[0] = arr[1] = -Infinity; amin[0] = amin[1] = Infinity;
+  const gdelay = (g) => { const d = DELAY[g.type] || [100, 15]; return d[0] + d[1] * Math.max(1, net.fanout[g.out]); };
+  for (const g of net.order) {
+    const d = gdelay(g); let best = -Infinity, bi = -1, mn = Infinity;
+    for (const x of g.ins) { if (arr[x] > best) { best = arr[x]; bi = x; } if (amin[x] < mn) mn = amin[x]; }
+    if (bi >= 0 && best > -Infinity) { arr[g.out] = best + d; from[g.out] = bi; amin[g.out] = mn + d; }
+  }
+  const ends = [];
+  for (const f of net.dffs) if (arr[f.d] > -Infinity) ends.push({ kind: 'setup', to: 'ff:' + net.names[f.q], pin: f.d, req: T - FF.setup - unc, arr: arr[f.d], holdArr: amin[f.d] });
+  for (const p of net.outputs) for (const b of p.bits) if (arr[b] > -Infinity) ends.push({ kind: 'output', to: 'out:' + p.name, pin: b, req: T - sdc.outDelay * 1000 - unc, arr: arr[b] });
+  const hold = [];
+  for (const f of net.dffs) if (amin[f.d] < Infinity) hold.push({ to: 'ff:' + net.names[f.q], arr: amin[f.d], req: FF.hold + unc, slack: amin[f.d] - (FF.hold + unc) });
+  for (const e of ends) e.slack = e.req - e.arr;
+  ends.sort((a, b) => a.slack - b.slack);
+  const trace = (pin) => { const pts = []; let x = pin; while (x >= 0) { const g = net.driver[x] >= 0 ? net.gates[net.driver[x]] : null; pts.push({ net: net.names[x], at: arr[x], cell: g ? CELLNAME[g.type] || g.type : null, inst: g ? g.label : startOf[x] }); x = from[x]; } return pts.reverse(); };
+  const paths = ends.slice(0, 8).map(e => ({ ...e, points: trace(e.pin), from: (trace(e.pin)[0] || {}).inst }));
+  const wns = ends.length ? Math.min(0, ends[0].slack) : 0, tns = ends.reduce((s, e) => s + Math.min(0, e.slack), 0);
+  const crit = ends.length ? ends[0].arr + (ends[0].kind === 'setup' ? FF.setup : sdc.outDelay * 1000) + unc : 0;
+  hold.sort((a, b) => a.slack - b.slack);
+  return { period: T, endpoints: ends.length, wns, tns, violations: ends.filter(e => e.slack < 0).length, fmax: crit > 0 ? 1e6 / crit : Infinity,
+           paths, hold: hold.slice(0, 5), holdViol: hold.filter(h => h.slack < 0).length, hist: ends.map(e => e.slack) };
+}
+
+/* ---------- faults (full-scan view: flop outputs are pseudo-inputs, flop inputs pseudo-outputs) ---------- */
+function scanView(net) {
+  const pis = [], pos = [];
+  for (const p of net.inputs) p.bits.forEach((b, i) => { if (b > 1) pis.push({ net: b, name: p.bits.length > 1 ? `${p.name}[${i}]` : p.name }); });
+  for (const f of net.dffs) pis.push({ net: f.q, name: net.names[f.q] + ' (scan)' });
+  for (const p of net.outputs) p.bits.forEach((b, i) => pos.push({ net: b, name: p.bits.length > 1 ? `${p.name}[${i}]` : p.name }));
+  for (const f of net.dffs) pos.push({ net: f.d, name: net.names[f.q] + '.D (scan)' });
+  return { pis, pos };
+}
+function faultList(net) {
+  const sv = scanView(net), fl = [];
+  const used = new Set(); for (const g of net.gates) g.ins.forEach(x => used.add(x)); for (const o of sv.pos) used.add(o.net);
+  const stems = new Set([...sv.pis.map(p => p.net), ...net.gates.map(g => g.out)]);
+  for (const s of stems) if (s > 1 && used.has(s)) for (const val of [0, 1]) fl.push({ net: s, val, gate: -1, pin: -1, g: null, name: `${net.names[s]} s-a-${val}` });
+  for (const g of net.gates) g.ins.forEach((x, k) => { if (x > 1 && net.fanout[x] > 1) for (const val of [0, 1]) fl.push({ net: x, val, gate: 1, pin: k, g, name: `${net.names[x]} -> ${g.label}.${GATES[g.type][0][k]} s-a-${val}` }); });
+  return fl;
+}
+// patterns: array of Uint8Array (one value per PI of the scan view). Returns detected[] and, if wanted, per-pattern fail bits.
+function faultSim(net, faults, patterns, opts = {}) {
+  const sv = scanView(net), good = new Uint32Array(net.N), bad = new Uint32Array(net.N);
+  const det = new Int32Array(faults.length).fill(-1), sig = opts.signature ? faults.map(() => []) : null;
+  for (let base = 0; base < patterns.length; base += 32) {
+    const chunk = patterns.slice(base, base + 32), mask = chunk.length === 32 ? ONE : ((1 << chunk.length) - 1) >>> 0;
+    good.fill(0);
+    sv.pis.forEach((p, i) => { let w = 0; chunk.forEach((pt, k) => { if (pt[i]) w |= 1 << k; }); good[p.net] = w >>> 0; });
+    evalComb(net, good);
+    for (let f = 0; f < faults.length; f++) {
+      if (det[f] >= 0 && !sig) continue;
+      bad.set(good);
+      evalComb(net, bad, faults[f]);
+      let diffAll = 0;
+      for (let o = 0; o < sv.pos.length; o++) { const d = ((good[sv.pos[o].net] ^ bad[sv.pos[o].net]) & mask) >>> 0; if (d) { diffAll |= d; if (sig) for (let k = 0; k < 32; k++) if (d >>> k & 1) sig[f].push((base + k) * 4096 + o); } }
+      if (diffAll && det[f] < 0) det[f] = base + Math.clz32(0) - 32 + (31 - Math.clz32(diffAll & -diffAll));
+    }
+  }
+  return { detected: det, signatures: sig, pis: sv.pis.length, pos: sv.pos.length };
+}
+
+/* ---------- PODEM (combinational, on the full-scan view) ---------- */
+// three-valued simulation of the good and the faulty circuit: values 0, 1, 2 (= X)
+function sim3(net, pinVal, fault) {
+  const g3 = new Uint8Array(net.N).fill(2), f3 = new Uint8Array(net.N).fill(2);
+  g3[0] = f3[0] = 0; g3[1] = f3[1] = 1;
+  for (const [n, x] of pinVal) { g3[n] = f3[n] = x; }
+  if (fault.gate < 0 && fault.net > 1 && net.driver[fault.net] < 0) f3[fault.net] = fault.val;
+  const ev = (t, a) => {
+    const b = (x) => x === 2;
+    switch (t) {
+      case '$_BUF_': return a[0];
+      case '$_NOT_': return a[0] === 2 ? 2 : 1 - a[0];
+      case '$_AND_': return a[0] === 0 || a[1] === 0 ? 0 : (b(a[0]) || b(a[1]) ? 2 : 1);
+      case '$_NAND_': { const r = ev('$_AND_', a); return r === 2 ? 2 : 1 - r; }
+      case '$_OR_': return a[0] === 1 || a[1] === 1 ? 1 : (b(a[0]) || b(a[1]) ? 2 : 0);
+      case '$_NOR_': { const r = ev('$_OR_', a); return r === 2 ? 2 : 1 - r; }
+      case '$_XOR_': return b(a[0]) || b(a[1]) ? 2 : a[0] ^ a[1];
+      case '$_XNOR_': return b(a[0]) || b(a[1]) ? 2 : 1 - (a[0] ^ a[1]);
+      case '$_ANDNOT_': return ev('$_AND_', [a[0], a[1] === 2 ? 2 : 1 - a[1]]);
+      case '$_ORNOT_': return ev('$_OR_', [a[0], a[1] === 2 ? 2 : 1 - a[1]]);
+      case '$_MUX_': return a[2] === 0 ? a[0] : a[2] === 1 ? a[1] : (a[0] === a[1] && a[0] !== 2 ? a[0] : 2);
+      case '$_NMUX_': { const r = ev('$_MUX_', a); return r === 2 ? 2 : 1 - r; }
+      case '$_AOI3_': { const r = ev('$_OR_', [ev('$_AND_', [a[0], a[1]]), a[2]]); return r === 2 ? 2 : 1 - r; }
+      case '$_OAI3_': { const r = ev('$_AND_', [ev('$_OR_', [a[0], a[1]]), a[2]]); return r === 2 ? 2 : 1 - r; }
+      case '$_AOI4_': { const r = ev('$_OR_', [ev('$_AND_', [a[0], a[1]]), ev('$_AND_', [a[2], a[3]])]); return r === 2 ? 2 : 1 - r; }
+      case '$_OAI4_': { const r = ev('$_AND_', [ev('$_OR_', [a[0], a[1]]), ev('$_OR_', [a[2], a[3]])]); return r === 2 ? 2 : 1 - r; }
+    }
+    return 2;
+  };
+  for (const g of net.order) {
+    g3[g.out] = ev(g.type, g.ins.map(x => g3[x]));
+    const fin = g.ins.map((x, k) => (fault.g === g && fault.pin === k) ? fault.val : f3[x]);
+    f3[g.out] = ev(g.type, fin);
+    if (fault.gate < 0 && fault.net === g.out) f3[g.out] = fault.val;
+  }
+  return [g3, f3];
+}
+const CTRL = { $_AND_: 0, $_NAND_: 0, $_OR_: 1, $_NOR_: 1, $_ANDNOT_: null, $_ORNOT_: null };
+const INV = { $_NOT_: 1, $_NAND_: 1, $_NOR_: 1, $_XNOR_: 1, $_NMUX_: 1, $_AOI3_: 1, $_OAI3_: 1, $_AOI4_: 1, $_OAI4_: 1 };
+function podem(net, fault, limit = 200) {
+  const sv = scanView(net), isPI = new Map(sv.pis.map((p, i) => [p.net, i]));
+  const assign = new Map(); let backtracks = 0;
+  const site = fault.gate < 0 ? fault.net : fault.net;
+  const status = () => {
+    const [g, f] = sim3(net, assign, fault);
+    for (const o of sv.pos) if (g[o.net] !== 2 && f[o.net] !== 2 && g[o.net] !== f[o.net]) return { ok: true, g, f };
+    // fault activated?
+    const act = fault.gate < 0 ? g[site] : g[fault.net];
+    if (act === fault.val) return { dead: true };
+    // D-frontier: gates with an error on an input and X on the output
+    const front = [];
+    for (const gt of net.order) {
+      const err = gt.ins.some((x, k) => { const fv = (fault.g === gt && fault.pin === k) ? fault.val : f[x]; return g[x] !== 2 && fv !== 2 && g[x] !== fv; });
+      if (err && (g[gt.out] === 2 || f[gt.out] === 2)) front.push(gt);
+    }
+    if (act !== 2 && !front.length) return { dead: true };
+    return { g, f, act, front };
+  };
+  function objective(st) {
+    if (st.act === 2) return [site, 1 - fault.val];
+    for (const gt of st.front) {
+      const c = CTRL[gt.type];
+      for (let k = 0; k < gt.ins.length; k++) { const x = gt.ins[k]; if (st.g[x] === 2) {
+        let want = c === undefined || c === null ? 0 : 1 - c;
+        if (gt.type === '$_ANDNOT_') want = k === 0 ? 1 : 0; if (gt.type === '$_ORNOT_') want = k === 0 ? 0 : 1;
+        if (gt.type === '$_MUX_' || gt.type === '$_NMUX_') { // select towards the erroneous data input
+          const errA = st.g[gt.ins[0]] !== st.f[gt.ins[0]] && st.g[gt.ins[0]] !== 2 && st.f[gt.ins[0]] !== 2;
+          if (k === 2) want = errA ? 0 : 1; else continue; }
+        return [x, want]; } }
+    }
+    return null;
+  }
+  function backtrace(n, val, g) {
+    for (let guard = 0; guard < 100000; guard++) {
+      if (isPI.has(n)) return [n, val];
+      const d = net.driver[n]; if (d < 0) return null;
+      const gt = net.gates[d];
+      if (INV[gt.type]) val = 1 - val;
+      const xs = gt.ins.filter(x => g[x] === 2 && x > 1);
+      if (!xs.length) return null;
+      n = xs[0];
+      if (gt.type === '$_ANDNOT_' && n === gt.ins[1]) val = 1 - val;
+      if (gt.type === '$_ORNOT_' && n === gt.ins[1]) val = 1 - val;
+    }
+    return null;
+  }
+  function rec() {
+    const st = status();
+    if (st.ok) return true;
+    if (st.dead) return false;
+    const obj = objective(st); if (!obj) return false;
+    const bt = backtrace(obj[0], obj[1], st.g); if (!bt) return false;
+    const [pi, v] = bt;
+    for (const tryV of [v, 1 - v]) {
+      assign.set(pi, tryV);
+      if (rec()) return true;
+      if (++backtracks > limit) { assign.delete(pi); return false; }
+    }
+    assign.delete(pi);
+    return false;
+  }
+  const ok = rec();
+  if (!ok) return { found: false, aborted: backtracks > limit, backtracks };
+  const cube = sv.pis.map(p => assign.has(p.net) ? assign.get(p.net) : 2);
+  return { found: true, cube, backtracks };
+}
+function atpg(net, opts = {}) {
+  const faults = faultList(net), sv = scanView(net);
+  let rng = opts.seed || 0x9e3779b9;
+  const rnd = () => { rng ^= rng << 13; rng >>>= 0; rng ^= rng >>> 17; rng ^= rng << 5; rng >>>= 0; return rng & 1; };
+  const patterns = [], status = new Array(faults.length).fill('undetected'); // detected | redundant | aborted
+  // phase 1: random patterns until they stop paying
+  const randN = opts.random === undefined ? 64 : opts.random;
+  if (randN) { const rp = Array.from({ length: randN }, () => Uint8Array.from(sv.pis, rnd)); const r = faultSim(net, faults, rp);
+    const useful = new Set(); r.detected.forEach((p, f) => { if (p >= 0) { status[f] = 'detected'; useful.add(p); } });
+    [...useful].sort((a, b) => a - b).forEach(p => patterns.push(rp[p])); }
+  // phase 2: PODEM on what is left
+  let tried = 0;
+  for (let f = 0; f < faults.length; f++) {
+    if (status[f] !== 'undetected') continue;
+    tried++;
+    const r = podem(net, faults[f], opts.backtracks || 100);
+    if (!r.found) { status[f] = r.aborted ? 'aborted' : 'redundant'; continue; }
+    const pt = Uint8Array.from(r.cube, x => x === 2 ? rnd() : x);
+    patterns.push(pt);
+    const rest = []; faults.forEach((x, k) => { if (status[k] === 'undetected') rest.push(k); });
+    const fs = faultSim(net, rest.map(k => faults[k]), [pt]);
+    fs.detected.forEach((p, i) => { if (p >= 0) status[rest[i]] = 'detected'; });
+    if (status[f] !== 'detected') status[f] = 'aborted';
+  }
+  // reverse-order compaction
+  const before = patterns.length;
+  const keep = [], left = new Set(faults.map((_, k) => k).filter(k => status[k] === 'detected'));
+  for (let p = patterns.length - 1; p >= 0 && left.size; p--) {
+    const ids = [...left], r = faultSim(net, ids.map(k => faults[k]), [patterns[p]]);
+    let any = false; r.detected.forEach((d, i) => { if (d >= 0) { left.delete(ids[i]); any = true; } });
+    if (any) keep.push(patterns[p]);
+  }
+  keep.reverse();
+  const fin = faultSim(net, faults, keep);
+  fin.detected.forEach((d, k) => { status[k] = d >= 0 ? 'detected' : (status[k] === 'detected' ? 'aborted' : status[k]); });
+  const n = (s) => status.filter(x => x === s).length;
+  const det = n('detected'), red = n('redundant');
+  return { faults, status, patterns: keep, before, pis: sv.pis, pos: sv.pos, podemRuns: tried,
+           detected: det, redundant: red, aborted: n('aborted'), undetected: n('undetected'),
+           faultCoverage: det / faults.length, testCoverage: det / Math.max(1, faults.length - red) };
+}
+
+/* ---------- scan planning ---------- */
+function scanPlan(net, chains, patterns, shiftMHz = 50) {
+  const F = net.dffs.length, L = Math.ceil(F / Math.max(1, chains));
+  const order = net.dffs.map(f => net.names[f.q]).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const list = Array.from({ length: chains }, (_, c) => order.slice(c * L, (c + 1) * L));
+  const cycles = (patterns + 1) * L + patterns; // shift in/out overlapped, one capture per pattern
+  return { flops: F, chains: list, length: L, cycles, timeUs: cycles / shiftMHz, extraPins: 2 * chains + 1, muxes: F };
+}
+
+/* ---------- logic BIST ---------- */
+const PRIM = { 2: [2, 1], 3: [3, 2], 4: [4, 3], 5: [5, 3], 6: [6, 5], 7: [7, 6], 8: [8, 6, 5, 4], 9: [9, 5], 10: [10, 7], 11: [11, 9], 12: [12, 6, 4, 1], 13: [13, 4, 3, 1], 14: [14, 5, 3, 1], 15: [15, 14], 16: [16, 15, 13, 4], 17: [17, 14], 18: [18, 11], 19: [19, 6, 2, 1], 20: [20, 17], 21: [21, 19], 22: [22, 21], 23: [23, 18], 24: [24, 23, 22, 17], 25: [25, 22], 26: [26, 6, 2, 1], 27: [27, 5, 2, 1], 28: [28, 25], 29: [29, 27], 30: [30, 6, 4, 1], 31: [31, 28], 32: [32, 22, 2, 1] };
+function lfsr(width, seed) { // Fibonacci LFSR, maximal length taps from PRIM
+  const taps = PRIM[Math.min(32, Math.max(2, width))]; let s = (seed >>> 0) || 1; const w = Math.min(32, Math.max(2, width));
+  const mask = w === 32 ? ONE : ((1 << w) - 1) >>> 0;
+  return () => { let b = 0; for (const t of taps) b ^= (s >>> (t - 1)) & 1; s = (((s << 1) | b) & mask) >>> 0; return s; };
+}
+function lbist(net, count, opts = {}) {
+  const sv = scanView(net), faults = faultList(net), width = Math.min(32, Math.max(sv.pis.length, opts.width || 16));
+  const next = lfsr(width, opts.seed || 1), pats = [];
+  for (let k = 0; k < count; k++) { let pt = new Uint8Array(sv.pis.length), w = 0; for (let i = 0; i < sv.pis.length; i++) { if (i % width === 0) w = next(); pt[i] = (w >>> (i % width)) & 1; } pats.push(pt); }
+  const r = faultSim(net, faults, pats);
+  const curve = []; const step = Math.max(1, Math.floor(count / 40));
+  const sorted = [...r.detected].filter(x => x >= 0).sort((a, b) => a - b);
+  for (let n = step, j = 0; n <= count; n += step) { while (j < sorted.length && sorted[j] < n) j++; curve.push([n, j / faults.length]); }
+  // MISR over the good responses (width = number of scan-view outputs, capped at 32)
+  const good = new Uint32Array(net.N), mw = Math.min(32, Math.max(2, sv.pos.length)), mt = PRIM[mw]; let misr = 0;
+  for (const pt of pats) { good.fill(0); sv.pis.forEach((p, i) => { good[p.net] = pt[i] ? 1 : 0; }); evalComb(net, good);
+    let fb = 0; for (const t of mt) fb ^= (misr >>> (t - 1)) & 1;
+    let resp = 0; sv.pos.forEach((o, i) => { resp ^= (good[o.net] & 1) << (i % mw); });
+    misr = ((((misr << 1) | fb) ^ resp) & (mw === 32 ? ONE : (1 << mw) - 1)) >>> 0; }
+  const hard = faults.filter((_, k) => r.detected[k] < 0).slice(0, 30).map(f => f.name);
+  const det = r.detected.filter(x => x >= 0).length;
+  return { patterns: count, width, coverage: det / faults.length, detected: det, total: faults.length, curve, misr, misrWidth: mw, aliasing: Math.pow(2, -mw), resistant: hard };
+}
+
+/* ---------- memory BIST ---------- */
+const MARCH = {
+  'MATS+': '{b(w0); u(r0,w1); d(r1,w0)}',
+  'March X': '{b(w0); u(r0,w1); d(r1,w0); b(r0)}',
+  'March Y': '{b(w0); u(r0,w1,r1); d(r1,w0,r0); b(r0)}',
+  'March C-': '{b(w0); u(r0,w1); u(r1,w0); d(r0,w1); d(r1,w0); b(r0)}',
+  'March B': '{b(w0); u(r0,w1,r1,w0,r0,w1); u(r1,w0,w1); d(r1,w0,w1,w0); d(r0,w1,w0)}',
+  'March C- + retention': '{b(w0); u(r0,w1); b(del); u(r1,w0); b(del); d(r0,w1); d(r1,w0); b(r0)}',
+  'March SS': '{b(w0); u(r0,r0,w0,r0,w1); u(r1,r1,w1,r1,w0); d(r0,r0,w0,r0,w1); d(r1,r1,w1,r1,w0); b(r0)}',
+};
+function parseMarch(s) {
+  const els = [...s.matchAll(/([bud⇕⇑⇓])\s*\(([^)]*)\)/g)].map(m => ({ dir: { b: 'u', u: 'u', d: 'd', '⇕': 'u', '⇑': 'u', '⇓': 'd' }[m[1]], any: m[1] === 'b' || m[1] === '⇕', ops: m[2].split(',').map(x => x.trim()).filter(Boolean) }));
+  if (!els.length) throw new Error('write March elements like u(r0,w1)');
+  for (const e of els) for (const o of e.ops) if (!/^([rw][01]|del)$/.test(o)) throw new Error('bad operation ' + o);
+  return els;
+}
+function memFaults(words) { // a representative fault set for a 1-bit-wide memory of `words` cells
+  const F = [], pick = (k) => (k * 7 + 3) % words;
+  for (let k = 0; k < 4; k++) { F.push({ kind: 'SAF0', c: pick(k) }); F.push({ kind: 'SAF1', c: pick(k + 4) }); }
+  for (let k = 0; k < 4; k++) { F.push({ kind: 'TF up', c: pick(k + 8) }); F.push({ kind: 'TF down', c: pick(k + 12) }); }
+  const pairs = [[1, 5], [6, 2], [3, 9], [10, 4]].map(([a, v]) => [a % words, v % words]).filter(([a, v]) => a !== v);
+  for (const [a, v] of pairs) for (const t of ['CFin up', 'CFin down', 'CFid up->0', 'CFid up->1', 'CFid down->0', 'CFid down->1', 'CFst 0->0', 'CFst 1->1']) F.push({ kind: t, a, v, c: v });
+  F.push({ kind: 'AF no cell', c: pick(20) }); F.push({ kind: 'AF two cells', c: pick(21), c2: pick(22) }); F.push({ kind: 'AF shared cell', c: pick(23), c2: pick(24) });
+  F.push({ kind: 'SOF', c: pick(25) }); F.push({ kind: 'DRF', c: pick(26) });
+  return F;
+}
+function runMarch(els, words, f) { // returns { detected, firstFail }
+  const mem = new Uint8Array(words).fill(0); let fails = 0, first = null, tick = 0;
+  const addr = (a) => { if (!f) return [a];
+    if (f.kind === 'AF no cell' && a === f.c) return [];
+    if (f.kind === 'AF two cells' && a === f.c) return [f.c, f.c2];
+    if (f.kind === 'AF shared cell' && a === f.c2) return [f.c];
+    return [a]; };
+  const write = (c, d) => {
+    if (!f) { mem[c] = d; return; }
+    const old = mem[c];
+    if (f.kind === 'SAF0' && c === f.c) d = 0; if (f.kind === 'SAF1' && c === f.c) d = 1;
+    if (f.kind === 'TF up' && c === f.c && old === 0 && d === 1) d = 0; if (f.kind === 'TF down' && c === f.c && old === 1 && d === 0) d = 1;
+    if (f.kind === 'SOF' && c === f.c) return;
+    mem[c] = d;
+    if (f.a === c && old !== d) { const up = d === 1;
+      if (f.kind === 'CFin up' && up) mem[f.v] ^= 1; if (f.kind === 'CFin down' && !up) mem[f.v] ^= 1;
+      if (f.kind === 'CFid up->0' && up) mem[f.v] = 0; if (f.kind === 'CFid up->1' && up) mem[f.v] = 1;
+      if (f.kind === 'CFid down->0' && !up) mem[f.v] = 0; if (f.kind === 'CFid down->1' && !up) mem[f.v] = 1; }
+    if (f.kind === 'CFst 0->0' && c === f.v && mem[f.a] === 0) mem[f.v] = 0;
+    if (f.kind === 'CFst 1->1' && c === f.v && mem[f.a] === 1) mem[f.v] = 1;
+  };
+  let lastRead = -1;
+  const read = (cs) => { if (!cs.length) return 2; let v = cs.map(c => mem[c]);
+    if (f && f.kind === 'SOF' && cs[0] === f.c) return lastRead < 0 ? 0 : lastRead; // stuck-open: sense amp keeps the previous value
+    const r = v.length > 1 ? (v[0] & v[1]) : v[0]; lastRead = r; return r; };
+  els.forEach((e, ei) => {
+    const seq = e.dir === 'd' ? Array.from({ length: words }, (_, i) => words - 1 - i) : Array.from({ length: words }, (_, i) => i);
+    for (const a of seq) for (const op of e.ops) {
+      const cs = addr(a), d = +op[1];
+      if (op === 'del') { if (f && f.kind === 'DRF' && a === f.c) mem[f.c] = 0; tick++; continue; }
+      if (op[0] === 'w') cs.forEach(c => write(c, d));
+      else { let r = read(cs); if (r === 2) r = 1 - d; if (r !== d) { fails++; if (!first) first = { element: ei, addr: a, op }; } }
+      tick++;
+    }
+  });
+  return { detected: fails > 0, first, fails, ops: tick };
+}
+function mbist(marchText, words) {
+  const els = parseMarch(marchText), F = memFaults(words), ops = runMarch(els, words, null);
+  if (ops.fails) throw new Error('the algorithm fails on a fault-free memory: every read must expect the value last written');
+  const rows = F.map(f => ({ ...f, ...runMarch(els, words, f) }));
+  const kinds = {}; for (const r of rows) { const k = r.kind.replace(/ \d.*$/, ''); (kinds[k] = kinds[k] || [0, 0]); kinds[k][1]++; if (r.detected) kinds[k][0]++; }
+  const n = els.reduce((s, e) => s + e.ops.length, 0);
+  return { complexity: `${n}N`, ops: ops.ops, rows, kinds, coverage: rows.filter(r => r.detected).length / rows.length };
+}
+
+/* ---------- diagnosis ---------- */
+function diagnose(net, atpgRes, hiddenIndex) {
+  const faults = atpgRes.faults, pats = atpgRes.patterns;
+  const r = faultSim(net, faults, pats, { signature: true });
+  const observed = new Set(r.signatures[hiddenIndex]);
+  const cands = faults.map((f, k) => { const s = r.signatures[k]; let match = 0; for (const x of s) if (observed.has(x)) match++;
+    const extra = s.length - match, miss = observed.size - match; return { k, name: f.name, match, extra, miss, score: match / Math.max(1, observed.size + extra) }; });
+  cands.sort((a, b) => b.score - a.score || a.extra - b.extra);
+  const log = [...observed].slice(0, 60).map(x => ({ pattern: Math.floor(x / 4096), out: atpgRes.pos[x % 4096].name }));
+  const top = cands.filter(c => c.score > 0).slice(0, 8);
+  const tie = cands.filter(c => c.score === (top[0] || {}).score && c.extra === (top[0] || {}).extra).length;
+  return { failing: observed.size, log, candidates: top, equivalentClass: tie, hidden: faults[hiddenIndex].name, rank: cands.findIndex(c => c.k === hiddenIndex) + 1 };
+}
+
+return { build, stats, simulate, vcd, parseSdc, sta, faultList, faultSim, podem, atpg, scanView, scanPlan, lbist, lfsr, mbist, MARCH, parseMarch, diagnose, DELAY, CELLNAME, FF };
+})();
+if (typeof module !== 'undefined') module.exports = WB;
+
+/* Workbench examples: design, second design, stimulus, constraints. One example per idea; every one runs. */
+const WB_PRESETS = {
+'Accumulator (start here)': { tool: 'sim', A: `// A 4-bit accumulator with an enable and an asynchronous reset.
+module top(input clk, input rst, input en, input [3:0] d,
+           output reg [3:0] q, output full);
+  always @(posedge clk or posedge rst)
+    if (rst)     q <= 4'd0;
+    else if (en) q <= q + d;
+  assign full = &q;
+endmodule`, stim: `# Stimulus: set inputs, step the clock, check outputs.
+reset 2
+set en=1 d=3
+step 3
+expect q=9
+step
+expect q=12 full=0
+set d=3
+step
+expect q=15 full=1
+random 40`, sdc: `create_clock -name clk -period 2.0 [get_ports clk]
+set_input_delay 0.3 [all_inputs]
+set_output_delay 0.3 [all_outputs]
+set_clock_uncertainty 0.1` },
+'FIFO, 4 entries': { tool: 'sim', A: `// Synchronous FIFO: extra pointer bit tells full from empty.
+module top(input clk, input rst_n, input push, input pop,
+           input [7:0] din, output [7:0] dout, output full, output empty);
+  reg [7:0] mem [0:3];
+  reg [2:0] wp, rp;
+  assign full  = (wp[1:0] == rp[1:0]) && (wp[2] != rp[2]);
+  assign empty = (wp == rp);
+  assign dout  = mem[rp[1:0]];
+  always @(posedge clk)
+    if (!rst_n) begin wp <= 0; rp <= 0; end
+    else begin
+      if (push && !full) begin mem[wp[1:0]] <= din; wp <= wp + 1'b1; end
+      if (pop && !empty) rp <= rp + 1'b1;
+    end
+endmodule`, stim: `reset rst_n 2
+expect empty=1 full=0
+show wp rp
+set push=1 din=0x11
+step
+set din=0x22
+step
+set din=0x33
+step
+set din=0x44
+step
+expect full=1
+set push=0 pop=1
+expect dout=0x11
+step
+expect dout=0x22
+repeat 3 {
+  step
+}
+expect empty=1
+random 60`, sdc: `create_clock -period 2.0 [get_ports clk]
+set_input_delay 0.2 [all_inputs]
+set_output_delay 0.2 [all_outputs]` },
+'8-bit ALU (combinational)': { tool: 'atpg', A: `module top(input [7:0] a, b, input [1:0] op,
+           output reg [7:0] y, output zero);
+  always @*
+    case (op)
+      2'd0: y = a + b;
+      2'd1: y = a - b;
+      2'd2: y = a & b;
+      default: y = a ^ b;
+    endcase
+  assign zero = (y == 8'd0);
+endmodule`, stim: `set a=5 b=3 op=0
+expect y=8 zero=0
+set op=1
+expect y=2
+set a=3
+expect y=0 zero=1
+set op=2 a=0xf0 b=0x3c
+expect y=0x30
+random 100`, sdc: `set_input_delay 0.5 [all_inputs]
+set_output_delay 0.5 [all_outputs]
+create_clock -period 2.5 -name vclk` },
+'Pipelining a multiplier chain': { tool: 'sta', A: `// y = a * b * c. The register p splits the two multipliers into two
+// pipeline stages. In Timing, compare with the one-stage version:
+//   replace the always block with   always @(posedge clk) y <= a * b * c;
+module top(input clk, input [5:0] a, b, c, output reg [17:0] y);
+  reg [11:0] p;
+  reg [5:0]  c1;
+  always @(posedge clk) begin
+    p  <= a * b;        // stage 1
+    c1 <= c;
+    y  <= p * c1;       // stage 2
+  end
+endmodule`, stim: `set a=3 b=5 c=7
+step 2
+expect y=105
+set a=63 b=63 c=63
+step 2
+expect y=250047
+random 40`, sdc: `create_clock -period 3.0 [get_ports clk]
+set_input_delay 0.2 [all_inputs]
+set_output_delay 0.2 [all_outputs]` },
+'Round-robin arbiter, 4 requesters': { tool: 'sim', A: `module top(input clk, input rst, input [3:0] req, output [3:0] gnt);
+  reg [1:0] last;
+  wire [7:0] dbl = {req, req} >> (last + 2'd1);
+  wire [3:0] rot = dbl[3:0];
+  wire [3:0] pick = rot & (~rot + 1'b1);           // lowest set bit
+  wire [7:0] back = {pick, pick} << (last + 2'd1);
+  assign gnt = back[7:4];
+  always @(posedge clk)
+    if (rst) last <= 2'd3;
+    else if (|req) last <= gnt[3] ? 2'd3 : gnt[2] ? 2'd2 : gnt[1] ? 2'd1 : 2'd0;
+endmodule`, stim: `reset 1
+set req=0b1111
+expect gnt=0b0001
+step
+expect gnt=0b0010
+step
+expect gnt=0b0100
+step
+expect gnt=0b1000
+step
+expect gnt=0b0001
+set req=0b1010
+expect gnt=0b0010
+step
+expect gnt=0b1000
+step
+expect gnt=0b0010
+random 60`, sdc: `create_clock -period 1.0 [get_ports clk]` },
+'Mod-10 counter with an assertion': { tool: 'prove', A: `// "Prove" checks every input sequence for N cycles after reset.
+module top(input clk, rst, en, output reg [3:0] q);
+  always @(posedge clk)
+    if (rst) q <= 0;
+    else if (en) q <= (q == 9) ? 4'd0 : q + 1'b1;
+\`ifdef FORMAL
+  always @(posedge clk) if (!rst) assert (q <= 9);
+\`endif
+endmodule`, stim: `reset 1
+set en=1
+repeat 12 {
+  step
+}
+expect q=2`, sdc: `create_clock -period 1.0 [get_ports clk]` },
+'Equivalence: two adders': { tool: 'equiv', A: `module top(input [7:0] a, b, output [8:0] s);
+  assign s = a + b;
+endmodule`, B: `// a ripple-carry adder written bit by bit
+module top(input [7:0] a, b, output [8:0] s);
+  wire [8:0] c;
+  assign c[0] = 1'b0;
+  genvar i;
+  for (i = 0; i < 8; i = i + 1) begin : fa
+    assign s[i]   = a[i] ^ b[i] ^ c[i];
+    assign c[i+1] = (a[i] & b[i]) | (c[i] & (a[i] ^ b[i]));
+  end
+  assign s[8] = c[8];
+endmodule`, stim: `set a=200 b=100
+expect s=300
+random 50`, sdc: `set_input_delay 0 [all_inputs]
+create_clock -period 2.0 -name vclk` },
+'Redundant logic (ATPG finds it)': { tool: 'atpg', A: `// y = a&b | a&~b&c | a&b&c simplifies to a&(b|c); the extra term
+// hides a fault no test can detect. ATPG proves it redundant.
+module top(input a, b, c, d, output y, output z);
+  wire t1 = a & b;
+  wire t2 = a & ~b & c;
+  wire t3 = t1 & c;
+  assign y = t1 | t2 | t3;
+  assign z = (a ^ d) & (b | ~d);
+endmodule`, stim: `set a=1 b=0 c=1 d=0
+expect y=1
+random 16`, sdc: `create_clock -period 1.0 -name vclk` },
+};
+const WB_SPICE = {
+'CMOS inverter: switching': `* CMOS inverter driving 20 fF. Level-1 models (about a 150 nm process).
+.model nm nmos level=1 vto=0.45 kp=270u lambda=0.1
+.model pm pmos level=1 vto=-0.45 kp=90u lambda=0.1
+vdd vdd 0 1.8
+vin in 0 pulse(0 1.8 0.2n 50p 50p 1n 2n)
+m1 out in 0 0 nm w=1u l=0.15u
+m2 out in vdd vdd pm w=3u l=0.15u
+cl out 0 20f
+.tran 2p 4n
+.end`,
+'CMOS inverter: transfer curve (DC)': `* Sweep the input; the switching point moves with the P/N width ratio.
+.model nm nmos level=1 vto=0.45 kp=270u lambda=0.1
+.model pm pmos level=1 vto=-0.45 kp=90u lambda=0.1
+vdd vdd 0 1.8
+vin in 0 0
+m1 out in 0 0 nm w=1u l=0.15u
+m2 out in vdd vdd pm w=3u l=0.15u
+.dc vin 0 1.8 0.01
+.end`,
+'RC low-pass: frequency response (AC)': `* Corner frequency 1/(2 pi R C) = 159 kHz
+v1 in 0 dc 0 ac 1
+r1 in out 1k
+c1 out 0 1n
+.ac dec 20 1k 100meg
+.end`,
+'3-stage ring oscillator': `* Three inverters in a ring: period = 2 x 3 x stage delay
+.model nm nmos level=1 vto=0.45 kp=270u lambda=0.1
+.model pm pmos level=1 vto=-0.45 kp=90u lambda=0.1
+vdd vdd 0 1.8
+.subckt inv a y vdd
+m1 y a 0 0 nm w=1u l=0.15u
+m2 y a vdd vdd pm w=3u l=0.15u
+c1 y 0 10f
+.ends
+x1 n1 n2 vdd inv
+x2 n2 n3 vdd inv
+x3 n3 n1 vdd inv
+.ic v(n1)=0 v(n2)=1.8 v(n3)=0
+.tran 5p 3n uic
+.end`,
+'2-input NAND: worst-case fall': `* Both NMOS in series: the bottom input switching last is slower.
+.model nm nmos level=1 vto=0.45 kp=270u lambda=0.1
+.model pm pmos level=1 vto=-0.45 kp=90u lambda=0.1
+vdd vdd 0 1.8
+va a 0 1.8
+vb b 0 pulse(0 1.8 0.2n 50p 50p 1n 2n)
+m1 y a mid 0 nm w=2u l=0.15u
+m2 mid b 0 0 nm w=2u l=0.15u
+m3 y a vdd vdd pm w=3u l=0.15u
+m4 y b vdd vdd pm w=3u l=0.15u
+cl y 0 20f
+.tran 2p 4n
+.end`,
+};
+
+/* Silicon Atlas Workbench: the page. Yosys (WebAssembly) in a worker builds the netlists; the engine
+   (engine.js) does simulation, timing and test; ngspice (WebAssembly) runs circuits. Nothing leaves the browser. */
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const VER = '0.71.188-dev.1267', qs = new URLSearchParams(location.search);
+const YBASES = qs.get('yosys') ? [new URL(qs.get('yosys'), location.href).href]
+  : ['https://cdn.jsdelivr.net/npm/@yowasp/yosys@' + VER + '/gen/', 'https://unpkg.com/@yowasp/yosys@' + VER + '/gen/'];
+const VENDOR = new URL('assets/vendor/', location.href).href;
+const SPICE_URLS = [VENDOR + 'eecircuit-engine.mjs', 'https://cdn.jsdelivr.net/npm/eecircuit-engine@1.9.0/dist/eecircuit-engine.mjs'];
+const NLS_URLS = [VENDOR + 'netlistsvg.bundle.js', 'https://cdn.jsdelivr.net/npm/netlistsvg@1.0.2/built/netlistsvg.bundle.js'];
+const ELK_URLS = [VENDOR + 'elk.bundled.js', 'https://cdn.jsdelivr.net/npm/elkjs@0.3.0/lib/elk.bundled.js'];
+const SKIN_URLS = [VENDOR + 'netlistsvg-default.svg', 'https://cdn.jsdelivr.net/npm/netlistsvg@1.0.2/lib/default.svg'];
+
+/* ---------------- tools ---------------- */
+const TOOLS = [
+  ['Design', [
+    ['synth', 'Synthesise', 'Gates, flip-flops and logic depth after Yosys optimisation', ['A']],
+    ['schem', 'Schematic', 'Draw the design as blocks (RTL view) or as gates', ['A', 'schem']],
+    ['fpga', 'FPGA mapping', 'Map to iCE40 LUT4s or 6-input LUTs; LUT depth and a speed estimate', ['A', 'fpga']]]],
+  ['Verify', [
+    ['sim', 'Simulate', 'Run a stimulus, check outputs, see the waveform and toggle coverage', ['A', 'stim']],
+    ['prove', 'Prove', 'Every assert inside `ifdef FORMAL holds for every input, N cycles from reset', ['A', 'cycles']],
+    ['equiv', 'Equivalence', 'Prove design A and design B produce the same outputs', ['A', 'B', 'cycles']]]],
+  ['Implement', [
+    ['sta', 'Timing (STA)', 'Arrival times, slack, the critical path and Fmax from your SDC', ['A', 'sdc']]]],
+  ['Test (DFT)', [
+    ['fsim', 'Fault simulation', 'Grade your stimulus: which stuck-at faults would it catch?', ['A', 'stim']],
+    ['atpg', 'ATPG', 'Generate stuck-at tests with PODEM, prove redundancy, compact the set', ['A']],
+    ['scan', 'Scan chains', 'Stitch the flip-flops into chains; pins, shift cycles and test time', ['A', 'scan']],
+    ['lbist', 'Logic BIST', 'An LFSR feeds the logic, a MISR compresses the answers', ['A', 'lbist']],
+    ['mbist', 'Memory BIST', 'March tests against stuck-at, transition, coupling and decoder faults', ['march']],
+    ['diag', 'Fault diagnosis', 'A die fails on the tester: which defect explains the failing log?', ['A']]]],
+  ['Analog', [
+    ['spice', 'SPICE', 'Transient, DC and AC analysis with ngspice', ['spice']]]],
+  ['Yosys', [
+    ['script', 'Custom script', 'Your own Yosys commands on design A (a.v) and B (b.v)', ['A', 'B', 'script']]]],
+];
+const ALL = Object.fromEntries(TOOLS.flatMap(([g, l]) => l.map((t) => [t[0], { id: t[0], name: t[1], desc: t[2], panes: t[3], group: g }])));
+
+/* ---------------- state ---------------- */
+let S = { tool: 'sim', preset: Object.keys(WB_PRESETS)[0] };
+try { Object.assign(S, JSON.parse(localStorage.getItem('atlas.wb') || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem('atlas.wb', JSON.stringify({ tool: S.tool, preset: S.preset, A: $('wbA').value, B: $('wbB').value, stim: $('wbStim').value, sdc: $('wbSdc').value, spice: $('wbSpice').value, march: $('wbMarch').value, script: $('wbScript').value })); } catch (e) {} };
+
+/* ---------------- Yosys worker ---------------- */
+const WORKER = `let run=null;
+async function load(b){for(const x of b){try{const m=await import(x+'bundle.js');run=m.runYosys;return;}catch(e){}}throw new Error('Could not load Yosys');}
+onmessage=async(e)=>{const d=e.data;try{if(!run){postMessage({t:'phase',m:'Loading Yosys (first run only, about 70 MB, then cached)'});await load(d.bases);}
+let log='';const dec=new TextDecoder();const io={stdout:b=>{if(b)log+=dec.decode(b)},stderr:b=>{if(b)log+=dec.decode(b)},
+fetchProgress:p=>{if(p&&p.totalLength)postMessage({t:'progress',done:p.doneLength,total:p.totalLength})}};
+let out={};try{out=await run(['-s','run.ys'],Object.assign({},d.files,{'run.ys':d.script}),io)||{};}catch(err){log+='\\n[yosys exited: '+(err&&err.code!==undefined?err.code:err)+']';if(err&&err.files)out=err.files;}
+const files={};for(const k of d.want||[]){if(out[k]!==undefined)files[k]=typeof out[k]==='string'?out[k]:dec.decode(out[k]);}
+postMessage({t:'done',log:log.replace(/\\x1b\\[[0-9;]*m/g,''),files});}catch(err){postMessage({t:'fatal',m:String(err&&err.message||err)});}};`;
+let worker = null, pending = null;
+function yosys(files, script, want) {
+  if (!worker) {
+    worker = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })), { type: 'module' });
+    worker.onmessage = (e) => { const d = e.data;
+      if (d.t === 'progress') status('Downloading Yosys: ' + Math.round(100 * d.done / d.total) + '%');
+      else if (d.t === 'phase') status(d.m);
+      else if (pending) { const p = pending; pending = null; p(d); } };
+  }
+  return new Promise((r) => { pending = r; worker.postMessage({ files, script, want, bases: YBASES }); });
+}
+const NETSCRIPT = 'read_verilog -sv a.v\nhierarchy -top top\nsynth -flatten -noabc -top top\nasync2sync\ndfflegalize -cell $_DFF_P_ 01 -cell $_DFF_N_ 01\nopt_clean -purge\nsetundef -undriven -zero\nwrite_json net.json\n';
+let netCache = { src: null, net: null, json: null };
+async function netlist() {
+  const A = $('wbA').value;
+  if (netCache.src === A) return netCache;
+  status('Synthesising with Yosys');
+  const d = await yosys({ 'a.v': A }, NETSCRIPT, ['net.json']);
+  if (d.t === 'fatal') throw new Error(d.m);
+  if (!d.files['net.json']) throw new Error(errorsOf(d.log));
+  const json = JSON.parse(d.files['net.json']);
+  netCache = { src: A, json, net: WB.build(json, 'top') };
+  return netCache;
+}
+const errorsOf = (log) => { const e = log.split('\n').filter((x) => /ERROR|error:|syntax/i.test(x)); return e.length ? e.join('\n') : log.slice(-3000); };
+
+/* ---------------- helpers ---------------- */
+function status(m) { $('wbS').textContent = m; }
+function out(h) { $('wbR').innerHTML = h; }
+const box = (cls, h) => `<div class="lr ${cls}">${h}</div>`;
+const kv = (pairs) => '<div class="wbkv">' + pairs.map(([k, v, c]) => `<div${c ? ` class="${c}"` : ''}><b>${v}</b><span>${k}</span></div>`).join('') + '</div>';
+const pct = (x) => (100 * x).toFixed(x > 0.999 && x < 1 ? 2 : 1) + '%';
+const fmtv = (v, w) => (w === 1 ? String(v) : (w <= 4 ? String(v) : '0x' + v.toString(16)));
+function download(name, text, type = 'text/plain') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); }
+function table(head, rows, cls = '') { return `<table class="wbt ${cls}"><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`; }
+async function loadScript(urls, global) {
+  if (window[global]) return window[global];
+  for (const u of urls) { try { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); if (window[global]) return window[global]; } catch (e) {} }
+  throw new Error('could not load ' + global);
+}
+async function fetchText(urls) { for (const u of urls) { try { const r = await fetch(u); if (r.ok) return await r.text(); } catch (e) {} } throw new Error('could not load ' + urls[0]); }
+
+/* ---------------- waveform (SVG) ---------------- */
+function wave(sim, opts = {}) {
+  const rows = sim.sigs, n = sim.trace.length, cw = Math.max(14, Math.min(46, 900 / Math.max(1, n))), lw = 120, rh = 30, H = (rows.length + 1) * rh + 10, W = lw + n * cw + 10;
+  const bad = new Set(sim.checks.filter((c) => !c.ok).map((c) => c.cycle + ':' + c.sig));
+  let s = `<svg class="wbwave" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">`;
+  s += `<text x="6" y="${rh - 10}" class="wn">clk</text>`;
+  let d = `M${lw},${rh - 6}`;
+  for (let t = 0; t < n; t++) { const x = lw + t * cw; d += ` L${x},${rh - 6} L${x},${rh - 22} L${x + cw / 2},${rh - 22} L${x + cw / 2},${rh - 6}`; }
+  s += `<path d="${d} L${lw + n * cw},${rh - 6}" class="wc"/>`;
+  for (let t = 0; t < n; t += Math.max(1, Math.round(60 / cw))) s += `<text x="${lw + t * cw + 2}" y="${H - 2}" class="wt">${t}</text>`;
+  rows.forEach((sg, i) => {
+    const y0 = (i + 1) * rh + 4, y1 = y0 + rh - 10;
+    s += `<text x="6" y="${y1 - 4}" class="wn ${sg.dir}">${esc(sg.name)}${sg.width > 1 ? `[${sg.width - 1}:0]` : ''}</text>`;
+    if (sg.width === 1) {
+      let p = '';
+      for (let t = 0; t < n; t++) { const v = sim.trace[t][sg.name], y = v ? y0 : y1, x = lw + t * cw; p += (t ? ` L${x},${y}` : `M${x},${y}`) + ` L${x + cw},${y}`; }
+      s += `<path d="${p}" class="w1"/>`;
+    } else {
+      let t = 0;
+      while (t < n) { let u = t + 1; while (u < n && sim.trace[u][sg.name] === sim.trace[t][sg.name]) u++;
+        const x0 = lw + t * cw, x1 = lw + u * cw, m = (y0 + y1) / 2;
+        s += `<path d="M${x0 + 3},${y0} L${x1 - 3},${y0} L${x1},${m} L${x1 - 3},${y1} L${x0 + 3},${y1} L${x0},${m} Z" class="wb"/>`;
+        { const lab = fmtv(sim.trace[t][sg.name], sg.width); if (x1 - x0 > lab.length * 6.6 + 8) s += `<text x="${(x0 + x1) / 2}" y="${m + 4}" class="wv">${lab}</text>`; }
+        t = u; }
+    }
+    for (let t = 0; t < n; t++) if (bad.has(t + ':' + sg.name)) s += `<rect x="${lw + t * cw}" y="${y0 - 3}" width="${cw}" height="${rh - 4}" class="wbad"/>`;
+  });
+  return s + '</svg>';
+}
+
+/* ---------------- runners ---------------- */
+const R = {};
+R.synth = async () => {
+  const d = await yosys({ 'a.v': $('wbA').value }, 'read_verilog -sv a.v\nhierarchy -top top\nsynth -flatten -noabc -top top\nopt -full\nopt_clean -purge\ntee -o stat.txt stat\nwrite_verilog -noattr gates.v\n', ['stat.txt', 'gates.v']);
+  if (!d.files['stat.txt']) return out(box('err', '<b>Yosys stopped</b><pre class="lerr">' + esc(errorsOf(d.log)) + '</pre>'));
+  const { net } = await netlist(), st = WB.stats(net);
+  out(kv([['cells', st.cells], ['logic gates', st.gates], ['flip-flops', st.flops], ['logic levels', st.depth]]) +
+    table(['Cell', 'Count', 'SKY130 equivalent'], Object.entries(st.byType).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v, WB.CELLNAME[k] || ''])) +
+    `<div class="lbtns"><button class="btn-ghost2" id="wbDl">Download gate-level Verilog</button></div><details><summary>Yosys statistics</summary><pre class="lerr">${esc(d.files['stat.txt'])}</pre></details>` +
+    '<p class="wbnote">Generic gates before technology mapping (ABC does not run in the browser). Logic levels count gates on the deepest path between flip-flops or ports.</p>');
+  $('wbDl').onclick = () => download('top_gates.v', d.files['gates.v']);
+};
+R.schem = async () => {
+  const gates = $('wbSchem').value === 'gates';
+  const script = gates ? NETSCRIPT.replace('async2sync\ndfflegalize -cell $_DFF_P_ 01 -cell $_DFF_N_ 01\n', '') : 'read_verilog -sv a.v\nhierarchy -top top\nprep -top top -flatten\nopt -full\nopt_clean -purge\nwrite_json net.json\n';
+  const d = await yosys({ 'a.v': $('wbA').value }, script, ['net.json']);
+  if (!d.files['net.json']) return out(box('err', '<b>Yosys stopped</b><pre class="lerr">' + esc(errorsOf(d.log)) + '</pre>'));
+  const json = JSON.parse(d.files['net.json']), cells = Object.keys(json.modules.top.cells).length;
+  for (const [mn, m] of Object.entries(json.modules)) { m.attributes = mn === 'top' ? { top: 1 } : {};
+    for (const c of Object.values(m.cells || {})) c.attributes = {}; for (const n of Object.values(m.netnames || {})) n.attributes = {}; }
+  if (cells > 400) return out(box('bad', `<b>${cells} cells is too many to draw clearly.</b> Try the RTL view, or a smaller block.`));
+  status('Drawing (netlistsvg + ELK layout)');
+  await loadScript(ELK_URLS, 'ELK');
+  const [nls, skin] = await Promise.all([loadScript(NLS_URLS, 'netlistsvg'), fetchText(SKIN_URLS)]);
+  const svg = await nls.render(skin, json);
+  out(`<div class="wbsch">${svg}</div><div class="lbtns"><button class="btn-ghost2" id="wbDl">Download SVG</button></div><p class="wbnote">${cells} ${gates ? 'gates and flip-flops' : 'RTL blocks'}; drawn by netlistsvg with the ELK layout engine.</p>`);
+  $('wbDl').onclick = () => download('schematic.svg', svg, 'image/svg+xml');
+};
+R.fpga = async () => {
+  const fam = $('wbFpga').value;
+  const synth = fam === 'ice40' ? 'synth_ice40 -noabc -top top' : 'synth -flatten -lut 6 -noabc -top top';
+  const d = await yosys({ 'a.v': $('wbA').value }, `read_verilog -sv a.v\n${synth}\ntee -q -o stat.txt stat\nwrite_json fpga.json\n`, ['stat.txt', 'fpga.json']);
+  if (!d.files['fpga.json']) return out(box('err', '<b>Yosys stopped</b><pre class="lerr">' + esc(errorsOf(d.log)) + '</pre>'));
+  const m = JSON.parse(d.files['fpga.json']).modules.top, cnt = {};
+  for (const c of Object.values(m.cells)) cnt[c.type] = (cnt[c.type] || 0) + 1;
+  // LUT depth between flip-flops/ports
+  const isFF = (t) => /DFF|\$_DFF|\$dff|\$_SDFF|\$_DFFE/.test(t), drv = {}, depth = {};
+  for (const [n, c] of Object.entries(m.cells)) for (const [p, bits] of Object.entries(c.connections)) if ((c.port_directions || {})[p] === 'output') for (const b of bits) drv[b] = n;
+  const lvl = (n, seen = new Set()) => { if (depth[n] !== undefined) return depth[n]; if (seen.has(n)) return 0; seen.add(n); const c = m.cells[n];
+    if (isFF(c.type)) return (depth[n] = 0); let best = 0;
+    for (const [p, bits] of Object.entries(c.connections)) if ((c.port_directions || {})[p] === 'input') for (const b of bits) if (drv[b]) { const u = m.cells[drv[b]]; if (!isFF(u.type)) best = Math.max(best, lvl(drv[b], seen)); }
+    return (depth[n] = best + (/CARRY/.test(c.type) ? 0.15 : 1)); };
+  let L = 0; for (const n of Object.keys(m.cells)) L = Math.max(L, lvl(n));
+  const luts = Object.entries(cnt).filter(([k]) => /LUT|\$lut|\$_/.test(k) && !isFF(k)).reduce((s, [, v]) => s + v, 0);
+  const ffs = Object.entries(cnt).filter(([k]) => isFF(k)).reduce((s, [, v]) => s + v, 0);
+  const lv = Math.ceil(L), t = fam === 'ice40' ? 0.54 + 0.47 + lv * (0.45 + 0.9) : 0.35 + 0.1 + lv * (0.12 + 0.45);
+  const cap = fam === 'ice40' ? { luts: 5280, ffs: 5280, name: 'iCE40 UP5K' } : { luts: 20800, ffs: 41600, name: 'a 7-series XC7A35T' };
+  out(kv([['LUTs', luts], ['flip-flops', ffs], ['LUT levels', lv], ['estimated Fmax', (1000 / t).toFixed(0) + ' MHz']]) +
+    `<p>On ${cap.name}: ${pct(luts / cap.luts)} of the LUTs and ${pct(ffs / cap.ffs)} of the flip-flops.</p>` +
+    table(['FPGA primitive', 'Count'], Object.entries(cnt).sort((a, b) => b[1] - a[1])) +
+    `<details><summary>Yosys statistics</summary><pre class="lerr">${esc(d.files['stat.txt'] || '')}</pre></details>` +
+    `<p class="wbnote">Mapping is real (Yosys <code>${synth}</code>). The speed is an estimate: ${fam === 'ice40' ? 'clock-to-out 0.54 ns + setup 0.47 ns + per level 0.45 ns LUT + 0.9 ns routing' : 'clock-to-out 0.35 ns + setup 0.1 ns + per level 0.12 ns LUT + 0.45 ns routing'}. Place and route (nextpnr) gives the real number.</p>`);
+};
+R.sim = async () => {
+  const { net } = await netlist(); status('Simulating');
+  const sim = WB.simulate(net, $('wbStim').value);
+  const fail = sim.checks.filter((c) => !c.ok);
+  const cov = sim.coverage;
+  out((sim.checks.length ? (fail.length ? box('bad', `<b>&#10007; ${fail.length} of ${sim.checks.length} checks failed</b>`) : box('ok', `<b>&#10003; All ${sim.checks.length} checks passed</b>`)) : box('', `<b>${sim.cycles} cycles simulated</b> (add <code>expect</code> lines to check outputs)`)) +
+    `<div class="wbwavew">${wave(sim)}</div>` +
+    (fail.length ? table(['Cycle', 'Signal', 'Expected', 'Got'], fail.slice(0, 20).map((c) => [c.cycle, esc(c.sig), c.want.toString(), c.got.toString()])) : '') +
+    kv([['cycles', sim.cycles], ['checks', sim.checks.length], ['toggle coverage', pct(cov.full / Math.max(1, cov.total))], ['bits never toggled', cov.items.filter((c) => !c.rise && !c.fall).length]]) +
+    `<details${cov.full < cov.total ? ' open' : ''}><summary>Toggle coverage: bits that did not toggle both ways</summary>${cov.full === cov.total ? '<p>Every named bit rose and fell.</p>' : table(['Bit', 'Rose', 'Fell'], cov.items.filter((c) => !(c.rise && c.fall)).slice(0, 80).map((c) => [esc(c.name), c.rise ? '&#10003;' : '&#8212;', c.fall ? '&#10003;' : '&#8212;']))}</details>` +
+    '<div class="lbtns"><button class="btn-ghost2" id="wbDl">Download VCD (GTKWave, Surfer)</button></div>' +
+    '<p class="wbnote">Cycle-based simulation of the synthesised netlist: inputs change, then the clock rises. Values are sampled just before each rising edge.</p>');
+  $('wbDl').onclick = () => download('wave.vcd', WB.vcd(sim, net.clk));
+};
+R.prove = async () => { await formal(false); };
+R.equiv = async () => { await formal(true); };
+async function formal(eq) {
+  const n = Math.max(1, Math.min(60, +$('wbN').value || 10)), A = $('wbA').value, B = $('wbB').value;
+  const hasClk = (s) => /\binput\b[^;)]*\bclk\b/.test(s), hasRst = /\brst\b/.test(A);
+  let files = { 'a.v': A }, s;
+  if (!eq) s = 'read_verilog -sv -formal a.v\nprep -top top -flatten\nmemory\nopt_clean\nasync2sync\nsat -verify -prove-asserts -set-assumes -seq ' + n + (hasRst ? ' -set-at 1 rst 1 -prove-skip 1' : '') + ' -set-init-zero -show-ports top\n';
+  else { files['b.v'] = B; s = 'read_verilog -sv a.v\nrename top __a\nread_verilog -sv b.v\nrename top __b\nproc\nmemory\nflatten\nopt_clean\nasync2sync\nmiter -equiv -flatten -make_outputs __a __b __m\nhierarchy -top __m\nsat -verify -prove trigger 0 ' + (hasClk(A) ? '-seq ' + n + (hasRst ? ' -set-at 1 in_rst 1 -prove-skip 1' : '') + ' -set-init-zero ' : '') + '-show-ports __m\n'; }
+  const d = await yosys(files, s, []); const log = d.log || '';
+  let head = /no model found/.test(log) ? box('ok', '<b>&#10003; Proved' + (eq ? ': the designs are equivalent' : ': every assertion holds') + '</b> ' + (hasClk(A) ? `for ${n} cycles from reset` : 'for every input')) :
+    /model found/.test(log) ? box('bad', '<b>&#10007; Counterexample found</b>: the trace below breaks it') : box('err', '<b>Error</b>: see the log');
+  let body;
+  const i = log.indexOf('Time Signal');
+  if (/no model found/.test(log)) body = log.slice(log.search(/SAT (temporal induction )?proof finished/)).split('\n')[0];
+  else if (i >= 0) { const k = log.indexOf('\n\n', i); body = log.slice(i, k > 0 ? k : i + 8000).split('\n').filter((x) => !/\$auto\$|\$flatten/.test(x)).join('\n'); }
+  else body = errorsOf(log);
+  if (!eq && !/\bassert\b/.test(A)) head = box('bad', '<b>No assertions to prove.</b> Add <code>assert</code> statements inside <code>`ifdef FORMAL</code> (see the "Mod-10 counter with an assertion" example).');
+  out(head + `<pre class="lerr">${esc(body.slice(0, 20000))}</pre><p class="wbnote">SAT-based bounded proof (Yosys <code>sat</code>); the time grows quickly with the cycle count and with memories, so start with 10. For unbounded proofs use k-induction (SymbiYosys) on your machine.</p>`);
+}
+R.sta = async () => {
+  const { net } = await netlist(), sdc = WB.parseSdc($('wbSdc').value), r = WB.sta(net, sdc);
+  if (!r.endpoints) return out(box('bad', 'No timing endpoints: the design has no flip-flops or outputs driven by logic.'));
+  const p = r.paths[0];
+  const hist = (() => { const xs = r.hist, lo = Math.min(...xs), hi = Math.max(...xs), B = 24, w = (hi - lo) / B || 1, c = new Array(B).fill(0);
+    xs.forEach((x) => c[Math.min(B - 1, Math.floor((x - lo) / w))]++); const mx = Math.max(...c);
+    return `<svg class="wbhist" viewBox="0 0 480 120" width="480" height="120">${c.map((v, k) => `<rect x="${k * 20}" y="${100 - 90 * v / mx}" width="18" height="${90 * v / mx}" class="${lo + k * w < 0 ? 'neg' : 'pos'}"/>`).join('')}<text x="0" y="116">${(lo / 1000).toFixed(2)} ns</text><text x="480" y="116" text-anchor="end">${(hi / 1000).toFixed(2)} ns</text></svg>`; })();
+  out((r.violations ? box('bad', `<b>&#10007; ${r.violations} of ${r.endpoints} endpoints fail setup</b>`) : box('ok', `<b>&#10003; Setup met at ${sdc.period} ns</b> on all ${r.endpoints} endpoints`)) +
+    kv([['worst slack (WNS)', (r.paths[0].slack / 1000).toFixed(3) + ' ns', r.paths[0].slack < 0 ? 'neg' : ''], ['total negative slack', (r.tns / 1000).toFixed(3) + ' ns'], ['Fmax', isFinite(r.fmax) ? r.fmax.toFixed(0) + ' MHz' : '&#8734;'], ['hold violations', r.holdViol]]) +
+    `<h4>Critical path: ${esc(p.from || '')} &#8594; ${esc(p.to)}</h4>` +
+    table(['Point', 'Cell', 'Incr (ps)', 'Arrival (ps)'], p.points.map((q, k) => [esc(q.net), q.cell || (String(q.inst || '').startsWith('ff:') ? 'dfxtp_1 clock&#8594;Q' : 'input delay'), k ? (q.at - p.points[k - 1].at).toFixed(0) : q.at.toFixed(0), q.at.toFixed(0)]).concat([
+      ['data arrival', '', '', p.arr.toFixed(0)], ['required (period &#8722; ' + (p.kind === 'setup' ? 'setup' : 'output delay') + ' &#8722; uncertainty)', '', '', p.req.toFixed(0)], ['<b>slack</b>', '', '', `<b class="${p.slack < 0 ? 'neg' : 'pos'}">${p.slack.toFixed(0)}</b>`]]), 'path') +
+    `<h4>Endpoint slack histogram</h4>${hist}` +
+    `<details><summary>Next worst paths</summary>${table(['From', 'To', 'Arrival (ps)', 'Slack (ps)'], r.paths.slice(1).map((q) => [esc(q.from || ''), esc(q.to), q.arr.toFixed(0), q.slack.toFixed(0)]))}</details>` +
+    `<details><summary>Hold check (shortest paths into flip-flops)</summary>${r.hold.length ? table(['To', 'Min arrival (ps)', 'Slack (ps)'], r.hold.map((h) => [esc(h.to), h.arr.toFixed(0), h.slack.toFixed(0)])) : '<p>No flip-flops.</p>'}</details>` +
+    `<p class="wbnote">Delay model: SKY130 HD typical corner, drive strength 1, delay = intrinsic + per-fanout load (inv 35+16 ps, nand2 45+18, xor2 140+20, mux2 150+16 ...), flop clock-to-Q ${WB.FF.clk2q} ps, setup ${WB.FF.setup} ps. No wires, no slews: graph-based STA to learn from; sign-off uses OpenSTA, PrimeTime or Tempus with Liberty tables.</p>`);
+};
+let lastAtpg = null;
+async function atpgCached() { const { net, src } = await netlist(); if (lastAtpg && lastAtpg.src === src) return lastAtpg.r; status('Running ATPG (random patterns, then PODEM)'); await new Promise((r) => setTimeout(r, 20)); const r = WB.atpg(net); lastAtpg = { src, r }; return r; }
+R.fsim = async () => {
+  const { net } = await netlist(), sim = WB.simulate(net, $('wbStim').value), sv = WB.scanView(net), faults = WB.faultList(net);
+  // sequential grading: each cycle of the stimulus is a pattern (state from the good machine, observed at outputs only)
+  const v = new Uint32Array(net.N); const pats = [];
+  for (const row of sim.trace) pats.push(Uint8Array.from(sv.pis, (p) => { const nm = p.name.replace(/\[(\d+)\]$/, ''), bit = (p.name.match(/\[(\d+)\]$/) || [0, 0])[1];
+    if (row[nm] !== undefined) return Number((row[nm] >> BigInt(bit)) & 1n); return 0; }));
+  // flop states are not in the trace: re-simulate to get them
+  const st = stateTrace(net, sim); st.forEach((s, k) => { net.dffs.forEach((f, j) => { const idx = sv.pis.findIndex((p) => p.net === f.q); pats[k][idx] = s[j]; }); });
+  const observe = { ...net, }; const r = WB.faultSim(net, faults, pats);
+  const det = r.detected.filter((x) => x >= 0).length;
+  out(kv([['stuck-at faults', faults.length], ['detected', det], ['fault coverage', pct(det / faults.length)], ['patterns (cycles)', pats.length]]) +
+    `<details open><summary>Faults your stimulus misses (first 60)</summary>${table(['Fault'], faults.filter((_, k) => r.detected[k] < 0).slice(0, 60).map((f) => [esc(f.name)]))}</details>` +
+    '<p class="wbnote">Each simulated cycle is one pattern; a fault counts as detected when it changes an output or a flip-flop input (the full-scan view). Raise coverage with more varied stimulus, or let ATPG generate the patterns.</p>');
+};
+function stateTrace(net, sim) { // replay to recover flip-flop values per cycle
+  const states = []; const v = new Uint32Array(net.N); const ports = Object.fromEntries(net.ports.map((p) => [p.name, p]));
+  for (const row of sim.trace) { for (const p of net.inputs) { const x = row[p.name]; p.bits.forEach((b, i) => { if (b > 1) v[b] = (x >> BigInt(i)) & 1n ? 0xffffffff : 0; }); }
+    states.push(net.dffs.map((f) => v[f.q] & 1)); WBeval(net, v); const q = net.dffs.map((f) => v[f.d]); net.dffs.forEach((f, k) => { v[f.q] = q[k]; }); }
+  return states;
+}
+function WBeval(net, v) { v[0] = 0; v[1] = 0xffffffff; for (const g of net.order) v[g.out] = g.f(v[g.ins[0]], v[g.ins[1]], v[g.ins[2]], v[g.ins[3]]); }
+R.atpg = async () => {
+  const { net } = await netlist(); const t0 = performance.now(); const r = await atpgCached(); const ms = performance.now() - t0;
+  const red = r.faults.filter((_, k) => r.status[k] === 'redundant'), ab = r.faults.filter((_, k) => r.status[k] === 'aborted');
+  const pats = r.patterns.map((p) => [...p].join('')).join('\n');
+  out(kv([['faults', r.faults.length], ['test coverage', pct(r.testCoverage)], ['fault coverage', pct(r.faultCoverage)], ['patterns', `${r.patterns.length} <small>(${r.before} before compaction)</small>`]]) +
+    table(['Class', 'Faults'], [['Detected', r.detected], ['Redundant (proved untestable)', r.redundant], ['Aborted (backtrack limit)', r.aborted], ['PODEM runs', r.podemRuns]]) +
+    (red.length ? `<details open><summary>Redundant faults: no input can ever reveal them (look for removable logic)</summary>${table(['Fault'], red.slice(0, 40).map((f) => [esc(f.name)]))}</details>` : '') +
+    (ab.length ? `<details><summary>Aborted faults</summary>${table(['Fault'], ab.slice(0, 40).map((f) => [esc(f.name)]))}</details>` : '') +
+    `<details><summary>Pattern set (${r.pis.length} inputs per pattern: ${esc(r.pis.map((p) => p.name).slice(0, 24).join(', '))}${r.pis.length > 24 ? ' ...' : ''})</summary><pre class="lerr">${esc(pats.slice(0, 20000))}</pre></details>` +
+    `<div class="lbtns"><button class="btn-ghost2" id="wbDl">Download patterns</button></div>` +
+    `<p class="wbnote">Full-scan view: flip-flop outputs are pseudo-inputs, flip-flop inputs pseudo-outputs. Phase 1: 64 random patterns; phase 2: PODEM for every fault left; then reverse-order compaction. ${ms.toFixed(0)} ms. Test coverage = detected / (all &#8722; redundant).</p>`);
+  $('wbDl').onclick = () => download('patterns.txt', '# ' + r.pis.map((p) => p.name).join(' ') + '\n' + pats);
+};
+R.scan = async () => {
+  const { net } = await netlist(), r = await atpgCached(), ch = Math.max(1, +$('wbChains').value || 1), mhz = +$('wbShift').value || 50;
+  if (!net.dffs.length) return out(box('bad', 'This design has no flip-flops, so there is nothing to put in a scan chain. ATPG tests it directly through its pins.'));
+  const p = WB.scanPlan(net, ch, r.patterns.length, mhz);
+  const rows = [1, 2, 4, 8, 16].filter((c) => c <= Math.max(1, net.dffs.length)).map((c) => { const q = WB.scanPlan(net, c, r.patterns.length, mhz); return [c, q.length, q.extraPins, q.cycles, q.timeUs.toFixed(2) + ' &#181;s']; });
+  out(kv([['flip-flops', p.flops], ['chains', ch], ['longest chain', p.length], ['test time', p.timeUs.toFixed(2) + ' &#181;s']]) +
+    `<div class="wbchain">${p.chains.map((c, i) => `<div><b>chain ${i}</b> scan_in${i} &#8594; ${c.map((x) => `<span>${esc(x)}</span>`).join(' &#8594; ')} &#8594; scan_out${i}</div>`).join('')}</div>` +
+    `<h4>More chains: fewer cycles, more pins</h4>` + table(['Chains', 'Length', 'Extra pins', 'Tester cycles', `Time at ${mhz} MHz`], rows) +
+    `<p class="wbnote">Every flip-flop gets a mux on D (scan_en selects scan_in), ${p.muxes} muxes in all. Cycles = (patterns + 1) x chain length + patterns, with ${r.patterns.length} ATPG patterns. Order here is by name; real tools order by placement to keep the scan wires short, and balance chains across clock domains.</p>`);
+};
+R.lbist = async () => {
+  const { net } = await netlist(), n = Math.max(32, Math.min(20000, +$('wbLb').value || 1024));
+  status('Running logic BIST'); await new Promise((r) => setTimeout(r, 20));
+  const r = WB.lbist(net, n, { seed: +$('wbSeed').value || 1 });
+  const cv = r.curve, W = 520, H = 170, lo = Math.max(0, Math.floor(10 * Math.min(...cv.map((c) => c[1]))) / 10 - 0.1), L = 44;
+  const X = (x) => (L + (W - L - 10) * x / n).toFixed(1), Y = (y) => (H - 22 - (H - 34) * (y - lo) / (1 - lo)).toFixed(1);
+  const path = cv.map(([x, y], k) => `${k ? 'L' : 'M'}${X(x)},${Y(y)}`).join(' ');
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => { const y = lo + (1 - lo) * f; return `<line x1="${L}" x2="${W - 10}" y1="${Y(y)}" y2="${Y(y)}" class="g"/><text x="${L - 4}" y="${+Y(y) + 4}" text-anchor="end">${(100 * y).toFixed(0)}%</text>`; }).join('');
+  out(kv([['patterns', n], ['fault coverage', pct(r.coverage)], ['LFSR width', r.width], ['MISR signature', '0x' + r.misr.toString(16).padStart(Math.ceil(r.misrWidth / 4), '0')]]) +
+    `<svg class="wbcurve" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${grid}<path d="${path}"/><text x="${L}" y="${H - 4}">0</text><text x="${W - 10}" y="${H - 4}" text-anchor="end">${n} patterns</text></svg>` +
+    (r.resistant.length ? `<details open><summary>Random-pattern-resistant faults (${r.total - r.detected}): add test points or top up with ATPG</summary>${table(['Fault'], r.resistant.map((f) => [esc(f)]))}</details>` : '') +
+    `<p class="wbnote">A maximal-length LFSR (primitive polynomial, width ${r.width}) drives every input and scan cell; a ${r.misrWidth}-bit MISR compacts the responses. A wrong response masks itself in the signature (aliasing) with probability about 2<sup>&#8722;${r.misrWidth}</sup>.</p>`);
+};
+R.mbist = async () => {
+  const words = Math.max(8, Math.min(256, +$('wbWords').value || 16)), r = WB.mbist($('wbMarch').value, words);
+  out(kv([['complexity', r.complexity], ['operations', r.ops], ['faults detected', pct(r.coverage)], ['memory', words + ' x 1 bit']]) +
+    table(['Fault model', 'Detected', ''], Object.entries(r.kinds).map(([k, [a, b]]) => [k, `${a} / ${b}`, `<i class="wbbar" style="--p:${100 * a / b}%"></i>`])) +
+    `<details><summary>Every injected fault</summary>${table(['Fault', 'Cell', 'Result', 'First failing read'], r.rows.map((x) => [x.kind, x.a !== undefined ? `${x.a} &#8594; ${x.v}` : x.c + (x.c2 !== undefined ? ', ' + x.c2 : ''), x.detected ? '&#10003;' : '<b class="neg">missed</b>', x.first ? `element ${x.first.element}, address ${x.first.addr}, ${x.first.op}` : '']))}</details>` +
+    '<p class="wbnote">Notation: b(...) any order, u(...) addresses up, d(...) down; operations w0, w1, r0 (expect 0), r1, and del (a pause for retention faults). SAF stuck-at, TF transition, CFin/CFid/CFst coupling (inversion, idempotent, state), AF address decoder, SOF stuck-open, DRF data retention.</p>');
+};
+R.diag = async () => {
+  const { net } = await netlist(), r = await atpgCached();
+  const det = r.status.map((s, k) => (s === 'detected' ? k : -1)).filter((k) => k >= 0);
+  if (!det.length) return out(box('bad', 'No detectable faults.'));
+  const hid = det[Math.floor(Math.random() * det.length)], d = WB.diagnose(net, r, hid);
+  out(box('', `<b>Die #${1000 + (hid % 9000)} failed</b> ${d.failing} compare(s) over ${r.patterns.length} ATPG patterns.`) +
+    `<h4>Failing log (pattern, output)</h4><pre class="lerr">${esc(d.log.map((x) => `pattern ${x.pattern}  ${x.out}`).join('\n'))}</pre>` +
+    `<h4>Candidate defects, ranked by how well each fault's predicted failures match</h4>` +
+    table(['Rank', 'Candidate', 'Matched', 'Predicted but not seen', 'Score'], d.candidates.map((c, k) => [k + 1, esc(c.name), c.match, c.extra, (100 * c.score).toFixed(0) + '%'])) +
+    `<div class="lbtns"><button class="btn-ghost2" id="wbRev">Reveal the defect</button><button class="btn-ghost2" id="wbAgain">Another die</button></div><div id="wbAns"></div>` +
+    `<p class="wbnote">${d.equivalentClass > 1 ? d.equivalentClass + ' faults tie for first: they fail exactly the same patterns (equivalent faults), so the tester cannot tell them apart. ' : ''}Next step in a real lab: physical failure analysis at the top candidate's location.</p>`);
+  $('wbRev').onclick = () => { $('wbAns').innerHTML = box(d.rank === 1 ? 'ok' : '', `The injected defect was <b>${esc(d.hidden)}</b>, ranked #${d.rank}.`); };
+  $('wbAgain').onclick = () => run();
+};
+let spiceWorker = null, spiceWait = null;
+R.spice = async () => {
+  if (!spiceWorker) {
+    const code = `let sim=null;const urls=${JSON.stringify(SPICE_URLS)};
+onmessage=async(e)=>{try{if(!sim){postMessage({t:'phase',m:'Loading ngspice (first run only, about 20 MB)'});let M=null;for(const u of urls){try{M=await import(u);break;}catch(x){}}if(!M)throw new Error('could not load ngspice');sim=new M.Simulation();await sim.start();}
+sim.setNetList(e.data.net);const r=await sim.runSim();postMessage({t:'done',r});}catch(err){postMessage({t:'fatal',m:String(err&&err.message||err)});}};`;
+    spiceWorker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), { type: 'module' });
+    spiceWorker.onmessage = (e) => { if (e.data.t === 'phase') status(e.data.m); else if (spiceWait) { const p = spiceWait; spiceWait = null; p(e.data); } };
+  }
+  status('Running ngspice');
+  const d = await new Promise((r) => { spiceWait = r; spiceWorker.postMessage({ net: $('wbSpice').value }); });
+  if (d.t === 'fatal') return out(box('err', '<b>ngspice stopped</b>: ' + esc(d.m)));
+  const r = d.r; if (!r || !r.data || !r.data.length) return out(box('err', 'No results: check the analysis line (.tran, .dc or .ac).'));
+  const complex = r.dataType === 'complex', x = r.data[0].values.map((v) => (complex ? v.real : v));
+  const series = r.data.slice(1).filter((s) => /^v\(/.test(s.name) && !/v\(vdd\)/.test(s.name));
+  const isAC = complex, logx = isAC;
+  const ys = series.map((s) => s.values.map((v) => (complex ? 20 * Math.log10(Math.hypot(v.real, v.img) || 1e-12) : v)));
+  const W = 740, H = 300, xl = logx ? x.map((v) => Math.log10(v)) : x, x0 = Math.min(...xl), x1 = Math.max(...xl);
+  const all = ys.flat(), y0 = Math.min(...all), y1 = Math.max(...all) + 1e-12, pad = 40;
+  const col = ['var(--accent)', '#e0705f', '#3fb6a8', '#d6a53a', '#8c7bff', '#5aa0e0'];
+  const P = (xi, yi) => `${(pad + (W - pad - 34) * (xi - x0) / (x1 - x0 || 1)).toFixed(1)},${(H - 30 - (H - 50) * (yi - y0) / (y1 - y0 || 1)).toFixed(1)}`;
+  let svg = `<svg class="wbplot" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+  for (let k = 0; k <= 4; k++) { const yy = y0 + (y1 - y0) * k / 4, py = H - 30 - (H - 50) * k / 4; svg += `<line x1="${pad}" x2="${W - 10}" y1="${py}" y2="${py}" class="g"/><text x="${pad - 4}" y="${py + 4}" text-anchor="end">${yy.toFixed(isAC ? 0 : 2)}</text>`; }
+  const unit = r.data[0].name === 'time' ? 's' : isAC ? 'Hz' : 'V';
+  const fx = (v) => (Math.abs(v) >= 1e6 ? (v / 1e6).toPrecision(3) + 'M' : Math.abs(v) >= 1e3 ? (v / 1e3).toPrecision(3) + 'k' : Math.abs(v) < 1e-9 && v ? (v * 1e12).toPrecision(3) + 'p' : Math.abs(v) < 1e-6 && v ? (v * 1e9).toPrecision(3) + 'n' : Math.abs(v) < 1e-3 && v ? (v * 1e6).toPrecision(3) + '&#181;' : v.toPrecision(3)) + unit;
+  for (let k = 0; k <= 4; k++) { const xv = x0 + (x1 - x0) * k / 4; svg += `<text x="${pad + (W - pad - 34) * k / 4}" y="${H - 10}" text-anchor="middle">${fx(logx ? Math.pow(10, xv) : xv)}</text>`; }
+  ys.forEach((y, s) => { svg += `<path d="M${y.map((v, k) => P(xl[k], v)).join(' L')}" style="stroke:${col[s % col.length]}" class="tr"/>`; });
+  svg += '</svg>';
+  // measurements
+  const meas = [];
+  if (r.data[0].name === 'time') {
+    const vin = series.find((s) => /v\((in|vin|b)\)/.test(s.name)), vout = series.find((s) => /v\((out|y)\)/.test(s.name));
+    if (vin && vout) { const vdd = Math.max(...vin.values), half = vdd / 2;
+      const cross = (vals, from, dir) => { for (let k = Math.max(1, from); k < vals.length; k++) if ((dir > 0 ? vals[k - 1] < half && vals[k] >= half : vals[k - 1] > half && vals[k] <= half)) return x[k - 1] + (x[k] - x[k - 1]) * (half - vals[k - 1]) / (vals[k] - vals[k - 1]); return null; };
+      const tin = cross(vin.values, 1, +1), tout = tin !== null ? cross(vout.values, x.findIndex((t) => t >= tin), -1) : null;
+      if (tin !== null && tout !== null) meas.push(['tpHL (input rise to output fall, 50%)', fx(tout - tin)]);
+      const tin2 = tin !== null ? cross(vin.values, x.findIndex((t) => t > tin) + 1, -1) : null, tout2 = tin2 !== null ? cross(vout.values, x.findIndex((t) => t >= tin2), +1) : null;
+      if (tin2 !== null && tout2 !== null) meas.push(['tpLH (input fall to output rise, 50%)', fx(tout2 - tin2)]); }
+    const osc = series.find((s) => /v\(n1\)/.test(s.name));
+    if (osc) { const m = (Math.max(...osc.values) + Math.min(...osc.values)) / 2, ups = []; for (let k = 1; k < x.length; k++) if (osc.values[k - 1] < m && osc.values[k] >= m) ups.push(x[k]);
+      if (ups.length > 2) { const T = (ups[ups.length - 1] - ups[1]) / (ups.length - 2); meas.push(['oscillation period', fx(T)], ['frequency', (1 / T / 1e9).toFixed(2) + ' GHz']); } }
+  }
+  if (isAC && ys[1]) { const g = ys.find((_, k) => /out/.test(series[k].name)) || ys[0], g0 = g[0]; const k3 = g.findIndex((v) => v <= g0 - 3); if (k3 > 0) meas.push(['-3 dB frequency', fx(x[k3])]); }
+  if (r.data[0].name !== 'time' && !isAC) { const vout = series.find((s) => /v\(out\)/.test(s.name)); if (vout) { const k = vout.values.findIndex((v, i) => v <= x[i]); if (k > 0) meas.push(['switching threshold VM (Vout = Vin)', fx(x[k])]); } }
+  out(`<div class="wbleg">${series.map((s, k) => `<span><i style="background:${col[k % col.length]}"></i>${esc(s.name)}${isAC ? ' (dB)' : ''}</span>`).join('')}</div>${svg}` +
+    (meas.length ? table(['Measurement', 'Value'], meas) : '') + `<p class="wbnote">ngspice 45 compiled to WebAssembly (EEcircuit engine), ${r.numPoints} points. Level-1 MOSFET models keep the examples readable; paste any SPICE deck.</p>`);
+};
+R.script = async () => {
+  const d = await yosys({ 'a.v': $('wbA').value, 'b.v': $('wbB').value }, $('wbScript').value, []);
+  out(`<pre class="lerr">${esc((d.log || d.m || '').slice(-30000))}</pre>`);
+};
+
+/* ---------------- page wiring ---------------- */
+function rail() {
+  $('wbRail').innerHTML = TOOLS.map(([g, l]) => `<div class="wbg"><h5>${g}</h5>${l.map((t) => `<button data-t="${t[0]}"${t[0] === S.tool ? ' class="on"' : ''}><b>${t[1]}</b><span>${t[2]}</span></button>`).join('')}</div>`).join('');
+  $('wbRail').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; pick(b.dataset.t); };
+}
+function pick(t) {
+  S.tool = t; const T = ALL[t];
+  document.querySelectorAll('#wbRail button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+  $('wbTitle').innerHTML = `<span>${T.group}</span>${T.name}`; $('wbDesc').textContent = T.desc;
+  for (const p of ['A', 'B', 'stim', 'sdc', 'spice', 'march', 'script', 'cycles', 'schem', 'fpga', 'scan', 'lbist']) document.querySelectorAll(`[data-p="${p}"]`).forEach((el) => { el.hidden = !T.panes.includes(p); });
+  $('wbEx').hidden = t === 'spice' || t === 'mbist'; $('wbExS').hidden = t !== 'spice';
+  if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
+  out(''); status(''); save();
+}
+function loadPreset(name) {
+  const p = WB_PRESETS[name]; if (!p) return; S.preset = name;
+  $('wbA').value = p.A; $('wbB').value = p.B || p.A; $('wbStim').value = p.stim || 'random 20'; $('wbSdc').value = p.sdc || 'create_clock -period 2 [get_ports clk]';
+  netCache.src = null; save();
+}
+async function run() {
+  const b = $('wbRun'); b.disabled = true; const t0 = performance.now(); status('Running');
+  try { await R[S.tool](); status('Done in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s'); }
+  catch (e) { out(box('err', '<b>Stopped</b><pre class="lerr">' + esc(e && e.message || e) + '</pre>')); status(''); }
+  b.disabled = false; save();
+}
+function init() {
+  $('wbEx').innerHTML = '<label>Example <select id="wbX">' + Object.keys(WB_PRESETS).map((k) => `<option${k === S.preset ? ' selected' : ''}>${esc(k)}</option>`).join('') + '</select></label>';
+  $('wbExS').innerHTML = '<label>Circuit <select id="wbXS">' + Object.keys(WB_SPICE).map((k) => `<option>${esc(k)}</option>`).join('') + '</select></label>';
+  $('wbMarchX').innerHTML = Object.keys(WB.MARCH).map((k) => `<option${k === 'March C-' ? ' selected' : ''}>${k}</option>`).join('');
+  $('wbX').onchange = (e) => { loadPreset(e.target.value); const p = WB_PRESETS[e.target.value]; if (p.tool && !['spice', 'mbist'].includes(S.tool)) pick(p.tool); };
+  $('wbXS').onchange = (e) => { $('wbSpice').value = WB_SPICE[e.target.value]; save(); };
+  $('wbMarchX').onchange = (e) => { $('wbMarch').value = WB.MARCH[e.target.value]; save(); };
+  loadPreset(S.preset in WB_PRESETS ? S.preset : Object.keys(WB_PRESETS)[0]);
+  for (const k of ['A', 'B', 'stim', 'sdc', 'spice', 'march', 'script']) { const el = $('wb' + k[0].toUpperCase() + k.slice(1)); if (S[k]) el.value = S[k]; el.addEventListener('input', () => { if (k === 'A') netCache.src = null; save(); }); }
+  if (!$('wbSpice').value) $('wbSpice').value = Object.values(WB_SPICE)[0];
+  if (!$('wbMarch').value) $('wbMarch').value = WB.MARCH['March C-'];
+  rail(); $('wbRun').onclick = run;
+  document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); } });
+  const h = location.hash.slice(1); pick(ALL[h] ? h : (ALL[S.tool] ? S.tool : 'sim'));
+}
+init();
 })();
 
 </script>
+
+<script>(function(){const g=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},p=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const d=new Date().toISOString().slice(0,10),D=g('atlas.days')||{};D[d]=(D[d]||0)+1;p('atlas.days',D);
+const m=location.pathname.match(/vol(\d+)\.html$/);if(!m)return;const v=+m[1],R=g('atlas.read')||{};let t0=Date.now(),last=null;
+const hs=[...document.querySelectorAll('section.ch h3[id]')].filter(h=>!/^Check yourself/.test(h.textContent.trim()));if(!hs.length)return;
+const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting&&e.boundingClientRect.top<0&&Date.now()-t0>4000){const k='vol'+v+'.html#'+e.target.id;if(!R[k]){R[k]=Date.now();p('atlas.read',R);}}
+ if(e.isIntersecting){last=e.target;const s=e.target.closest('section.ch'),h2=s&&s.querySelector('h2');p('atlas.last',{v:v,id:e.target.id,lt:e.target.textContent.trim(),ct:h2?h2.textContent.replace(/^\d+/,'').trim():'',t:Date.now()});}}},{threshold:0});
+hs.forEach(h=>io.observe(h));})();</script>
+<script>(function(){const T=[["", "System", "light or dark, as your device", "#f6f7fb", "#081226", "#8f6cf5"], ["iris", "Iris", "the default: paper white and iris", "#f6f7fb", "#0b1a33", "#8f6cf5"], ["midnight", "Midnight", "the default, after dark", "#081226", "#0e1d38", "#74b3ff"], ["wafer", "Wafer", "cream and copper", "#f8f3ec", "#22140c", "#c8693d"], ["cleanroom", "Cleanroom", "white and teal", "#f4f8f8", "#072226", "#17a596"], ["notebook", "Lab notebook", "paper and blue ink", "#f3ecd9", "#141d33", "#2f5cc0"], ["monsoon", "Monsoon", "slate green and rain blue", "#eef1ef", "#13201d", "#468a64"], ["scope", "Oscilloscope", "black and trace green", "#050b07", "#0a140e", "#4cf08a"], ["goldbond", "Gold bond", "black and bond-wire gold", "#0b0a08", "#15130f", "#e9b949"], ["tapeout", "Tape-out night", "magenta and cyan neon", "#12081f", "#7df9ff", "#ff5fc8"], ["hotspot", "Hotspot", "an IR-drop heat map", "#0f0a0a", "#ff7a3d", "#d61f3c"], ["photonic", "Photonic", "deep blue spectrum", "#060a1c", "#59d4ff", "#ff6fb0"], ["contrast", "High contrast", "maximum legibility", "#000000", "#ffffff", "#ffe500"]];const de=document.documentElement;
+const cur=()=>{try{return localStorage.getItem('atlas.theme')||''}catch(e){return ''}};
+const sw=t=>'<i style="--a:'+t[3]+';--b:'+t[4]+';--c:'+t[5]+'"></i>';
+const b=document.createElement('button');b.className='thbtn';b.type='button';b.setAttribute('aria-label','Colour theme');b.title='Colour theme';
+const paint=()=>{const t=T.find(x=>x[0]===cur())||T[0];b.innerHTML=sw(t);};paint();
+const tb=document.querySelector('.topbar');if(tb){const k=tb.querySelector('.ksearch')||tb.querySelector('.btn-gold');tb.insertBefore(b,k);}else{const sl=document.querySelector('.toc .sitelinks');if(sl){b.classList.add('intoc');sl.appendChild(b);}else{b.classList.add('float');document.body.appendChild(b);}}
+let pop=null;function close(){if(pop){pop.remove();pop=null;}}
+b.onclick=e=>{e.stopPropagation();if(pop)return close();pop=document.createElement('div');pop.className='thpop';pop.setAttribute('role','dialog');
+ pop.innerHTML='<h4>Theme</h4><div class="thlist">'+T.map(t=>'<button data-t="'+t[0]+'"'+(t[0]===cur()?' class="on"':'')+'>'+sw(t)+'<span>'+t[1]+'<small>'+t[2]+'</small></span></button>').join('')+'</div>';
+ document.body.appendChild(pop);const r=b.getBoundingClientRect();const w=260;let x=Math.min(innerWidth-w-10,Math.max(10,r.right-w));let y=r.bottom+8;if(y+300>innerHeight)y=Math.max(10,r.top-Math.min(560,innerHeight*.8)-8);
+ pop.style.left=x+'px';pop.style.top=y+'px';
+ pop.onclick=ev=>{ev.stopPropagation();const q=ev.target.closest('button');if(!q)return;const t=q.dataset.t;try{t?localStorage.setItem('atlas.theme',t):localStorage.removeItem('atlas.theme')}catch(x){}
+  if(t)de.dataset.theme=t;else delete de.dataset.theme;paint();pop.querySelectorAll('button').forEach(z=>z.classList.toggle('on',z===q));};};
+document.addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});})();</script>
 </body>
 </html>

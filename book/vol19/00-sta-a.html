@@ -177,6 +177,10 @@ How a static timing analyser sees a design: a graph of timing arcs, delays compu
 
 <h3>Unconstrained paths</h3>
 <p>Endpoints with no clock reaching them are not checked at all: every sign-off flow reports unconstrained endpoints and requires zero (or reviewed) ones.</p>
+<h3>Try it: setup and hold slack</h3>
+<p>Change the period, delays, skew and uncertainty and watch both checks respond.</p>
+<div class="wdg" data-w="slack"></div>
+
 <h3>Check yourself</h3>
 <ol class="q">
 <li>A path launches on a rising edge and is captured on the falling edge of the same 1 GHz clock. How much time does setup allow?

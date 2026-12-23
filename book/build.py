@@ -22,7 +22,7 @@ import prereq
 BOOK_NAME = "Silicon Atlas"
 TAGLINE = "From one transistor to a verified SoC, RISC-V inside: the executable chip-design book"
 AUTHOR = "Shashank Nadig M"
-SITE = "https://snmcgs03.github.io/silicon-atlas/"
+SITE = "https://silicon-atlas.pages.dev/"
 VOLS = [
     dict(n=0, short="Fundamentals", title="Fundamentals", sub="From one transistor to a working computer: devices, CMOS, logic, arithmetic, timing, memories, HDL, verification and the chip flow", march="rv32i_zicsr",
          proof="Every circuit block is synthesizable RTL with a self-checking test; the inverter and adder numbers are measured",
@@ -57,8 +57,8 @@ VOLS = [
          proof="The data-type, class, process and layered-testbench examples run on Verilator; the testbench catches a planted bug; the FIFO properties are proved by Yosys and refuted on the buggy FIFO",
          checked="Verilator 5.020, Yosys 0.33"),
     dict(n=18, short="Protocols", title="Protocols", sub="APB, AHB, AXI4, AXI-Stream, ACE and CHI; UART, SPI and QSPI, I2C and I3C, CAN, JTAG; USB, Ethernet, PCIe transactions, DDR and MIPI", march="rv32i_zicsr",
-         proof="Signal-level rules for each protocol; the building blocks are Silicon Lab problems graded by formal proof",
-         checked="Silicon Lab (Yosys)"),
+         proof="Signal-level rules for each protocol; the building blocks are Proving Ground problems graded by formal proof",
+         checked="Proving Ground (Yosys)"),
     dict(n=19, short="Timing", title="Static Timing Analysis", sub="The timing graph, cell and wire delay, every timing check, clocks and I/O in SDC, exceptions, corners and on-chip variation, signal integrity, modes, latches and multiple clocks, reading reports, closure and sign-off", march="rv32i_zicsr",
          proof="Worked reports and constraints; the STA algorithm itself runs in Volume 13 and on SKY130 in Volume 12",
          checked="OpenSTA (Volume 12), Python (Volume 13)"),
@@ -170,7 +170,7 @@ def nav_html(v, toc):
            '<div class="vols">' + "".join(
                f'<a href="vol{w["n"]}.html"{" class=cur" if w["n"] == v["n"] else ""} title="{w["title"]}">{w["n"]}</a>' for w in VOLS if not w.get("empty"))
            + '<a href="index.html" title="Catalogue: every topic">&#9638;</a></div>'
-           + '<div class="sitelinks"><a href="tracks.html">Tracks</a><a href="lab.html">Lab</a><a href="interviews.html">Interviews</a><a href="playground.html">Playground</a><a href="start.html">Guide</a></div>'
+           + '<div class="sitelinks"><a href="tracks.html">Routes</a><a href="lab.html">Proving Ground</a><a href="interviews.html">Interview Room</a><a href="playground.html">Workbench</a><a href="start.html">Legend</a></div>'
            + f'<a class="srclink" href="{L.GH}" target="_blank" rel="noopener">Source code on GitHub &#8599;</a>']
     open_ol = False
     for t in toc:
@@ -186,12 +186,51 @@ def nav_html(v, toc):
     out.append("</ol></nav>")
     return "".join(out)
 
+ACTIVITY_JS = r"""(function(){const g=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},p=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const d=new Date().toISOString().slice(0,10),D=g('atlas.days')||{};D[d]=(D[d]||0)+1;p('atlas.days',D);
+const m=location.pathname.match(/vol(\d+)\.html$/);if(!m)return;const v=+m[1],R=g('atlas.read')||{};let t0=Date.now(),last=null;
+const hs=[...document.querySelectorAll('section.ch h3[id]')].filter(h=>!/^Check yourself/.test(h.textContent.trim()));if(!hs.length)return;
+const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting&&e.boundingClientRect.top<0&&Date.now()-t0>4000){const k='vol'+v+'.html#'+e.target.id;if(!R[k]){R[k]=Date.now();p('atlas.read',R);}}
+ if(e.isIntersecting){last=e.target;const s=e.target.closest('section.ch'),h2=s&&s.querySelector('h2');p('atlas.last',{v:v,id:e.target.id,lt:e.target.textContent.trim(),ct:h2?h2.textContent.replace(/^\d+/,'').trim():'',t:Date.now()});}}},{threshold:0});
+hs.forEach(h=>io.observe(h));})();"""
+
+WIDGET_TAG = '<script src="widgets.js" defer></script>'
+WDG_MARK = 'class="wdg"'
+THEMES = [("", "System", "light or dark, as your device", "#f6f7fb", "#081226", "#8f6cf5"),
+    ("iris", "Iris", "the default: paper white and iris", "#f6f7fb", "#0b1a33", "#8f6cf5"),
+    ("midnight", "Midnight", "the default, after dark", "#081226", "#0e1d38", "#74b3ff"),
+    ("wafer", "Wafer", "cream and copper", "#f8f3ec", "#22140c", "#c8693d"),
+    ("cleanroom", "Cleanroom", "white and teal", "#f4f8f8", "#072226", "#17a596"),
+    ("notebook", "Lab notebook", "paper and blue ink", "#f3ecd9", "#141d33", "#2f5cc0"),
+    ("monsoon", "Monsoon", "slate green and rain blue", "#eef1ef", "#13201d", "#468a64"),
+    ("scope", "Oscilloscope", "black and trace green", "#050b07", "#0a140e", "#4cf08a"),
+    ("goldbond", "Gold bond", "black and bond-wire gold", "#0b0a08", "#15130f", "#e9b949"),
+    ("tapeout", "Tape-out night", "magenta and cyan neon", "#12081f", "#7df9ff", "#ff5fc8"),
+    ("hotspot", "Hotspot", "an IR-drop heat map", "#0f0a0a", "#ff7a3d", "#d61f3c"),
+    ("photonic", "Photonic", "deep blue spectrum", "#060a1c", "#59d4ff", "#ff6fb0"),
+    ("contrast", "High contrast", "maximum legibility", "#000000", "#ffffff", "#ffe500")]
+THEME_JS = r"""(function(){const T=""" + json.dumps(THEMES) + r""";const de=document.documentElement;
+const cur=()=>{try{return localStorage.getItem('atlas.theme')||''}catch(e){return ''}};
+const sw=t=>'<i style="--a:'+t[3]+';--b:'+t[4]+';--c:'+t[5]+'"></i>';
+const b=document.createElement('button');b.className='thbtn';b.type='button';b.setAttribute('aria-label','Colour theme');b.title='Colour theme';
+const paint=()=>{const t=T.find(x=>x[0]===cur())||T[0];b.innerHTML=sw(t);};paint();
+const tb=document.querySelector('.topbar');if(tb){const k=tb.querySelector('.ksearch')||tb.querySelector('.btn-gold');tb.insertBefore(b,k);}else{const sl=document.querySelector('.toc .sitelinks');if(sl){b.classList.add('intoc');sl.appendChild(b);}else{b.classList.add('float');document.body.appendChild(b);}}
+let pop=null;function close(){if(pop){pop.remove();pop=null;}}
+b.onclick=e=>{e.stopPropagation();if(pop)return close();pop=document.createElement('div');pop.className='thpop';pop.setAttribute('role','dialog');
+ pop.innerHTML='<h4>Theme</h4><div class="thlist">'+T.map(t=>'<button data-t="'+t[0]+'"'+(t[0]===cur()?' class="on"':'')+'>'+sw(t)+'<span>'+t[1]+'<small>'+t[2]+'</small></span></button>').join('')+'</div>';
+ document.body.appendChild(pop);const r=b.getBoundingClientRect();const w=260;let x=Math.min(innerWidth-w-10,Math.max(10,r.right-w));let y=r.bottom+8;if(y+300>innerHeight)y=Math.max(10,r.top-Math.min(560,innerHeight*.8)-8);
+ pop.style.left=x+'px';pop.style.top=y+'px';
+ pop.onclick=ev=>{ev.stopPropagation();const q=ev.target.closest('button');if(!q)return;const t=q.dataset.t;try{t?localStorage.setItem('atlas.theme',t):localStorage.removeItem('atlas.theme')}catch(x){}
+  if(t)de.dataset.theme=t;else delete de.dataset.theme;paint();pop.querySelectorAll('button').forEach(z=>z.classList.toggle('on',z===q));};};
+document.addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});})();"""
+
 def page(title, desc, inner, css, js, fname="index.html"):
     url = SITE + ("" if fname == "index.html" else fname)
     return f'''<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>var SA_HOME='{SITE}';if(/github\\.io$/.test(location.hostname))location.replace(SA_HOME+location.pathname.replace(/^\\/silicon-atlas\\/?/,'')+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(desc)}">
@@ -203,6 +242,7 @@ def page(title, desc, inner, css, js, fname="index.html"):
 <meta name="twitter:card" content="summary_large_image"><meta name="author" content="{AUTHOR}">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjY2ZjMGZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhN2NmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIyYjhjZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9IiM5YTdjZmYiPjxyZWN0IHg9IjEwIiB5PSIxLjUiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIHJ4PSIxIi8+PHJlY3QgeD0iMTUiIHk9IjEuNSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgcng9IjEiLz48cmVjdCB4PSIyMCIgeT0iMS41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjE1IiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjIwIiB5PSIyNi41IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiByeD0iMSIvPjxyZWN0IHg9IjEuNSIgeT0iMTAiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIHJ4PSIxIi8+PHJlY3QgeD0iMS41IiB5PSIxNSIgd2lkdGg9IjQiIGhlaWdodD0iMiIgcng9IjEiLz48cmVjdCB4PSIxLjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjEwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjE1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjxyZWN0IHg9IjI2LjUiIHk9IjIwIiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiByeD0iMSIvPjwvZz48cmVjdCB4PSI1LjUiIHk9IjUuNSIgd2lkdGg9IjIxIiBoZWlnaHQ9IjIxIiByeD0iNCIgZmlsbD0iIzBiMWEzMyIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdmZTNmMiIgc3Ryb2tlLXdpZHRoPSIxLjM1Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI2LjIiLz48ZWxsaXBzZSBjeD0iMTYiIGN5PSIxNiIgcng9IjIuNiIgcnk9IjYuMiIvPjxwYXRoIGQ9Ik05LjggMTZoMTIuNE0xMC44IDEyLjhoMTAuNE0xMC44IDE5LjJoMTAuNCIvPjwvZz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMS4xIiBmaWxsPSIjY2ZjMGZmIi8+PC9zdmc+Cg==">
 {FONTS}
+<script>try{{var t=localStorage.getItem("atlas.theme");if(t)document.documentElement.dataset.theme=t}}catch(e){{}}</script>
 <style>
 {css}
 </style>
@@ -212,6 +252,9 @@ def page(title, desc, inner, css, js, fname="index.html"):
 <script>
 {js}
 </script>
+{WIDGET_TAG if WDG_MARK in inner else ''}
+<script>{ACTIVITY_JS}</script>
+<script>{THEME_JS}</script>
 </body>
 </html>
 '''
@@ -316,13 +359,14 @@ def main():
     cat_html = cat_html.replace('<section class="band" id="paths">', plat.platform_band(stats) + '<section class="band" id="paths">', 1)
     n_lab = len(plat.lab.all_exports())
     cat_html, nh = re.subn(r'<aside class="hcard hud">.*?</aside>', lambda m: plat.diemap([("lessons", plat_ctx["n_lessons"]), ("problems", n_lab),
-        ("interview trees", len(plat.interviews_data.T))], VOLS), cat_html, count=1, flags=re.S)
+        ("interview questions", len(plat.interviews_data.T))], VOLS), cat_html, count=1, flags=re.S)
     if not nh: L.problems.append("home: hero card not found for the chip")
     if L.problems:
         print("\n\n".join(L.problems)); print(f"\n{len(L.problems)} problem(s)"); sys.exit(1)
     for fn, h in plat_pages.items():
         (REPO / fn).write_text(h)
     (REPO / "search.json").write_text(plat_ctx["search_json"])
+    (REPO / "widgets.js").write_text((REPO / "book" / "widgets.js").read_text())
     for v, _ in vols_out:
         (REPO / f"vol{v['n']}.html").write_text(v["html"])
     (REPO / "index.html").write_text(page(f"{BOOK_NAME}: {TAGLINE}", f"{TAGLINE}. By {AUTHOR}.", cat_html, css,

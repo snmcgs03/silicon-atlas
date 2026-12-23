@@ -2785,6 +2785,54 @@
 },
 {
 "base": "cla4",
+"op": "and-or",
+"desc": "a bitwise operator",
+"line": 5,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] & p[2] & p[1] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 45
+},
+{
+"base": "cla4",
+"op": "and-or",
+"desc": "a bitwise operator",
+"line": 5,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] | p[1] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 34
+},
+{
+"base": "cla4",
+"op": "and-or",
+"desc": "a bitwise operator",
+"line": 5,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] | g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 41
+},
+{
+"base": "cla4",
+"op": "and-or",
+"desc": "a bitwise operator",
+"line": 5,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] & p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 33
+},
+{
+"base": "cla4",
+"op": "and-or",
+"desc": "a bitwise operator",
+"line": 5,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] | p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 29
+},
+{
+"base": "cla4",
+"op": "and-or",
+"desc": "a bitwise operator",
+"line": 5,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[1] | p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 50
+},
+{
+"base": "cla4",
 "op": "xor-or",
 "desc": "an XOR",
 "line": 2,
@@ -2873,6 +2921,54 @@
 },
 {
 "base": "cla4",
+"op": "bit",
+"desc": "a bit index",
+"line": 5,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[1] & p[1] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 40
+},
+{
+"base": "cla4",
+"op": "bit",
+"desc": "a bit index",
+"line": 5,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[0] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 48
+},
+{
+"base": "cla4",
+"op": "bit",
+"desc": "a bit index",
+"line": 5,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[1] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 41
+},
+{
+"base": "cla4",
+"op": "bit",
+"desc": "a bit index",
+"line": 5,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[1] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 42
+},
+{
+"base": "cla4",
+"op": "bit",
+"desc": "a bit index",
+"line": 5,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[0] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 47
+},
+{
+"base": "cla4",
+"op": "bit",
+"desc": "a bit index",
+"line": 5,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[1] & p[1] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 41
+},
+{
+"base": "cla4",
 "op": "to-xor",
 "desc": "a bitwise operator",
 "line": 2,
@@ -2953,6 +3049,54 @@
 },
 {
 "base": "cla4",
+"op": "to-xor",
+"desc": "a bitwise operator",
+"line": 5,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[1] & p[0] ^ cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 40
+},
+{
+"base": "cla4",
+"op": "to-xor",
+"desc": "a bitwise operator",
+"line": 6,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] ^ g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 40
+},
+{
+"base": "cla4",
+"op": "to-xor",
+"desc": "a bitwise operator",
+"line": 6,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] ^ p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 27
+},
+{
+"base": "cla4",
+"op": "to-xor",
+"desc": "a bitwise operator",
+"line": 6,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] ^ g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 46
+},
+{
+"base": "cla4",
+"op": "to-xor",
+"desc": "a bitwise operator",
+"line": 6,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] ^ p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 29
+},
+{
+"base": "cla4",
+"op": "to-xor",
+"desc": "a bitwise operator",
+"line": 6,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] ^ p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 41
+},
+{
+"base": "cla4",
 "op": "bit-up",
 "desc": "a bit index",
 "line": 4,
@@ -3030,6 +3174,46 @@
 "line": 5,
 "src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[2] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
 "ms": 69
+},
+{
+"base": "cla4",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 6,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[4] | p[3] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 40
+},
+{
+"base": "cla4",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 6,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[4] & g[2] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 72
+},
+{
+"base": "cla4",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 6,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[3] | p[3] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 48
+},
+{
+"base": "cla4",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 6,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[4] & p[2] & g[1] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 77
+},
+{
+"base": "cla4",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 6,
+"src": "module cla4(input [3:0] a, b, input cin, output [3:0] s, output cout, pg, gg);\n  wire [3:0] p = a ^ b, g = a & b;\n  wire c1 = g[0] | p[0] & cin;\n  wire c2 = g[1] | p[1] & g[0] | p[1] & p[0] & cin;\n  wire c3 = g[2] | p[2] & g[1] | p[2] & p[1] & g[0] | p[2] & p[1] & p[0] & cin;\n  assign gg = g[3] | p[3] & g[2] | p[3] & p[2] & g[2] | p[3] & p[2] & p[1] & g[0];\n  assign pg = &p;\n  assign cout = gg | pg & cin;\n  assign s = p ^ {c3, c2, c1, cin};\nendmodule\n",
+"ms": 43
 },
 {
 "base": "mod3",
@@ -5097,6 +5281,30 @@
 },
 {
 "base": "hamenc",
+"op": "bit",
+"desc": "a bit index",
+"line": 3,
+"src": "module hamenc(input [3:0] d, output [6:0] c);\n  wire p1 = d[0] ^ d[1] ^ d[3], p2 = d[0] ^ d[2] ^ d[3], p4 = d[1] ^ d[2] ^ d[3];\n  assign c = {d[3], d[1], d[1], p4, d[0], p2, p1};\nendmodule\n",
+"ms": 35
+},
+{
+"base": "hamenc",
+"op": "bit",
+"desc": "a bit index",
+"line": 3,
+"src": "module hamenc(input [3:0] d, output [6:0] c);\n  wire p1 = d[0] ^ d[1] ^ d[3], p2 = d[0] ^ d[2] ^ d[3], p4 = d[1] ^ d[2] ^ d[3];\n  assign c = {d[3], d[2], d[0], p4, d[0], p2, p1};\nendmodule\n",
+"ms": 34
+},
+{
+"base": "hamenc",
+"op": "bit",
+"desc": "a bit index",
+"line": 3,
+"src": "module hamenc(input [3:0] d, output [6:0] c);\n  wire p1 = d[0] ^ d[1] ^ d[3], p2 = d[0] ^ d[2] ^ d[3], p4 = d[1] ^ d[2] ^ d[3];\n  assign c = {d[3], d[2], d[1], p4, d[1], p2, p1};\nendmodule\n",
+"ms": 40
+},
+{
+"base": "hamenc",
 "op": "bit-up",
 "desc": "a bit index",
 "line": 2,
@@ -5377,6 +5585,54 @@
 },
 {
 "base": "hamdec",
+"op": "bit",
+"desc": "a bit index",
+"line": 2,
+"src": "module hamdec(input [6:0] c, output [3:0] d, output err);\n  wire s1 = c[0] ^ c[2] ^ c[4] ^ c[6], s2 = c[1] ^ c[2] ^ c[5] ^ c[6], s4 = c[3] ^ c[4] ^ c[4] ^ c[6];\n  wire [2:0] s = {s4, s2, s1};\n  wire [6:0] f = c ^ (s == 0 ? 7'd0 : 7'd1 << (s - 1));\n  assign d = {f[6], f[5], f[4], f[2]};\n  assign err = s != 0;\nendmodule\n",
+"ms": 60
+},
+{
+"base": "hamdec",
+"op": "bit",
+"desc": "a bit index",
+"line": 2,
+"src": "module hamdec(input [6:0] c, output [3:0] d, output err);\n  wire s1 = c[0] ^ c[2] ^ c[4] ^ c[6], s2 = c[1] ^ c[2] ^ c[5] ^ c[6], s4 = c[3] ^ c[4] ^ c[5] ^ c[5];\n  wire [2:0] s = {s4, s2, s1};\n  wire [6:0] f = c ^ (s == 0 ? 7'd0 : 7'd1 << (s - 1));\n  assign d = {f[6], f[5], f[4], f[2]};\n  assign err = s != 0;\nendmodule\n",
+"ms": 49
+},
+{
+"base": "hamdec",
+"op": "bit",
+"desc": "a bit index",
+"line": 5,
+"src": "module hamdec(input [6:0] c, output [3:0] d, output err);\n  wire s1 = c[0] ^ c[2] ^ c[4] ^ c[6], s2 = c[1] ^ c[2] ^ c[5] ^ c[6], s4 = c[3] ^ c[4] ^ c[5] ^ c[6];\n  wire [2:0] s = {s4, s2, s1};\n  wire [6:0] f = c ^ (s == 0 ? 7'd0 : 7'd1 << (s - 1));\n  assign d = {f[5], f[5], f[4], f[2]};\n  assign err = s != 0;\nendmodule\n",
+"ms": 38
+},
+{
+"base": "hamdec",
+"op": "bit",
+"desc": "a bit index",
+"line": 5,
+"src": "module hamdec(input [6:0] c, output [3:0] d, output err);\n  wire s1 = c[0] ^ c[2] ^ c[4] ^ c[6], s2 = c[1] ^ c[2] ^ c[5] ^ c[6], s4 = c[3] ^ c[4] ^ c[5] ^ c[6];\n  wire [2:0] s = {s4, s2, s1};\n  wire [6:0] f = c ^ (s == 0 ? 7'd0 : 7'd1 << (s - 1));\n  assign d = {f[6], f[4], f[4], f[2]};\n  assign err = s != 0;\nendmodule\n",
+"ms": 36
+},
+{
+"base": "hamdec",
+"op": "bit",
+"desc": "a bit index",
+"line": 5,
+"src": "module hamdec(input [6:0] c, output [3:0] d, output err);\n  wire s1 = c[0] ^ c[2] ^ c[4] ^ c[6], s2 = c[1] ^ c[2] ^ c[5] ^ c[6], s4 = c[3] ^ c[4] ^ c[5] ^ c[6];\n  wire [2:0] s = {s4, s2, s1};\n  wire [6:0] f = c ^ (s == 0 ? 7'd0 : 7'd1 << (s - 1));\n  assign d = {f[6], f[5], f[3], f[2]};\n  assign err = s != 0;\nendmodule\n",
+"ms": 64
+},
+{
+"base": "hamdec",
+"op": "bit",
+"desc": "a bit index",
+"line": 5,
+"src": "module hamdec(input [6:0] c, output [3:0] d, output err);\n  wire s1 = c[0] ^ c[2] ^ c[4] ^ c[6], s2 = c[1] ^ c[2] ^ c[5] ^ c[6], s4 = c[3] ^ c[4] ^ c[5] ^ c[6];\n  wire [2:0] s = {s4, s2, s1};\n  wire [6:0] f = c ^ (s == 0 ? 7'd0 : 7'd1 << (s - 1));\n  assign d = {f[6], f[5], f[4], f[1]};\n  assign err = s != 0;\nendmodule\n",
+"ms": 72
+},
+{
+"base": "hamdec",
 "op": "sized-const",
 "desc": "a sized constant (a reset value or a limit)",
 "line": 4,
@@ -5486,6 +5742,46 @@
 "line": 2,
 "src": "module hamdec(input [6:0] c, output [3:0] d, output err);\n  wire s1 = c[0] ^ c[2] ^ c[4] ^ c[6], s2 = c[1] ^ c[2] ^ c[5] ^ c[6], s4 = c[3] ^ c[4] ^ c[6] ^ c[6];\n  wire [2:0] s = {s4, s2, s1};\n  wire [6:0] f = c ^ (s == 0 ? 7'd0 : 7'd1 << (s - 1));\n  assign d = {f[6], f[5], f[4], f[2]};\n  assign err = s != 0;\nendmodule\n",
 "ms": 50
+},
+{
+"base": "hamdec",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 2,
+"src": "module hamdec(input [6:0] c, output [3:0] d, output err);\n  wire s1 = c[0] ^ c[2] ^ c[4] ^ c[6], s2 = c[1] ^ c[2] ^ c[5] ^ c[6], s4 = c[3] ^ c[4] ^ c[5] ^ c[7];\n  wire [2:0] s = {s4, s2, s1};\n  wire [6:0] f = c ^ (s == 0 ? 7'd0 : 7'd1 << (s - 1));\n  assign d = {f[6], f[5], f[4], f[2]};\n  assign err = s != 0;\nendmodule\n",
+"ms": 65
+},
+{
+"base": "hamdec",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 5,
+"src": "module hamdec(input [6:0] c, output [3:0] d, output err);\n  wire s1 = c[0] ^ c[2] ^ c[4] ^ c[6], s2 = c[1] ^ c[2] ^ c[5] ^ c[6], s4 = c[3] ^ c[4] ^ c[5] ^ c[6];\n  wire [2:0] s = {s4, s2, s1};\n  wire [6:0] f = c ^ (s == 0 ? 7'd0 : 7'd1 << (s - 1));\n  assign d = {f[7], f[5], f[4], f[2]};\n  assign err = s != 0;\nendmodule\n",
+"ms": 51
+},
+{
+"base": "hamdec",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 5,
+"src": "module hamdec(input [6:0] c, output [3:0] d, output err);\n  wire s1 = c[0] ^ c[2] ^ c[4] ^ c[6], s2 = c[1] ^ c[2] ^ c[5] ^ c[6], s4 = c[3] ^ c[4] ^ c[5] ^ c[6];\n  wire [2:0] s = {s4, s2, s1};\n  wire [6:0] f = c ^ (s == 0 ? 7'd0 : 7'd1 << (s - 1));\n  assign d = {f[6], f[6], f[4], f[2]};\n  assign err = s != 0;\nendmodule\n",
+"ms": 59
+},
+{
+"base": "hamdec",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 5,
+"src": "module hamdec(input [6:0] c, output [3:0] d, output err);\n  wire s1 = c[0] ^ c[2] ^ c[4] ^ c[6], s2 = c[1] ^ c[2] ^ c[5] ^ c[6], s4 = c[3] ^ c[4] ^ c[5] ^ c[6];\n  wire [2:0] s = {s4, s2, s1};\n  wire [6:0] f = c ^ (s == 0 ? 7'd0 : 7'd1 << (s - 1));\n  assign d = {f[6], f[5], f[5], f[2]};\n  assign err = s != 0;\nendmodule\n",
+"ms": 50
+},
+{
+"base": "hamdec",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 5,
+"src": "module hamdec(input [6:0] c, output [3:0] d, output err);\n  wire s1 = c[0] ^ c[2] ^ c[4] ^ c[6], s2 = c[1] ^ c[2] ^ c[5] ^ c[6], s4 = c[3] ^ c[4] ^ c[5] ^ c[6];\n  wire [2:0] s = {s4, s2, s1};\n  wire [6:0] f = c ^ (s == 0 ? 7'd0 : 7'd1 << (s - 1));\n  assign d = {f[6], f[5], f[4], f[3]};\n  assign err = s != 0;\nendmodule\n",
+"ms": 67
 },
 {
 "base": "hamdec",
@@ -6169,6 +6465,54 @@
 },
 {
 "base": "seg7",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 12,
+"src": "module seg7 (\n  input  logic [3:0] h,\n  output logic [6:0] seg\n);\n  always_comb case (h)\n    4'h0: seg = 7'h3F;\n  4'h1: seg = 7'h06;\n  4'h2: seg = 7'h5B;\n  4'h3: seg = 7'h4F;\n    4'h4: seg = 7'h66;\n  4'h5: seg = 7'h6D;\n  4'h7: seg = 7'h7D;\n  4'h7: seg = 7'h07;\n    4'h8: seg = 7'h7F;\n  4'h9: seg = 7'h6F;\n  4'hA: seg = 7'h77;\n  4'hB: seg = 7'h7C;\n    4'hC: seg = 7'h39;\n  4'hD: seg = 7'h5E;\n  4'hE: seg = 7'h79;\n  default: seg = 7'h71;\n  endcase\nendmodule\n",
+"ms": 36
+},
+{
+"base": "seg7",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 12,
+"src": "module seg7 (\n  input  logic [3:0] h,\n  output logic [6:0] seg\n);\n  always_comb case (h)\n    4'h0: seg = 7'h3F;\n  4'h1: seg = 7'h06;\n  4'h2: seg = 7'h5B;\n  4'h3: seg = 7'h4F;\n    4'h4: seg = 7'h66;\n  4'h5: seg = 7'h6D;\n  4'h6: seg = 7'h7e;\n  4'h7: seg = 7'h07;\n    4'h8: seg = 7'h7F;\n  4'h9: seg = 7'h6F;\n  4'hA: seg = 7'h77;\n  4'hB: seg = 7'h7C;\n    4'hC: seg = 7'h39;\n  4'hD: seg = 7'h5E;\n  4'hE: seg = 7'h79;\n  default: seg = 7'h71;\n  endcase\nendmodule\n",
+"ms": 31
+},
+{
+"base": "seg7",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 13,
+"src": "module seg7 (\n  input  logic [3:0] h,\n  output logic [6:0] seg\n);\n  always_comb case (h)\n    4'h0: seg = 7'h3F;\n  4'h1: seg = 7'h06;\n  4'h2: seg = 7'h5B;\n  4'h3: seg = 7'h4F;\n    4'h4: seg = 7'h66;\n  4'h5: seg = 7'h6D;\n  4'h6: seg = 7'h7D;\n  4'h8: seg = 7'h07;\n    4'h8: seg = 7'h7F;\n  4'h9: seg = 7'h6F;\n  4'hA: seg = 7'h77;\n  4'hB: seg = 7'h7C;\n    4'hC: seg = 7'h39;\n  4'hD: seg = 7'h5E;\n  4'hE: seg = 7'h79;\n  default: seg = 7'h71;\n  endcase\nendmodule\n",
+"ms": 38
+},
+{
+"base": "seg7",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 13,
+"src": "module seg7 (\n  input  logic [3:0] h,\n  output logic [6:0] seg\n);\n  always_comb case (h)\n    4'h0: seg = 7'h3F;\n  4'h1: seg = 7'h06;\n  4'h2: seg = 7'h5B;\n  4'h3: seg = 7'h4F;\n    4'h4: seg = 7'h66;\n  4'h5: seg = 7'h6D;\n  4'h6: seg = 7'h7D;\n  4'h7: seg = 7'h8;\n    4'h8: seg = 7'h7F;\n  4'h9: seg = 7'h6F;\n  4'hA: seg = 7'h77;\n  4'hB: seg = 7'h7C;\n    4'hC: seg = 7'h39;\n  4'hD: seg = 7'h5E;\n  4'hE: seg = 7'h79;\n  default: seg = 7'h71;\n  endcase\nendmodule\n",
+"ms": 33
+},
+{
+"base": "seg7",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 14,
+"src": "module seg7 (\n  input  logic [3:0] h,\n  output logic [6:0] seg\n);\n  always_comb case (h)\n    4'h0: seg = 7'h3F;\n  4'h1: seg = 7'h06;\n  4'h2: seg = 7'h5B;\n  4'h3: seg = 7'h4F;\n    4'h4: seg = 7'h66;\n  4'h5: seg = 7'h6D;\n  4'h6: seg = 7'h7D;\n  4'h7: seg = 7'h07;\n    4'h9: seg = 7'h7F;\n  4'h9: seg = 7'h6F;\n  4'hA: seg = 7'h77;\n  4'hB: seg = 7'h7C;\n    4'hC: seg = 7'h39;\n  4'hD: seg = 7'h5E;\n  4'hE: seg = 7'h79;\n  default: seg = 7'h71;\n  endcase\nendmodule\n",
+"ms": 30
+},
+{
+"base": "seg7",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 14,
+"src": "module seg7 (\n  input  logic [3:0] h,\n  output logic [6:0] seg\n);\n  always_comb case (h)\n    4'h0: seg = 7'h3F;\n  4'h1: seg = 7'h06;\n  4'h2: seg = 7'h5B;\n  4'h3: seg = 7'h4F;\n    4'h4: seg = 7'h66;\n  4'h5: seg = 7'h6D;\n  4'h6: seg = 7'h7D;\n  4'h7: seg = 7'h07;\n    4'h8: seg = 7'h7e;\n  4'h9: seg = 7'h6F;\n  4'hA: seg = 7'h77;\n  4'hB: seg = 7'h7C;\n    4'hC: seg = 7'h39;\n  4'hD: seg = 7'h5E;\n  4'hE: seg = 7'h79;\n  default: seg = 7'h71;\n  endcase\nendmodule\n",
+"ms": 45
+},
+{
+"base": "seg7",
 "op": "sized-down",
 "desc": "a sized constant (a reset value or a limit)",
 "line": 6,
@@ -6246,6 +6590,54 @@
 "line": 11,
 "src": "module seg7 (\n  input  logic [3:0] h,\n  output logic [6:0] seg\n);\n  always_comb case (h)\n    4'h0: seg = 7'h3F;\n  4'h1: seg = 7'h06;\n  4'h2: seg = 7'h5B;\n  4'h3: seg = 7'h4F;\n    4'h4: seg = 7'h66;\n  4'h4: seg = 7'h6D;\n  4'h6: seg = 7'h7D;\n  4'h7: seg = 7'h07;\n    4'h8: seg = 7'h7F;\n  4'h9: seg = 7'h6F;\n  4'hA: seg = 7'h77;\n  4'hB: seg = 7'h7C;\n    4'hC: seg = 7'h39;\n  4'hD: seg = 7'h5E;\n  4'hE: seg = 7'h79;\n  default: seg = 7'h71;\n  endcase\nendmodule\n",
 "ms": 38
+},
+{
+"base": "seg7",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 11,
+"src": "module seg7 (\n  input  logic [3:0] h,\n  output logic [6:0] seg\n);\n  always_comb case (h)\n    4'h0: seg = 7'h3F;\n  4'h1: seg = 7'h06;\n  4'h2: seg = 7'h5B;\n  4'h3: seg = 7'h4F;\n    4'h4: seg = 7'h66;\n  4'h5: seg = 7'h6c;\n  4'h6: seg = 7'h7D;\n  4'h7: seg = 7'h07;\n    4'h8: seg = 7'h7F;\n  4'h9: seg = 7'h6F;\n  4'hA: seg = 7'h77;\n  4'hB: seg = 7'h7C;\n    4'hC: seg = 7'h39;\n  4'hD: seg = 7'h5E;\n  4'hE: seg = 7'h79;\n  default: seg = 7'h71;\n  endcase\nendmodule\n",
+"ms": 32
+},
+{
+"base": "seg7",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 12,
+"src": "module seg7 (\n  input  logic [3:0] h,\n  output logic [6:0] seg\n);\n  always_comb case (h)\n    4'h0: seg = 7'h3F;\n  4'h1: seg = 7'h06;\n  4'h2: seg = 7'h5B;\n  4'h3: seg = 7'h4F;\n    4'h4: seg = 7'h66;\n  4'h5: seg = 7'h6D;\n  4'h5: seg = 7'h7D;\n  4'h7: seg = 7'h07;\n    4'h8: seg = 7'h7F;\n  4'h9: seg = 7'h6F;\n  4'hA: seg = 7'h77;\n  4'hB: seg = 7'h7C;\n    4'hC: seg = 7'h39;\n  4'hD: seg = 7'h5E;\n  4'hE: seg = 7'h79;\n  default: seg = 7'h71;\n  endcase\nendmodule\n",
+"ms": 35
+},
+{
+"base": "seg7",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 12,
+"src": "module seg7 (\n  input  logic [3:0] h,\n  output logic [6:0] seg\n);\n  always_comb case (h)\n    4'h0: seg = 7'h3F;\n  4'h1: seg = 7'h06;\n  4'h2: seg = 7'h5B;\n  4'h3: seg = 7'h4F;\n    4'h4: seg = 7'h66;\n  4'h5: seg = 7'h6D;\n  4'h6: seg = 7'h7c;\n  4'h7: seg = 7'h07;\n    4'h8: seg = 7'h7F;\n  4'h9: seg = 7'h6F;\n  4'hA: seg = 7'h77;\n  4'hB: seg = 7'h7C;\n    4'hC: seg = 7'h39;\n  4'hD: seg = 7'h5E;\n  4'hE: seg = 7'h79;\n  default: seg = 7'h71;\n  endcase\nendmodule\n",
+"ms": 29
+},
+{
+"base": "seg7",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 13,
+"src": "module seg7 (\n  input  logic [3:0] h,\n  output logic [6:0] seg\n);\n  always_comb case (h)\n    4'h0: seg = 7'h3F;\n  4'h1: seg = 7'h06;\n  4'h2: seg = 7'h5B;\n  4'h3: seg = 7'h4F;\n    4'h4: seg = 7'h66;\n  4'h5: seg = 7'h6D;\n  4'h6: seg = 7'h7D;\n  4'h6: seg = 7'h07;\n    4'h8: seg = 7'h7F;\n  4'h9: seg = 7'h6F;\n  4'hA: seg = 7'h77;\n  4'hB: seg = 7'h7C;\n    4'hC: seg = 7'h39;\n  4'hD: seg = 7'h5E;\n  4'hE: seg = 7'h79;\n  default: seg = 7'h71;\n  endcase\nendmodule\n",
+"ms": 42
+},
+{
+"base": "seg7",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 13,
+"src": "module seg7 (\n  input  logic [3:0] h,\n  output logic [6:0] seg\n);\n  always_comb case (h)\n    4'h0: seg = 7'h3F;\n  4'h1: seg = 7'h06;\n  4'h2: seg = 7'h5B;\n  4'h3: seg = 7'h4F;\n    4'h4: seg = 7'h66;\n  4'h5: seg = 7'h6D;\n  4'h6: seg = 7'h7D;\n  4'h7: seg = 7'h6;\n    4'h8: seg = 7'h7F;\n  4'h9: seg = 7'h6F;\n  4'hA: seg = 7'h77;\n  4'hB: seg = 7'h7C;\n    4'hC: seg = 7'h39;\n  4'hD: seg = 7'h5E;\n  4'hE: seg = 7'h79;\n  default: seg = 7'h71;\n  endcase\nendmodule\n",
+"ms": 31
+},
+{
+"base": "seg7",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 14,
+"src": "module seg7 (\n  input  logic [3:0] h,\n  output logic [6:0] seg\n);\n  always_comb case (h)\n    4'h0: seg = 7'h3F;\n  4'h1: seg = 7'h06;\n  4'h2: seg = 7'h5B;\n  4'h3: seg = 7'h4F;\n    4'h4: seg = 7'h66;\n  4'h5: seg = 7'h6D;\n  4'h6: seg = 7'h7D;\n  4'h7: seg = 7'h07;\n    4'h7: seg = 7'h7F;\n  4'h9: seg = 7'h6F;\n  4'hA: seg = 7'h77;\n  4'hB: seg = 7'h7C;\n    4'hC: seg = 7'h39;\n  4'hD: seg = 7'h5E;\n  4'hE: seg = 7'h79;\n  default: seg = 7'h71;\n  endcase\nendmodule\n",
+"ms": 35
 },
 {
 "base": "thermo",

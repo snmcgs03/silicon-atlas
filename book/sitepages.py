@@ -1,4 +1,4 @@
-"""The platform pages around the book: Start here, Tracks, Lab, Interviews, Playground.
+"""The platform pages around the book: Start here, Tracks, Lab, Interviews, Workbench.
 
 build(ctx) returns {filename: html}. ctx carries page(), css, the volumes (with their tables of
 contents, to resolve and check every chapter link), the repository root and the evidence files.
@@ -11,17 +11,17 @@ GH = "https://github.com/snmcgs03/silicon-atlas"
 YOWASP_VER = "0.71.188-dev.1267"
 E = html.escape
 
-NAV = [("index.html", "Book"), ("learn.html", "Lessons"), ("tracks.html", "Tracks"), ("lab.html", "Lab"), ("interviews.html", "Interviews"),
-       ("playground.html", "Playground"), ("start.html", "Guide")]
+NAV = [("index.html", "Book"), ("learn.html", "Lessons"), ("tracks.html", "Routes"), ("lab.html", "Proving Ground"), ("interviews.html", "Interview Room"),
+       ("playground.html", "Workbench"), ("start.html", "Legend"), ("me.html", "My Atlas")]
 
 def topbar(active):
     links = "".join(f'<a href="{h}"{" class=on" if h == active else ""}>{t}</a>' for h, t in NAV)
     return (f'<div class="topbar"><a class="mark" href="index.html">Silicon Atlas</a><nav>{links}'
-            f'<a href="{GH}" target="_blank" rel="noopener">GitHub &#8599;</a></nav>'
+            f'<a href="{GH}" target="_blank" rel="noopener" class="gh" aria-label="Source on GitHub" title="Source on GitHub">GitHub &#8599;</a></nav>'
             f'<button class="ksearch" type="button" aria-label="Search everything"><span>Search</span><kbd>Ctrl K</kbd></button>'
-            f'<a class="btn-gold" href="start.html">Start here &#8594;</a></div>' + KSEARCH)
+            f'<a class="btn-gold tstart" href="start.html">Start &#8594;</a></div>' + KSEARCH)
 
-KSEARCH = r"""<div class="kpal" hidden><div class="kbox"><input type="search" placeholder="Search lessons, chapters, Lab problems, interview questions" aria-label="Search everything"><ol></ol><p class="khelp">&#8593;&#8595; to move &#183; Enter to open &#183; Esc to close</p></div></div>
+KSEARCH = r"""<div class="kpal" hidden><div class="kbox"><input type="search" placeholder="Search lessons, chapters, problems, interview questions" aria-label="Search everything"><ol></ol><p class="khelp">&#8593;&#8595; to move &#183; Enter to open &#183; Esc to close</p></div></div>
 <script>(function(){const pal=document.querySelector('.kpal'),inp=pal.querySelector('input'),ol=pal.querySelector('ol');let idx=null,cur=0,hits=[];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function load(){if(idx)return;try{idx=await (await fetch('search.json')).json();}catch(e){idx=[];}}
@@ -37,7 +37,7 @@ else if(e.key==='Enter'&&hits[cur]){location.href=hits[cur][2];close();}}});})()
 def footer():
     return (f'<footer class="foot navy-bg"><p><b>Silicon Atlas</b> &#169; 2026 Shashank Nadig M. '
             f'Text and figures: CC BY-SA 4.0. RTL, software and tools: Apache-2.0. '
-            f'Lab grading runs <a href="https://yowasp.org/" style="color:#c9b8ff">YoWASP Yosys</a> (ISC licence) in your browser. '
+            f'Proving Ground grading runs <a href="https://yowasp.org/" style="color:#c9b8ff">YoWASP Yosys</a> (ISC licence) in your browser. '
             f'Source: <a href="{GH}" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas</a>.</p></footer>')
 
 def phero(kicker, title, accent, lead, stats=(), ctas=""):
@@ -115,9 +115,9 @@ def search_index(ctx, L):
     for v in ctx["vols"]:
         if v.get("empty"): continue
         out += [["Chapter", t[2], f'vol{v["n"]}.html#{t[1]}', f'Volume {v["n"]}: {v["title"]}'] for t in v["toc"] if t[0] == "ch"]
-    out += [["Lab", p["title"], f'lab.html#{p["id"]}', f'{p["kindl"]} · {p["track"]} · {p["area"]}'] for p in lab.all_exports()]
+    out += [["Proving Ground", p["title"], f'lab.html#{p["id"]}', f'{p["kindl"]} · {p["track"]} · {p["area"]}'] for p in lab.all_exports()]
     out += [["Interview", re.sub("<[^>]+>", "", t[2]), f"interviews.html#q{i + 1}", t[0]] for i, t in enumerate(interviews_data.T)]
-    out += [["Track", t["name"], f'tracks.html#{t["id"]}', t["out"]] for t in TRACKS]
+    out += [["Route", t["name"], f'tracks.html#{t["id"]}', t["out"]] for t in TRACKS]
     return json.dumps(out, separators=(",", ":"))
 
 # ----------------------------------------------------------------------------- tracks
@@ -216,8 +216,8 @@ def track_steps(tr, reg, probs):
                 items += [("lab", f"lab.html#{p['id']}", p["title"]) for p in ps]
             elif k == "iv":
                 n = sum(1 for t in interviews_data.T if t[0] == s[1])
-                if not n: reg.problems.append(f"platform: no interview trees for {s[1]}")
-                items.append(("iv", f"interviews.html#t={s[1]}", f"{s[1]}: {n} question trees"))
+                if not n: reg.problems.append(f"platform: no interview questions for {s[1]}")
+                items.append(("iv", f"interviews.html#t={s[1]}", f"{s[1]}: {n} interview questions"))
             elif k == "run": items.append(("run", s[1], s[2]))
         out.append((name, items))
     return out
@@ -239,16 +239,16 @@ def page_tracks(ctx, reg, probs):
                 if k == "run": li.append(f'<li class="k-run"><span class="kk">Run</span><code>{E(h)}</code> <i>{E(t)}</i></li>')
                 else:
                     lab_id = h.split("#")[1] if k == "lab" else ""
-                    li.append(f'<li class="k-{k}"{f" data-lab={lab_id}" if lab_id else ""}><span class="kk">{dict(read="Read", lab="Lab", iv="Practise")[k]}</span>'
+                    li.append(f'<li class="k-{k}"{f" data-lab={lab_id}" if lab_id else ""}><span class="kk">{dict(read="Read", lab="Prove", iv="Interview")[k]}</span>'
                               f'<a href="{h}">{E(t)}</a></li>')
             ms.append(f'<div class="tmod"><div class="tnum">{i}</div><div><h4>{E(name)}</h4><ul>{"".join(li)}</ul></div></div>')
         bodies.append(f'<section class="track" id="{tr["id"]}" style="--tc:{tr["col"]}"><div class="thead"><h2>{E(tr["name"])}</h2>'
                       f'<p><b>For:</b> {E(tr["who"])}</p><p><b>You will be able to:</b> {E(tr["out"])}</p></div>{"".join(ms)}</section>')
-    inner = (topbar("tracks.html") + phero("Tracks", "Learning", "tracks",
-             "Each track is a route through the book, the Lab and the interview trees for one job. Follow the modules in order; Lab problems you solve are ticked here too.",
-             [(len(TRACKS), "tracks"), (ctx["stats"]["chapters"], "chapters"), (len(lab.all_exports()), "lab problems"), (len(interviews_data.T), "question trees")])
+    inner = (topbar("tracks.html") + phero("Routes", "Routes through", "the atlas",
+             "Each route takes one job through the book, the Proving Ground and the Interview Room. Follow the modules in order; problems you prove are ticked here too.",
+             [(len(TRACKS), "routes"), (ctx["stats"]["chapters"], "chapters"), (len(lab.all_exports()), "graded problems"), (len(interviews_data.T), "interview questions")])
              + f'<main class="band"><div class="band-in"><div class="tcards">{"".join(cards)}</div>{"".join(bodies)}</div></main>' + footer())
-    return ctx["page"]("Silicon Atlas · Tracks", "Learning tracks: RTL design, verification, architecture, SoC, protocols, physical design, low power, analog, embedded, accelerators, EDA, leadership.",
+    return ctx["page"]("Silicon Atlas · Routes", "Role-based routes: RTL design, verification, architecture, SoC, protocols, physical design, low power, analog, embedded, accelerators, EDA, leadership.",
                        inner, ctx["css"], TRACKS_JS, "tracks.html")
 
 TRACKS_JS = r"""
@@ -268,10 +268,10 @@ def page_lab(ctx, reg, probs_list):
     proof = (f'Every problem is checked before release: the reference solution passes, the starter fails, every hidden bug is caught '
              f'({ev.get("solutions_pass", "?")}/{ev.get("problems", "?")} validated, {ev.get("mutants", "?")} hidden bugs).') if ev else ""
     tracks = sorted({p["track"] for p in lab.PROBLEMS})
-    inner = (topbar("lab.html") + phero("Silicon Lab", "Practise on", "real RTL",
+    inner = (topbar("lab.html") + phero("Proving Ground", "Prove it on", "real RTL",
              "Write, fix, optimise and verify hardware in your browser. Your code is graded by Yosys running locally (WebAssembly): "
              "it is <b>proved</b> equal to the specification, cycle by cycle from reset, not just simulated on a few vectors. Nothing is uploaded.",
-             [(len(ALL), "problems"), (len(tracks), "tracks"), ("5", "kinds: implement, fix, debug, optimise, verify")])
+             [(len(ALL), "problems"), (len(tracks), "areas"), ("5", "kinds: implement, fix, debug, optimise, verify")])
              + f'''<main class="lab band"><div class="band-in labgrid">
 <aside class="lablist"><input id="lq" type="search" placeholder="Filter problems" aria-label="Filter problems">
 <div class="lfil" id="lfil"></div><div id="lprog" class="lprog"></div><ol id="lol"></ol></aside>
@@ -287,7 +287,7 @@ def page_lab(ctx, reg, probs_list):
 </div></main>
 <script id="lab-data" type="application/json">{data}</script>''' + footer())
     js = LAB_JS.replace("__WORKER__", json.dumps(WORKER_JS)).replace("__VER__", YOWASP_VER)
-    return ctx["page"]("Silicon Atlas · Silicon Lab", "Graded RTL and verification problems, proved correct in your browser with Yosys.", inner, ctx["css"], js, "lab.html")
+    return ctx["page"]("Silicon Atlas · Proving Ground", "Graded RTL and verification problems, proved correct in your browser with Yosys.", inner, ctx["css"], js, "lab.html")
 
 WORKER_JS = r"""
 let runYosys = null, src = '';
@@ -357,7 +357,9 @@ function trace(log, kind){
   const rows = {}; const times = new Set(); let inTable = false;
   for (const line of log.split('\n')) {
     if (/Time\s+Signal Name/.test(line)) { inTable = true; continue; }
+    if (/^\s*Signal Name\s+Dec/.test(line)) { inTable = 'comb'; continue; }
     if (!inTable) continue;
+    if (inTable === 'comb') { const c = line.match(/^\s*\\?(\S+)\s+(-?\d+|\S+)\s+(\S+)\s+(\S+)\s*$/); if (c && !/^-+$/.test(c[1])) { (rows[c[1]] = rows[c[1]] || {})[0] = c[3]; times.add(0); continue; } }
     const m = line.match(/^\s*(\d+)\s+\\?(\S+)\s+(-?\d+|-?x+|\S+)\s+(\S+)\s+(\S+)\s*$/);
     if (m) { (rows[m[2]] = rows[m[2]] || {})[+m[1]] = m[4]; times.add(+m[1]); continue; }
     if (/^\s*init\s/.test(line) || /^\s*-+/.test(line)) continue;
@@ -368,13 +370,67 @@ function trace(log, kind){
   const g0 = names.filter(n=>n.startsWith('gold_'));
   if (g0.length) { const bad = T.find(t=>g0.some(g=>(rows[g]||{})[t]!==(rows['gate_'+g.slice(5)]||{})[t])); if (bad!==undefined) T = T.filter(t=>t<=bad); }
   const ins = names.filter(n=>n.startsWith('in_')), gold = names.filter(n=>n.startsWith('gold_'));
-  let html = '<div class="trace"><table><tr><th>cycle</th>'+T.map(t=>'<th>'+t+'</th>').join('')+'</tr>';
-  const row = (label, n, cls, cmp) => '<tr class="'+cls+'"><td>'+esc(label)+'</td>'+T.map(t=>{ const v=(rows[n]||{})[t]; const bad = cmp && (rows[cmp]||{})[t]!==v; return '<td'+(bad?' class="bad"':'')+'>'+esc(v===undefined?'':v)+'</td>'; }).join('')+'</tr>';
+  const lanes = [];
   if (gold.length) {
-    for (const n of ins) html += row(n.slice(3), n, 'tin');
-    for (const g of gold) { const o=g.slice(5); html += row('expected '+o, g, 'texp'); html += row('yours '+o, 'gate_'+o, 'tyou', g); }
-  } else { for (const n of names) html += row(n, n, ''); }
-  return html + '</table><p class="tnote">Values in hex. '+(gold.length?'Cycle 1 applies reset; the trace ends at the first cycle where your design differs (red).':'The checker failed at the last cycle shown.')+'</p></div>';
+    for (const n of ins) lanes.push({label:n.slice(3), n, cls:'tin'});
+    for (const g of gold) { const o=g.slice(5); lanes.push({label:'expected '+o, n:g, cls:'texp'}); lanes.push({label:'yours '+o, n:'gate_'+o, cls:'tyou', cmp:g}); }
+  } else for (const n of names) lanes.push({label:n, n, cls:''});
+  let tbl = '<table><tr><th>cycle</th>'+T.map(t=>'<th>'+t+'</th>').join('')+'</tr>';
+  for (const L of lanes) tbl += '<tr class="'+L.cls+'"><td>'+esc(L.label)+'</td>'+T.map(t=>{ const v=(rows[L.n]||{})[t]; const bad = L.cmp && (rows[L.cmp]||{})[t]!==v; return '<td'+(bad?' class="bad"':'')+'>'+esc(v===undefined?'':v)+'</td>'; }).join('')+'</tr>';
+  tbl += '</table>';
+  if (T.length === 1) return '<div class="trace"><div class="tview">'+tbl.replace('<th>cycle</th><th>0</th>','<th>signal</th><th>value</th>')+'</div><p class="tnote">Values in hex. One input combination where your output differs from the specification (red).</p></div>';
+  const id = 'wv'+(++trace.n);
+  setTimeout(()=>waveInit(id, rows, T, lanes), 0);
+  return '<div class="trace"><div class="wtabs"><button class="on" data-v="w">Waveform</button><button data-v="t">Table</button><span class="wz"><button data-z="-">&#8722;</button><button data-z="+">+</button></span></div>'+
+    '<div class="wview" id="'+id+'"></div><div class="tview" hidden>'+tbl+'</div>'+
+    '<p class="tnote">Values in hex. '+(gold.length?'Cycle 1 applies reset; the trace ends at the first cycle where your design differs (red). Move over the waveform to read values at a cycle.':'The checker failed at the last cycle shown.')+'</p></div>';
+}
+trace.n = 0;
+// ---- waveform viewer: clock, single bits as levels, buses as hexagons; red where yours differs from expected
+function waveInit(id, rows, T, lanes){
+  const host = document.getElementById(id); if (!host) return;
+  const box = host.closest('.trace'); let cw = Math.max(34, Math.min(70, 640 / T.length));
+  const bitOnly = n => T.every(t=>{ const v=(rows[n]||{})[t]; return v===undefined || v==='0' || v==='1'; });
+  const partner = n => n.startsWith('gold_') ? 'gate_'+n.slice(5) : n.startsWith('gate_') ? 'gold_'+n.slice(5) : n;
+  const isBit = n => bitOnly(n) && bitOnly(partner(n));
+  const LW = 120, LH = 30, top = 22;
+  function draw(){
+    const W = LW + T.length*cw + 10, H = top + (lanes.length+1)*LH + 8;
+    let g = '';
+    // grid and cycle numbers
+    T.forEach((t,i)=>{ const x = LW + i*cw; g += '<line x1="'+x+'" y1="'+(top-6)+'" x2="'+x+'" y2="'+(H-6)+'" class="wg"/><text x="'+(x+cw/2)+'" y="14" class="wc">'+t+'</text>'; });
+    // clock lane
+    let y = top + 6, d = 'M'+LW+' '+(y+16);
+    T.forEach((t,i)=>{ const x = LW+i*cw; d += ' V'+(y+2)+' H'+(x+cw/2)+' V'+(y+16)+' H'+(x+cw); });
+    g += '<text x="8" y="'+(y+14)+'" class="wl">clk</text><path d="'+d+'" class="wclk"/>';
+    lanes.forEach((L,k)=>{
+      const y0 = top + (k+1)*LH + 6, r = rows[L.n]||{}, c = L.cmp ? (rows[L.cmp]||{}) : null;
+      g += '<text x="8" y="'+(y0+14)+'" class="wl '+L.cls+'">'+esc(L.label.length>15?L.label.slice(0,14)+'…':L.label)+'</text>';
+      T.forEach((t,i)=>{ if (c && c[t]!==r[t]) g += '<rect x="'+(LW+i*cw)+'" y="'+(y0-2)+'" width="'+cw+'" height="'+(LH-6)+'" class="wbad"/>'; });
+      if (isBit(L.n)) {
+        let p = ''; T.forEach((t,i)=>{ const v = r[t]==='1' ? y0+2 : y0+18, x = LW+i*cw; p += (i?' V'+v:'M'+x+' '+v)+' H'+(x+cw); });
+        g += '<path d="'+p+'" class="wbit '+L.cls+'"/>';
+      } else {
+        let i = 0;
+        while (i < T.length) { let j = i; while (j+1 < T.length && r[T[j+1]]===r[T[i]]) j++;
+          const x1 = LW+i*cw, x2 = LW+(j+1)*cw, m = 4;
+          g += '<path d="M'+x1+' '+(y0+10)+' L'+(x1+m)+' '+(y0+2)+' H'+(x2-m)+' L'+x2+' '+(y0+10)+' L'+(x2-m)+' '+(y0+18)+' H'+(x1+m)+' Z" class="wbus '+L.cls+'"/>';
+          const v = r[T[i]]; if (v!==undefined && x2-x1 > 18) g += '<text x="'+((x1+x2)/2)+'" y="'+(y0+14)+'" class="wv">'+esc(String(v).length*7 > x2-x1-8 ? String(v).slice(0, Math.max(1,(x2-x1-8)/7|0))+'…' : v)+'</text>';
+          i = j+1; }
+      }
+    });
+    g += '<line class="wcur" x1="-10" x2="-10" y1="'+(top-6)+'" y2="'+(H-6)+'"/>';
+    host.innerHTML = '<div class="wscroll"><svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'+g+'</svg></div><div class="wread"></div>';
+    const svg = host.querySelector('svg'), cur = svg.querySelector('.wcur'), rd = host.querySelector('.wread');
+    svg.addEventListener('pointermove', e=>{ const b = svg.getBoundingClientRect(), x = e.clientX - b.left, i = Math.floor((x-LW)/cw);
+      if (i<0 || i>=T.length) { rd.innerHTML=''; cur.setAttribute('x1',-10); cur.setAttribute('x2',-10); return; }
+      const cx = LW + i*cw + cw/2; cur.setAttribute('x1',cx); cur.setAttribute('x2',cx);
+      rd.innerHTML = '<b>cycle '+T[i]+'</b>' + lanes.map(L=>{ const v=(rows[L.n]||{})[T[i]], bad = L.cmp && (rows[L.cmp]||{})[T[i]]!==v; return '<span class="'+(bad?'bad':'')+'">'+esc(L.label)+' = <code>'+esc(v===undefined?'-':v)+'</code></span>'; }).join(''); });
+  }
+  draw();
+  box.querySelector('.wtabs').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.v) { box.querySelectorAll('.wtabs [data-v]').forEach(x=>x.classList.toggle('on', x===b)); box.querySelector('.wview').hidden = b.dataset.v!=='w'; box.querySelector('.tview').hidden = b.dataset.v!=='t'; box.querySelector('.wz').hidden = b.dataset.v!=='w'; }
+    if (b.dataset.z) { cw = Math.max(18, Math.min(140, cw * (b.dataset.z==='+' ? 1.35 : 1/1.35))); draw(); } };
 }
 function errors(log){ const l = log.split('\n').filter(x=>/ERROR|error:|syntax error|Warning: (Identifier|wire)/.test(x)).slice(0,6); return l.length ? '<pre class="lerr">'+esc(l.join('\n'))+'</pre>' : '<pre class="lerr">'+esc(log.split('\n').slice(-12).join('\n'))+'</pre>'; }
 
@@ -451,23 +507,30 @@ def page_interviews(ctx, reg, probs):
         reg.title(ch)
         if lab_id and lab_id not in probs: reg.problems.append(f"platform: interview links missing lab problem {lab_id}")
         fu = "".join(f'<li><p class="fq">{fq}</p><div class="fa">{fa}</div></li>' for fq, fa in fus)
-        links = f'<a href="{ch}">Chapter: {E(reg.title(ch))}</a>' + (f' &#183; <a href="lab.html#{lab_id}">Lab: {E(probs[lab_id]["title"])}</a>' if lab_id in probs else "")
+        links = f'<a href="{ch}">Chapter: {E(reg.title(ch))}</a>' + (f' &#183; <a href="lab.html#{lab_id}">Prove it: {E(probs[lab_id]["title"])}</a>' if lab_id in probs else "")
         items.append(f'<article class="iv" data-t="{E(tr)}" data-l="{lv}" id="q{i+1}"><header><span class="ivn">Q{i+1}</span><span class="ivt">{E(tr)}</span>'
                      f'<span class="ivl">{"Easy Medium Hard".split()[lv-1]}</span></header><h3>{q}</h3>'
                      f'<button class="reveal">Show the model answer</button><div class="ans" hidden><div class="ma">{a}</div>'
                      f'<h4>Follow-ups the interviewer asks next</h4><ol class="fus">{fu}</ol><p class="ivlinks">{links}</p></div></article>')
     nfu = sum(len(t[4]) for t in interviews_data.T)
-    inner = (topbar("interviews.html") + phero("Interview trees", "Questions that", "go deeper",
+    inner = (topbar("interviews.html") + phero("Interview Room", "Questions that", "go deeper",
              "Each question comes with a model answer and the follow-ups a good interviewer asks next, the way a real loop drills down. Answer aloud first, then reveal. Every tree links to the chapter that teaches it.",
-             [(len(interviews_data.T), "question trees"), (nfu, "follow-ups"), (len(tracks), "tracks")])
+             [(len(interviews_data.T), "interview questions"), (nfu, "follow-ups"), (len(tracks), "areas")])
              + f'''<main class="band"><div class="band-in ivwrap">
+<section class="mock" id="mock"><div class="mockh"><div><span class="pillk">Mock interview</span><h2>Practise like the real loop</h2>
+<p>Random questions, a timer per question, answer aloud, then reveal and score yourself honestly. The interviewer drills into one follow-up. At the end you get a report of weak topics with the chapters to read.</p></div>
+<div class="mockc"><label>Area<select id="mtr"><option value="">Any area</option>{"".join(f'<option>{E(t)}</option>' for t in tracks)}</select></label>
+<label>Level<select id="mlv"><option value="">Mixed</option><option value="1">Easy</option><option value="2">Medium</option><option value="3">Hard</option></select></label>
+<label>Questions<select id="mn"><option>5</option><option selected>8</option><option>12</option></select></label>
+<label>Minutes each<select id="mmin"><option>2</option><option selected>3</option><option>5</option></select></label>
+<button class="btn-gold" id="mgo">Start interview &#8594;</button></div></div><div id="mstage" hidden></div><div id="mhist"></div></section>
 <div class="ivbar"><input id="iq" type="search" placeholder="Search questions" aria-label="Search questions">
 <div id="ivf">{"".join(f'<button class="chipb" data-t="{E(t)}">{E(t)}</button>' for t in [""] + tracks).replace('data-t="">', 'data-t="">All')}</div>
 <label class="ivmode"><input type="checkbox" id="ivopen"> Show all answers</label></div>
 <div id="ivlist">{"".join(items)}</div>
 <p class="note">For a full interview loop by role (RTL, DV, architecture, PD, firmware), see also <a href="vol16.html#interview">Volume 16: Interview questions by role</a>.</p>
 </div></main>''' + footer())
-    return ctx["page"]("Silicon Atlas · Interview trees", "Chip-design interview questions with model answers and follow-ups: RTL, verification, architecture, SoC, timing, CDC, low power, firmware.",
+    return ctx["page"]("Silicon Atlas · Interview Room", "Chip-design interview questions with model answers and follow-ups: RTL, verification, architecture, SoC, timing, CDC, low power, firmware.",
                        inner, ctx["css"], IV_JS, "interviews.html")
 
 IV_JS = r"""
@@ -482,6 +545,47 @@ document.getElementById('iq').oninput = apply;
 document.getElementById('ivlist').onclick = e=>{ const b=e.target.closest('.reveal'); if(!b) return; const a=b.nextElementSibling; a.hidden=!a.hidden; b.textContent = a.hidden?'Show the model answer':'Hide the answer'; };
 document.getElementById('ivopen').onchange = e=>{ L.forEach(a=>{ a.querySelector('.ans').hidden=!e.target.checked; a.querySelector('.reveal').textContent = e.target.checked?'Hide the answer':'Show the model answer'; }); };
 apply();
+// ---- mock interview
+const st = document.getElementById('mstage'), KEY='atlas.mock', IVK='atlas.iv';
+const load=k=>{ try { return JSON.parse(localStorage.getItem(k)||'null'); } catch(e){ return null; } }, save=(k,v)=>{ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
+let S = null, tick = null;
+function shuffle(a){ for (let i=a.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]]; } return a; }
+document.getElementById('mgo').onclick = ()=>{
+  const tr=document.getElementById('mtr').value, lv=document.getElementById('mlv').value, n=+document.getElementById('mn').value;
+  let pool = L.filter(a=>(!tr||a.dataset.t===tr)&&(!lv||a.dataset.l===lv));
+  const prev = load(IVK)||{}; pool = shuffle(pool).sort((a,b)=>((prev[a.id]||0)===2)-((prev[b.id]||0)===2));   // unseen and weak first
+  S = {q: pool.slice(0,n), i:0, res:[], sec:60*+document.getElementById('mmin').value, tr: tr||'Any track'};
+  if (!S.q.length) return; st.hidden=false; show(); st.scrollIntoView({behavior:'smooth', block:'start'}); };
+function clock(left){ const el=st.querySelector('.mclock'); if(!el) return; const m=Math.max(0,left); el.textContent=(m/60|0)+':'+String(m%60).padStart(2,'0'); el.classList.toggle('late', left<=15); el.style.setProperty('--p', (100*Math.max(0,left)/S.sec)+'%'); }
+function show(){ clearInterval(tick); const a=S.q[S.i]; const fus=[...a.querySelectorAll('.fus li')]; const fu=fus.length?fus[Math.random()*fus.length|0]:null;
+  st.innerHTML='<div class="mtop"><span>Question '+(S.i+1)+' of '+S.q.length+' &#183; '+a.dataset.t+'</span><span class="mclock" style="--p:100%"></span><button class="btn-ghost2 mstop">End</button></div>'+
+   '<div class="mbar"><i style="width:'+(100*S.i/S.q.length)+'%"></i></div><h3 class="mq">'+a.querySelector('h3').innerHTML+'</h3>'+
+   '<p class="mhint">Answer aloud, as if to the interviewer. Then reveal.</p><button class="btn-gold mrev">Reveal model answer</button>'+
+   '<div class="mans" hidden><div class="ma">'+a.querySelector('.ma').innerHTML+'</div>'+
+   (fu?'<div class="mfu"><b>The interviewer follows up:</b><p>'+fu.querySelector('.fq').innerHTML+'</p><button class="btn-ghost2 mfr">Reveal</button><div class="fa" hidden>'+fu.querySelector('.fa').innerHTML+'</div></div>':'')+
+   '<p class="mrate">How did you do?</p><div class="mscore"><button data-s="2">&#10003; Nailed it</button><button data-s="1">~ Partly</button><button data-s="0">&#10007; Missed</button></div></div>';
+  let left=S.sec; clock(left); tick=setInterval(()=>{ left--; clock(left); if(left===0) reveal(); },1000);
+  function reveal(){ clearInterval(tick); st.querySelector('.mans').hidden=false; st.querySelector('.mrev').hidden=true; }
+  st.querySelector('.mrev').onclick=reveal;
+  const fr=st.querySelector('.mfr'); if(fr) fr.onclick=()=>{ fr.nextElementSibling.hidden=false; fr.hidden=true; };
+  st.querySelector('.mstop').onclick=()=>{ clearInterval(tick); report(); };
+  st.querySelector('.mscore').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; S.res.push({a, s:+b.dataset.s, t:S.sec-left}); S.i++; S.i<S.q.length?show():report(); };
+}
+function report(){ clearInterval(tick); if(!S.res.length){ st.hidden=true; return; }
+  const iv=load(IVK)||{}; S.res.forEach(r=>iv[r.a.id]=r.s); save(IVK,iv);
+  const pts=S.res.reduce((x,r)=>x+r.s,0), pct=Math.round(50*pts/S.res.length);
+  const h=load(KEY)||[]; h.push({d:new Date().toISOString().slice(0,10), tr:S.tr, n:S.res.length, pct}); save(KEY,h.slice(-50));
+  const weak=S.res.filter(r=>r.s<2);
+  const by={}; S.res.forEach(r=>{ const t=r.a.dataset.t; by[t]=by[t]||[0,0]; by[t][0]+=r.s; by[t][1]+=2; });
+  st.innerHTML='<div class="mrep"><div class="mring" style="--p:'+pct+'%"><b>'+pct+'%</b><span>score</span></div><div><h3>'+(pct>=80?'Strong round.':pct>=50?'Solid, with gaps to close.':'Good practice: now read and retry.')+'</h3>'+
+   '<p>'+S.res.length+' questions &#183; '+S.res.filter(r=>r.s===2).length+' nailed &#183; '+S.res.filter(r=>r.s===1).length+' partly &#183; '+S.res.filter(r=>r.s===0).length+' missed &#183; average '+Math.round(S.res.reduce((x,r)=>x+r.t,0)/S.res.length)+' s per answer</p>'+
+   '<div class="mtr">'+Object.entries(by).map(([t,v])=>'<span><i style="--p:'+(100*v[0]/v[1])+'%"></i>'+t+'</span>').join('')+'</div></div></div>'+
+   (weak.length?'<h4>Read before the next round</h4><ul class="mweak">'+weak.map(r=>'<li><a href="#'+r.a.id+'">'+r.a.querySelector('h3').textContent+'</a> '+r.a.querySelector('.ivlinks').innerHTML+'</li>').join('')+'</ul>':'')+
+   '<div class="lbtns">'+(weak.length?'<button class="btn-gold mretry">Retry the '+weak.length+' I missed</button>':'')+'<button class="btn-ghost2 mclose">Close</button></div>';
+  const rt=st.querySelector('.mretry'); if(rt) rt.onclick=()=>{ S={q:weak.map(r=>r.a), i:0, res:[], sec:S.sec, tr:S.tr}; show(); };
+  st.querySelector('.mclose').onclick=()=>{ st.hidden=true; hist(); }; hist(); }
+function hist(){ const h=load(KEY)||[]; document.getElementById('mhist').innerHTML = h.length ? '<p class="mh">Your last rounds: '+h.slice(-6).reverse().map(x=>'<span>'+x.d+' &#183; '+x.tr+' &#183; <b>'+x.pct+'%</b></span>').join('')+'</p>' : ''; }
+hist();
 })();
 """
 
@@ -539,32 +643,8 @@ endmodule
 }
 
 def page_playground(ctx):
-    data = json.dumps(PRESETS).replace("</", "<\\/")
-    inner = (topbar("playground.html") + phero("Playground", "Hardware", "scratchpad",
-             "Synthesise, compare and prove SystemVerilog in your browser with Yosys (WebAssembly). The top module must be called <code>top</code>. "
-             "For RISC-V assembly, every runnable listing in the book has its own Run button.")
-             + '''<main class="band"><div class="band-in pg">
-<div class="pgbar"><label>Example <select id="pgx"></select></label>
-<label>Action <select id="pga"><option value="synth">Synthesise: gates and statistics</option><option value="netlist">Synthesise: gate-level netlist</option>
-<option value="prove">Prove assertions (bounded, from reset)</option><option value="equiv">Equivalence: design A = design B</option><option value="script">Custom Yosys script</option></select></label>
-<label id="pgnl">Cycles <input id="pgn" type="number" min="1" max="60" value="20"></label>
-<button class="btn-gold" id="pgrun">Run</button><span id="pgs" class="lstat"></span></div>
-<div class="pged"><div><div class="lbar"><b>Design A</b><span>top module: <code>top</code></span></div><textarea id="pgA" spellcheck="false"></textarea></div>
-<div id="pgBw"><div class="lbar"><b>Design B</b><span>for equivalence</span></div><textarea id="pgB" spellcheck="false"></textarea></div>
-<div id="pgSw" hidden><div class="lbar"><b>Yosys script</b><span>reads a.v (and b.v)</span></div><textarea id="pgS" spellcheck="false">read_verilog -sv a.v
-synth -flatten -noabc -top top
-stat
-</textarea></div></div>
-<div id="pgr" class="lres"></div>
-<details class="note"><summary>What each action runs</summary><table>
-<tr><td>Synthesise</td><td><code>read_verilog -sv; synth -flatten -noabc -top top; opt -full; stat</code>: generic gates (AND, OR, XOR, MUX, DFF) after optimisation</td></tr>
-<tr><td>Prove</td><td><code>read_verilog -sv -formal; prep; sat -prove-asserts -seq N</code> with reset (<code>rst</code>) held in cycle 1: every <code>assert</code> inside <code>`ifdef FORMAL</code> must hold for every input sequence</td></tr>
-<tr><td>Equivalence</td><td>a miter of A and B; <code>sat -prove</code> for every input (combinational) or N cycles from reset (with a <code>clk</code> port)</td></tr>
-</table><p>ABC technology mapping is not available in the browser build, so gate counts are before ABC.</p></details>
-</div></main>
-<script id="pg-data" type="application/json">''' + data + "</script>" + footer())
-    js = PG_JS.replace("__WORKER__", json.dumps(WORKER_JS)).replace("__VER__", YOWASP_VER)
-    return ctx["page"]("Silicon Atlas · Playground", "Synthesise, compare and formally prove SystemVerilog in the browser.", inner, ctx["css"], js, "playground.html")
+    import workbench
+    return workbench.page(ctx, topbar, phero, footer, YOWASP_VER)
 
 PG_JS = r"""
 (function(){
@@ -639,7 +719,7 @@ COURSES = [
    ("11", "Multi-core: coherence", "vol5.html#coherence", ""),
    ("12", "Memory consistency, locks", "vol5.html#consistency", ""),
    ("13", "Real cores and the frontier", "vol4.html#realcores", ""),
-   ("14", "Review", "vol16.html#cheatsheet", "Interview trees: Architecture")]),
+   ("14", "Review", "vol16.html#cheatsheet", "Interview Room: Architecture")]),
  ("SoC Design and Verification", "PG / industry, 12 weeks", [
    ("1", "Anatomy of an SoC; buses", "vol6.html#buses", "slice, apbregs"),
    ("2", "Store buffer, shared L2, DRAM", "vol6.html#l2dir", ""),
@@ -666,9 +746,9 @@ COURSES = [
 ]
 
 ONBOARD = [
- ("RTL designer", ["Week 1-2: Volume 0 (skim what you know), the RTL track's Lab problems", "Week 3-4: Volume 6 Buses, Clocks and resets, Register maps; build a block on the SoC",
+ ("RTL designer", ["Week 1-2: Volume 0 (skim what you know), the RTL route's Proving Ground problems", "Week 3-4: Volume 6 Buses, Clocks and resets, Register maps; build a block on the SoC",
                    "Month 2: Volume 4 Area and timing; lint and synthesis flow (tests/run_lint.sh, tools/synth)", "Month 3: own a block change end to end through the SoC regression"]),
- ("DV engineer", ["Week 1-2: Verification track chapters; all Verify problems in the Lab", "Week 3-4: run the SoC regression and the co-simulation; read the verification plan chapter",
+ ("DV engineer", ["Week 1-2: Verification route chapters; all Verify problems in the Proving Ground", "Week 3-4: run the SoC regression and the co-simulation; read the verification plan chapter",
                   "Month 2: add a checker or coverage to an existing test runner", "Month 3: write a test plan for a new peripheral and close it"]),
  ("Physical design / STA", ["Week 1-2: Volume 0 Timing and The chip flow; Volume 12 PDK and synthesis", "Week 3-4: Floorplan to routing, physical sign-off; the timing interview tree",
                             "Month 2: Volume 13 Inside STA; reproduce the SKY130 block results", "Month 3: the Tiny Tapeout project end to end"]),
@@ -681,7 +761,7 @@ def page_start(ctx, reg, probs):
                ("tb/", "Testbenches, including the SoC testbench with eight protocol checkers"),
                ("tests/", "The runners behind every claim in the book: each writes a result file into build/"),
                ("sw/", "Software: C and assembly programs, the boot ROM, the mini kernel, the RTOS, OpenSBI payloads, CoreMark port"),
-               ("tools/", "Generators and analysers: SoC generator (tools/socgen), register generator, synthesis, power, CDC, PD, EDA algorithms, the Lab validator"),
+               ("tools/", "Generators and analysers: SoC generator (tools/socgen), register generator, synthesis, power, CDC, PD, EDA algorithms, the Proving Ground validator"),
                ("formal/", "Formal properties and proofs (decoder equivalence, PLIC arbiter, more)"),
                ("configs/socgen/", "SoC configurations in YAML: one file generates the RTL top, headers, linker script, device tree, IP-XACT, datasheet"),
                ("constraints/", "SDC timing constraints for the SoC"), ("upf/", "Power intent (UPF) for the SoC"),
@@ -695,10 +775,10 @@ def page_start(ctx, reg, probs):
         frows.append(f'<tr><td><a href="{GH}/tree/main/{f.rstrip("/")}" target="_blank" rel="noopener"><code>{f}</code></a></td><td>{n}</td><td>{E(d)}</td></tr>')
     st = ctx["stats"]
     inv = [("The book", f'{st["vols"]} volumes, {st["chapters"]} chapters, about {st["words"] // 1000}k words', "index.html", "Read online; every listing is the tested source and links to GitHub"),
-           ("Tracks", f"{len(TRACKS)} role-based routes", "tracks.html", "Pick your job; follow the modules; the Lab ticks your progress"),
-           ("Silicon Lab", f"{len(lab.all_exports())} graded problems", "lab.html", "Implement, fix, optimise, verify; proved correct in your browser"),
-           ("Interview trees", f"{len(interviews_data.T)} questions, {sum(len(t[4]) for t in interviews_data.T)} follow-ups", "interviews.html", "Answer aloud, reveal, drill down"),
-           ("Playground", "Yosys in the browser", "playground.html", "Synthesise, compare, prove your own snippets"),
+           ("Routes", f"{len(TRACKS)} role-based routes", "tracks.html", "Pick your job; follow the modules; the Proving Ground ticks your progress"),
+           ("Proving Ground", f"{len(lab.all_exports())} graded problems", "lab.html", "Implement, fix, optimise, verify; proved correct in your browser"),
+           ("Interview Room", f"{len(interviews_data.T)} questions, {sum(len(t[4]) for t in interviews_data.T)} follow-ups", "interviews.html", "Answer aloud, reveal, drill down"),
+           ("Workbench", "15 tools in the browser", "playground.html", "Simulate, prove, time, test and run SPICE on your own designs"),
            ("Quiz bank", "every 'Check yourself' question", "vol16.html#quizbank", "Self-test by volume"),
            ("Cheat sheet and glossary", "one table per volume", "vol16.html#cheatsheet", "Revision before an exam or interview"),
            ("Runnable examples", "assembly runs in the page; C runs on QEMU at build time", "vol1.html#assembly", "Press Run on any listing marked runnable"),
@@ -707,22 +787,22 @@ def page_start(ctx, reg, probs):
     courses = []
     for name, meta, weeks in COURSES:
         rows = "".join(f'<tr><td>{w}</td><td>{E(t)}</td><td><a href="{h}">{E(reg.title(h))}</a></td><td>{lablinks(x, probs)}</td></tr>' for w, t, h, x in weeks)
-        courses.append(f'<details class="course"><summary><b>{E(name)}</b><span>{E(meta)}</span></summary><table><tr><th>Week</th><th>Topic</th><th>Read</th><th>Lab / practice</th></tr>{rows}</table></details>')
+        courses.append(f'<details class="course"><summary><b>{E(name)}</b><span>{E(meta)}</span></summary><table><tr><th>Week</th><th>Topic</th><th>Read</th><th>Prove / practise</th></tr>{rows}</table></details>')
     onb = "".join(f'<div class="onb"><h4>{E(r)}</h4><ol>{"".join(f"<li>{E(x)}</li>" for x in s)}</ol></div>' for r, s in ONBOARD)
-    roles = [("Student (2nd/3rd year)", "Book: Volume 0 then 1", "tracks.html#rtl"), ("Final-year / fresher job hunting", "RTL or DV track + interview trees", "tracks.html#dv"),
-             ("RTL / DV engineer", "Your track; jump in where the Before-you-read strip says", "tracks.html#rtl"), ("Architect", "Architecture track, then SoC", "tracks.html#arch"),
-             ("PD / STA engineer", "Physical design track", "tracks.html#pd"), ("Firmware engineer", "Embedded track", "tracks.html#sw"),
+    roles = [("Student (2nd/3rd year)", "Book: Volume 0 then 1", "tracks.html#rtl"), ("Final-year / fresher job hunting", "RTL or DV route + Interview Room", "tracks.html#dv"),
+             ("RTL / DV engineer", "Your route; jump in where the Before-you-read strip says", "tracks.html#rtl"), ("Architect", "Architecture route, then SoC", "tracks.html#arch"),
+             ("PD / STA engineer", "Physical design route", "tracks.html#pd"), ("Firmware engineer", "Embedded route", "tracks.html#sw"),
              ("Teacher", "Course packs below", "#teach"), ("Team lead / company", "Onboarding plans below", "#industry")]
     roleh = "".join(f'<a class="role" href="{h}"><b>{E(a)}</b><span>{E(b)}</span></a>' for a, b, h in roles)
-    inner = (topbar("start.html") + phero("Guide", "Start", "here",
+    inner = (topbar("start.html") + phero("Legend", "How to read", "the atlas",
              "What is in Silicon Atlas, where each part lives, and how to use it, whether you are learning, teaching, hiring or building a chip.",
-             [(st["chapters"], "chapters"), (len(lab.all_exports()), "lab problems"), (len(interviews_data.T), "interview trees"), (len(TRACKS), "tracks")])
+             [(st["chapters"], "chapters"), (len(lab.all_exports()), "graded problems"), (len(interviews_data.T), "interview questions"), (len(TRACKS), "routes")])
              + f'''<main class="band"><div class="band-in guide">
 <section id="who"><h2>1. Who are you?</h2><div class="roles">{roleh}</div></section>
 <section id="what"><h2>2. Everything that is here</h2><table class="inv"><tr><th>Part</th><th>Size</th><th>Where</th><th>Use it to</th></tr>{invh}</table></section>
 <section id="how"><h2>3. Three ways to use it</h2><div class="ways">
 <div><h4>Read</h4><p>Open the <a href="index.html">book</a>. Each chapter starts with <b>Before you read</b> (what it assumes) and goals, and ends with <b>Check yourself</b> questions and <b>Where this leads</b>. Search from the home page.</p></div>
-<div><h4>Practise</h4><p>Solve <a href="lab.html">Lab</a> problems (graded by proof in the browser, progress saved on this device), drill <a href="interviews.html">interview trees</a>, try ideas in the <a href="playground.html">Playground</a>.</p></div>
+<div><h4>Practise</h4><p>Solve <a href="lab.html">Proving Ground</a> problems (graded by proof in the browser, progress saved on this device), drill <a href="interviews.html">interview questions</a>, try ideas in the <a href="playground.html">Workbench</a>.</p></div>
 <div><h4>Run</h4><p>Clone the repository and reproduce any result on Linux (Ubuntu 24.04 tested):</p>
 <pre class="code">git clone {GH}.git
 cd silicon-atlas
@@ -735,22 +815,22 @@ python3 tools/socgen/socgen.py configs/socgen/atlas_lite.yaml   # generate a new
 <p>The full list of runners, with what each proves, is in the <a href="{GH}#run-everything" target="_blank" rel="noopener">README</a>.</p></div></div></section>
 <section id="repo"><h2>4. Where things live in the repository</h2><table class="inv"><tr><th>Folder</th><th>Files</th><th>Contents</th></tr>{"".join(frows)}</table></section>
 <section id="teach"><h2>5. For teachers and universities</h2>
-<p>Use any part in a course. Text is CC BY-SA 4.0 (reuse and adapt with credit "Silicon Atlas by Shashank Nadig M", share adaptations alike); code is Apache-2.0. Ready-made course packs, each week mapped to a chapter and Lab problems you can set as graded assignments (students' solutions are checked by the same proofs):</p>
+<p>Use any part in a course. Text is CC BY-SA 4.0 (reuse and adapt with credit "Silicon Atlas by Shashank Nadig M", share adaptations alike); code is Apache-2.0. Ready-made course packs, each week mapped to a chapter and Proving Ground problems you can set as graded assignments (students' solutions are checked by the same proofs):</p>
 {"".join(courses)}
-<p><b>Assessment ideas:</b> Lab problems as weekly assignments (ask for a screenshot of the solved panel or the code); Check-yourself questions as quizzes; the SoC generator as a project (a new configuration, proved and booted); Tiny Tapeout as a capstone.</p>
+<p><b>Assessment ideas:</b> Proving Ground problems as weekly assignments (ask for a screenshot of the solved panel or the code); Check-yourself questions as quizzes; the SoC generator as a project (a new configuration, proved and booted); Tiny Tapeout as a capstone.</p>
 <p><b>Cite it:</b> the repository has a <a href="{GH}/blob/main/CITATION.cff" target="_blank" rel="noopener">CITATION.cff</a>; GitHub's "Cite this repository" button gives APA and BibTeX.</p></section>
 <section id="industry"><h2>6. For companies and teams</h2>
-<p>Use the book and Lab for onboarding, the interview trees for structured interview loops, and the SoC, tests and generator as a reference design. Code is Apache-2.0 (commercial use allowed, keep the notices); text is CC BY-SA 4.0.</p>
+<p>Use the book and the Proving Ground for onboarding, the interview questions for structured interview loops, and the SoC, tests and generator as a reference design. Code is Apache-2.0 (commercial use allowed, keep the notices); text is CC BY-SA 4.0.</p>
 <div class="onbs">{onb}</div></section>
 <section id="faq"><h2>7. Questions</h2>
-<details><summary>Is it free?</summary><p>Yes, all of it: the site, the Lab, the source.</p></details>
-<details><summary>Do I need to install anything for the Lab?</summary><p>No. A modern browser downloads the Yosys engine once (tens of MB, cached). Your code never leaves your device.</p></details>
-<details><summary>Is the Lab a simulator?</summary><p>It is stronger: a SAT solver proves your design equals the specification for <i>every</i> input (combinational) or every input sequence over the stated number of cycles after reset (sequential). When it fails it shows the shortest counterexample.</p></details>
+<details><summary>Is it free?</summary><p>Yes, all of it: the site, the Proving Ground, the source.</p></details>
+<details><summary>Do I need to install anything for the Proving Ground?</summary><p>No. A modern browser downloads the Yosys engine once (tens of MB, cached). Your code never leaves your device.</p></details>
+<details><summary>Is the Proving Ground a simulator?</summary><p>It is stronger: a SAT solver proves your design equals the specification for <i>every</i> input (combinational) or every input sequence over the stated number of cycles after reset (sequential). When it fails it shows the shortest counterexample.</p></details>
 <details><summary>Where is my progress saved?</summary><p>In your browser (local storage), on this device only. Clearing site data resets it.</p></details>
 <details><summary>Can I trust the numbers in the book?</summary><p>Every number comes from a script in <code>tests/</code> or <code>tools/</code> whose output is in the repository; the catalogue shows which suites pass.</p></details>
 <details><summary>I found a mistake. Where do I report it?</summary><p>Open an issue on <a href="{GH}/issues" target="_blank" rel="noopener">GitHub</a>.</p></details>
 </section></div></main>''' + footer())
-    return ctx["page"]("Silicon Atlas · Start here", "Guide to Silicon Atlas: what is included, where it lives, how to use it for learning, teaching and industry.", inner, ctx["css"], "", "start.html")
+    return ctx["page"]("Silicon Atlas · Legend", "The legend of Silicon Atlas: what is included, where it lives, how to use it for learning, teaching and industry.", inner, ctx["css"], "", "start.html")
 
 def lablinks(x, probs):
     out = []
@@ -764,18 +844,118 @@ def build(ctx):
     learn_html, L = page_learn(ctx, reg)
     pages = {"learn.html": learn_html, "start.html": page_start(ctx, reg, probs), "tracks.html": page_tracks(ctx, reg, probs),
              "lab.html": page_lab(ctx, reg, probs), "interviews.html": page_interviews(ctx, reg, probs),
-             "playground.html": page_playground(ctx)}
+             "playground.html": page_playground(ctx), "me.html": page_me(ctx, L)}
     for h, (lw) in [(p["ch"], 0) for p in lab.PROBLEMS if p.get("ch")]: reg.title(h)
     ctx["search_json"] = search_index(ctx, L)
     return pages, reg.problems
 
+def page_me(ctx, L):
+    dom_of = {n: i for i, (_, _, vs) in enumerate(DOMAINS) for n in vs}
+    data = dict(L=[[f"vol{n}.html#{lid}", dom_of.get(n, 0), lt, ct] for n, cid, ct, lid, lt in L],
+                D=[d[0] for d in DOMAINS],
+                P=[[p["id"], p["track"], p["title"]] for p in lab.all_exports()],
+                I=[[f"q{i + 1}", t[0]] for i, t in enumerate(interviews_data.T)],
+                V={v["n"]: v["title"] for v in ctx["vols"] if not v.get("empty")})
+    blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+    inner = (topbar("me.html") + phero("My Atlas", "Your", "progress",
+             "Everything you read, solved and practised, kept privately in this browser: no account, nothing uploaded. Export it to move to another device.",
+             [("&#8211;", "lessons read"), ("&#8211;", "problems solved"), ("&#8211;", "day streak")]).replace("<b>&amp;#8211;</b>", "<b>&#8211;</b>")
+             + f"""<main class="band"><div class="band-in me">
+<div class="mecards"><section class="mecard mecont"><h3>Continue where you left off</h3><div id="mcont"></div></section>
+<section class="mecard"><h3>Streak</h3><div id="mstreak"></div></section></div>
+<section class="mecard"><div class="meh"><h3>Skill map</h3><span>share of lessons read in each domain</span></div><div class="meskill"><div id="mradar"></div><div id="mdoms"></div></div></section>
+<div class="mecards"><section class="mecard"><div class="meh"><h3>Proving Ground by area</h3><span>problems solved</span></div><div id="mlab"></div></section>
+<section class="mecard"><div class="meh"><h3>Interview practice</h3><span>scored in mock interviews</span></div><div id="miv"></div></section></div>
+<section class="mecard"><div class="meh"><h3>Activity</h3><span>last 20 weeks</span></div><div id="mheat"></div></section>
+<section class="mecard"><div class="meh"><h3>Next up for you</h3><span>picked from your gaps</span></div><ul id="mnext" class="menext"></ul></section>
+<section class="mecard"><div class="meh"><h3>Your data</h3><span>stored only in this browser</span></div>
+<div class="lbtns"><button class="btn-gold" id="mshare">Download my progress card</button><button class="btn-ghost2" id="mexp">Export progress</button>
+<label class="btn-ghost2 mimp">Import progress<input type="file" id="mimp" accept="application/json" hidden></label><button class="btn-ghost2" id="mreset">Reset everything</button></div><p id="mmsg" class="note"></p></section>
+</div></main><script type="application/json" id="me-data">{blob}</script>""" + footer())
+    return ctx["page"]("Silicon Atlas · My Atlas", "Your progress in Silicon Atlas: lessons read, problems proved, interview practice, streaks and a skill map.",
+                       inner, ctx["css"], ME_JS, "me.html")
+
+ME_JS = r"""
+(function(){
+const M = JSON.parse(document.getElementById('me-data').textContent);
+const g=k=>{ try { return JSON.parse(localStorage.getItem(k)||'null'); } catch(e){ return null; } };
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const R=g('atlas.read')||{}, LAB=g('sa-lab')||{}, IV=g('atlas.iv')||{}, DAYS=g('atlas.days')||{}, LAST=g('atlas.last'), MOCK=g('atlas.mock')||[];
+const nRead=M.L.filter(l=>R[l[0]]).length, nLab=M.P.filter(p=>LAB[p[0]]).length;
+// activity days: page visits, lessons read, problems solved
+const act={...DAYS}; const add=t=>{ const d=new Date(t).toISOString().slice(0,10); act[d]=(act[d]||0)+1; };
+Object.values(R).forEach(add); Object.values(LAB).forEach(t=>typeof t==='number'&&add(t));
+const day=o=>{ const d=new Date(); d.setDate(d.getDate()-o); return d.toISOString().slice(0,10); };
+let streak=0; for(let o=act[day(0)]?0:1; act[day(o)]; o++) streak++;
+const sorted=Object.keys(act).sort(); let best=0, run=0, prev=null;
+for (const d of sorted){ run = prev && (new Date(d)-new Date(prev))/864e5===1 ? run+1 : 1; best=Math.max(best,run); prev=d; }
+const ps=document.querySelectorAll('.pstats b'); ps[0].textContent=nRead+' / '+M.L.length; ps[1].textContent=nLab+' / '+M.P.length; ps[2].textContent=streak;
+// continue
+const c=document.getElementById('mcont');
+if (LAST){ const i=M.L.findIndex(l=>l[0]==='vol'+LAST.v+'.html#'+LAST.id); const nx=M.L.slice(i+1).find(l=>!R[l[0]]);
+  c.innerHTML='<p class="mev">Volume '+LAST.v+': '+esc(M.V[LAST.v]||'')+'</p><a class="mego" href="vol'+LAST.v+'.html#'+esc(LAST.id)+'"><b>'+esc(LAST.lt)+'</b><span>'+esc(LAST.ct)+'</span></a>'+
+   (nx?'<p class="mesub">Next unread: <a href="'+nx[0]+'">'+esc(nx[2])+'</a></p>':''); }
+else c.innerHTML='<p>You have not opened a chapter yet. <a href="vol0.html">Start with Volume 0</a> or follow a <a href="tracks.html">track</a>.</p>';
+// streak
+document.getElementById('mstreak').innerHTML='<div class="mestreak"><b>'+streak+'</b><span>day'+(streak===1?'':'s')+' in a row</span></div><p class="mesub">Best: '+best+' &#183; active days: '+sorted.length+'</p>';
+// skill radar
+const doms=M.D.map((n,i)=>{ const ls=M.L.filter(l=>l[1]===i); return {n, tot:ls.length, r:ls.filter(l=>R[l[0]]).length}; });
+const N=doms.length, cx=170, cy=170, rad=120; let grid='', axes='', pts=[];
+for (const f of [.25,.5,.75,1]) grid+='<polygon points="'+doms.map((_,i)=>{ const a=-Math.PI/2+2*Math.PI*i/N; return (cx+rad*f*Math.cos(a)).toFixed(1)+','+(cy+rad*f*Math.sin(a)).toFixed(1); }).join(' ')+'" class="rg"/>';
+doms.forEach((d,i)=>{ const a=-Math.PI/2+2*Math.PI*i/N, f=d.tot?Math.max(.03,d.r/d.tot):0; pts.push((cx+rad*f*Math.cos(a)).toFixed(1)+','+(cy+rad*f*Math.sin(a)).toFixed(1));
+  axes+='<line x1="'+cx+'" y1="'+cy+'" x2="'+(cx+rad*Math.cos(a))+'" y2="'+(cy+rad*Math.sin(a))+'" class="ra"/><text x="'+(cx+(rad+14)*Math.cos(a))+'" y="'+(cy+(rad+14)*Math.sin(a)+4)+'" class="rt" text-anchor="'+(Math.abs(Math.cos(a))<.2?'middle':Math.cos(a)>0?'start':'end')+'">'+(i+1)+'</text>'; });
+document.getElementById('mradar').innerHTML='<svg viewBox="0 0 340 340">'+grid+axes+'<polygon points="'+pts.join(' ')+'" class="rp"/></svg>';
+document.getElementById('mdoms').innerHTML=doms.map((d,i)=>'<div class="mebar"><span><i>'+(i+1)+'</i>'+esc(d.n)+'</span><em>'+d.r+' / '+d.tot+'</em><b><s style="width:'+(100*d.r/Math.max(1,d.tot))+'%"></s></b></div>').join('');
+// lab by track
+const tr={}; M.P.forEach(p=>{ tr[p[1]]=tr[p[1]]||[0,0]; tr[p[1]][1]++; if(LAB[p[0]]) tr[p[1]][0]++; });
+document.getElementById('mlab').innerHTML=Object.entries(tr).map(([t,v])=>'<div class="mebar"><span>'+esc(t)+'</span><em>'+v[0]+' / '+v[1]+'</em><b><s style="width:'+(100*v[0]/v[1])+'%"></s></b></div>').join('');
+// interviews
+const it={}; M.I.forEach(q=>{ it[q[1]]=it[q[1]]||[0,0,0]; it[q[1]][2]++; if(q[0] in IV){ it[q[1]][1]++; it[q[1]][0]+=IV[q[0]]; } });
+const ivs=Object.values(IV), nailed=ivs.filter(x=>x===2).length;
+document.getElementById('miv').innerHTML='<p class="mesub">'+ivs.length+' practised &#183; '+nailed+' nailed &#183; '+MOCK.length+' mock round'+(MOCK.length===1?'':'s')+(MOCK.length?' &#183; last '+MOCK[MOCK.length-1].pct+'%':'')+'</p>'+
+  Object.entries(it).filter(([t,v])=>v[1]).map(([t,v])=>'<div class="mebar"><span>'+esc(t)+'</span><em>'+Math.round(50*v[0]/v[1])+'%</em><b><s style="width:'+(50*v[0]/v[1])+'%"></s></b></div>').join('')+
+  (ivs.length?'':'<p><a href="interviews.html#mock">Take a mock interview</a> to see your scores by track.</p>');
+// heatmap: 20 weeks, columns are weeks
+let h='<div class="heat">'; const start=new Date(); start.setDate(start.getDate()-start.getDay()-19*7);
+for (let w=0; w<20; w++){ h+='<div>'; for (let d=0; d<7; d++){ const x=new Date(start); x.setDate(start.getDate()+w*7+d); const k=x.toISOString().slice(0,10), n=act[k]||0;
+  h+='<i class="h'+(n===0?0:n<3?1:n<8?2:n<20?3:4)+'" title="'+k+': '+n+'"'+(x>new Date()?' style="visibility:hidden"':'')+'></i>'; } h+='</div>'; }
+document.getElementById('mheat').innerHTML=h+'</div><p class="mesub heatk">Less <i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i> More</p>';
+// next up: weakest domain lesson, weakest lab track problem, a missed interview question
+const nx=[]; const wd=doms.map((d,i)=>[d.r/Math.max(1,d.tot),i]).sort((a,b)=>a[0]-b[0])[0];
+const wl=M.L.find(l=>l[1]===wd[1]&&!R[l[0]]); if(wl) nx.push('<li><span>Lesson</span><a href="'+wl[0]+'">'+esc(wl[2])+'</a><em>'+esc(M.D[wd[1]])+', your least-read domain</em></li>');
+const wt=Object.entries(tr).sort((a,b)=>a[1][0]/a[1][1]-b[1][0]/b[1][1])[0]; const wp=M.P.find(p=>p[1]===wt[0]&&!LAB[p[0]]&&!/-bug\d+$/.test(p[0]))||M.P.find(p=>p[1]===wt[0]&&!LAB[p[0]]);
+if(wp) nx.push('<li><span>Prove</span><a href="lab.html#'+wp[0]+'">'+esc(wp[2])+'</a><em>'+esc(wt[0])+', your weakest Proving Ground area</em></li>');
+const miss=Object.keys(IV).find(k=>IV[k]===0); if(miss) nx.push('<li><span>Interview</span><a href="interviews.html#'+miss+'">Question '+miss.slice(1)+'</a><em>you marked it missed</em></li>');
+else nx.push('<li><span>Interview</span><a href="interviews.html#mock">Take an 8-question mock interview</a><em>timed, with a report</em></li>');
+document.getElementById('mnext').innerHTML=nx.join('');
+// data
+const KEYS=['atlas.read','atlas.iv','atlas.days','atlas.last','atlas.mock','sa-lab','sa-lab-code'], msg=document.getElementById('mmsg');
+document.getElementById('mexp').onclick=()=>{ const o={}; KEYS.forEach(k=>o[k]=g(k)); const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'})); a.download='silicon-atlas-progress.json'; a.click(); };
+document.getElementById('mimp').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try { const o=JSON.parse(t); KEYS.forEach(k=>{ if(o[k]!=null) localStorage.setItem(k, JSON.stringify(o[k])); }); location.reload(); } catch(x){ msg.textContent='That file is not a Silicon Atlas progress file.'; } }); };
+document.getElementById('mreset').onclick=()=>{ if(confirm('Delete all progress stored in this browser? This cannot be undone.')){ KEYS.forEach(k=>localStorage.removeItem(k)); location.reload(); } };
+// shareable card
+document.getElementById('mshare').onclick=()=>{ const cv=document.createElement('canvas'); cv.width=1200; cv.height=630; const x=cv.getContext('2d');
+  const gr=x.createLinearGradient(0,0,1200,630); gr.addColorStop(0,'#070f1f'); gr.addColorStop(1,'#17305a'); x.fillStyle=gr; x.fillRect(0,0,1200,630);
+  x.strokeStyle='rgba(127,227,242,.08)'; for(let i=0;i<1200;i+=40){ x.beginPath(); x.moveTo(i,0); x.lineTo(i,630); x.stroke(); } for(let j=0;j<630;j+=40){ x.beginPath(); x.moveTo(0,j); x.lineTo(1200,j); x.stroke(); }
+  x.fillStyle='#7fe3f2'; x.font='700 22px monospace'; x.fillText('SILICON ATLAS  ·  MY PROGRESS', 70, 90);
+  x.fillStyle='#ffffff'; x.font='900 64px sans-serif'; x.fillText('From one transistor', 70, 180); x.fillStyle='#b39bff'; x.fillText('to a verified SoC', 70, 255);
+  const S=[[nRead,'lessons read'],[nLab,'problems solved'],[nailed,'interview answers nailed'],[best,'best day streak']];
+  S.forEach((s,i)=>{ const X=70+i*270; x.fillStyle='rgba(255,255,255,.05)'; x.fillRect(X,320,240,150); x.fillStyle='#ffd08a'; x.font='800 60px sans-serif'; x.fillText(String(s[0]),X+22,400); x.fillStyle='#b9c6dd'; x.font='500 20px sans-serif'; x.fillText(s[1],X+22,445); });
+  const top=doms.slice().sort((a,b)=>b.r/Math.max(1,b.tot)-a.r/Math.max(1,a.tot)).slice(0,3).filter(d=>d.r).map(d=>d.n);
+  x.fillStyle='#93a3c0'; x.font='500 22px sans-serif'; x.fillText(top.length?'Strongest: '+top.join(' · '):'Just getting started', 70, 540);
+  x.fillStyle='#7fe3f2'; x.font='600 20px monospace'; x.fillText('silicon-atlas.pages.dev', 70, 585);
+  cv.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='my-silicon-atlas.png'; a.click(); }); };
+})();
+"""
+
 def platform_band(stats):
     """The home-page band that introduces the platform."""
-    cards = [("tracks.html", "Tracks", f"{len(TRACKS)} role-based routes through everything"),
-             ("lab.html", "Silicon Lab", f"{len(lab.all_exports())} problems, graded by formal proof in your browser"),
-             ("interviews.html", "Interview trees", f"{len(interviews_data.T)} questions with model answers and follow-ups"),
-             ("playground.html", "Playground", "Synthesise, compare and prove SystemVerilog"),
-             ("start.html", "Guide", "What is here, where it lives, how teachers and teams use it")]
+    cards = [("tracks.html", "Routes", f"{len(TRACKS)} role-based routes through everything"),
+             ("lab.html", "Proving Ground", f"{len(lab.all_exports())} problems, graded by formal proof in your browser"),
+             ("interviews.html", "Interview Room", f"{len(interviews_data.T)} questions with model answers and follow-ups"),
+             ("playground.html", "Workbench", "15 tools: simulate, prove, time, test (ATPG, BIST), SPICE"),
+             ("start.html", "Legend", "What is here, where it lives, how teachers and teams use it")]
     return ('<section class="band platband"><div class="band-in"><div class="sechead"><span class="pillk">Learn by doing</span>'
             '<h2>More than a book: <em>a platform</em></h2><div class="diamond"><i></i></div>'
             '<p>Read the chapter, solve the problem, answer the interview question, try your own idea: all in the browser, all free.</p></div>'
@@ -923,7 +1103,10 @@ def diemap(counts, vols):
     leg = "".join(f'<a href="vol{n}.html" class="lg lg-{k}" data-l="{k}"><i></i><b>{E(t)}</b><span>{E(d)} · Vol {n}</span></a>' for n, t, d, k in legend)
     stat = " &#183; ".join(f"<b>{v}</b> {k}" for k, v in counts)
     js = r'''<script>(function(){const w=document.querySelector('.dmapw');if(!w)return;const s=w.querySelector('svg'),tip=w.querySelector('.dtip'),pr=s.querySelector('#dm-probe');
-const red=matchMedia('(prefers-reduced-motion: reduce)').matches;if(red&&s.pauseAnimations)s.pauseAnimations();
+const red=matchMedia('(prefers-reduced-motion: reduce)').matches;
+try{const L=JSON.parse(localStorage.getItem('atlas.last')||'null');const r=L&&s.querySelector('.reg[data-v="'+L.v+'"] .rf');const pin=s.querySelector('.pin');
+ if(r&&pin){const b=r.getBBox();pin.setAttribute('transform','translate('+(b.x+b.width/2)+' '+(b.y+b.height-14)+')');pin.querySelector('.pint').textContent='YOU ARE HERE';
+ const a=w.querySelector('.dhead span+span');if(a)a.textContent='last read: Vol '+L.v;}}catch(e){}if(red&&s.pauseAnimations)s.pauseAnimations();
 function pt(e){const p=s.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(s.getScreenCTM().inverse());}
 s.addEventListener('pointermove',e=>{const q=pt(e);pr.setAttribute('cx',q.x);pr.setAttribute('cy',q.y);
  const r=e.target.closest('.reg');if(r){tip.innerHTML='<small>Volume '+r.dataset.v+'</small><b>'+r.dataset.t+'</b><span>'+r.dataset.s+'</span><em>Open &#8594;</em>';tip.hidden=false;

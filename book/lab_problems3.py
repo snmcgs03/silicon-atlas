@@ -1,4 +1,4 @@
-"""Silicon Lab problem set, part 3: sixty more designs across datapath, control, memory, protocols and RISC-V.
+"""Proving Ground problem set, part 3: sixty more designs across datapath, control, memory, protocols and RISC-V.
 
 Each problem is written once: a port list shared by the starter and the reference, a body for the reference.
 """

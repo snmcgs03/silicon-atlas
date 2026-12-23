@@ -3,6 +3,59 @@
 Every release lists what changed in the book and in the RTL, and which regressions were re-run on the final RTL.
 Errata (mistakes found after a release) are listed with the release that fixes them.
 
+## 2026-12-22 · release 15: Cloudflare Pages and a 15-tool Workbench
+
+- **New home: `https://silicon-atlas.pages.dev/`** (Cloudflare Pages, rebuilt on every push). The old
+  `snmcgs03.github.io/silicon-atlas` pages forward to the same page there. Security and cache headers (`_headers`),
+  short addresses such as `/workbench` and `/lab` (`_redirects`), a not-found page (`404.html`), and
+  `tools/set_site_url.py` to move the whole site to another address in one command. DEPLOY.md is rewritten.
+- **The Workbench grows from 5 actions to 15 tools**, all in the browser, no server and no sign-up:
+  Synthesise, Schematic (RTL or gates, netlistsvg + ELK), FPGA mapping (iCE40 LUT4 or 6-input LUTs with LUT depth),
+  Simulate (a stimulus language with `set/step/reset/expect/random/repeat/show`, waveform, VCD download, toggle coverage),
+  Prove, Equivalence, Timing (graph STA with a SKY130-calibrated delay model: critical path, WNS/TNS, Fmax, hold, slack
+  histogram), Fault simulation (grades your stimulus), ATPG (random + PODEM, redundancy proofs, reverse-order compaction),
+  Scan chains (chain plans, pins, tester cycles and time), Logic BIST (maximal LFSR, MISR signature, coverage curve,
+  random-resistant faults), Memory BIST (MATS+, March X/Y/C-/B/SS and retention, or your own March notation, against
+  SAF, TF, CFin/CFid/CFst, address-decoder, stuck-open and retention faults), Fault diagnosis (a failing die, its tester
+  log and the ranked candidate defects) and SPICE (ngspice 45 in WebAssembly: transient, DC, AC, with delay,
+  threshold, -3 dB and oscillation measurements), plus a custom Yosys script.
+  The engine is `book/wb/engine.js` (open, Apache-2.0); eight examples cover a counter, a FIFO, an ALU, a multiplier
+  pipeline, a round-robin arbiter, an assertion, an equivalence and a redundant-logic case.
+- **Tests:** `tools/wb/run_tests.sh` checks every example's stimulus, that each ATPG pattern set detects what it claims,
+  that redundancy is proved, that a mutant ALU fails its checks, that the pipeline register raises Fmax, five
+  textbook March results, LFSR periods 2^n - 1 for five widths and that diagnosis ranks the injected defect first:
+  46 passed, 0 failed (build/wb_tests.txt).
+- Third-party engines served from `assets/vendor/` with their licences: EEcircuit engine (ngspice, MIT/BSD),
+  netlistsvg (MIT) and ELK (EPL-1.0). Yosys keeps loading from jsDelivr.
+
+## 2026-12-02 · release 14: our own names, waveforms, mock interviews, My Atlas, live widgets, thirteen themes
+
+- **Our own vocabulary.** The sections are renamed to fit the atlas: Routes (role-based paths), the Proving Ground
+  (graded problems; grading is by proof), the Interview Room, the Workbench (tools) and the Legend (how to use it all).
+  URLs are unchanged. The top bar stays on one line and scrolls on narrow screens.
+- **Counts:** 1,045 lessons, 1,597 graded problems (1,463 Debug problems kept from 2,063 graded mutants),
+  588 interview questions with 1,196 follow-ups (202 new across every area).
+- **Twelve live widgets** in chapters: pipeline hazards, 1-bit vs 2-bit branch prediction, a cache simulator, MESI with
+  two caches, FIFO pointers, Booth multiplication, the AXI handshake, a UART frame with clock error, the roofline,
+  SECDED by hand, synchroniser MTBF, and setup/hold slack.
+
+- **Waveform viewer in the Silicon Lab.** A failing check now shows the counterexample as a waveform (clock, single
+  bits as levels, buses as values, red where your output differs from the expected one), with zoom and a cursor that
+  reads every signal at a cycle; the table view is one click away. Combinational counterexamples, which were not shown
+  before, now appear as an input/expected/yours table.
+- **Mock interview** (`interviews.html#mock`): choose track, level, number of questions and minutes each; a timer per
+  question, the model answer, one random follow-up the interviewer drills into, honest self-scoring, and a report:
+  score, per-track bars, the chapters to read for what you missed, and "retry the ones I missed". Unseen and weak
+  questions come first; your last rounds are listed.
+- **My Atlas** (`me.html`, in the top bar): lessons read (tracked as you scroll past them), Lab problems solved,
+  interview scores, a day streak and a 20-week activity map, a skill map over the 13 domains, "continue where you left
+  off", three picks from your gaps, a downloadable progress card, and export/import/reset. Everything stays in the
+  browser. The home-page die map moves its pin to the volume you read last ("you are here").
+- **Thirteen colour themes** from the button in the top bar (or the volume sidebar): System, Iris, Midnight, Wafer,
+  Cleanroom, Lab notebook, Monsoon, Oscilloscope, Gold bond, Tape-out night, Hotspot, Photonic and High contrast;
+  remembered per browser and applied before the page paints.
+- Phones: long code captions wrap instead of widening the page.
+
 ## 2026-12-01 · release 13: three new volumes, 1,548 Lab problems, 386 interview trees, 1,033 lessons
 
 **The book: 17 → 20 volumes, 176 → 225 chapters (about 229,000 words).**

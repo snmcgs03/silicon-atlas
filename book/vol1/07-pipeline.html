@@ -123,6 +123,10 @@ else if (wb_reg_write    && wb_rd    != 5'd0 && wb_rd    == idex_rs1) fwd_a = 2'
 <h3>Beyond five stages</h3>
 <p>Faster processors apply the same ideas more aggressively. Deeper pipelines cut each stage into shorter ones for a higher clock rate and pay a larger branch penalty. Superscalar processors fetch and execute several instructions per cycle. Out-of-order processors let instructions execute as soon as their operands are ready and use a reorder buffer to commit them in program order, which is the commit-point idea above taken to its conclusion. All of them are, at the ISA level, indistinguishable from the single-cycle core of chapter 11. That is the contract of chapter 1 doing its job.</p>
 
+<h3>Try it: hazards cycle by cycle</h3>
+<p>Toggle forwarding and the branch outcome; step through the cycles and watch stalls and flushes appear.</p>
+<div class="wdg" data-w="pipe"></div>
+
 <h3>Check yourself</h3>
 <ol class="q">
 <li>Draw the pipeline diagram for <code>lw t1, 0(t0)</code> ; <code>add t2, t1, t1</code> ; <code>sub t3, t2, t0</code>. How many cycles until all three have completed?

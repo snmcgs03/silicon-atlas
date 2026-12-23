@@ -1,4 +1,4 @@
-"""Interview question trees, part 2. Same format as interviews_data.T."""
+"""Interview questions, part 2. Same format as interviews_data.T."""
 
 T2 = [
 # ------------------------------------------------------------------ RTL design

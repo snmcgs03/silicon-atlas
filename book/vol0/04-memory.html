@@ -119,6 +119,10 @@ Memories from flip-flops to flash, error-correcting codes, and the FIFOs, arbite
 <p>Tested with two clocks of unrelated periods (7.0 ns and 11.3 ns, then 13.1 ns and 4.7 ns so each side is in turn the fast one), random reads and writes, about 40,000 items: order preserved, no overflow, no underflow.</p>
 <div class="box rule"><b>CDC in industry</b><p>Structural CDC tools (Synopsys VC SpyGlass CDC, Siemens Questa CDC, Real Intent Meridian CDC) find every crossing and check that it uses an approved synchronizer. Simulation cannot do this: metastability does not exist in a simulator. Mark synchronizer flops in the design (for example with a dedicated module name, as v0_sync2 here) so tools and reviewers find them, and constrain the crossing as asynchronous in SDC (chapter 10).</p></div>
 
+<h3>Try it: FIFO pointers</h3>
+<p>Push and pop; watch the binary and Gray pointers and how full and empty are decided.</p>
+<div class="wdg" data-w="fifo"></div>
+
 <h3>Check yourself</h3>
 <ol class="q">
 <li>An 8-bit configuration register written by software in the bus clock domain is used by a peripheral in another clock. What crossing do you use?

@@ -1,4 +1,4 @@
-"""Interview question trees, part 3."""
+"""Interview questions, part 3."""
 
 T3 = [
 # ------------------------------------------------------------------ RTL design

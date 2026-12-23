@@ -1,4 +1,4 @@
-"""Interview question trees, part 7: ISA, privilege, multicore, SerDes, back end, verification depth."""
+"""Interview questions, part 7: ISA, privilege, multicore, SerDes, back end, verification depth."""
 from interviews_data5 import t
 
 T7 = [
@@ -231,7 +231,7 @@ t("Analog and mixed signal", 2, "What does a PLL's loop bandwidth trade off?",
 t("Engineering practice", 2, "How do you prepare for a design interview's whiteboard RTL question?",
   "Clarify the spec (widths, latency, reset, interfaces), draw the block diagram and timing, write synthesizable RTL with clean reset, then walk through a test: corner cases, and how you would verify it.",
   [("What do interviewers watch for?", "Clarifying questions, structured thinking, synthesizability, verification awareness."),
-   ("Where can I practise?", "Silicon Lab problems with the grader.")], "vol16.html#interview", "fifo4"),
+   ("Where can I practise?", "Proving Ground problems with the grader.")], "vol16.html#interview", "fifo4"),
 t("Engineering practice", 2, "What does a chip cost to build?",
   "NRE: design team, EDA licences, IP licences, masks (millions at advanced nodes), test development; then per-unit: wafer cost divided by good dies, packaging, test. Volume decides the node.",
   [("Why do small volumes use older nodes?", "Mask and NRE costs dominate."),

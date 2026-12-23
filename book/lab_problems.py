@@ -1,4 +1,4 @@
-"""Silicon Lab problem set.
+"""Proving Ground problem set.
 
 Every problem is graded in the reader's browser by Yosys (WebAssembly):
   implement / fix : the reader's module is proved equal to a hidden reference, cycle by cycle

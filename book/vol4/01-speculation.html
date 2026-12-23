@@ -48,6 +48,10 @@
 <li><strong>Decoupled front ends</strong> run the predictor ahead of fetch, producing a queue of predicted fetch blocks so that the instruction cache can prefetch along the predicted path (XiangShan's fetch target queue, for example).</li>
 </ul>
 
+<h3>Try it: 1-bit versus 2-bit prediction</h3>
+<p>Feed outcomes to one branch and compare how often each predictor is right.</p>
+<div class="wdg" data-w="bpred"></div>
+
 <h3>Check yourself</h3>
 <ol class="q">
 <li>A loop runs 10 iterations each time it is entered. How many times per entry does a 2-bit counter mispredict its closing branch, once warmed up?
@@ -109,6 +113,10 @@
 </table></div>
 <p>The instruction count differs slightly between runs because the user program polls for timer ticks, and how often it polls depends on how fast it runs. The output of every run is identical, and identical to QEMU's.</p>
 <p>The mini kernel of Volume 3 runs with paging on in S and U mode. Four entries already hold its whole working set (more entries change nothing), because a program uses few pages at a time: the code page, the stack page, a data page and the kernel's megapage. The remaining cost is the extra clock this simple design spends on every TLB lookup; a pipelined core looks up the TLB in parallel with the cache (a virtually indexed, physically tagged cache) and pays nothing on a hit.</p>
+
+<h3>Try it: a cache simulator</h3>
+<p>Pick an access pattern and an associativity; step through the addresses and watch tags, sets and LRU.</p>
+<div class="wdg" data-w="cache"></div>
 
 <h3>Check yourself</h3>
 <ol class="q">

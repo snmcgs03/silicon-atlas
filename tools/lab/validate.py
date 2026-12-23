@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate every Silicon Lab problem with the WebAssembly Yosys the browser uses.
+"""Validate every Proving Ground problem with the WebAssembly Yosys the browser uses.
 
 For each problem: the reference/solution must get every expected verdict (and meet the gate
 target); the starter must NOT. Writes build/lab_validation.txt (the evidence the site shows).
