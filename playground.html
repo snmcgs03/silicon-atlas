@@ -887,6 +887,8 @@ code, pre, kbd, samp, textarea, .mono, .lerr, .codebox { font-variant-ligatures:
 .wbbar { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--good) var(--p), var(--rule) var(--p)); }
 /* text never turns operators like |=> or -> into arrow glyphs (contextual alternates off everywhere) */
 body { font-feature-settings: "calt" 0; }
+.tcert { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 18px 0 4px; padding: 14px 16px; border: 1px dashed var(--rule); border-radius: 14px; }
+.tcert .tcmsg { color: var(--muted); font-size: 14px; } .tcert .tcmsg a { color: var(--accent); font-weight: 600; }
 
 </style>
 </head>
@@ -2514,12 +2516,13 @@ init();
 
 <script>(function(){const g=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},p=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const d=new Date().toISOString().slice(0,10),D=g('atlas.days')||{};D[d]=(D[d]||0)+1;p('atlas.days',D);
-const m=location.pathname.match(/vol(\d+)\.html$/);if(!m)return;const v=+m[1],R=g('atlas.read')||{};let t0=Date.now(),last=null;
+const m=location.pathname.match(/\/vol(\d+)(?:\.html)?$/);if(!m)return;const v=+m[1],R=g('atlas.read')||{};let t0=Date.now(),last=null;
 const hs=[...document.querySelectorAll('section.ch h3[id]')].filter(h=>!/^Check yourself/.test(h.textContent.trim()));if(!hs.length)return;
 const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting&&e.boundingClientRect.top<0&&Date.now()-t0>4000){const k='vol'+v+'.html#'+e.target.id;if(!R[k]){R[k]=Date.now();p('atlas.read',R);}}
  if(e.isIntersecting){last=e.target;const s=e.target.closest('section.ch'),h2=s&&s.querySelector('h2');p('atlas.last',{v:v,id:e.target.id,lt:e.target.textContent.trim(),ct:h2?h2.textContent.replace(/^\d+/,'').trim():'',t:Date.now()});}}},{threshold:0});
 hs.forEach(h=>io.observe(h));})();</script>
 <script src="account.js" defer></script>
+<script src="report.js" defer></script>
 <script>(function(){const T=[["", "System", "light or dark, as your device", "#f6f7fb", "#081226", "#8f6cf5"], ["iris", "Iris", "the default: paper white and iris", "#f6f7fb", "#0b1a33", "#8f6cf5"], ["midnight", "Midnight", "the default, after dark", "#081226", "#0e1d38", "#74b3ff"], ["wafer", "Wafer", "cream and copper", "#f8f3ec", "#22140c", "#c8693d"], ["cleanroom", "Cleanroom", "white and teal", "#f4f8f8", "#072226", "#17a596"], ["notebook", "Lab notebook", "paper and blue ink", "#f3ecd9", "#141d33", "#2f5cc0"], ["monsoon", "Monsoon", "slate green and rain blue", "#eef1ef", "#13201d", "#468a64"], ["scope", "Oscilloscope", "black and trace green", "#050b07", "#0a140e", "#4cf08a"], ["goldbond", "Gold bond", "black and bond-wire gold", "#0b0a08", "#15130f", "#e9b949"], ["tapeout", "Tape-out night", "magenta and cyan neon", "#12081f", "#7df9ff", "#ff5fc8"], ["hotspot", "Hotspot", "an IR-drop heat map", "#0f0a0a", "#ff7a3d", "#d61f3c"], ["photonic", "Photonic", "deep blue spectrum", "#060a1c", "#59d4ff", "#ff6fb0"], ["contrast", "High contrast", "maximum legibility", "#000000", "#ffffff", "#ffe500"]];const de=document.documentElement;
 const cur=()=>{try{return localStorage.getItem('atlas.theme')||''}catch(e){return ''}};
 const sw=t=>'<i style="--a:'+t[3]+';--b:'+t[4]+';--c:'+t[5]+'"></i>';

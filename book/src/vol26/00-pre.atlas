@@ -1,0 +1,258 @@
+@part I | Before silicon: emulation and prototyping
+
+@chapter emul | Hardware emulation
+> Simulation runs an SoC at a few hundred hertz to a few kilohertz. Booting an operating system needs billions of cycles. Emulators map the RTL onto special hardware that runs at roughly a megahertz, so software and full-chip verification start months before tape-out.
+goals: Explain why emulation exists and what it costs; Compare processor-based and FPGA-based emulators; Describe compile, run and debug on an emulator; Plan what to run on it
+
+## Why emulate
+| Engine | Typical speed for a large SoC | Visibility | Use |
+| RTL simulation | 10 Hz to 1 kHz | every signal | block and subsystem verification |
+| Emulation | about 0.5 to 5 MHz | every signal, captured on demand | full-chip tests, OS boot, power and performance runs |
+| FPGA prototype | about 5 to 50 MHz | limited probes | software development, demos to customers |
+| Silicon | GHz | performance counters, trace | the product |
+At 1 MHz, booting Linux in a few billion cycles takes about an hour: impossible in simulation, routine on an emulator.
+
+## The two kinds
+| | Custom emulation chips | Commercial FPGAs |
+| Examples | Cadence Palladium (arrays of Boolean processors); Siemens Veloce Strato (custom reconfigurable chips) | Synopsys ZeBu; Siemens Veloce Primo |
+| How it runs RTL | the netlist is compiled onto the custom chips | the design is partitioned over many FPGAs |
+| Compile time | fast (hours for a large SoC) | slower: FPGA place and route per partition |
+| Debug | full visibility built into the custom chips | full visibility through dedicated capture logic |
+| Capacity | billions of gates across racks | billions of gates across racks |
+All are large shared machines in a data centre, booked by teams in slots, and cost millions: a company rents capacity or buys one and runs it around the clock.
+
+## Compile, run, debug
+- Compile: synthesis to the emulator's primitives, partitioning across boards, clock handling, memory mapping to the emulator's memory models.
+- Run: testbench pieces that need speed run on the emulator; the rest talks to it through transactors (below).
+- Debug: a trigger stops capture around an event; waveforms of millions of cycles are dumped and viewed offline.
+
+## Transaction-based acceleration
+A cycle-by-cycle link between a simulator and the emulator would run at simulator speed. Instead the testbench sends transactions (a packet, a bus burst) through transactors: a synthesisable bus-functional model inside the emulator and a software proxy outside, linked by a standard interface such as Accellera SCE-MI. Speed-up comes from crossing the link once per transaction, not once per cycle.
+
+## In-circuit emulation and speed bridges
+The emulator can connect to real hardware (a PCIe host, an Ethernet tester, a camera). Real interfaces run at full speed and the emulator at 1 MHz, so a speed bridge buffers and rate-adapts between them; protocols with timeouts need those timeouts relaxed or the bridge to answer for the emulator.
+
+## What to run on it
+| Run | Why |
+| Boot ROM, firmware, OS boot | finds integration bugs no block test reaches |
+| Full-chip directed and random tests | every IP together, real clocks and resets |
+| Power analysis with real software | activity files from real workloads (@poweranalysis) |
+| Performance validation | compare against the performance model (@perfval) |
+| Post-silicon test content, before silicon | debug the bring-up tests early (@silbringup) |
+
+!! An emulator models the RTL, not the silicon: no analog, no timing, no real clock-domain crossing behaviour. CDC and timing need their own sign-off.
+?? Why is a transactor faster than a signal-level link? || It crosses the host-to-emulator link once per transaction instead of once per clock cycle.
+?? Name two things an emulator cannot show. || Timing (setup and hold) and analog behaviour, including real metastability at clock-domain crossings.
+
+@chapter fpgaproto | FPGA prototyping
+> A prototype maps the SoC onto a few large FPGAs and runs it at tens of megahertz: fast enough for software teams and customer demos. The price is weeks of bring-up, less visibility and many changes to the design that must not change its function.
+goals: Plan a prototype: capacity, partitioning, clocks and memories; List the RTL changes a prototype needs; Debug a prototype; Decide between emulation and prototyping
+
+## Planning
+| Item | Rule of thumb |
+| Capacity | use 50 to 70% of each FPGA's LUTs so place and route closes |
+| Partitioning | cut where few signals cross; pins between FPGAs are the scarce resource |
+| Pin multiplexing | time-division multiplexing (TDM) sends several signals per pin at the cost of system speed |
+| Clocks | gated clocks converted to clock enables; one clock tree per domain across boards |
+| Memories | SRAM macros replaced by FPGA block RAM; DRAM by the board's DDR with a soft or hard controller |
+| Analog and PHYs | replaced by models, or by the FPGA's own transceivers where the protocol allows |
+Commercial systems: Synopsys HAPS, Cadence Protium, Siemens proFPGA (Veloce proFPGA). Small designs fit on one evaluation board.
+
+## Design changes that must not change function
+- Memory wrappers: a technology SRAM macro becomes a block RAM with the same ports and read latency.
+- Clock gating: ICG cells replaced with enables (most prototyping flows do this automatically).
+- Pads, PLLs and analog: replaced by FPGA PLLs and stubs.
+- Every change lives behind a define in the RTL (for example `ifdef FPGA`) so the ASIC netlist never sees it.
+
+## Debug
+| Method | Visibility |
+| Integrated logic analyser (Xilinx ILA, Intel Signal Tap) | a few hundred to thousands of signals, a few thousand samples |
+| Vendor deep-trace debug | many signals, deep buffers in board memory |
+| Software debug through JTAG | the processor's debug module (@jtagdebug) |
+| UART and memory dumps | the cheapest and still the most used |
+
+## Emulation or prototype
+| Need | Choose |
+| RTL changing daily, deep debug | emulation |
+| Software teams, long runs, demos | FPGA prototype |
+| Both | both: emulation for the hardware team, prototypes for software, from the same RTL |
+
+?? Why is a prototype run at only 50 to 70% LUT utilisation? || Higher utilisation makes place and route fail or miss timing, which costs days per iteration.
+?? What does pin TDM trade? || More signals per pin between FPGAs, paid for with a lower system clock.
+
+@chapter presw | Software before silicon: virtual platforms and hybrids
+> The product is chip plus software. Waiting for silicon to start software adds months. Virtual platforms run the software stack on fast models years before tape-out; hybrids join them to emulated RTL.
+goals: Describe a virtual platform and its speed; Explain hybrid emulation; Plan the shift-left of software
+
+## Virtual platforms
+- Instruction-set simulators for the cores (QEMU, or commercial fast models), plus SystemC/TLM models of the peripherals (@tlm).
+- Speed: tens to hundreds of millions of instructions per second; Linux boots in seconds.
+- Accuracy: functionally correct, not cycle accurate. Good for drivers and OS ports, not for performance.
+
+## Hybrid emulation
+The CPU subsystem runs as a fast model on the host; the new hardware (a GPU, an accelerator) runs as RTL on the emulator; a transactor joins them. The OS boots in minutes while the new block is exercised with real driver traffic.
+
+## The shift-left plan
+| Phase | Software runs on |
+| Architecture | performance model (@perfmodel) |
+| Before RTL is stable | virtual platform |
+| RTL stable | hybrid emulation, then full emulation |
+| Synthesis-stable RTL | FPGA prototypes for many software developers |
+| Silicon | the board |
+! The goal is a day-one boot: the bring-up software should have run on emulation and prototypes before the first wafer arrives.
+?? Why is a virtual platform not used for performance sign-off? || It is functionally correct but not cycle accurate.
+
+@part II | After silicon: bring-up to production
+
+@chapter silbringup | First silicon: the bring-up lab
+> First silicon arrives as a few packaged parts, or bare dies, from an engineering lot. The bring-up team has days to answer: does it power up, does it boot, does it meet its specification? The order of work is fixed by risk: power, clocks, debug access, memory, boot, then features.
+goals: Prepare a bring-up board and lab; Follow the power-on order and its checks; Get debug access and boot; Track bugs found in silicon
+
+## Before the wafers arrive
+| Item | Why |
+| Bring-up board with test points, current sense on every rail, jumpers to isolate rails | measure and isolate faults without rework |
+| Socket or a few boards with the part soldered | sockets let parts be swapped quickly |
+| Bench power supplies with current limits | a short does not destroy the only parts |
+| Debug probe (JTAG or SWD) and the OpenOCD / GDB setup proven on the FPGA prototype | debug access is the first milestone |
+| Bring-up tests that already passed on emulation (@emul) | separates silicon bugs from test bugs |
+| A bring-up plan with owners and an issue tracker | dozens of people, one board |
+
+## Power-on order
+| Step | Check |
+| 1. Rails off, measure resistance to ground on each rail | no short |
+| 2. Rails on one by one at current limit | current near the expected leakage; no rail drags another |
+| 3. Reset and clocks | oscillator running, PLL locks (lock bit or a clock on a test pin) |
+| 4. JTAG IDCODE | the TAP answers with the right ID: the die is alive |
+| 5. Debug module | halt a core, read and write registers and memory |
+| 6. On-chip SRAM | write and read patterns through the debugger; run MBIST (@mbistch) |
+| 7. Boot ROM | the core fetches from ROM; a UART prints the first message |
+| 8. External memory | DRAM training passes, memory tests at speed |
+| 9. Boot the OS, then features | run the feature test list |
+Volume 16 has a checklist for the book's own SoC (@bringup).
+
+## When something fails
+- Reproduce on several parts: one part failing is a part problem; all failing is a design problem.
+- Compare with emulation: run the identical test on the emulator and diff the traces.
+- Vary voltage, frequency and temperature: a test that fails only at low voltage or high speed is a timing or margin problem, not logic.
+- Look for a workaround: a register setting, a firmware patch, a chicken bit. A fix in metal layers only (metal ECO) for the next spin costs far less than all layers.
+
+## Tracking
+Every silicon issue gets an entry: symptom, parts, conditions, root cause, workaround, fix and in which stepping. This becomes the errata sheet (@errata).
+
+!! Never apply power to the only working part before the board has been checked with a dummy or a part you can afford to lose.
+?? What is the first sign that the die is alive? || The JTAG TAP returns the correct IDCODE.
+?? A test fails at 0.72 V but passes at 0.8 V on every part. What kind of problem is it? || A timing or margin problem (a slow path or a weak cell), not a logic bug.
+
+@chapter sildebug | Silicon debug: seeing inside a chip that runs at gigahertz
+> In silicon there are no waveforms. What the team sees is what the design put there: debug modules, trace, performance counters, scan dumps and on-chip logic analysers. Debug features are designed in, or they do not exist.
+goals: List the observation features a chip needs; Explain run-control, trace and scan dump; Use physical failure analysis tools at a high level
+
+## Observation built into the design
+| Feature | Shows |
+| Debug module (RISC-V debug spec, Arm CoreSight) | halt, step, registers, memory: run control |
+| Instruction trace (RISC-V E-trace or N-trace, Arm ETM) | the program flow, compressed, at full speed |
+| Bus and event trace, trace buffers or trace to a port | transactions on the interconnect |
+| Performance counters | events: cache misses, stalls, queue occupancy (@perfval) |
+| Embedded logic analyser | a few chosen signals into an on-chip buffer, with triggers |
+| Scan dump | stop the clocks and shift out every flop through the scan chains (@scandesign) |
+| Status and error registers, sticky error logs | the first error and its address, kept until read |
+
+## Scan dump
+Stop the functional clocks at a trigger, switch to scan mode, and shift out the state of every flip-flop. The state is mapped back to RTL names and loaded into a simulator, which then continues from that exact state. It is destructive (the run stops) but gives full visibility once.
+
+## Physical failure analysis
+| Technique | Finds |
+| Emission microscopy (photon emission) | hot spots and leaking transistors |
+| Laser voltage probing and imaging | signal waveforms on a node through the backside silicon |
+| Thermal imaging | shorts and high-current areas |
+| Focused ion beam (FIB) | cut or connect metal lines to test a fix before the next spin |
+| Delayering and electron microscopy | the physical defect itself |
+
+?? Why is a scan dump useful even though it stops the chip? || It captures every flop's state at a trigger, which can be loaded into simulation to continue debugging with full visibility.
+?? What does a FIB edit let you do before the next tape-out? || Cut or add metal connections on a real die to prove a fix.
+
+@chapter charact | Characterisation: shmoo, corners and margins
+> A functional chip is not yet a product. Characterisation measures how it behaves across voltage, frequency, temperature and process, on many parts, so the datasheet limits and the test programme can be set with margin.
+goals: Read and make a shmoo plot; Explain process corner lots and what they show; Set datasheet limits from data
+
+## The shmoo plot
+A grid of voltage (one axis) against frequency or a timing parameter (the other), with pass or fail at each point for a test. The edge between pass and fail is the margin. A shmoo that is not a clean boundary (holes, a ragged edge) points to noise, a marginal path or a test problem.
+
+## Corner lots
+The fab runs intentional process skews: slow-slow, fast-fast, slow-fast and fast-slow transistors, besides typical. Measuring these parts shows the design across the process range it will meet in production.
+| Corner | Typical finding |
+| Slow-slow, low voltage, cold or hot | the speed limit (Fmax) |
+| Fast-fast, high voltage, hot | leakage and power limit |
+| Mixed (slow-fast) | hold, memory write and sense-amplifier margins |
+
+## What is measured
+- Fmax versus voltage, per test and per core.
+- Leakage and dynamic current per rail versus temperature.
+- Minimum operating voltage (Vmin) of memories and logic.
+- I/O timing and electrical levels (setup, hold, rise time, drive) on a tester and on boards.
+- Analog blocks: PLL jitter, ADC linearity, regulator accuracy.
+
+## From data to the datasheet and the test programme
+- Datasheet limits = measured distribution minus guard band for tester accuracy, ageing and temperature.
+- Production test checks a subset of conditions on every part, with tighter limits than the datasheet (guard band) so a part passing at test works in the field.
+- Speed binning: parts sorted by tested Fmax into products sold at different speeds.
+?? What does a ragged pass/fail boundary in a shmoo plot suggest? || Noise, a marginal path or a test problem rather than a clean speed limit.
+?? Why are production test limits tighter than the datasheet? || To guard-band for tester accuracy, temperature and ageing, so parts that pass test meet the datasheet in the field.
+
+@chapter qual | Qualification and reliability testing
+> Before a chip is sold it must show it will last: years at temperature and voltage, through solder reflow and thermal cycling, without latch-up or electrostatic damage. The tests are standardised by JEDEC for commercial and industrial parts and by the Automotive Electronics Council for cars.
+goals: List the standard qualification tests and what each stresses; Explain AEC-Q100 grades; Plan a qualification schedule
+
+## The tests
+| Test | Stress | Standard |
+| HTOL (high-temperature operating life) | parts run at high temperature and voltage for about 1000 hours | JESD22-A108 |
+| ESD (human body model, charged device model) | electrostatic discharge on every pin | JS-001, JS-002 |
+| Latch-up | current injection and overvoltage on pins | JESD78 |
+| Temperature cycling | repeated hot and cold, cracks and fatigue | JESD22-A104 |
+| HAST or THB (humidity) | heat and humidity with bias, corrosion | JESD22-A110 / A101 |
+| Preconditioning | moisture soak then reflow, before the package tests | JESD22-A113 |
+| Early life failure rate | many parts for a short burn-in | JESD74 |
+| Data retention and endurance | for non-volatile memory | JESD22-A117 |
+
+## Automotive: AEC-Q100
+| Grade | Ambient temperature |
+| 0 | -40 to +150 C |
+| 1 | -40 to +125 C |
+| 2 | -40 to +105 C |
+| 3 | -40 to +85 C |
+AEC-Q100 adds lot counts (typically three lots), zero failures allowed per test, and requires the part to keep its datasheet limits after stress. Functional safety (Volume 30) is a separate requirement.
+
+## Planning
+- Qualification takes three to six months of oven time: start on the first good silicon.
+- Use the production package and the production test programme; a change in either may need requalification.
+- Failures go to failure analysis; the cause decides whether a design, process or package change is needed.
+?? What does HTOL test? || Lifetime under operation: parts run at high temperature and voltage for about 1000 hours to accelerate wear-out.
+?? What temperature range is AEC-Q100 grade 1? || -40 to +125 C ambient.
+
+@chapter yieldramp | Yield ramp, test cost and production
+> In production the question changes from "does it work" to "how many work, and what does testing them cost". Yield learning, test time and binning decide the product's margin.
+goals: Relate defect density to yield; Explain wafer sort and final test; Reduce test cost; Track yield and returns in production
+
+## Yield
+- Poisson model: yield = exp(-D x A), with D the defect density (defects per cm2) and A the die area. More refined models (negative binomial) account for clustering (@economics).
+- Yield ramp: early lots are low; failure analysis of failing dies finds systematic causes, which the fab and design (DFM, @pidfm) remove.
+- Memory repair (@mbistrep) and redundant cores raise yield without changing D.
+
+## Test flow
+| Step | What | Where |
+| Wafer sort (probe) | scan, MBIST, basic parametric tests on every die | wafer prober and ATE |
+| Package and assembly | dies cut, bonded or bumped, packaged | OSAT |
+| Final test | full test programme at temperature, speed binning | ATE with handlers |
+| System-level test | boot real software on a board, catches what structural test misses | SLT racks |
+| Burn-in (for some products) | stress to screen early failures | burn-in ovens |
+
+## Test cost
+- Cost per part = tester cost per second x test time + handling. Seconds matter at volume.
+- Reduce it with scan compression (@dftcomp), multi-site testing (many parts in parallel), adaptive test (skip tests that never fail) and moving tests to cheaper insertions.
+
+## Production monitoring
+- Yield per lot and per wafer map, bin pareto (which tests fail most).
+- Outlier screening: parts that pass but are statistical outliers (part average testing, PAT) are rejected for automotive.
+- Field returns (RMA): each returned part goes to failure analysis; a pattern triggers a test change or a design fix.
+?? What does the Poisson yield model say about doubling die area? || Yield falls from exp(-DA) to exp(-2DA): the yield is squared.
+?? What does system-level test catch that structural test misses? || Failures that appear only when real software runs at speed: timing paths, noise and interactions not covered by scan patterns.

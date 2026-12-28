@@ -69,10 +69,10 @@ class Reg:
 # ----------------------------------------------------------------------------- lessons
 SKIP_LESSON = {"Check yourself"}
 DOMAINS = [("Foundations", "From one transistor to a computer", [0]), ("ISA and cores", "RISC-V, assembly, pipelines, privilege", [1, 2, 3]),
-           ("Microarchitecture", "Performance, OoO, verification at scale", [4]), ("Design verification", "SystemVerilog, UVM, formal proofs, equivalence, protocol compliance", [17, 23]), ("Multi-core and SoC", "Coherence, buses, devices, boot, sign-off", [5, 6]),
+           ("Microarchitecture", "Performance, OoO, verification at scale", [4]), ("Architecture and performance", "Workloads, analytic models, gem5, SystemC/TLM, design-space exploration, NoCs", [28]), ("Design verification", "SystemVerilog, UVM, formal proofs, equivalence, protocol compliance", [17, 23]), ("Multi-core and SoC", "Coherence, buses, devices, boot, sign-off", [5, 6]),
            ("DSP and accelerators", "Signal processing, GPU, NPU, TPU", [7, 8]), ("Analog and interfaces", "Analog, converters, PLLs, SerDes, PCIe, DDR", [9, 22, 10]), ("Protocols", "AMBA, serial buses, USB, Ethernet, PCIe, DDR, MIPI", [18]),
-           ("Power, security, safety", "UPF, cryptography, secure boot, post-quantum, ISO 26262", [11, 24]), ("Physical design and EDA", "RTL to GDS in depth and the algorithms inside", [12, 21, 13]), ("Static timing analysis", "Delays, checks, SDC, variation, closure, sign-off", [19]), ("Design for test", "Scan, ATPG, compression, BIST, JTAG, diagnosis", [20]),
-           ("Above RTL", "HLS, Google XLS and DSLX, Chisel, generators, cocotb, a laptop lab", [25]), ("Software and the frontier", "Firmware to Linux; emerging hardware", [14, 15]), ("Practice and review", "Specs, schedules, economics, review", [16])]
+           ("Power, security, safety", "UPF, power and thermal sign-off, packaging, cryptography, functional safety", [11, 29, 24, 30]), ("Physical design and EDA", "RTL to GDS in depth and the algorithms inside", [12, 21, 13]), ("Static timing analysis", "Delays, checks, SDC, variation, closure, sign-off", [19]), ("Design for test", "Scan, ATPG, compression, BIST, JTAG, diagnosis", [20]),
+           ("Above RTL", "HLS, Google XLS and DSLX, Chisel, generators, cocotb, a laptop lab", [25]), ("Software and the frontier", "Firmware, Linux on the SoC, drivers, AIA, IOMMU; emerging hardware", [14, 31, 15]), ("Silicon to product", "PDKs, cell libraries, memory compilers, IP; emulation, bring-up, characterisation, qualification", [27, 26]), ("Practice and review", "RTL quality, tape-out, specs, schedules, economics, business, review", [32, 16])]
 
 def lessons(vols):
     """Every section of every chapter is a lesson: (vol, chapter id, chapter title, lesson id, lesson title)."""
@@ -125,7 +125,8 @@ def search_index(ctx, L):
 TRACKS = [
  dict(id="rtl", name="RTL design", col="#8f6cf5", who="Students, freshers, and engineers moving into front-end design",
       out="Write synthesisable SystemVerilog for datapaths, FSMs, FIFOs and arbiters that is correct by proof, and know what it costs in gates and timing.",
-      mods=[("Logic and gates", [("ch", "vol0.html#boolean"), ("ch", "vol0.html#combo"), ("ch", "vol0.html#arith"), ("labarea", "RTL design", "Combinational")]),
+      mods=[("RTL that survives the flow (Volume 32)", [("ch", "vol32.html#rtlrules"), ("ch", "vol32.html#lintflow"), ("run", "verilator --lint-only -Wall examples/lint/bad.sv", "six classic mistakes, found")]),
+            ("Logic and gates", [("ch", "vol0.html#boolean"), ("ch", "vol0.html#combo"), ("ch", "vol0.html#arith"), ("labarea", "RTL design", "Combinational")]),
             ("State", [("ch", "vol0.html#seq"), ("ch", "vol0.html#fsm"), ("ch", "vol0.html#hdl"), ("labarea", "RTL design", "Sequential"), ("labarea", "RTL design", "FSM")]),
             ("Building blocks", [("ch", "vol0.html#memories"), ("ch", "vol0.html#fifocdc"), ("labarea", "RTL design", "FIFOs and arbiters")]),
             ("Timing and cost", [("ch", "vol0.html#timing"), ("ch", "vol4.html#ppa"), ("labarea", "RTL design", "Optimise")]),
@@ -150,7 +151,9 @@ TRACKS = [
             ("A core", [("ch", "vol1.html#single-cycle"), ("ch", "vol1.html#pipeline"), ("ch", "vol1.html#traps"), ("labarea", "Architecture", "RISC-V datapath")]),
             ("Privilege and memory", [("ch", "vol3.html#privmodes"), ("ch", "vol3.html#vm"), ("ch", "vol3.html#interrupts")]),
             ("Performance", [("ch", "vol4.html#pipevariants"), ("ch", "vol4.html#bpred"), ("ch", "vol4.html#caches"), ("ch", "vol4.html#superscalar"), ("ch", "vol4.html#ooo")]),
+            ("Interrupts and I/O for large systems", [("ch", "vol31.html#aiaint"), ("ch", "vol31.html#riommu")]),
             ("Many cores", [("ch", "vol5.html#coherence"), ("ch", "vol5.html#consistency"), ("ch", "vol5.html#locks")]),
+            ("Deciding with models (Volume 28)", [("ch", "vol28.html#archflow"), ("ch", "vol28.html#analytic"), ("ch", "vol28.html#perfmodel"), ("ch", "vol28.html#perfval"), ("labarea", "SoC", "Performance"), ("run", "python3 examples/perf/cachesim.py", "a trace-driven cache model")]),
             ("Interview", [("iv", "Architecture")])]),
  dict(id="soc", name="SoC integration", col="#36c28a", who="SoC designers, integrators and leads",
       out="Assemble, configure, boot and sign off a multi-core SoC: buses, interrupts, peripherals, boot, debug, clocks, and the generator that ties every view together.",
@@ -158,6 +161,8 @@ TRACKS = [
             ("Memory system", [("ch", "vol6.html#storebuf"), ("ch", "vol6.html#l2dir"), ("ch", "vol6.html#dramaxi"), ("ch", "vol6.html#dmaio")]),
             ("Devices and boot", [("ch", "vol6.html#plic"), ("ch", "vol6.html#periph"), ("ch", "vol6.html#bootflow"), ("ch", "vol6.html#jtagdebug"), ("ch", "vol6.html#opensbi")]),
             ("Production", [("ch", "vol6.html#clkrst"), ("ch", "vol6.html#regmap"), ("ch", "vol6.html#socgen"), ("ch", "vol6.html#soclead"), ("ch", "vol6.html#signoff")]),
+            ("Networks-on-chip (Volume 28)", [("ch", "vol28.html#nocbasics"), ("ch", "vol28.html#nocrouter"), ("ch", "vol28.html#nocdeadlock"), ("labarea", "SoC", "Networks-on-chip")]),
+            ("Silicon to product (Volumes 26, 27)", [("vol", 27), ("vol", 26), ("labarea", "SoC", "Debug")]),
             ("Run it", [("run", "bash tests/run_soc_all.sh ../riscv-tests", "the whole SoC regression")]),
             ("Interview", [("iv", "SoC and protocols")])]),
  dict(id="proto", name="Protocols and interfaces", col="#e5484d", who="Anyone integrating or verifying interfaces",
@@ -166,7 +171,7 @@ TRACKS = [
             ("Serial and system protocols (Volume 18)", [("ch", "vol18.html#pruart"), ("ch", "vol18.html#prspi"), ("ch", "vol18.html#pri2c"), ("ch", "vol18.html#prcan"), ("ch", "vol18.html#prjtag"), ("ch", "vol18.html#prusb"), ("ch", "vol18.html#preth"), ("ch", "vol18.html#prpcie"), ("ch", "vol18.html#prddr"), ("ch", "vol18.html#prmipi")]),
             ("On-chip", [("ch", "vol6.html#buses"), ("ch", "vol6.html#noc"), ("labarea", "Protocols", "Handshakes"), ("labarea", "Protocols", "AMBA")]),
             ("Peripherals", [("ch", "vol6.html#periph"), ("ch", "vol10.html#periphbus"), ("labarea", "Protocols", "Serial"), ("lab", "sipo8")]),
-            ("High speed", [("vol", 10)]),
+            ("High speed", [("vol", 10), ("ch", "vol10.html#memnow"), ("ch", "vol10.html#linknow")]),
             ("Interview", [("iv", "SoC and protocols")])]),
  dict(id="pd", name="Physical design and timing", col="#6e56cf", who="PD and STA engineers, and designers who need to talk to them",
       out="Take RTL to GDS: libraries, synthesis, floorplan, CTS, routing, timing closure, sign-off and test.",
@@ -174,6 +179,8 @@ TRACKS = [
             ("Implementation", [("vol", 12)]),
             ("Static timing analysis (Volume 19)", [("vol", 19)]),
             ("Physical implementation in depth (Volume 21)", [("vol", 21)]),
+            ("PDKs and libraries (Volume 27)", [("ch", "vol27.html#pdk"), ("ch", "vol27.html#stdcell"), ("ch", "vol27.html#libchar"), ("ch", "vol27.html#sram")]),
+            ("Power, package and integrity (Volume 29)", [("vol", 29)]),
             ("Inside the tools", [("ch", "vol13.html#statiming"), ("ch", "vol13.html#placeroute")]),
             ("Interview", [("iv", "Timing and physical")])]),
  dict(id="dft", name="Design for test", col="#d9607a", who="DFT engineers, and designers who want their blocks to scan cleanly",
@@ -188,6 +195,8 @@ TRACKS = [
       out="Design for energy, power intent (UPF), a root of trust and functional safety.",
       mods=[("All of Volume 11", [("vol", 11)]),
             ("Cryptography and secure boot (Volume 24)", [("vol", 24)]),
+            ("Functional safety (Volume 30)", [("vol", 30), ("labarea", "Low power and security", "Safety")]),
+            ("Power sign-off (Volume 29)", [("ch", "vol29.html#poweranalysis"), ("ch", "vol29.html#emir"), ("ch", "vol29.html#budgets")]),
             ("Build the blocks", [("labarea", "Security", "Hashes"), ("labarea", "Security", "AES"), ("labarea", "Security", "Keys and boot"), ("labarea", "Security", "Post-quantum")]),
             ("Interview", [("iv", "Low power and security")])]),
  dict(id="ams", name="Analog and mixed-signal", col="#d6409f", who="Digital engineers who must work next to analog, and analog beginners",
@@ -201,17 +210,26 @@ TRACKS = [
       mods=[("The machine", [("ch", "vol1.html#assembly"), ("ch", "vol1.html#functions"), ("ch", "vol1.html#toolchain")]),
             ("Kernel basics", [("ch", "vol3.html#boot"), ("ch", "vol3.html#minikernel")]),
             ("On the SoC", [("vol", 14), ("ch", "vol6.html#opensbi")]),
+            ("Linux on the SoC (Volume 31)", [("vol", 31), ("run", "python3 tools/opensbi/gen_dts.py 2 > build/soc2.dts && dtc -I dts -O dtb -o build/soc2.dtb build/soc2.dts", "the SoC's device tree, compiled")]),
             ("Interview", [("iv", "Embedded and firmware")])]),
  dict(id="acc", name="Accelerators and DSP", col="#ffb224", who="Engineers building AI, signal-processing and communication hardware",
       out="Fixed-point DSP, filters, FFT, communications blocks, and GPU/NPU/TPU-style accelerators with their memory systems.",
-      mods=[("DSP and comms", [("vol", 7)]), ("Accelerators", [("vol", 8)])]),
+      mods=[("DSP and comms", [("vol", 7)]), ("Accelerators", [("vol", 8)]),
+            ("AI hardware now", [("ch", "vol8.html#llminfer"), ("ch", "vol8.html#lowprec"), ("ch", "vol8.html#attnhw"), ("ch", "vol8.html#aifabric"), ("labarea", "Accelerators", "Number formats"), ("run", "python3 examples/ai/llm_bound.py", "tokens per second from bandwidth")]),
+            ("Before silicon", [("ch", "vol26.html#emul"), ("ch", "vol26.html#fpgaproto")]),
+            ("Interview", [("iv", "FPGA and accelerators")])]),
  dict(id="eda", name="EDA internals", col="#8e4ec6", who="Tool developers and engineers who want to know why tools behave as they do",
       out="The algorithms inside synthesis, formal, timing and place-and-route, with runnable versions.",
-      mods=[("All of Volume 13", [("vol", 13)])]),
+      mods=[("All of Volume 13", [("vol", 13)]), ("AI in EDA", [("ch", "vol13.html#mleda"), ("ch", "vol13.html#llmrtl")])]),
  dict(id="lead", name="Engineering leadership", col="#978365", who="Leads, managers and founders",
       out="Specifications, schedules, staffing, IP selection, chip economics and case studies.",
       mods=[("Practice", [("ch", "vol16.html#practice"), ("ch", "vol16.html#specs"), ("ch", "vol16.html#schedule"), ("ch", "vol16.html#economics"), ("ch", "vol16.html#casestudies")]),
-            ("Bring-up", [("ch", "vol16.html#bringup"), ("ch", "vol16.html#errata"), ("ch", "vol12.html#postsi")])]),
+            ("Bring-up", [("ch", "vol16.html#bringup"), ("ch", "vol16.html#errata"), ("ch", "vol12.html#postsi")]),
+            ("From first silicon to production (Volume 26)", [("ch", "vol26.html#silbringup"), ("ch", "vol26.html#charact"), ("ch", "vol26.html#qual"), ("ch", "vol26.html#yieldramp")]),
+            ("Buying IP and architecture decisions", [("ch", "vol27.html#ipselect"), ("ch", "vol28.html#archflow"), ("ch", "vol28.html#archspec")]),
+            ("Shipping: reviews, CI, tape-out (Volume 32)", [("ch", "vol32.html#reviews"), ("ch", "vol32.html#hwci"), ("ch", "vol32.html#tochecklist"), ("ch", "vol32.html#ecoflow")]),
+            ("Running the business", [("ch", "vol16.html#bizmodels"), ("ch", "vol16.html#bizproduct"), ("ch", "vol16.html#bizcost"), ("ch", "vol16.html#bizfund"), ("run", "python3 examples/business/chipcost.py", "unit cost, NRE and price")]),
+            ("Interview", [("iv", "Engineering practice")])]),
 ]
 
 def track_steps(tr, reg, probs):
@@ -241,6 +259,28 @@ def track_steps(tr, reg, probs):
     return out
 
 # ----------------------------------------------------------------------------- pages
+def routes_data(ctx, reg, probs):
+    """Lessons and problems per route, for certificates (server/routes_data.js) and the owner's chapter view (lessonmap.json)."""
+    L = lessons(ctx["vols"])
+    by_ch = {}
+    for v, cid, ct, lid, lt in L: by_ch.setdefault(f"vol{v}.html#{cid}", []).append(f"vol{v}.html#{lid}")
+    routes = {}
+    for tr in TRACKS:
+        mods = track_steps(tr, reg, probs)
+        les, labs = [], []
+        for _, items in mods:
+            for k, h, t in items:
+                if k == "read": les += [x for x in by_ch.get(h, []) if x not in les]
+                elif k == "lab":
+                    pid = h.split("#")[1]
+                    if pid not in labs: labs.append(pid)
+        routes[tr["id"]] = {"name": tr["name"], "lessons": les, "labs": labs}
+    lmap, order = {}, {}
+    for v, cid, ct, lid, lt in L:
+        order.setdefault((v, cid), len([1 for (vv, _) in order if vv == v]))
+        lmap[f"vol{v}.html#{lid}"] = [v, cid, ct, order[(v, cid)]]
+    return routes, lmap
+
 def page_tracks(ctx, reg, probs):
     cards, bodies = [], []
     for tr in TRACKS:
@@ -261,7 +301,9 @@ def page_tracks(ctx, reg, probs):
                               f'<a href="{h}">{E(t)}</a></li>')
             ms.append(f'<div class="tmod"><div class="tnum">{i}</div><div><h4>{E(name)}</h4><ul>{"".join(li)}</ul></div></div>')
         bodies.append(f'<section class="track" id="{tr["id"]}" style="--tc:{tr["col"]}"><div class="thead"><h2>{E(tr["name"])}</h2>'
-                      f'<p><b>For:</b> {E(tr["who"])}</p><p><b>You will be able to:</b> {E(tr["out"])}</p></div>{"".join(ms)}</section>')
+                      f'<p><b>For:</b> {E(tr["who"])}</p><p><b>You will be able to:</b> {E(tr["out"])}</p></div>{"".join(ms)}'
+                      f'<div class="tcert"><button class="btn-gold tcbtn" data-route="{tr["id"]}">Get the certificate</button>'
+                      f'<span class="tcmsg">Read at least 80% of the lessons and prove at least 80% of the problems on this route.</span></div></section>')
     inner = (topbar("tracks.html") + phero("Routes", "Routes through", "the atlas",
              "Each route takes one job through the book, the Proving Ground and the Interview Room. Follow the modules in order; problems you prove are ticked here too.",
              [(len(TRACKS), "routes"), (ctx["stats"]["chapters"], "chapters"), (len(lab.all_exports()), "graded problems"), (len(interviews_data.T), "interview questions")])
@@ -270,6 +312,12 @@ def page_tracks(ctx, reg, probs):
                        inner, ctx["css"], TRACKS_JS, "tracks.html")
 
 TRACKS_JS = r"""
+(function(){ document.querySelectorAll('.tcbtn').forEach(b=>b.onclick=async()=>{ const m=b.parentNode.querySelector('.tcmsg'); b.disabled=true; m.textContent='Checking your progress...';
+  try{ const A=window.atlasAccount; if(!A||!A.user){ m.innerHTML='Sign in on the site to get certificates.'; return; } await A.sync();
+    const r=await fetch('/api/cert',{method:'POST',headers:{'x-atlas':'1','content-type':'application/json'},body:JSON.stringify({route:b.dataset.route})}); const j=await r.json().catch(()=>({}));
+    if(j.ok){ m.innerHTML='Done: <a href="'+j.url+'">open your certificate</a> (shareable link).'; }
+    else if(j.lessonsTotal!==undefined){ m.textContent='Not yet: '+j.lessons+' of '+j.lessonsTotal+' lessons read (need '+Math.ceil(.8*j.lessonsTotal)+'), '+j.labs+' of '+j.labsTotal+' problems proved (need '+Math.ceil(.8*j.labsTotal)+').'; }
+    else m.textContent=j.error||'Could not check.'; } catch(e){ m.textContent='The site\'s server is not reachable.'; } finally { b.disabled=false; } }); })();
 (function(){ let done={}; try{ done=JSON.parse(localStorage.getItem('sa-lab')||'{}'); }catch(e){}
 document.querySelectorAll('[data-lab]').forEach(li=>{ if(done[li.dataset.lab]) li.classList.add('done'); });
 document.querySelectorAll('.tprog').forEach(el=>{ const ids=(el.dataset.labs||'').split(' ').filter(Boolean); if(!ids.length) return;
@@ -867,6 +915,7 @@ def build(ctx):
     pages.update(accountpages.pages(ctx, topbar, phero, footer))
     for h, (lw) in [(p["ch"], 0) for p in lab.PROBLEMS if p.get("ch")]: reg.title(h)
     ctx["search_json"] = search_index(ctx, L)
+    ctx["routes"], ctx["lessonmap"] = routes_data(ctx, reg, probs)
     return pages, reg.problems
 
 def page_me(ctx, L):

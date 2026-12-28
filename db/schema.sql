@@ -56,3 +56,41 @@ CREATE TABLE IF NOT EXISTS job_files (
   data BLOB NOT NULL,
   PRIMARY KEY (job_id, name)
 );
+-- release 18: "Report a mistake" from any chapter. Erased with the account.
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  page TEXT NOT NULL,                -- e.g. vol25.html
+  anchor TEXT NOT NULL,              -- chapter id, e.g. xlscrc
+  kind TEXT NOT NULL,                -- typo | wrong | unclear | broken | other
+  quote TEXT,                        -- the text the reader selected (up to 300 characters)
+  body TEXT NOT NULL,                -- what is wrong (up to 2000 characters)
+  status TEXT NOT NULL DEFAULT 'open', -- open | fixed | declined
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS reports_status ON reports(status, created);
+CREATE INDEX IF NOT EXISTS reports_user ON reports(user_id, created);
+-- release 21: chapter ratings, the opt-in leaderboard and route certificates. All erased with the account.
+CREATE TABLE IF NOT EXISTS ratings (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  page TEXT NOT NULL,                -- e.g. vol28.html
+  anchor TEXT NOT NULL,              -- chapter id
+  value INTEGER NOT NULL,            -- 1 clear, -1 not clear
+  updated INTEGER NOT NULL,
+  PRIMARY KEY (user_id, page, anchor)
+);
+CREATE INDEX IF NOT EXISTS ratings_chapter ON ratings(page, anchor);
+CREATE TABLE IF NOT EXISTS board (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,   -- present = the reader chose to appear
+  joined INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS certs (
+  id TEXT PRIMARY KEY,               -- random, shown in the verification link
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  route TEXT NOT NULL,               -- route id, e.g. rtl
+  name TEXT NOT NULL,                -- the reader's name when issued
+  lessons INTEGER NOT NULL,          -- lessons read on the route when issued
+  labs INTEGER NOT NULL,             -- problems proved on the route when issued
+  issued INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS certs_user_route ON certs(user_id, route);

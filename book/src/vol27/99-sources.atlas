@@ -1,0 +1,9 @@
+@chapter v27-sources | Sources and further reading
+| Topic | Source |
+| PDKs | SkyWater SKY130 PDK documentation; GlobalFoundries GF180MCU PDK; IHP SG13G2 open PDK |
+| Device models | BSIM-CMG and BSIM4 manuals (UC Berkeley BSIM group) |
+| Standard cells | N. Weste, D. Harris, <i>CMOS VLSI Design</i>, 4th edition, chapters on cells and libraries; the SKY130 and GF180 standard-cell libraries |
+| Liberty and characterisation | Liberty User Guides and Reference Manual (Synopsys, open release); Si2 Liberty Technical Advisory Board documents on CCS and LVF |
+| SRAM | K. Zhang (ed.), <i>Embedded Memories for Nano-Scale VLSIs</i>, 2009; OpenRAM project documentation |
+| I/O and ESD | S. Voldman, <i>ESD: Circuits and Devices</i>, 2nd edition |
+| IP business | Design and Reuse industry articles; PCI-SIG integrators list; USB-IF compliance programme |

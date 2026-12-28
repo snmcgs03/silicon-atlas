@@ -390,18 +390,3 @@ void fir(hls::stream&lt;short&gt;&amp; in, hls::stream&lt;int&gt;&amp; out, cons
 <details class="ans"><summary>Answer</summary><div><p>Control-heavy logic with cycle-exact protocols (bus interfaces, coherent caches) and designs whose timing must be specified to the clock.</p></div></details></li>
 </ol>
 </chapter>
-
-<chapter id="v8-sources" n="A" title="Sources and further reading">
-<div class="tw"><table class="tight">
-<tr><th>Topic</th><th>Source</th></tr>
-<tr><td>Energy per operation</td><td>M. Horowitz, "Computing's energy problem (and what we can do about it)", ISSCC 2014</td></tr>
-<tr><td>Roofline</td><td>S. Williams, A. Waterman, D. Patterson, "Roofline: an insightful visual performance model", CACM, 2009</td></tr>
-<tr><td>Domain-specific architectures</td><td>J. Hennessy, D. Patterson, <i>Computer Architecture: A Quantitative Approach</i>, 6th ed., chapter 7, 2017</td></tr>
-<tr><td>GPUs</td><td>NVIDIA CUDA C++ Programming Guide; T. Aamodt, W. Fung, T. Rogers, <i>General-Purpose Graphics Processor Architectures</i>, Morgan &amp; Claypool, 2018</td></tr>
-<tr><td>Systolic arrays, TPU</td><td>H. T. Kung, "Why systolic architectures?", IEEE Computer, 1982; N. Jouppi et al., "In-datacenter performance analysis of a tensor processing unit", ISCA 2017</td></tr>
-<tr><td>Dataflows</td><td>V. Sze, Y.-H. Chen, T.-J. Yang, J. Emer, <i>Efficient Processing of Deep Neural Networks</i>, Morgan &amp; Claypool, 2020</td></tr>
-<tr><td>Quantisation, formats</td><td>B. Jacob et al., "Quantization and training of neural networks for efficient integer-arithmetic-only inference", CVPR 2018; OCP Microscaling Formats (MX) specification v1.0, 2023</td></tr>
-<tr><td>Transformers</td><td>A. Vaswani et al., "Attention is all you need", 2017; T. Dao et al., "FlashAttention", 2022</td></tr>
-<tr><td>FPGAs, HLS</td><td>AMD 7 Series FPGAs data sheets (DS180); V. Betz, J. Rose, VPR/VTR; J. Cong et al., "High-level synthesis for FPGAs", IEEE TCAD, 2011</td></tr>
-</table></div>
-</chapter>

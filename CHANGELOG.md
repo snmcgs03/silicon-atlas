@@ -3,6 +3,62 @@
 Every release lists what changed in the book and in the RTL, and which regressions were re-run on the final RTL.
 Errata (mistakes found after a release) are listed with the release that fixes them.
 
+## 2026-12-28 · release 21: Linux on the SoC, RTL quality and tape-out, AI in EDA, the business, certificates
+
+- **Volume 31, Linux on a RISC-V SoC (8 chapters).** OpenSBI 1.5.1 and Linux 6.12 (rv32_defconfig) built and booted
+  on QEMU's RV32 virt machine to a user-space init written with the kernel's nolibc; the boot log is read line by line.
+  The SoC's device tree (now with the watchdog's clock-frequency) compiles with dtc. GPIO (gpiolib with a rising-edge
+  irq_chip) and two-stage watchdog (watchdog core) drivers for this SoC compile as modules with W=1 and no warnings.
+  Plus kernel configuration and Buildroot, early-boot debugging, the AIA (APLIC, IMSIC), the RISC-V IOMMU, and
+  Zephyr and FreeRTOS ports. Everything is reproducible with `examples/linux/build_and_boot.sh`.
+- **Volume 32, RTL Quality and Tape-out (7 chapters):** coding guidelines, lint with a real Verilator 5.020 run on six
+  classic mistakes (`examples/lint/`), CDC and RDC as a sign-off flow, design reviews and checklists, version control
+  and CI for hardware, the tape-out checklist, ECOs, spare cells and steppings.
+- **Volume 13 gains AI in EDA (2 chapters):** ML prediction and flow-parameter search, the reinforcement-learning
+  placement debate with both sides cited, LLMs for RTL and verification with rules for teams.
+- **Volume 16 gains Running a chip business (4 chapters):** business models, product definition and datasheets, a unit
+  cost, NRE and price model (`examples/business/chipcost.py`), funding a start-up with India's DLI scheme and Semicon 2.0.
+- **Certificates:** every route on `/tracks` has *Get the certificate*: at 80% of the route's lessons read and 80% of its
+  problems proved (from the synced progress), a certificate with a public verification link (`/cert?id=...`), printable
+  as a PDF and shareable on LinkedIn.
+- **Was this chapter clear?** buttons at the end of every chapter; the owner's dashboard gains a **Chapters** card:
+  most read, most "not clear", drop-off inside chapters, open reports per chapter.
+- **Leaderboard** (`/board`), opt-in: name, designation, problems proved, lessons read and current streak.
+- **Fix:** reading progress was not recorded on the live site, whose addresses have no `.html` (`/vol12`); it is now.
+- **Counts:** 33 volumes, 396 chapters, 1,908 lessons, 2,871 problems, 935 interview questions with 1,851 follow-ups.
+  API tests: 70 passed (new: ratings, certificates, leaderboard, chapter view). Workbench tests: 54 passed.
+- **One-time step:** run the three-table SQL from DEPLOY.md ("Release 21").
+
+## 2026-12-28 · releases 18, 19 and 20: five new volumes, current standards, AI hardware, report a mistake, backups
+
+- **Release 18.** Volume 10 gains *Memory interfaces now* (HBM3E, HBM4 / JESD270-4, LPDDR6 / JESD209-6, with sizing and
+  controller consequences) and *Links now* (PCIe 7.0, CXL 4.0 with bundled ports, UCIe 2.0 and 3.0, IEEE 802.3dj-2026
+  1.6T Ethernet). New **Volume 26, From Emulation to Production** (8 chapters): emulation, FPGA prototyping, software before
+  silicon, the bring-up lab, silicon debug, characterisation, qualification (JEDEC test methods, AEC-Q100), yield ramp and
+  production test. New **Volume 27, PDKs, Libraries and Memory IP** (6 chapters): the PDK, standard-cell libraries,
+  characterisation and Liberty, SRAM and memory compilers, I/O and analog IP, choosing, buying and integrating IP.
+  **Report a mistake** at the end of every chapter: signed-in readers' reports go to a new card on `/admin` (open, fixed,
+  declined); without an account it opens a prefilled GitHub issue. **Weekly encrypted backups** of the reader database
+  (`.github/workflows/d1-backup.yml`, AES-256 with your passphrase, kept 90 days) with a restore procedure in DEPLOY.md.
+- **Release 19.** New **Volume 28, Architecture, Performance Modelling and NoCs** (11 chapters): how architects decide,
+  workload characterisation, analytic models (Amdahl, Little, M/M/1, roofline), gem5 and SystemC/TLM, a trace-driven cache
+  model, design-space exploration, specifications, performance validation, NoC topologies, routers and flow control,
+  deadlock and QoS. Runnable models in `examples/perf/`.
+- **Release 20.** Volume 8 gains *AI hardware now* (4 chapters): LLM inference (prefill, decode, KV cache, a throughput
+  model), FP8, microscaling and FP4 (measured), attention in hardware, scale-up and scale-out fabrics (NVLink, UALink,
+  Ultra Ethernet, collectives); examples in `examples/ai/`. New **Volume 29, Power, Package and Integrity** (8 chapters)
+  and **Volume 30, Functional Safety** (8 chapters).
+- **Proving Ground:** 11 new designs (`book/lab_problems7.py`): XY routing, a token-bucket regulator, a wormhole output lock,
+  a Little's-law occupancy accumulator, a performance counter with overflow, a TMR voter, a windowed watchdog, a fault
+  collection unit, a sticky error log, FP4 E2M1 rounding and an MX shared exponent; 142 Debug problems from proven
+  mutants. Validation: 215 of 215 references pass, 215 of 215 starters fail.
+- **Interview Room:** 42 questions on the new material.
+- **Routes:** the architecture, SoC, protocols, physical design, low-power and safety, accelerators and leadership routes
+  include the new chapters and problems.
+- **Counts:** 31 volumes, 375 chapters, 1,842 lessons in 17 domains, 2,871 graded problems, 915 interview questions with
+  1,825 follow-ups. API tests: 48 passed (new: reports). Workbench tests: 54 passed.
+- **One-time step:** run the `reports` table SQL from DEPLOY.md ("Release 20") in the D1 console.
+
 ## 2026-12-24 · release 17: above RTL (HLS, XLS, generators), cocotb, an FSM viewer
 
 - **Volume 25, Above RTL: HLS and Hardware Generators (12 chapters and sources).** Why design above RTL; scheduling,

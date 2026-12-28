@@ -1,0 +1,294 @@
+@part I | Deciding the architecture with numbers
+
+@chapter archflow | How architects decide
+> Architecture is the set of decisions made before RTL: how many cores, how much cache, which interconnect, which accelerator, which memory. Every one of them is a bet on workloads. Architects make them with models, cheap ones first, and keep the models honest against silicon.
+goals: Describe the architecture flow from workloads to a specification; Pick the right model for each question; Explain why the models must be validated
+
+## The flow
+| Step | Output |
+| 1. Collect workloads | benchmarks, customer traces, kernels, with the weight each matters |
+| 2. Characterise them | instruction mix, memory footprint, bandwidth, parallelism (@workload) |
+| 3. Analytic models | first-order sizing in a spreadsheet: roofline, Amdahl, Little's law (@analytic) |
+| 4. Simulation models | cycle-approximate or cycle-accurate models of the candidates (@perfmodel) |
+| 5. Design-space exploration | sweep parameters, find the PPA front (@dse) |
+| 6. Specification | architecture and micro-architecture specs (@archspec) |
+| 7. Validation | the model compared with RTL, emulation and silicon (@perfval) |
+
+## Which model for which question
+| Question | Model | Time to answer |
+| How much memory bandwidth? | roofline, bytes per operation | minutes |
+| How many cores before scaling stops? | Amdahl and Gustafson, contention models | hours |
+| Which cache size and associativity? | trace-driven cache simulation | hours |
+| How deep a queue, how many outstanding requests? | Little's law, queueing simulation | hours |
+| Which core micro-architecture? | cycle-accurate core model (gem5 O3, vendor models) | days to weeks |
+| Does the whole SoC meet its frame rate or tokens per second? | full-system model with real software | weeks |
+
+! The cheapest model that answers the question is the right one. Detailed models answer narrow questions slowly; use them where the analytic model is not trustworthy.
+?? Why must performance models be validated against RTL or silicon? || Their simplifications can hide effects (contention, latency, scheduling) that change decisions; validation measures the model's error.
+
+@chapter workload | Characterising workloads
+> A design is only as good as the workloads it was sized for. Characterisation measures what the software actually does: which instructions, how much data, how often it misses, how much parallelism. It is done on existing machines and in simulators.
+goals: List the metrics that characterise a workload; Measure them on an existing machine; Pick representative regions of long programs
+
+## Metrics
+| Metric | Why |
+| Instruction mix (integer, floating point, vector, memory, branch) | sizes functional units |
+| IPC and CPI stack (where cycles go) | shows the bottleneck: front end, back end, memory |
+| Working set and reuse distance | sizes caches |
+| Memory bandwidth and bytes per operation (operational intensity) | sizes the memory system (@roofline) |
+| Branch misprediction rate | sizes the predictor and pipeline depth choices |
+| Thread-level and data-level parallelism | number of cores, vector width |
+| Phases | behaviour changes over time; average numbers can mislead |
+
+## Measuring on existing machines
+- Hardware counters: Linux `perf stat -e cycles,instructions,cache-misses,branch-misses ./prog` on x86, Arm and RISC-V boards with counter support.
+- Top-down analysis (Intel's method, also used on Arm and RISC-V cores) splits slots into front-end bound, bad speculation, retiring and back-end bound.
+- Binary instrumentation and simulators produce traces: every address and instruction, for cache and core models.
+
+## Representative regions
+Running billions of instructions in a detailed model is too slow. SimPoint finds a few short regions whose weighted mix of basic-block vectors matches the whole program; only those regions are simulated in detail, after fast-forwarding.
+?? What does a top-down CPI breakdown tell an architect? || Which part of the core limits performance: front end, bad speculation, back end (memory or core), or useful retiring work.
+?? What is SimPoint for? || Picking a few short representative regions of a long program so detailed simulation stays affordable.
+
+@chapter analytic | Analytic models: Amdahl, Little, roofline and queues
+> Most first decisions need no simulator. Four laws size a design to within tens of percent in an afternoon, and they tell you which detailed models are worth building.
+goals: Apply Amdahl's and Gustafson's laws; Size queues and outstanding requests with Little's law; Predict latency against load with a queueing model; Use the roofline for compute against bandwidth
+
+## Amdahl and Gustafson
+- Amdahl: speed-up = 1 / ((1 - p) + p / N) for a parallel fraction p on N units. With p = 0.95, 64 cores give 15.4x, not 64x.
+- Gustafson: when the problem grows with the machine, scaled speed-up = (1 - p) + p x N. Which law applies depends on whether the workload is fixed or grows.
+
+## Little's law
+L = lambda x W: the average number in a system equals arrival rate times average time in it. It holds for any stable system.
+| Use | Example |
+| Outstanding memory requests needed | 64 GB/s with 64-byte lines is 1 line per ns; at 100 ns latency, 100 requests must be in flight |
+| Queue depth | a NoC router receiving 0.5 flits per cycle that holds each 6 cycles holds 3 on average |
+| Accelerator buffers | DMA bandwidth x latency = bytes in flight = buffer size |
+
+## Latency against load
+A single server with random arrivals and service (M/M/1) has average time in system W = 1 / (mu - lambda). Latency grows slowly to about 70% load and explodes near 100%. Real servers (memory controllers, links) behave alike, which is why designs are sized for 60 to 80% peak utilisation.
+The script `examples/perf/queue.py` simulates the queue and compares it with the formula and with Little's law:
+| Load | W simulated | 1/(mu - lambda) | L = lambda x W |
+| 0.50 | 2.00 | 2.00 | 1.00 |
+| 0.80 | 4.97 | 5.00 | 3.98 |
+| 0.90 | 9.86 | 10.00 | 8.88 |
+| 0.95 | 22.04 | 20.00 | 20.93 |
+At 0.95 the simulated value differs more from theory because long busy periods need longer runs to average out.
+@include examples/perf/queue.py
+
+## Roofline
+Attainable performance = min(peak compute, bandwidth x operational intensity). The full treatment is @roofline; in architecture work it decides how many multiply units are worth adding before the memory system must grow.
+?? With 95% parallel code, what is the speed-up on 64 cores by Amdahl's law? || 1 / (0.05 + 0.95/64) = about 15.4.
+?? How many requests must be in flight to get 64 GB/s from a 100 ns memory with 64-byte lines? || About 100 (one line per ns times 100 ns).
+?? Why size a memory controller for well under 100% utilisation? || Queueing delay grows sharply near full load (W = 1/(mu - lambda) for M/M/1).
+
+@chapter perfmodel | Simulation models: gem5, SystemC/TLM and trace-driven models
+> When the analytic model is not enough, architects simulate. The choice is a trade: fast functional models, approximately timed transaction models, cycle-accurate core models. Each answers different questions at different speeds.
+goals: Place each kind of model on the speed and accuracy scale; Use a trace-driven cache model; Describe gem5 and SystemC/TLM; Know what each is good for
+
+## The scale
+| Model | Speed (simulated instructions per second) | Accuracy | Example |
+| Functional (instruction set simulator) | 100 million and more | none for time | QEMU, Spike |
+| Loosely timed TLM | 10 to 100 million | coarse timing | SystemC TLM-2.0 virtual platforms (@tlm) |
+| Approximately timed TLM | 1 to 10 million | bus and memory contention | SystemC AT models |
+| Trace-driven component model | very fast per event | one component in detail | cache, branch predictor, DRAM models |
+| Cycle-approximate core | 0.1 to 1 million | within about 10 to 20% when calibrated | gem5 O3, Sniper |
+| Cycle-accurate RTL | 100 to 1000 | exact | Verilator, commercial simulators |
+
+## A trace-driven cache model
+`examples/perf/cachesim.py` models a 32 KB, 8-way, 64-byte-line LRU cache and runs a 96 x 96 double-precision matrix multiply, naive and tiled. Tiling keeps a block of each matrix in the cache:
+| Loop order | Accesses | Miss rate |
+| naive i-k-j | 2,663,424 | 4.24% |
+| blocked 32 x 32 | 2,681,856 | 0.32% |
+| blocked 16 x 16 | 2,709,504 | 0.34% |
+The same model, fed traces of real programs, answers cache-size and associativity questions in minutes.
+@include examples/perf/cachesim.py
+
+## gem5
+- Open-source full-system and syscall-emulation simulator; ISAs include x86, Arm and RISC-V.
+- CPU models: atomic (functional), timing simple, minor (in-order), O3 (out-of-order), configured in Python.
+- Classic and Ruby memory systems (Ruby models coherence protocols in detail); DRAM models.
+- Used for research and early architecture studies; accuracy depends on calibration to a real core.
+
+## SystemC and TLM-2.0
+- SystemC (IEEE 1666) is a C++ library for hardware modelling with modules, ports, events and simulated time.
+- TLM-2.0 models communication as function calls carrying a generic payload (address, data, command), with blocking (loosely timed) or non-blocking (approximately timed) transport.
+- Used for virtual platforms (@presw), architecture models and as the input to C++ HLS (@hlscpp).
+
+## Choosing
+| Question | Model |
+| Software bring-up | functional or loosely timed |
+| Interconnect and memory contention | approximately timed TLM or a NoC simulator |
+| Core micro-architecture | cycle-approximate core model |
+| Sign-off of a performance claim | RTL on emulation |
+?? Why does tiling cut the miss rate in the cache experiment? || A tile of each matrix fits in the cache and is reused many times before eviction, instead of streaming whole rows and columns.
+?? What is the difference between blocking and non-blocking TLM transport? || Blocking transport completes a transaction in one call with a timing annotation (loosely timed); non-blocking splits it into phases to model contention (approximately timed).
+
+@chapter tlm | SystemC TLM in practice
+> A short, working view of how a TLM model is built, so an engineer can read and extend a virtual platform.
+goals: Read a SystemC module with a TLM socket; Explain temporal decoupling; Know the standard parts of a virtual platform
+
+## A target in TLM-2.0
+A memory model is an `sc_module` with a `tlm_utils::simple_target_socket`. It registers a `b_transport(tlm_generic_payload& p, sc_time& delay)` function that reads `p.get_command()`, `p.get_address()`, `p.get_data_ptr()` and `p.get_data_length()`, copies the data, adds its latency to `delay` and sets `p.set_response_status(TLM_OK_RESPONSE)`.
+An initiator (a CPU model) has a `simple_initiator_socket` and calls `socket->b_transport(p, delay)`.
+
+## Temporal decoupling
+A loosely timed initiator runs ahead of simulated time by a quantum (for example 1 microsecond) and synchronises only then. Fewer context switches make models fast; the price is ordering error within a quantum.
+
+## The parts of a virtual platform
+| Part | Model |
+| CPU | instruction set simulator wrapped as a TLM initiator |
+| Interconnect | a router that decodes addresses to targets |
+| Memories | TLM targets with direct memory interface (DMI) for speed |
+| Peripherals | register models with side effects (UART prints, timer raises an interrupt) |
+| Interrupts | signals between models |
+The models use the same register map as the RTL, generated from one description (IP-XACT or SystemRDL) so they cannot drift.
+?? What does DMI speed up? || It gives the initiator a direct pointer to target memory, so ordinary loads and stores skip the transport call.
+
+@chapter dse | Design-space exploration and the PPA front
+> Every architecture parameter trades performance against power and area. Exploration sweeps the parameters with models and keeps the designs that no other design beats on every axis.
+goals: Set up a sweep; Find the Pareto front; Use sensitivity to focus effort
+
+## Method
+1. Choose parameters and ranges: cache size, ways, core count, vector width, NoC width, frequency.
+2. Choose metrics: performance on the weighted workloads, power, area (from early estimates or synthesis of key blocks).
+3. Sweep with the fastest trustworthy model; use design of experiments or Bayesian optimisation when the space is large.
+4. Keep the Pareto front: designs for which no other is better in every metric.
+5. Pick on the front using the product's priorities (cost per unit, power budget, performance target).
+
+## Sensitivity
+Change one parameter around the chosen point and see how much the metric moves. Large sensitivity means the decision needs a better model; small means do not spend time there.
+
+## Area and power early
+| Source | Accuracy |
+| Scaling from a previous chip | 20 to 50% |
+| Synthesis of key blocks on the target library | 10 to 20% |
+| Memory compiler datasheets for every SRAM | 5% for memories |
+| Power from activity of the performance model x energy per event | 20 to 30% |
+?? What is a Pareto-optimal design? || One that no other candidate beats on every metric at once.
+
+@chapter archspec | Writing the architecture and micro-architecture specification
+> The specification is where decisions become commitments. It is read by RTL, verification, software, physical design and the customer. A good spec is complete, testable and versioned.
+goals: Separate the architecture spec from the micro-architecture spec; List the sections of each; Write requirements that can be verified
+
+## Two documents
+| Architecture specification | Micro-architecture specification |
+| what the block or chip does, as seen from outside | how it does it inside |
+| features, interfaces, register map, performance targets, power modes | pipelines, state machines, FIFO depths, arbitration, clock and reset structure |
+| read by software, verification, customers | read by RTL and verification engineers |
+Volume 16 has a template for both (@specs).
+
+## Requirements that can be tested
+| Weak | Testable |
+| fast enough for 4K video | decodes 3840 x 2160 at 60 frames per second, 4:2:0, with 600 MHz clock, worst case of the conformance streams |
+| low power | under 250 mW at 25 C typical silicon in the decode use case |
+| supports bursts | accepts AXI INCR bursts of 1 to 256 beats; WRAP of 2, 4, 8, 16 |
+Each requirement gets an id, an owner and the test that proves it; the verification plan links back to the ids.
+?? What makes a requirement testable? || It states a measurable condition (number, unit, conditions), so a test can pass or fail it.
+
+@chapter perfval | Validating performance: counters, correlation and claims
+> A performance model is a prediction. Validation measures the error at each stage: model against RTL, RTL against emulation with real software, emulation against silicon. Counters designed into the hardware make the last step possible.
+goals: Design a performance counter set; Correlate a model with RTL; Report performance claims honestly
+
+## Counters in the hardware
+| Counter | Shows |
+| cycles, instructions retired | IPC |
+| cache accesses and misses per level | hit rates, working set |
+| stall cycles by cause | where the pipeline waits |
+| queue occupancy (sampled or accumulated) | contention, with Little's law: average latency = occupancy / throughput |
+| bytes per interface per direction | bandwidth used |
+RISC-V provides `mcycle`, `minstret` and `mhpmcounter3` to `mhpmcounter31` with event selectors (@csrmap); the Sscofpmf extension adds overflow interrupts for sampling.
+
+## Correlation
+- Run the same short workloads on the model and on RTL simulation or emulation; compare cycle counts and counter values.
+- Target error: within a few percent for the block being decided, within 10 to 20% for a whole SoC model.
+- When errors are large, find the cause with counters per component, fix the model, keep a regression of correlation tests.
+
+## Claims
+- Name the workload, data set, clock, memory configuration and software version for every number.
+- Use the conformance or standard benchmark rules (SPEC, MLPerf, CoreMark, EEMBC) when quoting those benchmarks.
+- Separate measured silicon numbers from projected ones.
+?? How do you get average memory latency from counters without timestamps? || Little's law: average occupancy of the request queue divided by the request rate.
+
+@part II | Networks-on-chip
+
+@chapter nocbasics | NoC topologies and routing
+> When an SoC has dozens of masters and slaves, a crossbar grows too large and a bus too slow. A network-on-chip moves packets through routers over links. Volume 6 introduces the idea for this book's SoC (@noc); this part goes into the design.
+goals: Compare topologies by diameter, bisection bandwidth and cost; Explain deterministic and adaptive routing; Calculate hop counts and latency
+
+## Topologies
+| Topology | Diameter (n nodes) | Bisection | Use |
+| Bus or ring | n/2 for a ring | 2 links for a ring | small systems, cache rings |
+| Crossbar | 1 | full | under about 16 ports |
+| 2D mesh (k x k) | 2(k - 1) | k links | many-core, tiled designs |
+| 2D torus | k (with wrap links) | 2k | higher bandwidth, longer wires |
+| Tree and fat tree | 2 log n | grows to full in a fat tree | hierarchical SoCs |
+| Custom, irregular | depends | depends | most commercial SoCs, generated from the traffic |
+
+## Routing
+| Method | How | Property |
+| Dimension-order (XY) | go in X until the column matches, then in Y | deterministic, deadlock-free on a mesh |
+| Turn-model (west-first, odd-even) | forbid some turns | partly adaptive, deadlock-free |
+| Fully adaptive | any minimal path, with escape virtual channels | best load balance, more logic |
+| Source routing | the route is in the header | simple routers, larger headers |
+
+## Latency
+Zero-load latency = hops x (router pipeline + link delay) + serialisation (packet size / link width). A 4 x 4 mesh with 2-cycle routers and 1-cycle links has 6 hops in the worst case: 18 cycles plus serialisation. Under load, add queueing (@analytic).
+?? Why is XY routing deadlock-free on a mesh? || It never takes a Y-to-X turn, so no cycle of channel dependencies can form.
+?? What is the worst-case hop count in an 8 x 8 mesh? || 2 x (8 - 1) = 14.
+
+@chapter nocrouter | Routers and flow control
+> A router is buffers, a route computation, arbiters and a crossbar. Its flow control decides when a flit may move. These choices set the NoC's latency, area and whether it can deadlock.
+goals: Describe the router pipeline; Compare store-and-forward, virtual cut-through and wormhole; Explain credit-based flow control and virtual channels
+
+## Packets and flits
+A packet is split into flits (flow-control units): a head flit with the route, body flits, a tail flit. The link width equals the flit width.
+
+## Flow control
+| Scheme | Buffers per input | Latency | Notes |
+| Store-and-forward | whole packet | high: each hop waits for the whole packet | simple |
+| Virtual cut-through | whole packet | low | moves on as soon as the head arrives, if a whole packet fits downstream |
+| Wormhole | a few flits | low | a blocked packet occupies a chain of routers (head-of-line blocking) |
+
+## Credits
+The sender keeps a counter per downstream buffer: it starts at the buffer depth, decreases when a flit is sent and increases when the receiver returns a credit after a flit leaves. The buffer needed for full throughput is the credit round trip in cycles (link out, process, credit back).
+
+## The router pipeline
+| Stage | Work |
+| Buffer write | flit stored in the input virtual channel |
+| Route computation | output port from the header (head flit only) |
+| VC allocation | a free virtual channel at the next router |
+| Switch allocation | arbitration for crossbar time (round-robin or matrix arbiters) |
+| Switch and link traversal | the flit moves |
+Speculation and look-ahead routing merge stages to cut per-hop latency to one or two cycles.
+
+## Virtual channels
+Several independent queues share one physical link. They prevent one blocked packet from blocking others behind it, separate message classes to avoid protocol deadlock, and provide escape channels for adaptive routing.
+?? How deep must a credit-based buffer be for full throughput? || At least the credit round-trip time in cycles.
+?? What is head-of-line blocking in wormhole routing? || A blocked packet at the head of a queue stops the packets behind it, even if their outputs are free.
+
+@chapter nocdeadlock | Deadlock, QoS and NoCs in real SoCs
+> A NoC carries requests and responses of protocols like AXI and CHI. Wrong buffering makes it deadlock; uneven arbitration starves a display or a real-time master. Commercial NoCs are generated tools with these rules built in.
+goals: Distinguish routing deadlock from protocol deadlock; Apply QoS with priorities and regulators; Describe how a commercial NoC is built and verified
+
+## Two deadlocks
+| Kind | Cause | Cure |
+| Routing deadlock | a cycle of packets each waiting for a buffer held by the next | deadlock-free routing (XY, turn model) or escape VCs |
+| Protocol (message-dependent) deadlock | responses wait behind requests that cannot complete until responses drain | separate virtual networks or VCs per message class (request, response, snoop) and guaranteed sinking of responses |
+
+## Quality of service
+- Priorities in arbitration, with ageing so low priorities are not starved.
+- Rate regulators (token buckets) at initiators: a master may send at most its share; extra traffic waits.
+- Bandwidth and latency budgets for real-time masters (display, camera, audio), checked with traffic models before RTL.
+- Urgency signals: a display controller near underflow raises its priority.
+
+## Commercial NoCs
+Arteris FlexNoC and Ncore, Arm CoreLink and CMN (coherent mesh), Synopsys and others generate the NoC from a description of initiators, targets, address map, clocks, power domains and traffic. Output: RTL, SDC, UPF, IP-XACT, a performance model and testbenches. Open-source NoCs (for example OpenPiton's and PULP's) show the internals.
+
+## Verification
+- Protocol checkers at every interface (@paxirules).
+- Performance simulation against the traffic budgets.
+- Formal deadlock checks on the channel dependency graph.
+- Physical: long links need pipeline registers; timing closure decides the NoC frequency.
+?? Why do request and response messages need separate virtual channels? || Otherwise responses can be stuck behind requests that cannot finish until those responses drain, a protocol deadlock.
+?? What does a token-bucket regulator guarantee? || That an initiator cannot exceed its allotted average rate (with a bounded burst), protecting others' bandwidth.

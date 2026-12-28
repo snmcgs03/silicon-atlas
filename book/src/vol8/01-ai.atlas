@@ -1,0 +1,127 @@
+@part IV | AI hardware now
+
+@chapter llminfer | LLM inference in hardware: prefill, decode and the KV cache
+> Serving a large language model has two phases with opposite bottlenecks. Prefill processes the whole prompt at once and is limited by compute. Decode produces one token at a time per sequence and is limited by memory bandwidth, because every weight and the whole KV cache are read for each step. Accelerator design for inference follows from this.
+goals: Separate prefill from decode and name each one's bottleneck; Size the KV cache; Predict tokens per second from bandwidth and compute; List the hardware and system techniques that raise throughput
+
+## Two phases
+| | Prefill | Decode |
+| Work | all prompt tokens in parallel: large matrix-matrix products | one new token per sequence: matrix-vector products, batched across sequences |
+| Operational intensity | high (hundreds to thousands of operations per byte) | low (about 2 operations per weight byte per sequence in the batch) |
+| Bottleneck | compute | memory bandwidth (weights and KV cache) |
+| User sees | time to first token | time per output token |
+
+## The KV cache
+Each layer keeps the keys and values of every previous token so attention does not recompute them.
+Bytes per token = 2 (K and V) x layers x KV heads x head dimension x bytes per element.
+For 80 layers, 8 KV heads (grouped-query attention), head dimension 128 and 16-bit values: 2 x 80 x 8 x 128 x 2 = 320 KiB per token. A 4096-token context is 1.3 GB per sequence.
+
+## A first-order throughput model
+Per decode step: time = max((weight bytes + batch x context x KV bytes per token) / bandwidth, batch x 2 x parameters / compute). `examples/ai/llm_bound.py` evaluates it for a 70-billion-parameter model with 8-bit weights on 8 TB/s and 2 PFLOP/s:
+| Batch | Context | KV cache | Tokens/s total | Tokens/s per user | Bound |
+| 1 | 4096 | 1.3 GB | 112 | 112 | memory |
+| 8 | 4096 | 10.7 GB | 793 | 99 | memory |
+| 32 | 4096 | 42.9 GB | 2266 | 71 | memory |
+| 128 | 4096 | 171.8 GB | 4235 | 33 | memory |
+| 32 | 32768 | 343.6 GB | 619 | 19 | memory |
+Batching shares the weight reads, so total throughput rises; the KV cache grows with batch and context and soon dominates. Prefill of a 4096-token prompt takes about 287 ms at full compute. The model ignores efficiency losses and capacity limits (a 172 GB cache does not fit next to 70 GB of weights on one device of typical size).
+@include examples/ai/llm_bound.py
+
+## What raises throughput
+| Technique | Effect |
+| Grouped-query and multi-query attention | fewer KV heads: smaller KV cache |
+| Lower-precision weights and KV cache (8 and 4 bits, @lowprec) | fewer bytes per step |
+| Paged KV cache (vLLM's PagedAttention) | no fragmentation; more sequences fit |
+| Continuous batching | new requests join the batch every step |
+| Speculative decoding | a small model drafts several tokens; the large one verifies them in one pass |
+| Disaggregated prefill and decode | separate machines tuned for each phase |
+| More bandwidth per FLOP | HBM stacks (@memnow), large on-chip SRAM, or SRAM-only designs that spread a model across many chips |
+| Mixture of experts | only some experts' weights are read per token, but all must be stored |
+?? Why is decode memory-bound even on a very fast accelerator? || Each step reads every weight and the KV cache to produce one token per sequence, about 2 operations per weight byte per sequence, far below the compute-to-bandwidth ratio.
+?? How large is the KV cache per token for 32 layers, 8 KV heads, head dimension 128 and 8-bit values? || 2 x 32 x 8 x 128 x 1 = 65,536 bytes = 64 KiB.
+
+@chapter lowprec | Low-precision formats: FP8, microscaling and FP4
+> Fewer bits per value means fewer bytes to move and smaller multipliers. FP8 is now standard for training and inference; 4-bit formats with block scales carry inference further. The trick in every format is the scale: how many values share one.
+goals: Compare FP8 E4M3 and E5M2; Explain block (microscaling) formats; Measure the error of 4-bit formats; Design a datapath for them
+
+## FP8
+| Format | Sign / exponent / mantissa | Largest normal value | Typical use |
+| E4M3 | 1 / 4 / 3 | 448 | weights and activations (more precision) |
+| E5M2 | 1 / 5 / 2 | 57344 | gradients (more range) |
+A per-tensor scale (kept in FP32) maps each tensor's range into FP8.
+
+## Microscaling (block-scaled) formats
+| Format | Element | Block | Scale |
+| MXFP8 (OCP MX v1.0) | E4M3 or E5M2 | 32 | E8M0: a shared power of two |
+| MXFP6 | E2M3 or E3M2 | 32 | E8M0 |
+| MXFP4 | E2M1 | 32 | E8M0 |
+| MXINT8 | 8-bit integer | 32 | E8M0 |
+| NVFP4 (NVIDIA Blackwell) | E2M1 | 16 | FP8 E4M3, plus one FP32 scale per tensor |
+E2M1 can represent 0, 0.5, 1, 1.5, 2, 3, 4 and 6 with a sign. A small block isolates outliers: one large value spoils only its own block's scale.
+
+## Measured error
+`examples/ai/mxfp4.py` quantises 65,536 Gaussian values with 64 outliers and reports the signal-to-noise ratio:
+| Format | Bits per value | SNR |
+| FP4 with one scale for the whole tensor | 4.00 | 2.0 dB |
+| MXFP4 (block 32, power-of-two scale) | 4.25 | 17.3 dB |
+| NVFP4-like (block 16, E4M3 scale) | 4.50 | 20.7 dB |
+| INT8 with one scale | 8.00 | 20.8 dB |
+Block scales turn an unusable 4-bit format into one as accurate as per-tensor INT8 on this data, for little extra storage.
+@include examples/ai/mxfp4.py
+
+## The datapath
+- Multiply 4-bit or 8-bit mantissas in small integer multipliers; add exponents; accumulate in FP32 or a wide fixed-point accumulator.
+- Apply block scales once per block: for MX, a shift (power of two); for E4M3 scales, a small multiply.
+- Quantise outputs: find the block maximum, compute the scale, round (stochastic rounding for training).
+- Memory layout: values and scales stored separately, with scale tiles aligned to the matrix tiles (@systolic).
+?? Why does MX use a power-of-two (E8M0) scale? || Applying it is a shift of the exponent, which costs almost nothing in hardware, and it has a very wide range.
+?? What does a smaller block size buy, and what does it cost? || Better accuracy (an outlier affects fewer values), at the cost of more scale storage per value.
+
+@chapter attnhw | Attention in hardware: tiling, online softmax and memory traffic
+> Attention compares every query with every key. Done naively it writes an N x N score matrix to memory. Tiled attention keeps the scores on chip with an online softmax, so memory traffic grows with N instead of N squared. Hardware support follows the same plan.
+goals: Count the memory traffic of naive and tiled attention; Explain the online softmax; List the hardware features that serve attention
+
+## The computation
+For one head: S = Q K^T / sqrt(d), P = softmax(S) row by row, O = P V. With sequence length N and head dimension d, S and P have N^2 entries.
+Naive: write S and P to memory: about 2 N^2 values written and read, besides Q, K, V and O.
+
+## Tiled attention with an online softmax
+Process keys and values in blocks. For each block, compute scores for a block of queries, keep the running maximum m and running sum l per row, rescale the previous partial output when the maximum changes, and add this block's contribution:
+- m_new = max(m, rowmax(S_block)); l = l x exp(m - m_new) + rowsum(exp(S_block - m_new)); O = O x exp(m - m_new) + exp(S_block - m_new) V_block.
+- At the end, O = O / l. The N x N matrix never leaves the chip. This is the FlashAttention algorithm (Dao and others, 2022 onward).
+
+## What hardware provides
+| Feature | Why |
+| Large on-chip SRAM or register files near the matrix units | hold Q, K and V tiles and the running statistics |
+| Fast exponential (special-function units, or polynomial approximations) | softmax needs many exp per score |
+| Asynchronous copy engines (tensor memory accelerators, DMA) | load the next K and V tiles while computing on the current |
+| Matrix units that accept low-precision inputs (@lowprec) | the two matrix products dominate operations |
+| Support for the paged KV cache | gather K and V blocks from a page table |
+?? Why does tiling reduce attention's memory traffic? || The N x N scores and probabilities stay on chip per tile and are never written to memory; only Q, K, V and O move.
+?? What two running values does the online softmax keep per row? || The running maximum and the running sum of exponentials.
+
+@chapter aifabric | Scale-up and scale-out fabrics for AI systems
+> Large models do not fit one accelerator. Training and inference spread a model over many, and the network between them becomes part of the computer. Scale-up links join tens to hundreds of accelerators as one memory domain; scale-out networks join thousands of those domains.
+goals: Separate scale-up from scale-out; Name the current interconnect standards; Estimate the time of an all-reduce
+
+## Parallelism and its traffic
+| Parallelism | What is split | Traffic |
+| Data | the batch; every device holds the model | all-reduce of gradients each step |
+| Tensor | each layer's matrices | all-reduce or all-gather inside every layer: needs the fastest links |
+| Pipeline | layers into stages | activations between stages |
+| Expert (mixture of experts) | experts on different devices | all-to-all for each MoE layer |
+
+## Scale-up
+| Interconnect | Owner | Notes |
+| NVLink and NVLink Switch | NVIDIA | proprietary; NVLink 5 in Blackwell systems |
+| UALink | UALink Consortium (open) | 1.0 (April 2025): 200G per lane (212.5 GT/s signalling), load/store and atomics, up to 1,024 accelerators per pod; further specifications published in April 2026 |
+| Infinity Fabric | AMD | proprietary, between AMD GPUs and CPUs |
+| PCIe and CXL | PCI-SIG, CXL Consortium | general purpose; lower bandwidth per pin (@linknow) |
+
+## Scale-out
+Ethernet with RDMA (RoCE) or InfiniBand, at 400G and 800G per port and now 1.6T (802.3dj). The Ultra Ethernet Consortium specification adds transport features for AI and HPC traffic: packet spraying over many paths, faster congestion control, and loss recovery suited to collectives.
+
+## Collectives
+A ring all-reduce of S bytes over p devices sends about 2 (p - 1) / p x S bytes per device. Time is about 2 S / B for link bandwidth B when S is large. Example: 10 GB of gradients over 800 GB/s links take about 25 ms; small messages are limited by latency, which is why switches with in-network reduction (for example NVIDIA SHARP) and short hops matter.
+?? Which parallelism needs the fastest links, and why? || Tensor parallelism: it exchanges data inside every layer, many times per step.
+?? Estimate a ring all-reduce of 4 GB over 400 GB/s links. || About 2 x 4 / 400 s = 20 ms.

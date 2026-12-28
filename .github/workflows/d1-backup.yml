@@ -1,0 +1,53 @@
+# Weekly backup of the Silicon Atlas reader database (Cloudflare D1), encrypted before it leaves the runner.
+# The repository is public, so the export is encrypted with AES-256 (openssl, PBKDF2) using a passphrase only you know;
+# without the passphrase the artifact is unreadable. Artifacts are kept 90 days.
+#
+# One-time setup (DEPLOY.md, "Backups"): GitHub -> the repository -> Settings -> Secrets and variables -> Actions ->
+#   CLOUDFLARE_API_TOKEN   a Cloudflare API token with the permission "D1: Edit" on your account
+#   CLOUDFLARE_ACCOUNT_ID  your Cloudflare account id (Cloudflare dashboard -> Workers & Pages -> right-hand side)
+#   BACKUP_PASSPHRASE      a long passphrase you keep in your password manager
+# Restore: DEPLOY.md, "Restore a backup".
+name: d1-backup
+on:
+  schedule:
+    - cron: "17 21 * * 0"      # every Sunday 21:17 UTC (Monday 02:47 in India)
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check the secrets are set
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          P: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          [ -n "$T" ] && [ -n "$A" ] && [ -n "$P" ] || { echo "Set CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and BACKUP_PASSPHRASE (DEPLOY.md, Backups)"; exit 1; }
+          [ ${#P} -ge 16 ] || { echo "BACKUP_PASSPHRASE must be at least 16 characters"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Export the database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          npx --yes wrangler@4 d1 export silicon-atlas --remote --output backup.sql
+          echo "tables: $(grep -c '^CREATE TABLE' backup.sql), rows: $(grep -c '^INSERT INTO' backup.sql)"
+      - name: Encrypt
+        env:
+          P: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          gzip -9 backup.sql
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in backup.sql.gz -out "silicon-atlas-d1-$(date -u +%Y%m%d).sql.gz.enc" -pass env:P
+          shred -u backup.sql.gz
+          ls -l *.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: d1-backup
+          path: "*.enc"
+          retention-days: 90
+          if-no-files-found: error

@@ -869,3 +869,5 @@ code, pre, kbd, samp, textarea, .mono, .lerr, .codebox { font-variant-ligatures:
 .wbbar { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--good) var(--p), var(--rule) var(--p)); }
 /* text never turns operators like |=> or -> into arrow glyphs (contextual alternates off everywhere) */
 body { font-feature-settings: "calt" 0; }
+.tcert { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 18px 0 4px; padding: 14px 16px; border: 1px dashed var(--rule); border-radius: 14px; }
+.tcert .tcmsg { color: var(--muted); font-size: 14px; } .tcert .tcmsg a { color: var(--accent); font-weight: 600; }

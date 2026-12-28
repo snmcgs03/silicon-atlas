@@ -1,0 +1,48 @@
+<part n="I" title="Linux on this SoC">
+</part>
+
+<chapter id="linuxqemu" title="Booting RV32 Linux on QEMU, step by step">
+<p class="lede">Volume 14 listed what Linux needs from this SoC (<a href="@linuxpath">@@T:linuxpath@@</a>). This volume does it. The first step is the one every bring-up team takes: boot the same software stack on QEMU's virt machine, which has the same kind of CPU, interrupt controllers and UART, so that later failures on the SoC are hardware problems, not software ones.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Build OpenSBI and the kernel for RV32</li><li>Build a one-file initramfs with the kernel's nolibc</li><li>Boot on QEMU and read the log line by line</li><li>Reproduce the whole run with one script</li></ul></div>
+
+<h3>The pieces</h3>
+<div class="tw"><table class="tight">
+<tr><th>Piece</th><th>Version used here</th><th>Role</th></tr>
+<tr><td>OpenSBI</td><td>1.5.1, <code>PLATFORM=generic</code>, 32-bit</td><td>M-mode firmware: SBI services, PMP, starts the kernel in S-mode</td></tr><tr><td>Linux</td><td>6.12 (a long-term release), <code>rv32_defconfig</code></td><td>the kernel, with the initramfs built in</td></tr><tr><td>init</td><td>25 lines of C with <code>tools/include/nolibc</code></td><td>the first user process: prints, reads <code>/proc</code>, powers off</td></tr><tr><td>QEMU</td><td>8.2.2, <code>qemu-system-riscv32 -M virt</code></td><td>two RV32 harts, CLINT (ACLINT), PLIC, 16550 UART, 128 MiB</td></tr><tr><td>Compiler</td><td>Ubuntu's <code>riscv64-linux-gnu-gcc</code> 13.3</td><td>builds RV32 code with <code>-march=rv32... -mabi=ilp32</code></td></tr>
+</table></div>
+<p>Ubuntu's QEMU package ships only the 64-bit OpenSBI, so the 32-bit firmware is built from source.</p>
+
+<h3>One script does everything</h3>
+<p><code>examples/linux/build_and_boot.sh</code> clones OpenSBI and Linux, builds both, builds the init, boots QEMU and then builds this SoC's drivers (<a href="@atlasdrv">@@T:atlasdrv@@</a>). On Ubuntu 24.04 or WSL, after installing the packages named at its top: <code>bash examples/linux/build_and_boot.sh</code>. The work goes to <code>$HOME/rv32linux</code>.</p>
+<include src="examples/linux/build_and_boot.sh"/>
+
+<h3>The init</h3>
+<p>The kernel runs <code>/init</code> from the initramfs as process 1. Here it mounts <code>/proc</code>, prints <code>/proc/cpuinfo</code> and <code>/proc/meminfo</code>, and calls <code>reboot(LINUX_REBOOT_CMD_POWER_OFF)</code>, which reaches QEMU's test device through SBI and ends the run. nolibc provides the system calls without a C library, so no RV32 libc is needed.</p>
+<include src="examples/linux/init.c"/>
+
+<h3>The boot log, read line by line</h3>
+<p>Selected lines from this run (the full log is about 300 lines):</p>
+<div class="tw"><table class="tight">
+<tr><th>Line</th><th>Meaning</th></tr>
+<tr><td><code>OpenSBI v1.5</code> ... <code>Platform HART Count : 2</code></td><td>firmware runs and found both harts from QEMU's device tree</td></tr><tr><td><code>Platform Timer Device : aclint-mtimer @ 10000000Hz</code></td><td>the machine timer at 10 MHz (QEMU's timebase)</td></tr><tr><td><code>Firmware Base : 0x80000000</code>, <code>Domain0 Next Address : 0x80400000</code></td><td>OpenSBI at the start of RAM, the kernel 4 MiB above it</td></tr><tr><td><code>Boot HART ISA Extensions : sstc,...</code></td><td>Sstc lets the kernel program its own timer without an SBI call</td></tr><tr><td><code>Linux version 6.12.0 ... riscv64-linux-gnu-gcc 13.3.0</code></td><td>the kernel starts in S-mode</td></tr><tr><td><code>SBI specification v2.0 detected</code></td><td>the kernel found OpenSBI's interface</td></tr><tr><td><code>smp: Brought up 1 node, 2 CPUs</code></td><td>the second hart started through SBI HSM</td></tr><tr><td><code>Memory: 94764K/126976K available</code></td><td>128 MiB minus firmware, kernel and reservations</td></tr><tr><td><code>10000000.serial: ttyS0 at MMIO 0x10000000 ... is a 16550A</code></td><td>the 8250 driver probed the UART from the device tree</td></tr><tr><td><code>Run /init as init process</code></td><td>user space begins</td></tr><tr><td><code>Hello from user space on RV32 Linux (Silicon Atlas)</code></td><td>the init's first output</td></tr><tr><td><code>mmu : sv32</code> for both processors</td><td>32-bit virtual memory on each hart</td></tr><tr><td><code>MemTotal: 99852 kB</code></td><td>what user space sees</td></tr><tr><td><code>reboot: Power down</code></td><td>the init powered off through SBI</td></tr>
+</table></div>
+<p>The whole run takes about 1.2 seconds of simulated time. The selected lines are in <code>examples/linux/boot-qemu.log</code>.</p>
+
+<h3>From QEMU virt to this SoC</h3>
+<div class="tw"><table class="tight">
+<tr><th></th><th>QEMU virt</th><th>This SoC</th></tr>
+<tr><td>UART</td><td>16550 at 0x1000_0000</td><td>16550-compatible at 0x1000_0000</td></tr><tr><td>Timer and IPIs</td><td>ACLINT at 0x0200_0000</td><td>CLINT at 0x0200_0000</td></tr><tr><td>External interrupts</td><td>PLIC at 0x0C00_0000</td><td>PLIC at 0x0C00_0000</td></tr><tr><td>RAM</td><td>128 MiB at 0x8000_0000</td><td>1 MiB in simulation; DDR on the FPGA board</td></tr><tr><td>Other devices</td><td>virtio</td><td>atlas GPIO, DMA, watchdog, SPI, timer, I2C, RTC</td></tr>
+</table></div>
+<p>The address map was chosen to match, so the same kernel configuration is the starting point for both: the device tree changes (<a href="@dtsoc">@@T:dtsoc@@</a>), and the kernel's ISA options must not exceed the SoC's cores (<a href="@kbuild">@@T:kbuild@@</a>). Booting this kernel on the SoC itself is the next step (<a href="@socboot">@@T:socboot@@</a>), not yet done in this book.</p>
+<div class="box trap"><b>Pitfall</b><p>A kernel built for extensions the target lacks fails at boot. QEMU's virt CPU has more extensions than this SoC's cores; build with the SoC's ISA in mind (<a href="@kbuild">@@T:kbuild@@</a>).</p></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why boot on QEMU before the SoC?
+<details class="ans"><summary>Answer</summary><div><p>To prove the software stack first, so later failures on the SoC can be attributed to hardware.</p></div></details></li>
+<li>What does "Domain0 Next Address : 0x80400000" tell you?
+<details class="ans"><summary>Answer</summary><div><p>OpenSBI will start the next stage (the kernel) at RAM base plus 4 MiB.</p></div></details></li>
+<li>How does the init end the run?
+<details class="ans"><summary>Answer</summary><div><p>It calls reboot with power-off, which goes through SBI to QEMU's test device.</p></div></details></li>
+</ol>
+</chapter>
+

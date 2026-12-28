@@ -1,0 +1,11 @@
+@chapter v31-sources | Sources and further reading
+| Topic | Source |
+| Kernel | Linux 6.12 source (kernel.org), Documentation/riscv and Documentation/devicetree; arch/riscv/configs/rv32_defconfig; tools/include/nolibc |
+| Drivers | Documentation/driver-api/gpio, Documentation/watchdog/watchdog-kernel-api.rst; J. Corbet, A. Rubini, G. Kroah-Hartman, <i>Linux Device Drivers</i>, 3rd edition (concepts) |
+| Device tree | Devicetree Specification v0.4 (devicetree.org); the kernel's YAML bindings |
+| Firmware | OpenSBI 1.5.1 documentation; RISC-V SBI specification 2.0 |
+| Emulation | QEMU documentation: the RISC-V virt machine and the riscv-iommu device |
+| Interrupts | RISC-V Advanced Interrupt Architecture 1.0 (ratified June 2023) |
+| IOMMU | RISC-V IOMMU Architecture Specification 1.0 and its ratified extensions |
+| Build systems | Buildroot manual; Yocto Project documentation |
+| RTOS | FreeRTOS RISC-V port documentation; Zephyr board porting guide |

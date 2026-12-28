@@ -45,7 +45,7 @@ cd C:\Users\shash\Documents\silicon-atlas
 ```powershell
 cd C:\Users\shash\Documents\silicon-atlas
 Expand-Archive -Path "$HOME\Downloads\silicon-atlas-release16.zip" -DestinationPath . -Force
-powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Zip "$HOME\Downloads\silicon-atlas-release17.zip" -Tag v17 -Message "Silicon Atlas release 17"
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Zip "$HOME\Downloads\silicon-atlas-release21.zip" -Tag v21 -Message "Silicon Atlas release 21"
 ```
 5. https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Pages** tab → **Connect to Git** → GitHub →
    allow access to `snmcgs03/silicon-atlas` → **Begin setup**.
@@ -68,7 +68,7 @@ git add -A; git commit -m "Site address"; git push
 Download the new zip to Downloads, then (change the zip name, tag and message):
 ```powershell
 cd C:\Users\shash\Documents\silicon-atlas
-powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Zip "$HOME\Downloads\silicon-atlas-release17.zip" -Tag v17 -Message "Silicon Atlas release 17"
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Zip "$HOME\Downloads\silicon-atlas-release21.zip" -Tag v21 -Message "Silicon Atlas release 21"
 ```
 Cloudflare rebuilds in about a minute. A pushed branch other than `main` gets a preview address
 (`<branch>.silicon-atlas.pages.dev`) to check before merging.
@@ -144,6 +144,62 @@ A reader can erase everything with **My Atlas → Account → Delete my account 
 To open the site to everyone again without removing anything: add the variable `REQUIRE_SIGNIN` = `0` and redeploy
 (sign-in then stays available but optional). With sign-in compulsory, search engines see only the sign-in page.
 To test the whole back end on a laptop: `bash tools/api/run.sh` (needs node and wrangler; prints `api 39 passed 0 failed`).
+
+## Release 21: three more tables (ratings, leaderboard, certificates), 2 minutes, once
+Cloudflare → **Storage & Databases** → **D1 SQL Database** → `silicon-atlas` → **Console**. Paste and press **Execute**:
+```sql
+CREATE TABLE IF NOT EXISTS ratings (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, page TEXT NOT NULL, anchor TEXT NOT NULL, value INTEGER NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (user_id, page, anchor));
+CREATE INDEX IF NOT EXISTS ratings_chapter ON ratings(page, anchor);
+CREATE TABLE IF NOT EXISTS board (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, joined INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS certs (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, route TEXT NOT NULL, name TEXT NOT NULL, lessons INTEGER NOT NULL, labs INTEGER NOT NULL, issued INTEGER NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS certs_user_route ON certs(user_id, route);
+```
+If you have not yet run the `reports` table from the Release 20 section, run that too. Check after the release is live:
+`/board` shows the leaderboard, every route on `/tracks` has **Get the certificate**, chapters end with **Was this chapter clear?**,
+and `/admin` shows a **Chapters** card (most read, most "not clear", drop-off).
+
+## Release 20: one database table, and weekly encrypted backups, about 15 minutes, once
+
+### 1. Add the table for "Report a mistake" (2 minutes)
+Cloudflare → **Storage & Databases** → **D1 SQL Database** → `silicon-atlas` → **Console**. Paste this and press **Execute**:
+```sql
+CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, page TEXT NOT NULL, anchor TEXT NOT NULL, kind TEXT NOT NULL, quote TEXT, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS reports_status ON reports(status, created);
+CREATE INDEX IF NOT EXISTS reports_user ON reports(user_id, created);
+```
+Check: `/admin` now shows a **Reported mistakes** card. Every chapter ends with **Report a mistake in this chapter**.
+Until the table exists the button still works for readers, but sending fails with an error.
+
+### 2. Weekly backups of the reader database (10 minutes)
+The workflow `.github/workflows/d1-backup.yml` exports the database every Sunday, encrypts it, and keeps it 90 days
+as a GitHub Actions artifact. The repository is public, so the file is encrypted with your passphrase before upload.
+1. Cloudflare → top-right person icon → **Profile** → **API Tokens** → **Create Token** → **Create Custom Token** →
+   name `silicon-atlas-backup` → Permissions: **Account** · **D1** · **Edit** → Account Resources: your account →
+   **Continue to summary** → **Create Token**. Copy the token (it is shown once).
+2. Your account id: Cloudflare → **Workers & Pages** → the right-hand column shows **Account ID** → copy.
+3. Make a passphrase of at least 16 characters and save it in your password manager first. Without it a backup cannot be opened.
+4. GitHub → `snmcgs03/silicon-atlas` → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, three times:
+   `CLOUDFLARE_API_TOKEN` (the token), `CLOUDFLARE_ACCOUNT_ID` (the id), `BACKUP_PASSPHRASE` (the passphrase).
+   Paste each value only into these GitHub boxes, never into a chat or a file.
+5. GitHub → **Actions** → **d1-backup** → **Run workflow**. After about a minute the run is green and shows an artifact `d1-backup`.
+
+### Restore a backup (only if something went wrong)
+Download the artifact (a zip) from the run page, unzip it to Downloads, then in PowerShell:
+```powershell
+cd $HOME\Downloads
+$f = (Get-ChildItem silicon-atlas-d1-*.sql.gz.enc | Sort-Object Name | Select-Object -Last 1).Name
+& "C:\Program Files\Git\usr\bin\openssl.exe" enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in $f -out backup.sql.gz
+& "C:\Program Files\Git\usr\bin\gzip.exe" -d -f backup.sql.gz
+cd C:\Users\shash\Documents\silicon-atlas
+npx.cmd wrangler d1 create silicon-atlas-restored
+npx.cmd wrangler d1 execute silicon-atlas-restored --remote --file "$HOME\Downloads\backup.sql"
+```
+openssl (it comes with Git for Windows) asks for the passphrase. Then point the Pages binding `DB` at `silicon-atlas-restored`
+(Cloudflare → the Pages project → **Settings** → **Bindings**) and redeploy with an empty commit:
+```powershell
+git commit --allow-empty -m "Use restored database"; git push
+```
+Delete `backup.sql` from Downloads afterwards: it holds readers' names and e-mails.
 
 ## A custom domain later (optional, about Rs 800 a year)
 

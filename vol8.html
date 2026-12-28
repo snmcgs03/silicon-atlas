@@ -887,11 +887,13 @@ code, pre, kbd, samp, textarea, .mono, .lerr, .codebox { font-variant-ligatures:
 .wbbar { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--good) var(--p), var(--rule) var(--p)); }
 /* text never turns operators like |=> or -> into arrow glyphs (contextual alternates off everywhere) */
 body { font-feature-settings: "calt" 0; }
+.tcert { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 18px 0 4px; padding: 14px 16px; border: 1px dashed var(--rule); border-radius: 14px; }
+.tcert .tcmsg { color: var(--muted); font-size: 14px; } .tcert .tcmsg a { color: var(--accent); font-weight: 600; }
 
 </style>
 </head>
 <body>
-<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 8 · Accelerators: GPU, NPU, TPU</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" title="The Extensions">2</a><a href="vol3.html" title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" class=cur title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" title="Practice, Economics and Review">16</a><a href="vol17.html" title="Design Verification">17</a><a href="vol18.html" title="Protocols">18</a><a href="vol19.html" title="Static Timing Analysis">19</a><a href="vol20.html" title="Design for Test">20</a><a href="vol21.html" title="Physical Implementation">21</a><a href="vol22.html" title="Analog and Mixed-Signal Design">22</a><a href="vol23.html" title="Formal Verification and Protocol Compliance">23</a><a href="vol24.html" title="Hardware Security and Cryptography">24</a><a href="vol25.html" title="Above RTL: HLS and Hardware Generators">25</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><div class="sitelinks"><a href="tracks.html">Routes</a><a href="lab.html">Proving Ground</a><a href="interviews.html">Interview Room</a><a href="playground.html">Workbench</a><a href="start.html">Legend</a></div><a class="srclink" href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">Source code on GitHub &#8599;</a><h4>Part I · Why accelerators, and how to reason about them</h4><ol><li><a href="#accwhy"><span class="n">1</span><span>Why accelerators: the end of free speed</span></a></li><li><a href="#roofline"><span class="n">2</span><span>The roofline model and memory bandwidth</span></a></li></ol><h4>Part II · The machines</h4><ol><li><a href="#gpu"><span class="n">3</span><span>GPUs: SIMT, warps and memory</span></a></li><li><a href="#systolic"><span class="n">4</span><span>Systolic arrays, NPUs and TPUs</span></a></li><li><a href="#quant"><span class="n">5</span><span>Numbers for AI: quantisation and formats</span></a></li><li><a href="#xfmr"><span class="n">6</span><span>Transformers in hardware</span></a></li></ol><h4>Part III · Reconfigurable hardware</h4><ol><li><a href="#fpgaarch"><span class="n">7</span><span>FPGA architecture</span></a></li><li><a href="#cgrahls"><span class="n">8</span><span>CGRAs and high-level synthesis</span></a></li><li><a href="#v8-sources"><span class="n">A</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 8 of 0-25</span><h1><span>Accelerators:</span><span class="gold-text">GPU, NPU, TPU</span></h1><p class="sub">Roofline, data-parallel machines, GPUs and SIMT, systolic arrays and NPUs, quantisation, transformers in hardware, FPGAs, CGRAs and HLS.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">8 <small style="font-size:14px;color:#93a3c0">in 3 parts</small></dd></div><div><dt>Verified</dt><dd>An INT8 systolic-array matrix engine tested against numpy; roofline and quantisation measured</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Source</dt><dd><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas &#8599;</a></dd></div><div><dt>Checked against</dt><dd>numpy, Verilator</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v8-part-i"><div class="pn">Part I</div><h2>Why accelerators, and how to reason about them</h2><p>The energy argument for specialised hardware, and the roofline model that tells you whether a design is limited by arithmetic or by memory.</p></div>
+<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 8 · Accelerators: GPU, NPU, TPU</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" title="The Extensions">2</a><a href="vol3.html" title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" class=cur title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" title="Practice, Economics and Review">16</a><a href="vol17.html" title="Design Verification">17</a><a href="vol18.html" title="Protocols">18</a><a href="vol19.html" title="Static Timing Analysis">19</a><a href="vol20.html" title="Design for Test">20</a><a href="vol21.html" title="Physical Implementation">21</a><a href="vol22.html" title="Analog and Mixed-Signal Design">22</a><a href="vol23.html" title="Formal Verification and Protocol Compliance">23</a><a href="vol24.html" title="Hardware Security and Cryptography">24</a><a href="vol25.html" title="Above RTL: HLS and Hardware Generators">25</a><a href="vol26.html" title="From Emulation to Production">26</a><a href="vol27.html" title="PDKs, Libraries and Memory IP">27</a><a href="vol28.html" title="Architecture, Performance Modelling and NoCs">28</a><a href="vol29.html" title="Power, Package and Integrity">29</a><a href="vol30.html" title="Functional Safety">30</a><a href="vol31.html" title="Linux on a RISC-V SoC">31</a><a href="vol32.html" title="RTL Quality and Tape-out">32</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><div class="sitelinks"><a href="tracks.html">Routes</a><a href="lab.html">Proving Ground</a><a href="interviews.html">Interview Room</a><a href="playground.html">Workbench</a><a href="start.html">Legend</a></div><a class="srclink" href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">Source code on GitHub &#8599;</a><h4>Part I · Why accelerators, and how to reason about them</h4><ol><li><a href="#accwhy"><span class="n">1</span><span>Why accelerators: the end of free speed</span></a></li><li><a href="#roofline"><span class="n">2</span><span>The roofline model and memory bandwidth</span></a></li></ol><h4>Part II · The machines</h4><ol><li><a href="#gpu"><span class="n">3</span><span>GPUs: SIMT, warps and memory</span></a></li><li><a href="#systolic"><span class="n">4</span><span>Systolic arrays, NPUs and TPUs</span></a></li><li><a href="#quant"><span class="n">5</span><span>Numbers for AI: quantisation and formats</span></a></li><li><a href="#xfmr"><span class="n">6</span><span>Transformers in hardware</span></a></li></ol><h4>Part III · Reconfigurable hardware</h4><ol><li><a href="#fpgaarch"><span class="n">7</span><span>FPGA architecture</span></a></li><li><a href="#cgrahls"><span class="n">8</span><span>CGRAs and high-level synthesis</span></a></li></ol><h4>Part IV · AI hardware now</h4><ol><li><a href="#llminfer"><span class="n">9</span><span>LLM inference in hardware: prefill, decode and the KV cache</span></a></li><li><a href="#lowprec"><span class="n">10</span><span>Low-precision formats: FP8, microscaling and FP4</span></a></li><li><a href="#attnhw"><span class="n">11</span><span>Attention in hardware: tiling, online softmax and memory traffic</span></a></li><li><a href="#aifabric"><span class="n">12</span><span>Scale-up and scale-out fabrics for AI systems</span></a></li><li><a href="#v8-sources"><span class="n">A</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 8 of 0-32</span><h1><span>Accelerators:</span><span class="gold-text">GPU, NPU, TPU</span></h1><p class="sub">Roofline, data-parallel machines, GPUs and SIMT, systolic arrays and NPUs, quantisation, transformers in hardware, FPGAs, CGRAs and HLS.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">12 <small style="font-size:14px;color:#93a3c0">in 4 parts</small></dd></div><div><dt>Verified</dt><dd>An INT8 systolic-array matrix engine tested against numpy; roofline and quantisation measured</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Source</dt><dd><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas &#8599;</a></dd></div><div><dt>Checked against</dt><dd>numpy, Verilator</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v8-part-i"><div class="pn">Part I</div><h2>Why accelerators, and how to reason about them</h2><p>The energy argument for specialised hardware, and the roofline model that tells you whether a design is limited by arithmetic or by memory.</p></div>
 
 <section class="ch" id="accwhy"><h2><span class="num">1</span>Why accelerators: the end of free speed</h2><div class="prereq"><span class="pk">Before you read</span><a href="vol0.html#cmosinv">The CMOS inverter: the gate every other gate copies</a> <a href="vol0.html#memories">Memories: from registers to DRAM and flash</a><span class="pa">Assumes: CV² energy; the memory hierarchy.</span></div>
 <p class="lede">Until about 2005 every new process node made every program faster for free. Since then voltage has barely scaled (Volume 0, chapter 2), so a chip's power budget, not its transistor count, decides how much can switch at once. Doing the same work with fewer, cheaper operations (specialised hardware) is now the main way to get more performance per watt.</p>
@@ -1232,7 +1234,7 @@ module acc_systolic #(parameter int N = 4) (
 <li>Which open tool does placement and routing for iCE40 and ECP5, and what is its ASIC equivalent?
 <details class="ans"><summary>Answer</summary><div><p>nextpnr; it plays the role of placement and routing (OpenROAD or Innovus) in the ASIC flow.</p></div></details></li>
 </ol>
-</section>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol26.html#fpgaproto"><span class="vv">Vol 26</span>FPGA prototyping</a></div></section>
 
 <section class="ch" id="cgrahls"><h2><span class="num">8</span>CGRAs and high-level synthesis</h2><div class="prereq"><span class="pk">Before you read</span><a href="#fpgaarch">FPGA architecture</a> <a href="vol7.html#fixedpt">Fixed point, filters, CORDIC and oscillators</a><span class="pa">Assumes: FPGAs; FIR filters (Volume 7).</span></div>
 <p class="lede">Two ways to get accelerator efficiency with less RTL: arrays of word-level functional units that are reconfigured per kernel (CGRAs), and compilers that turn C++ loops into pipelined hardware (HLS).</p>
@@ -1288,6 +1290,199 @@ void fir(hls::stream&lt;short&gt;&amp; in, hls::stream&lt;int&gt;&amp; out, cons
 </ol>
 </section>
 
+<div class="part navy-bg hud" id="v8-part-iv"><div class="pn">Part IV</div><h2>AI hardware now</h2><p></p></div>
+
+<section class="ch" id="llminfer"><h2><span class="num">9</span>LLM inference in hardware: prefill, decode and the KV cache</h2><div class="prereq"><span class="pk">Before you read</span><a href="#xfmr">Transformers in hardware</a> <a href="#roofline">The roofline model and memory bandwidth</a><span class="pa">Assumes: Transformers and the roofline.</span></div>
+<p class="lede">Serving a large language model has two phases with opposite bottlenecks. Prefill processes the whole prompt at once and is limited by compute. Decode produces one token at a time per sequence and is limited by memory bandwidth, because every weight and the whole KV cache are read for each step. Accelerator design for inference follows from this.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Separate prefill from decode and name each one's bottleneck</li><li>Size the KV cache</li><li>Predict tokens per second from bandwidth and compute</li><li>List the hardware and system techniques that raise throughput</li></ul></div>
+
+<h3 id="llminfer--two-phases">Two phases</h3>
+<div class="tw"><table class="tight">
+<tr><th></th><th>Prefill</th><th>Decode</th></tr>
+<tr><td>Work</td><td>all prompt tokens in parallel: large matrix-matrix products</td><td>one new token per sequence: matrix-vector products, batched across sequences</td></tr><tr><td>Operational intensity</td><td>high (hundreds to thousands of operations per byte)</td><td>low (about 2 operations per weight byte per sequence in the batch)</td></tr><tr><td>Bottleneck</td><td>compute</td><td>memory bandwidth (weights and KV cache)</td></tr><tr><td>User sees</td><td>time to first token</td><td>time per output token</td></tr>
+</table></div>
+
+<h3 id="llminfer--the-kv-cache">The KV cache</h3>
+<p>Each layer keeps the keys and values of every previous token so attention does not recompute them. Bytes per token = 2 (K and V) x layers x KV heads x head dimension x bytes per element. For 80 layers, 8 KV heads (grouped-query attention), head dimension 128 and 16-bit values: 2 x 80 x 8 x 128 x 2 = 320 KiB per token. A 4096-token context is 1.3 GB per sequence.</p>
+
+<h3 id="llminfer--a-first-order-throughput-model">A first-order throughput model</h3>
+<p>Per decode step: time = max((weight bytes + batch x context x KV bytes per token) / bandwidth, batch x 2 x parameters / compute). <a class="src" href="https://github.com/snmcgs03/silicon-atlas/blob/main/examples/ai/llm_bound.py" target="_blank" rel="noopener" title="Open on GitHub"><code>examples/ai/llm_bound.py</code></a> evaluates it for a 70-billion-parameter model with 8-bit weights on 8 TB/s and 2 PFLOP/s:</p>
+<div class="tw"><table class="tight">
+<tr><th>Batch</th><th>Context</th><th>KV cache</th><th>Tokens/s total</th><th>Tokens/s per user</th><th>Bound</th></tr>
+<tr><td>1</td><td>4096</td><td>1.3 GB</td><td>112</td><td>112</td><td>memory</td></tr><tr><td>8</td><td>4096</td><td>10.7 GB</td><td>793</td><td>99</td><td>memory</td></tr><tr><td>32</td><td>4096</td><td>42.9 GB</td><td>2266</td><td>71</td><td>memory</td></tr><tr><td>128</td><td>4096</td><td>171.8 GB</td><td>4235</td><td>33</td><td>memory</td></tr><tr><td>32</td><td>32768</td><td>343.6 GB</td><td>619</td><td>19</td><td>memory</td></tr>
+</table></div>
+<p>Batching shares the weight reads, so total throughput rises; the KV cache grows with batch and context and soon dominates. Prefill of a 4096-token prompt takes about 287 ms at full compute. The model ignores efficiency losses and capacity limits (a 172 GB cache does not fit next to 70 GB of weights on one device of typical size).</p>
+<div class="codewrap"><div class="cap"><span>examples/ai/llm_bound.py</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/examples/ai/llm_bound.py" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">&quot;&quot;&quot;How fast can an accelerator generate tokens? A first-order model of LLM inference (Silicon Atlas, Volume 8).
+Decode reads every weight once per step (shared by the batch) and each sequence&#x27;s KV cache; prefill is compute bound.
+usage: python3 llm_bound.py&quot;&quot;&quot;
+
+def model(params_b=70, layers=80, kv_heads=8, head_dim=128, wbytes=1.0, kvbytes=2.0):
+    return dict(P=params_b * 1e9, L=layers, kvh=kv_heads, hd=head_dim, wb=wbytes, kb=kvbytes)
+
+def kv_bytes_per_token(m):
+    return 2 * m[&quot;L&quot;] * m[&quot;kvh&quot;] * m[&quot;hd&quot;] * m[&quot;kb&quot;]          <span class="c"># K and V, every layer</span>
+
+def decode(m, bw, flops, batch, ctx):
+    weights = m[&quot;P&quot;] * m[&quot;wb&quot;]                                <span class="c"># bytes, read once per step</span>
+    kv = batch * ctx * kv_bytes_per_token(m)                  <span class="c"># bytes, every sequence&#x27;s cache</span>
+    t_mem = (weights + kv) / bw
+    t_cmp = batch * 2 * m[&quot;P&quot;] / flops                        <span class="c"># 2 flops per parameter per token</span>
+    t = max(t_mem, t_cmp)
+    return batch / t, &quot;memory&quot; if t_mem &gt;= t_cmp else &quot;compute&quot;, kv
+
+if __name__ == &quot;__main__&quot;:
+    m = model()                                               <span class="c"># a 70B dense model, 8-bit weights, 16-bit KV cache, GQA with 8 KV heads</span>
+    bw, flops = 8e12, 2e15                                    <span class="c"># 8 TB/s of HBM, 2 PFLOP/s dense 8-bit</span>
+    print(f&quot;KV cache per token: {kv_bytes_per_token(m) / 1024:.0f} KiB;  weights: {m[&#x27;P&#x27;] * m[&#x27;wb&#x27;] / 1e9:.0f} GB&quot;)
+    print(f&quot;{&#x27;batch&#x27;:&gt;5} {&#x27;context&#x27;:&gt;8} {&#x27;KV cache GB&#x27;:&gt;12} {&#x27;tokens/s&#x27;:&gt;10} {&#x27;per user&#x27;:&gt;9}  bound&quot;)
+    for batch, ctx in ((1, 4096), (8, 4096), (32, 4096), (128, 4096), (32, 32768)):
+        tps, bound, kv = decode(m, bw, flops, batch, ctx)
+        print(f&quot;{batch:5d} {ctx:8d} {kv / 1e9:12.1f} {tps:10.0f} {tps / batch:9.1f}  {bound}&quot;)
+    <span class="c"># prefill of one 4096-token prompt is compute bound</span>
+    t = 4096 * 2 * m[&quot;P&quot;] / flops
+    print(f&quot;prefill of 4096 tokens: {t * 1000:.0f} ms at full compute&quot;)</pre></div>
+
+<h3 id="llminfer--what-raises-throughput">What raises throughput</h3>
+<div class="tw"><table class="tight">
+<tr><th>Technique</th><th>Effect</th></tr>
+<tr><td>Grouped-query and multi-query attention</td><td>fewer KV heads: smaller KV cache</td></tr><tr><td>Lower-precision weights and KV cache (8 and 4 bits, <a href="#lowprec">Low-precision formats: FP8, microscaling and FP4</a>)</td><td>fewer bytes per step</td></tr><tr><td>Paged KV cache (vLLM's PagedAttention)</td><td>no fragmentation; more sequences fit</td></tr><tr><td>Continuous batching</td><td>new requests join the batch every step</td></tr><tr><td>Speculative decoding</td><td>a small model drafts several tokens; the large one verifies them in one pass</td></tr><tr><td>Disaggregated prefill and decode</td><td>separate machines tuned for each phase</td></tr><tr><td>More bandwidth per FLOP</td><td>HBM stacks (<a href="vol10.html#memnow">Memory interfaces now: HBM3E, HBM4, LPDDR6</a>), large on-chip SRAM, or SRAM-only designs that spread a model across many chips</td></tr><tr><td>Mixture of experts</td><td>only some experts' weights are read per token, but all must be stored</td></tr>
+</table></div>
+<h3 id="llminfer--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why is decode memory-bound even on a very fast accelerator?
+<details class="ans"><summary>Answer</summary><div><p>Each step reads every weight and the KV cache to produce one token per sequence, about 2 operations per weight byte per sequence, far below the compute-to-bandwidth ratio.</p></div></details></li>
+<li>How large is the KV cache per token for 32 layers, 8 KV heads, head dimension 128 and 8-bit values?
+<details class="ans"><summary>Answer</summary><div><p>2 x 32 x 8 x 128 x 1 = 65,536 bytes = 64 KiB.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="lowprec"><h2><span class="num">10</span>Low-precision formats: FP8, microscaling and FP4</h2><div class="prereq"><span class="pk">Before you read</span><a href="#quant">Numbers for AI: quantisation and formats</a><span class="pa">Assumes: Floating-point formats and quantisation.</span></div>
+<p class="lede">Fewer bits per value means fewer bytes to move and smaller multipliers. FP8 is now standard for training and inference; 4-bit formats with block scales carry inference further. The trick in every format is the scale: how many values share one.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Compare FP8 E4M3 and E5M2</li><li>Explain block (microscaling) formats</li><li>Measure the error of 4-bit formats</li><li>Design a datapath for them</li></ul></div>
+
+<h3 id="lowprec--fp8">FP8</h3>
+<div class="tw"><table class="tight">
+<tr><th>Format</th><th>Sign / exponent / mantissa</th><th>Largest normal value</th><th>Typical use</th></tr>
+<tr><td>E4M3</td><td>1 / 4 / 3</td><td>448</td><td>weights and activations (more precision)</td></tr><tr><td>E5M2</td><td>1 / 5 / 2</td><td>57344</td><td>gradients (more range)</td></tr>
+</table></div>
+<p>A per-tensor scale (kept in FP32) maps each tensor's range into FP8.</p>
+
+<h3 id="lowprec--microscaling-block-scaled-formats">Microscaling (block-scaled) formats</h3>
+<div class="tw"><table class="tight">
+<tr><th>Format</th><th>Element</th><th>Block</th><th>Scale</th></tr>
+<tr><td>MXFP8 (OCP MX v1.0)</td><td>E4M3 or E5M2</td><td>32</td><td>E8M0: a shared power of two</td></tr><tr><td>MXFP6</td><td>E2M3 or E3M2</td><td>32</td><td>E8M0</td></tr><tr><td>MXFP4</td><td>E2M1</td><td>32</td><td>E8M0</td></tr><tr><td>MXINT8</td><td>8-bit integer</td><td>32</td><td>E8M0</td></tr><tr><td>NVFP4 (NVIDIA Blackwell)</td><td>E2M1</td><td>16</td><td>FP8 E4M3, plus one FP32 scale per tensor</td></tr>
+</table></div>
+<p>E2M1 can represent 0, 0.5, 1, 1.5, 2, 3, 4 and 6 with a sign. A small block isolates outliers: one large value spoils only its own block's scale.</p>
+
+<h3 id="lowprec--measured-error">Measured error</h3>
+<p><a class="src" href="https://github.com/snmcgs03/silicon-atlas/blob/main/examples/ai/mxfp4.py" target="_blank" rel="noopener" title="Open on GitHub"><code>examples/ai/mxfp4.py</code></a> quantises 65,536 Gaussian values with 64 outliers and reports the signal-to-noise ratio:</p>
+<div class="tw"><table class="tight">
+<tr><th>Format</th><th>Bits per value</th><th>SNR</th></tr>
+<tr><td>FP4 with one scale for the whole tensor</td><td>4.00</td><td>2.0 dB</td></tr><tr><td>MXFP4 (block 32, power-of-two scale)</td><td>4.25</td><td>17.3 dB</td></tr><tr><td>NVFP4-like (block 16, E4M3 scale)</td><td>4.50</td><td>20.7 dB</td></tr><tr><td>INT8 with one scale</td><td>8.00</td><td>20.8 dB</td></tr>
+</table></div>
+<p>Block scales turn an unusable 4-bit format into one as accurate as per-tensor INT8 on this data, for little extra storage.</p>
+<div class="codewrap"><div class="cap"><span>examples/ai/mxfp4.py</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/examples/ai/mxfp4.py" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">&quot;&quot;&quot;Block-scaled 4-bit floating point: FP4 E2M1 with an OCP MX style shared power-of-two scale (block 32)
+and an NVFP4 style FP8-like scale (block 16). Measures the quantisation error (Silicon Atlas, Volume 8).
+usage: python3 mxfp4.py      (needs numpy)&quot;&quot;&quot;
+import numpy as np
+
+E2M1 = np.array([0, 0.5, 1, 1.5, 2, 3, 4, 6], dtype=np.float64)   <span class="c"># magnitudes of FP4 E2M1</span>
+GRID = np.concatenate([-E2M1[:0:-1], E2M1])
+
+def to_fp4(x):                                    <span class="c"># round to nearest representable E2M1 value</span>
+    return GRID[np.abs(x[..., None] - GRID).argmin(-1)]
+
+def e4m3(s):                                      <span class="c"># round a positive scale to FP8 E4M3 (3 mantissa bits)</span>
+    e = np.floor(np.log2(s)); m = np.round(s / 2**e * 8) / 8
+    return m * 2**e
+
+def quant(x, block, scale_kind):
+    xb = x.reshape(-1, block)
+    amax = np.abs(xb).max(1, keepdims=True) + 1e-30
+    if scale_kind == &quot;pow2&quot;:                      <span class="c"># MX: shared exponent, E8M0</span>
+        s = 2.0 ** np.ceil(np.log2(amax / 6))
+    else:                                         <span class="c"># NVFP4-like: E4M3 scale (per-tensor FP32 scale omitted here)</span>
+        s = e4m3(amax / 6)
+    return (to_fp4(xb / s) * s).reshape(x.shape)
+
+rng = np.random.default_rng(0)
+x = rng.standard_normal(1 &lt;&lt; 16)
+x[rng.integers(0, x.size, 64)] *= 20               <span class="c"># a few outliers, as in real activations</span>
+def snr(q): return 10 * np.log10((x**2).sum() / ((x - q)**2).sum())
+print(f&quot;{&#x27;format&#x27;:&lt;34} {&#x27;bits/value&#x27;:&gt;10} {&#x27;SNR dB&#x27;:&gt;7}&quot;)
+s = 2.0 ** np.ceil(np.log2(np.abs(x).max() / 6))
+print(f&quot;{&#x27;FP4, one scale for the tensor&#x27;:&lt;34} {4.0:10.2f} {snr(to_fp4(x / s) * s):7.1f}&quot;)
+print(f&quot;{&#x27;MXFP4 (block 32, E8M0 scale)&#x27;:&lt;34} {4 + 8 / 32:10.2f} {snr(quant(x, 32, &#x27;pow2&#x27;)):7.1f}&quot;)
+print(f&quot;{&#x27;NVFP4-like (block 16, E4M3 scale)&#x27;:&lt;34} {4 + 8 / 16:10.2f} {snr(quant(x, 16, &#x27;e4m3&#x27;)):7.1f}&quot;)
+print(f&quot;{&#x27;INT8, one scale for the tensor&#x27;:&lt;34} {8.0:10.2f} {snr(np.round(x / (np.abs(x).max() / 127)) * (np.abs(x).max() / 127)):7.1f}&quot;)</pre></div>
+
+<h3 id="lowprec--the-datapath">The datapath</h3>
+<ul><li>Multiply 4-bit or 8-bit mantissas in small integer multipliers; add exponents; accumulate in FP32 or a wide fixed-point accumulator.</li><li>Apply block scales once per block: for MX, a shift (power of two); for E4M3 scales, a small multiply.</li><li>Quantise outputs: find the block maximum, compute the scale, round (stochastic rounding for training).</li><li>Memory layout: values and scales stored separately, with scale tiles aligned to the matrix tiles (<a href="#systolic">Systolic arrays, NPUs and TPUs</a>).</li></ul>
+<h3 id="lowprec--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why does MX use a power-of-two (E8M0) scale?
+<details class="ans"><summary>Answer</summary><div><p>Applying it is a shift of the exponent, which costs almost nothing in hardware, and it has a very wide range.</p></div></details></li>
+<li>What does a smaller block size buy, and what does it cost?
+<details class="ans"><summary>Answer</summary><div><p>Better accuracy (an outlier affects fewer values), at the cost of more scale storage per value.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="attnhw"><h2><span class="num">11</span>Attention in hardware: tiling, online softmax and memory traffic</h2><div class="prereq"><span class="pk">Before you read</span><a href="#llminfer">LLM inference in hardware: prefill, decode and the KV cache</a><span class="pa">Assumes: Matrix products and softmax.</span></div>
+<p class="lede">Attention compares every query with every key. Done naively it writes an N x N score matrix to memory. Tiled attention keeps the scores on chip with an online softmax, so memory traffic grows with N instead of N squared. Hardware support follows the same plan.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Count the memory traffic of naive and tiled attention</li><li>Explain the online softmax</li><li>List the hardware features that serve attention</li></ul></div>
+
+<h3 id="attnhw--the-computation">The computation</h3>
+<p>For one head: S = Q K^T / sqrt(d), P = softmax(S) row by row, O = P V. With sequence length N and head dimension d, S and P have N^2 entries. Naive: write S and P to memory: about 2 N^2 values written and read, besides Q, K, V and O.</p>
+
+<h3 id="attnhw--tiled-attention-with-an-online-softmax">Tiled attention with an online softmax</h3>
+<p>Process keys and values in blocks. For each block, compute scores for a block of queries, keep the running maximum m and running sum l per row, rescale the previous partial output when the maximum changes, and add this block's contribution:</p>
+<ul><li>m_new = max(m, rowmax(S_block)); l = l x exp(m - m_new) + rowsum(exp(S_block - m_new)); O = O x exp(m - m_new) + exp(S_block - m_new) V_block.</li><li>At the end, O = O / l. The N x N matrix never leaves the chip. This is the FlashAttention algorithm (Dao and others, 2022 onward).</li></ul>
+
+<h3 id="attnhw--what-hardware-provides">What hardware provides</h3>
+<div class="tw"><table class="tight">
+<tr><th>Feature</th><th>Why</th></tr>
+<tr><td>Large on-chip SRAM or register files near the matrix units</td><td>hold Q, K and V tiles and the running statistics</td></tr><tr><td>Fast exponential (special-function units, or polynomial approximations)</td><td>softmax needs many exp per score</td></tr><tr><td>Asynchronous copy engines (tensor memory accelerators, DMA)</td><td>load the next K and V tiles while computing on the current</td></tr><tr><td>Matrix units that accept low-precision inputs (<a href="#lowprec">Low-precision formats: FP8, microscaling and FP4</a>)</td><td>the two matrix products dominate operations</td></tr><tr><td>Support for the paged KV cache</td><td>gather K and V blocks from a page table</td></tr>
+</table></div>
+<h3 id="attnhw--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why does tiling reduce attention's memory traffic?
+<details class="ans"><summary>Answer</summary><div><p>The N x N scores and probabilities stay on chip per tile and are never written to memory; only Q, K, V and O move.</p></div></details></li>
+<li>What two running values does the online softmax keep per row?
+<details class="ans"><summary>Answer</summary><div><p>The running maximum and the running sum of exponentials.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="aifabric"><h2><span class="num">12</span>Scale-up and scale-out fabrics for AI systems</h2><div class="prereq"><span class="pk">Before you read</span><a href="#llminfer">LLM inference in hardware: prefill, decode and the KV cache</a><span class="pa">Assumes: Links and Ethernet basics (Volume 10).</span></div>
+<p class="lede">Large models do not fit one accelerator. Training and inference spread a model over many, and the network between them becomes part of the computer. Scale-up links join tens to hundreds of accelerators as one memory domain; scale-out networks join thousands of those domains.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Separate scale-up from scale-out</li><li>Name the current interconnect standards</li><li>Estimate the time of an all-reduce</li></ul></div>
+
+<h3 id="aifabric--parallelism-and-its-traffic">Parallelism and its traffic</h3>
+<div class="tw"><table class="tight">
+<tr><th>Parallelism</th><th>What is split</th><th>Traffic</th></tr>
+<tr><td>Data</td><td>the batch; every device holds the model</td><td>all-reduce of gradients each step</td></tr><tr><td>Tensor</td><td>each layer's matrices</td><td>all-reduce or all-gather inside every layer: needs the fastest links</td></tr><tr><td>Pipeline</td><td>layers into stages</td><td>activations between stages</td></tr><tr><td>Expert (mixture of experts)</td><td>experts on different devices</td><td>all-to-all for each MoE layer</td></tr>
+</table></div>
+
+<h3 id="aifabric--scale-up">Scale-up</h3>
+<div class="tw"><table class="tight">
+<tr><th>Interconnect</th><th>Owner</th><th>Notes</th></tr>
+<tr><td>NVLink and NVLink Switch</td><td>NVIDIA</td><td>proprietary; NVLink 5 in Blackwell systems</td></tr><tr><td>UALink</td><td>UALink Consortium (open)</td><td>1.0 (April 2025): 200G per lane (212.5 GT/s signalling), load/store and atomics, up to 1,024 accelerators per pod; further specifications published in April 2026</td></tr><tr><td>Infinity Fabric</td><td>AMD</td><td>proprietary, between AMD GPUs and CPUs</td></tr><tr><td>PCIe and CXL</td><td>PCI-SIG, CXL Consortium</td><td>general purpose; lower bandwidth per pin (<a href="vol10.html#linknow">Links now: PCIe 7.0, CXL 4.0, UCIe 2.0 and 3.0, 1.6T Ethernet</a>)</td></tr>
+</table></div>
+
+<h3 id="aifabric--scale-out">Scale-out</h3>
+<p>Ethernet with RDMA (RoCE) or InfiniBand, at 400G and 800G per port and now 1.6T (802.3dj). The Ultra Ethernet Consortium specification adds transport features for AI and HPC traffic: packet spraying over many paths, faster congestion control, and loss recovery suited to collectives.</p>
+
+<h3 id="aifabric--collectives">Collectives</h3>
+<p>A ring all-reduce of S bytes over p devices sends about 2 (p - 1) / p x S bytes per device. Time is about 2 S / B for link bandwidth B when S is large. Example: 10 GB of gradients over 800 GB/s links take about 25 ms; small messages are limited by latency, which is why switches with in-network reduction (for example NVIDIA SHARP) and short hops matter.</p>
+<h3 id="aifabric--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Which parallelism needs the fastest links, and why?
+<details class="ans"><summary>Answer</summary><div><p>Tensor parallelism: it exchanges data inside every layer, many times per step.</p></div></details></li>
+<li>Estimate a ring all-reduce of 4 GB over 400 GB/s links.
+<details class="ans"><summary>Answer</summary><div><p>About 2 x 4 / 400 s = 20 ms.</p></div></details></li>
+</ol>
+</section>
+
+
 <section class="ch" id="v8-sources"><h2><span class="num">A</span>Sources and further reading</h2>
 <div class="tw"><table class="tight">
 <tr><th>Topic</th><th>Source</th></tr>
@@ -1300,6 +1495,7 @@ void fir(hls::stream&lt;short&gt;&amp; in, hls::stream&lt;int&gt;&amp; out, cons
 <tr><td>Quantisation, formats</td><td>B. Jacob et al., "Quantization and training of neural networks for efficient integer-arithmetic-only inference", CVPR 2018; OCP Microscaling Formats (MX) specification v1.0, 2023</td></tr>
 <tr><td>Transformers</td><td>A. Vaswani et al., "Attention is all you need", 2017; T. Dao et al., "FlashAttention", 2022</td></tr>
 <tr><td>FPGAs, HLS</td><td>AMD 7 Series FPGAs data sheets (DS180); V. Betz, J. Rose, VPR/VTR; J. Cong et al., "High-level synthesis for FPGAs", IEEE TCAD, 2011</td></tr>
+<tr><td>AI hardware now</td><td>OCP Microscaling Formats (MX) Specification v1.0, 2023; NVIDIA, "Introducing NVFP4" (technical blog) and Transformer Engine documentation; T. Dao et al., "FlashAttention" (2022) and later versions; W. Kwon et al., "Efficient memory management for LLM serving with PagedAttention" (2023); UALink 200G 1.0 Specification and white paper (April 2025); Ultra Ethernet Consortium specification 1.0</td></tr>
 </table></div>
 </section>
 </main></div>
@@ -1810,12 +2006,13 @@ void fir(hls::stream&lt;short&gt;&amp; in, hls::stream&lt;int&gt;&amp; out, cons
 <script src="widgets.js" defer></script>
 <script>(function(){const g=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},p=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const d=new Date().toISOString().slice(0,10),D=g('atlas.days')||{};D[d]=(D[d]||0)+1;p('atlas.days',D);
-const m=location.pathname.match(/vol(\d+)\.html$/);if(!m)return;const v=+m[1],R=g('atlas.read')||{};let t0=Date.now(),last=null;
+const m=location.pathname.match(/\/vol(\d+)(?:\.html)?$/);if(!m)return;const v=+m[1],R=g('atlas.read')||{};let t0=Date.now(),last=null;
 const hs=[...document.querySelectorAll('section.ch h3[id]')].filter(h=>!/^Check yourself/.test(h.textContent.trim()));if(!hs.length)return;
 const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting&&e.boundingClientRect.top<0&&Date.now()-t0>4000){const k='vol'+v+'.html#'+e.target.id;if(!R[k]){R[k]=Date.now();p('atlas.read',R);}}
  if(e.isIntersecting){last=e.target;const s=e.target.closest('section.ch'),h2=s&&s.querySelector('h2');p('atlas.last',{v:v,id:e.target.id,lt:e.target.textContent.trim(),ct:h2?h2.textContent.replace(/^\d+/,'').trim():'',t:Date.now()});}}},{threshold:0});
 hs.forEach(h=>io.observe(h));})();</script>
 <script src="account.js" defer></script>
+<script src="report.js" defer></script>
 <script>(function(){const T=[["", "System", "light or dark, as your device", "#f6f7fb", "#081226", "#8f6cf5"], ["iris", "Iris", "the default: paper white and iris", "#f6f7fb", "#0b1a33", "#8f6cf5"], ["midnight", "Midnight", "the default, after dark", "#081226", "#0e1d38", "#74b3ff"], ["wafer", "Wafer", "cream and copper", "#f8f3ec", "#22140c", "#c8693d"], ["cleanroom", "Cleanroom", "white and teal", "#f4f8f8", "#072226", "#17a596"], ["notebook", "Lab notebook", "paper and blue ink", "#f3ecd9", "#141d33", "#2f5cc0"], ["monsoon", "Monsoon", "slate green and rain blue", "#eef1ef", "#13201d", "#468a64"], ["scope", "Oscilloscope", "black and trace green", "#050b07", "#0a140e", "#4cf08a"], ["goldbond", "Gold bond", "black and bond-wire gold", "#0b0a08", "#15130f", "#e9b949"], ["tapeout", "Tape-out night", "magenta and cyan neon", "#12081f", "#7df9ff", "#ff5fc8"], ["hotspot", "Hotspot", "an IR-drop heat map", "#0f0a0a", "#ff7a3d", "#d61f3c"], ["photonic", "Photonic", "deep blue spectrum", "#060a1c", "#59d4ff", "#ff6fb0"], ["contrast", "High contrast", "maximum legibility", "#000000", "#ffffff", "#ffe500"]];const de=document.documentElement;
 const cur=()=>{try{return localStorage.getItem('atlas.theme')||''}catch(e){return ''}};
 const sw=t=>'<i style="--a:'+t[3]+';--b:'+t[4]+';--c:'+t[5]+'"></i>';

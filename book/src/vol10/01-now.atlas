@@ -1,0 +1,93 @@
+@part III | Where the standards are now (December 2026)
+
+@chapter memnow | Memory interfaces now: HBM3E, HBM4, LPDDR6
+> The DRAM chapter (@ddrphy) explains controllers and PHYs. This chapter brings the standards up to date: what each new generation changed, what it means for the controller and PHY you design or buy, and the numbers to size a memory system with.
+goals: Size a memory system with HBM3E, HBM4 or LPDDR6; Explain what changed in each generation and why; List the controller and PHY consequences; Know which parts are JEDEC standards and which are vendor extensions
+
+## The numbers
+| | HBM3E | HBM4 (JESD270-4, April 2025) | LPDDR6 (JESD209-6, July 2025) |
+| Interface per device | 1024 bits per stack | 2048 bits per stack | 24 DQ per die channel, two 12-DQ sub-channels |
+| Per-pin rate | about 9.2 to 9.8 Gb/s (vendor parts) | up to 8 Gb/s | 10,667 to 14,400 MT/s |
+| Bandwidth | about 1.2 TB/s per stack | up to 2 TB/s per stack | about 28.5 to 38.4 GB/s per x24 channel |
+| Channels | 16 channels, 32 pseudo-channels | 32 channels, 64 pseudo-channels | 2 sub-channels per die, 4 CA signals each |
+| Capacity | 24 GB (8-high) and 36 GB (12-high) stacks | 4- to 16-high; 24 Gb or 32 Gb dies; 64 GB with 16 x 32 Gb | 4 Gb to 64 Gb devices |
+| Access size | 32 B per burst on a 32-bit pseudo-channel | see the device datasheet | 32 B and 64 B bursts, selectable on the fly |
+HBM3E is not a separate JEDEC document: it is the industry name for HBM3 (JESD238) parts run faster than the base speed grades. HBM4 and LPDDR6 are full JEDEC standards.
+
+## What HBM4 changed and why
+- Width doubled to 2048 bits and the per-pin rate stepped down from HBM3E: bandwidth grows by width, so signalling stays easier on the interposer.
+- Channels doubled to 32 (64 pseudo-channels): more independent banks to keep busy, which is what AI traffic with many streams needs.
+- More signals means more microbumps and a wider PHY edge on the logic die: plan the shoreline of the SoC around it.
+- JEDEC states the interface stays compatible with HBM3 controllers, so one controller design can drive both.
+- Supply rails: VDDQ choices of 0.7, 0.75, 0.8 or 0.9 V and VDDC of 1.0 or 1.05 V are allowed (vendor-specific).
+- The base (logic) die is increasingly built on a logic process and can be customised; budget for that as a separate chiplet decision.
+
+## What LPDDR6 changed and why
+- A 24-bit channel split into two 12-bit sub-channels: smaller, independent sub-channels raise concurrency and cut latency for small accesses.
+- 32 B or 64 B bursts chosen per access, so a 32 B cache line is not padded to 64 B.
+- Efficiency modes: a static mode for high-capacity configurations, a dynamic mode that runs on one sub-channel at low load, and DVFSL (low-power voltage and frequency scaling).
+- Reliability and security features for automotive and data-centre use, among them on-die ECC and parity.
+- The data width per channel (24, not a power of two) changes the controller's data path and the PHY's byte-lane arrangement compared with LPDDR5X.
+
+## What it means for the controller and PHY
+| Item | Consequence |
+| Scheduler | more channels and pseudo-channels: more queues, more bank state, reordering per pseudo-channel |
+| Refresh | per-bank refresh scheduled around traffic; more banks means more refresh bookkeeping |
+| Training | per-pin deskew, Vref and DFE training at higher rates; retrain on voltage and temperature drift |
+| ECC | on-die ECC inside the DRAM plus system ECC in the controller; decide who corrects what and how errors are reported |
+| Interface to the PHY | DFI between controller and PHY; check the DFI version the PHY vendor supports |
+| Test | MBIST in the DRAM base die and a loopback mode in the PHY; plan known-good-stack test with the memory vendor |
+| Packaging | HBM needs a silicon interposer or bridge (2.5D), see @advpkg; LPDDR6 is package-on-package or board level |
+
+## Sizing an AI accelerator's memory
+Bandwidth needed = bytes moved per second at the target throughput (see @roofline). Example: a decoder that reads 140 GB of weights per generated token at 40 tokens per second needs 5.6 TB/s: three HBM4 stacks at full rate, or five HBM3E stacks, before efficiency losses of 10 to 30%.
+!! Peak numbers are at the top speed grade with every channel busy. Real sustained bandwidth is lower: refresh, bank conflicts, read-write turnaround and page misses all cost cycles.
+?? Why did HBM4 double the width instead of only raising the pin rate? || Bandwidth comes from width times rate; doubling width keeps per-pin signalling easier on the interposer, at the cost of more bumps and PHY edge.
+?? What is new about an LPDDR6 channel? || 24 DQ split into two independent 12-DQ sub-channels, each with 4 CA signals, and 32 B or 64 B bursts.
+?? Is HBM3E a JEDEC standard of its own? || No; it is the name for HBM3 (JESD238) devices run above the base speed grades.
+
+@chapter linknow | Links now: PCIe 7.0, CXL 4.0, UCIe 2.0 and 3.0, 1.6T Ethernet
+> Every high-speed link standard moved in 2024 to 2026. This chapter lists what each version added, the rate and signalling, and what a designer of a controller, a PHY or an SoC has to change.
+goals: State the rate, signalling and headline features of each current version; Explain bundled ports, quarter-rate clocking and 200G lanes; Plan an SoC's I/O around them
+
+## The current versions
+| Standard | Version and date | Rate | Signalling | Headline |
+| PCIe | 7.0, June 2025 | 128 GT/s per lane; up to 512 GB/s both directions on x16 | PAM4, FLIT mode with FEC (from 6.0) | doubles 6.0; PCIe 8.0 is in pathfinding |
+| CXL | 4.0, November 2025 | 128 GT/s (on PCIe 7.0) | PAM4, 256 B FLIT kept | bundled ports, native x2 width, up to four retimers, memory RAS |
+| UCIe | 2.0, August 2024 | up to 32 GT/s | NRZ | UCIe-3D for hybrid bonding, manageability and DFx architecture (UDA) |
+| UCIe | 3.0, August 2025 | 48 and 64 GT/s for UCIe-S and UCIe-A | NRZ, quarter-rate clocking | runtime recalibration, longer sideband reach, backward compatible |
+| Ethernet | IEEE 802.3dj-2026, approved 9 December 2026 | 200 Gb/s per lane; 200G, 400G, 800G and 1.6T ports | PAM4 | 1.6 Tb/s on eight 200G lanes; 800 GbE also on four lanes |
+
+## PCIe 7.0
+- Same PAM4 and FLIT framing as 6.0, with the signalling rate doubled again; channel loss budget and retimers dominate board design.
+- For a controller: data path width or clock must double for the same lanes (x16 at 128 GT/s is about 2 Tb/s raw each way: a 2048-bit path at 1 GHz).
+- For an SoC: power and area of the PHY grow; many designs run fewer lanes at 7.0 rather than x16.
+
+## CXL 4.0
+- 128 GT/s by moving to the PCIe 7.0 PHY; the 256 B FLIT and latency-optimised FLIT stay.
+- Bundled ports: several physical ports between a host and a Type 1 or Type 2 device act as one logical device for software; each port still carries its own FLITs, nothing is striped inside a FLIT.
+- Native x2 links for more fan-out; up to four retimers for longer reach; memory RAS features for pooled memory.
+- For a design: the CXL.cache and CXL.mem protocol logic is largely unchanged; the PHY, link layer rate and bundling logic change.
+
+## UCIe 2.0 and 3.0
+- 2.0 added UCIe-3D for hybrid-bonded stacks, with bump pitches from 10 to 25 micrometres down to 1 micrometre or less, and a vendor-neutral management fabric for test, telemetry and debug across chiplets.
+- 3.0 raised UCIe-S (standard package) and UCIe-A (advanced package) to 48 and 64 GT/s with quarter-rate clocking, runtime recalibration and a sideband reach up to 100 mm; BER targets are 1e-15 at 48 GT/s and 1e-12 at 64 GT/s, so 64 GT/s links rely on link-level retry.
+- For a chiplet SoC: shoreline bandwidth doubles per millimetre; the 64G bump map has more power and ground bumps, so the PHY is deeper.
+
+## 1.6T Ethernet (802.3dj)
+- A port of eight 200 Gb/s PAM4 lanes; the same lane rate builds 200G (1 lane), 400G (2), 800G (4) and 1.6T (8).
+- Defines the MAC for 1.6 Tb/s and PHYs over copper and single-mode fibre, including an 800GBASE-LR1 coherent optical PHY.
+- For a switch or NIC: a 200G SerDes per lane, RS-FEC at every rate, and thermal limits on copper reach and optics.
+
+## How an SoC plans its I/O
+| Decision | Question |
+| Which version | does the first customer's platform support it in the tape-out year? |
+| Lane count | bandwidth needed divided by per-lane rate, plus margin for FEC and protocol overhead |
+| Build or buy | PHYs are almost always licensed; controllers often too. Check silicon proof on your node (@ipselect) |
+| Compliance | PCI-SIG and CXL compliance workshops, UCIe compliance and interoperability tests, Ethernet plugfests |
+| Retimers | board reach at 128 GT/s often needs them: budget latency and power |
+
+!! Version numbers move faster than products. Check what the target platform actually ships before committing a PHY and a controller to the newest version.
+?? What does a CXL 4.0 bundled port do? || It makes several physical ports between host and device appear as one logical device to software; each port keeps its own independent FLITs.
+?? Why does a 64 GT/s UCIe 3.0 link need retry? || Its BER target is 1e-12, so errors are expected and corrected by link-level retry.
+?? How is 1.6 Tb/s Ethernet built? || Eight lanes of 200 Gb/s PAM4, defined in IEEE 802.3dj-2026.

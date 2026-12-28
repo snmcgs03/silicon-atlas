@@ -1,0 +1,196 @@
+<part n="I" title="Writing RTL that survives the flow">
+</part>
+
+<chapter id="rtlrules" title="RTL coding guidelines">
+<p class="lede">Most expensive bugs are not clever. They are latches nobody wanted, widths that silently truncate, resets that differ between neighbours, clocks gated in the wrong way. A team's coding rules exist so that every tool downstream (simulation, synthesis, lint, CDC, DFT, formal, equivalence) sees the same design the author meant.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Apply the rules that keep simulation and synthesis in agreement</li><li>Write state machines, resets and clocks the way every tool expects</li><li>Organise a block so others can review, verify and reuse it</li></ul></div>
+
+<h3>Simulation must equal synthesis</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td><code>always_ff</code> for flops with non-blocking <code>&lt;=</code>; <code>always_comb</code> for logic with blocking <code>=</code></td><td>blocking in sequential logic makes simulation order-dependent</td></tr><tr><td>Every variable in <code>always_comb</code> assigned on every path (defaults first, or a <code>default</code> branch)</td><td>otherwise a latch is inferred</td></tr><tr><td>No <code>initial</code> blocks or <code>#delays</code> in design RTL</td><td>synthesis ignores them; silicon starts unknown</td></tr><tr><td>No <code>casex</code>; <code>casez</code> only with <code>?</code> for intentional don't-cares; <code>unique</code> or <code>priority</code> where the intent is known</td><td><code>x</code> handling differs between simulation and synthesis</td></tr><tr><td>No <code>x</code> assignments as don't-care in design code unless the team agrees</td><td>X-optimism hides bugs in simulation</td></tr><tr><td>Sized constants (<code>8'd5</code>), explicit width conversions</td><td>silent truncation and extension</td></tr><tr><td>Signed arithmetic only with <code>signed</code> types on both sides</td><td>one unsigned operand makes the whole expression unsigned</td></tr>
+</table></div>
+
+<h3>Clocks and resets</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>Clocks only from clock ports, PLLs or clock-gating cells (ICG), never from logic</td><td>glitches, unbalanced trees, STA cannot time it</td></tr><tr><td>Clock gating through the library ICG or a generated wrapper, never an AND gate</td><td>glitch-free gating with a latch</td></tr><tr><td>One reset style per block (synchronous or asynchronous), applied to every flop that needs a known value</td><td>mixed resets break reset sequencing and RDC</td></tr><tr><td>Asynchronous reset asserted asynchronously, released synchronously (reset synchroniser per domain)</td><td>removal violations and metastability (<a href="@clkrst">@@T:clkrst@@</a>)</td></tr><tr><td>Every clock-domain crossing through a reviewed synchroniser or FIFO from the library (<a href="@fifocdc">@@T:fifocdc@@</a>)</td><td>ad hoc crossings are the classic silicon bug</td></tr>
+</table></div>
+
+<h3>State machines</h3>
+<ul><li>One <code>always_ff</code> for the state register, one <code>always_comb</code> for next state and outputs (or registered outputs on purpose).</li><li>States as an <code>enum</code> or <code>localparam</code>; a <code>default</code> branch that goes to a safe state.</li><li>Unreachable and dead-end states are checked by tool (the Workbench FSM viewer does this in the browser).</li></ul>
+
+<h3>Structure</h3>
+<div class="tw"><table class="tight">
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>One module per file, file named after the module</td><td>tools and people find things</td></tr><tr><td>Ports in a fixed order: clocks, resets, inputs, outputs; named connections only (<code>.a(a)</code>)</td><td>positional connections break silently</td></tr><tr><td>Parameters for widths and depths, checked with assertions on legal values</td><td>reuse without edits</td></tr><tr><td>Registers at block outputs on hierarchy boundaries</td><td>timing budgets between blocks become simple</td></tr><tr><td>Generated structure (<code>generate</code>, <code>for</code>) only with constant bounds</td><td>synthesisable and readable</td></tr><tr><td>Assertions (SVA) next to the code they check</td><td>intent is documented and checked (<a href="@dvsva">@@T:dvsva@@</a>)</td></tr>
+</table></div>
+<div class="box rule"><b>Remember</b><p>The rules exist for the downstream tools. When a rule is broken on purpose, a waiver with the reason sits next to the line and in the lint report.</p></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why must every variable in an always_comb be assigned on every path?
+<details class="ans"><summary>Answer</summary><div><p>Otherwise the value must be held, so synthesis infers a latch, which simulation may not show as intended.</p></div></details></li>
+<li>Why is an AND gate on a clock a bug?
+<details class="ans"><summary>Answer</summary><div><p>It can glitch when the enable changes while the clock is high; an ICG latches the enable so the gated clock is glitch-free.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="lintflow" title="Lint: the first gate">
+<p class="lede">Lint reads RTL and reports what breaks the rules: widths, latches, unused and undriven signals, blocking assignments in flops, case coverage, naming. It is fast and finds bugs before any simulation. Here is a real run, and how a team runs lint every day.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Run Verilator lint and read its messages</li><li>Fix or waive each finding</li><li>Choose and configure a lint tool for a team</li></ul></div>
+
+<h3>A real run</h3>
+<p><code>examples/lint/bad.sv</code> has six classic mistakes. Verilator 5.020 with <code>verilator --lint-only -Wall bad.sv</code> reports:</p>
+<div class="tw"><table class="tight">
+<tr><th>Message</th><th>Line</th><th>Meaning</th></tr>
+<tr><td>WIDTHTRUNC</td><td>23</td><td>a 9-bit sum assigned to 8 bits</td></tr><tr><td>UNUSEDSIGNAL</td><td>11</td><td>bits 7:1 of <code>t</code> are never read</td></tr><tr><td>UNUSEDSIGNAL</td><td>12</td><td><code>spare</code> is neither driven nor used</td></tr><tr><td>UNDRIVEN</td><td>13</td><td><code>ghost</code> is read but never driven</td></tr><tr><td>CASEINCOMPLETE</td><td>16</td><td><code>sel</code> value 3 has no branch: a latch for <code>y</code></td></tr><tr><td>BLKSEQ</td><td>27</td><td>blocking <code>=</code> in a sequential process</td></tr>
+</table></div>
+<p><code>examples/lint/good.sv</code> fixes each one and lints clean. One finding no lint here catches: the flop with no reset next to reset flops; that is a reset-structure check (CDC/RDC tools, <a href="@fvcdc">@@T:fvcdc@@</a>).</p>
+<include src="examples/lint/bad.sv"/>
+<p>Verilator does not report signals whose names match <code>*unused*</code> (its default <code>--unused-regexp</code>): naming a deliberately unused signal <code>unused_*</code> is the standard way to say "on purpose".</p>
+
+<h3>Tools</h3>
+<div class="tw"><table class="tight">
+<tr><th>Tool</th><th>Kind</th><th>Notes</th></tr>
+<tr><td>Verilator <code>--lint-only -Wall</code></td><td>open source</td><td>fast, strict on widths; also the simulator</td></tr><tr><td>Verible (<code>verible-verilog-lint</code>)</td><td>open source (CHIPS Alliance)</td><td>style rules, configurable; formatter too</td></tr><tr><td>Slang (<code>slang</code>)</td><td>open source</td><td>full SystemVerilog front end with precise diagnostics</td></tr><tr><td>Synopsys SpyGlass, Siemens Questa Lint, Cadence Jasper Superlint</td><td>commercial</td><td>rule libraries (for example STARC, RMM), formal-assisted checks, sign-off reports</td></tr>
+</table></div>
+
+<h3>Running it as a team</h3>
+<ul><li>Lint on every commit in CI; a new warning fails the build.</li><li>A shared rule set per project, version-controlled; waivers in a file with the reason, the reviewer and the expiry.</li><li>Lint the configuration that is built (parameters, defines), not only the default.</li><li>Track the number of open findings per block as a sign-off metric.</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What does Verilator's CASEINCOMPLETE warning mean for an always_comb?
+<details class="ans"><summary>Answer</summary><div><p>A select value has no branch, so the output must hold its value: a latch.</p></div></details></li>
+<li>How do you tell Verilator a signal is unused on purpose?
+<details class="ans"><summary>Answer</summary><div><p>Name it to match its unused pattern (for example unused_x), or wrap it in a lint_off UNUSED comment with a reason.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="cdcrdcflow" title="CDC and RDC as a sign-off flow">
+<p class="lede">Earlier chapters explain synchronisers and the formal checks (<a href="@clkrst">@@T:clkrst@@</a>, <a href="@fifocdc">@@T:fifocdc@@</a>, <a href="@fvcdc">@@T:fvcdc@@</a>). This chapter is the flow: how a team sets up structural CDC and reset-domain-crossing checks, reviews the results and signs them off.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Set up a CDC run: clocks, resets, constraints</li><li>Classify violations</li><li>Sign off with waivers and evidence</li></ul></div>
+
+<h3>Setup</h3>
+<div class="tw"><table class="tight">
+<tr><th>Input</th><th>Why</th></tr>
+<tr><td>All clocks and their relationships (from SDC: create_clock, generated clocks, clock groups)</td><td>decides which paths cross</td></tr><tr><td>Resets and their domains</td><td>for RDC</td></tr><tr><td>Synchroniser cells or modules recognised by the tool</td><td>so they are not reported as crossings</td></tr><tr><td>Constant and static signals declared (configuration written once at boot)</td><td>removes false crossings, with care</td></tr>
+</table></div>
+
+<h3>What is checked</h3>
+<div class="tw"><table class="tight">
+<tr><th>Check</th><th>Example</th></tr>
+<tr><td>Missing synchroniser</td><td>a single-bit signal from clock A sampled directly in clock B</td></tr><tr><td>Multi-bit crossing without a protocol</td><td>a bus crossing bit by bit (needs a gray code, a handshake or a FIFO)</td></tr><tr><td>Reconvergence</td><td>two separately synchronised bits recombined: they may arrive in different cycles</td></tr><tr><td>Glitch-prone combinational logic before a synchroniser</td><td>the synchroniser may capture a glitch</td></tr><tr><td>Reset-domain crossing</td><td>a flop reset by reset A feeding a flop in reset B that is still running</td></tr><tr><td>Reset synchroniser missing</td><td>asynchronous reset released without synchronisation</td></tr>
+</table></div>
+
+<h3>Sign-off</h3>
+<ul><li>Every violation is fixed or waived with a reason and a reviewer; waivers are reviewed again whenever the RTL changes.</li><li>Functional CDC: assertions or formal checks for protocols (handshake, FIFO pointers), and simulation with metastability injection where the tool supports it.</li><li>The report and waiver file are tape-out deliverables (<a href="@tochecklist">@@T:tochecklist@@</a>).</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is reconvergence of separately synchronised bits a problem?
+<details class="ans"><summary>Answer</summary><div><p>Each synchroniser may resolve in a different cycle, so the recombined value can be one the source never produced.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="II" title="How a team ships a chip">
+</part>
+
+<chapter id="reviews" title="Design reviews and checklists">
+<p class="lede">A review is cheaper than any bug it finds. Good teams review at fixed points with a checklist, so reviews do not depend on who happens to attend.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Plan the reviews of a block's life</li><li>Use checklists for specification, micro-architecture, RTL and verification</li><li>Record decisions and actions</li></ul></div>
+
+<h3>The reviews</h3>
+<div class="tw"><table class="tight">
+<tr><th>Review</th><th>When</th><th>Input</th><th>Output</th></tr>
+<tr><td>Specification</td><td>before micro-architecture</td><td>architecture spec, requirements with ids (<a href="@archspec">@@T:archspec@@</a>)</td><td>approved features, open questions</td></tr><tr><td>Micro-architecture</td><td>before RTL</td><td>pipelines, FSMs, FIFOs, clocks and resets, area and power estimates</td><td>approved design, risks</td></tr><tr><td>RTL</td><td>at feature-complete</td><td>code, lint and CDC reports, synthesis results</td><td>fixes, waivers approved</td></tr><tr><td>Verification plan</td><td>before most tests are written</td><td>features to verify, coverage model, methods</td><td>approved plan</td></tr><tr><td>Verification closure</td><td>before sign-off</td><td>coverage, bug trends, open bugs</td><td>ready or not</td></tr><tr><td>Physical and timing</td><td>before tape-out</td><td>timing, power, IR, DRC/LVS</td><td>ready or not</td></tr>
+</table></div>
+
+<h3>RTL review checklist (excerpt)</h3>
+<ul><li>Every requirement id from the spec maps to code and to a test.</li><li>Resets: every flop that needs a known value is reset; reset style consistent.</li><li>Clocks: only from approved sources; gating through ICGs; every crossing through a library synchroniser.</li><li>FSMs: default branch, no unreachable states, outputs glitch-free where they leave the block.</li><li>Interfaces: protocol checkers (assertions) on every bus port.</li><li>Parameters: legal ranges asserted; the configuration being built is linted.</li><li>Registers: map generated from one source (SystemRDL or IP-XACT) and matches software headers.</li><li>DFT: scan-friendly (no internal clocks, no uncontrollable asynchronous resets), memories with BIST access.</li><li>Power: clock gating enables, power-domain crossings with isolation and level shifting as in UPF.</li></ul>
+
+<h3>Running the meeting</h3>
+<p>Reviewers read before the meeting; the meeting lists findings, not explanations. Every finding gets an owner and a due date in the tracker; the review closes when the findings are closed.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why trace requirement ids into RTL and tests?
+<details class="ans"><summary>Answer</summary><div><p>So every requirement is implemented and verified, and nothing is built or tested that no requirement asked for.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="hwci" title="Version control, continuous integration and regressions for hardware">
+<p class="lede">Hardware teams adopted software practice late, and it shows when a tape-out database cannot be reproduced. Everything that defines the chip lives in version control, every change runs the fast checks, and nightly regressions run the slow ones.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Set up a repository for a chip</li><li>Design a CI pipeline of fast and slow checks</li><li>Track regressions and their health</li></ul></div>
+
+<h3>What goes in the repository</h3>
+<div class="tw"><table class="tight">
+<tr><th>In</th><th>Out (generated or external)</th></tr>
+<tr><td>RTL, testbenches, assertions, constraints (SDC), power intent (UPF), scripts, register descriptions, documentation sources</td><td>tool installations, PDKs (referenced by version), large generated netlists and GDS (in an artifact store with hashes)</td></tr><tr><td>the exact versions of IP and tools used (a manifest)</td><td>licence files and secrets</td></tr>
+</table></div>
+
+<h3>The pipeline</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Runs</th><th>Time</th></tr>
+<tr><td>On every push</td><td>lint, CDC structural checks on changed blocks, unit tests, a smoke simulation</td><td>minutes</td></tr><tr><td>Before merge</td><td>block regressions, synthesis of changed blocks, formal property checks</td><td>under an hour</td></tr><tr><td>Nightly</td><td>full regressions with random seeds, coverage merge, gate-level smoke, full-chip synthesis and STA</td><td>hours</td></tr><tr><td>Weekly or at milestones</td><td>emulation, power, place and route trials</td><td>a day</td></tr>
+</table></div>
+<p>This book's own repository runs the same pattern: <code>.github/workflows/ci.yml</code> for the fast checks; <code>tests/run_all.sh</code> for the long campaigns.</p>
+
+<h3>Regression health</h3>
+<ul><li>Pass rate per test and per block over time; a test that flips between pass and fail is fixed or quarantined, never ignored.</li><li>Random seeds recorded, so every failure can be reproduced.</li><li>Bug-tracker links in failing tests; closed bugs get a regression test.</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why record random seeds in regression results?
+<details class="ans"><summary>Answer</summary><div><p>So any failure can be reproduced exactly for debugging.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="tochecklist" title="The tape-out checklist">
+<p class="lede">Tape-out is the point of no return: masks cost from hundreds of thousands to many millions of dollars at advanced nodes. The checklist makes sure nothing is assumed. Each item has an owner, a report and a sign-off.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>List every sign-off area before tape-out</li><li>Know the evidence each needs</li><li>Run the final freeze and hand-off</li></ul></div>
+
+<h3>Front-end sign-off</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Evidence</th></tr>
+<tr><td>Specification frozen; all requirements traced</td><td>trace matrix</td></tr><tr><td>RTL frozen; lint clean or waived</td><td>lint report and waiver file</td></tr><tr><td>CDC and RDC clean or waived</td><td>reports and waivers (<a href="@cdcrdcflow">@@T:cdcrdcflow@@</a>)</td></tr><tr><td>Verification closure</td><td>functional and code coverage, open bugs list with risk assessment</td></tr><tr><td>Formal sign-off where planned</td><td>proof reports, bounded depths stated (<a href="@fvsignoff">@@T:fvsignoff@@</a>)</td></tr><tr><td>Low-power intent verified</td><td>UPF static checks and power-aware simulation</td></tr><tr><td>Logic equivalence RTL to netlist at every step</td><td>LEC reports (<a href="@fvequiv">@@T:fvequiv@@</a>)</td></tr><tr><td>DFT: scan coverage, ATPG fault coverage, MBIST and repair, JTAG</td><td>ATPG reports, pattern simulation at speed</td></tr><tr><td>Gate-level simulation of key tests</td><td>reset, boot, DFT patterns with timing</td></tr>
+</table></div>
+
+<h3>Back-end sign-off</h3>
+<div class="tw"><table class="tight">
+<tr><th>Item</th><th>Evidence</th></tr>
+<tr><td>STA at every corner and mode, with OCV/POCV margins</td><td>timing reports, zero violations or waived (<a href="@staclose">@@T:staclose@@</a>)</td></tr><tr><td>Signal integrity (crosstalk delay and noise)</td><td>SI reports</td></tr><tr><td>IR drop and electromigration</td><td>EM/IR reports (<a href="@emir">@@T:emir@@</a>)</td></tr><tr><td>DRC, LVS, antenna, density, ERC</td><td>clean physical verification reports</td></tr><tr><td>Metal fill and DFM checks</td><td>fill and litho reports</td></tr><tr><td>Package and I/O: pin list, bump map, ESD</td><td>package sign-off with the substrate vendor</td></tr><tr><td>Power and thermal within budget</td><td>sign-off power, thermal model (<a href="@budgets">@@T:budgets@@</a>)</td></tr>
+</table></div>
+
+<h3>Hand-off</h3>
+<ul><li>Final GDS (or OASIS) with the foundry's tape-out form: layers, process options, mask revisions, die size, scribe and seal ring.</li><li>Foundry checks (jobview, their own DRC) and their questions answered.</li><li>Database frozen and archived with tool versions, scripts and the exact RTL commit; a tag in version control.</li><li>Test programme, probe card and package plans in place for first silicon (<a href="@silbringup">@@T:silbringup@@</a>).</li></ul>
+<div class="box trap"><b>Pitfall</b><p>Every waiver at tape-out is a risk accepted by a named person. Review the waiver list as a whole before tape-out, not only one at a time.</p></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Name four physical-verification checks before tape-out.
+<details class="ans"><summary>Answer</summary><div><p>DRC, LVS, antenna, density (also ERC and metal fill).</p></div></details></li>
+<li>What must be archived at tape-out?
+<details class="ans"><summary>Answer</summary><div><p>The exact RTL commit, scripts, tool versions, constraints, reports and the final GDS, so the database can be reproduced.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="ecoflow" title="ECOs and releases after tape-out">
+<p class="lede">Bugs found late are fixed with engineering change orders. A change that touches only metal layers can reuse the expensive base layers already made; a full respin costs months. The release process decides what goes into each stepping.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Distinguish functional and timing ECOs</li><li>Plan a metal-only ECO with spare cells</li><li>Name chip steppings and release candidates</li></ul></div>
+
+<h3>ECOs</h3>
+<div class="tw"><table class="tight">
+<tr><th>Kind</th><th>Change</th><th>Flow</th></tr>
+<tr><td>Functional</td><td>logic fix</td><td>change RTL, generate the minimal netlist change (ECO tools such as Cadence Conformal ECO or Synopsys Formality ECO), implement, prove equivalence of the patched netlist to the new RTL</td></tr><tr><td>Timing</td><td>sizing, buffering, rerouting</td><td>change in place and route, re-run STA</td></tr><tr><td>Metal-only</td><td>uses spare cells already placed in the die</td><td>only upper metal masks change: weeks and a fraction of mask cost</td></tr>
+</table></div>
+
+<h3>Spare cells and gate arrays</h3>
+<p>Designs scatter spare gates and flops (or programmable gate-array filler cells) over the die so a later fix can wire them in with metal changes only. The density and type of spares is a tape-out decision.</p>
+
+<h3>Steppings and releases</h3>
+<ul><li>Each silicon version is a stepping (A0, A1 for metal fixes, B0 for an all-layer respin).</li><li>Errata list the known issues per stepping and their workarounds (<a href="@errata">@@T:errata@@</a>).</li><li>A release candidate of the database is tagged; only fixes approved by a change board enter later candidates.</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why are spare cells placed before tape-out?
+<details class="ans"><summary>Answer</summary><div><p>So later fixes can be made by changing only metal masks, connecting the spare cells, which is far cheaper and faster than a full respin.</p></div></details></li>
+<li>What does a stepping name like A1 usually mean?
+<details class="ans"><summary>Answer</summary><div><p>The first base-layer version (A) with a metal-layer revision (1).</p></div></details></li>
+</ol>
+</chapter>
+

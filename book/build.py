@@ -80,6 +80,27 @@ VOLS = [
     dict(n=25, short="Above RTL", title="Above RTL: HLS and Hardware Generators", sub="Why design above RTL, scheduling, binding and pipelining, C++ HLS in industry, Google XLS and DSLX, procs and channels, a CRC-32 worked from DSLX to gates, Chisel and CIRCT, SpinalHDL, Amaranth and other generators, verifying generated RTL with cocotb and equivalence, choosing an entry language, and a complete open-source laptop lab", march="rv32i_zicsr",
          proof="Every DSLX example runs through XLS v0.0.0-11580-ga4435354f with its tests passing; the generated Verilog passes cocotb tests on Icarus against Python models; DSLX problems in the Proving Ground are proved equivalent to XLS output with Yosys",
          checked="Google XLS v0.0.0-11580-ga4435354f, Yosys, Icarus Verilog 12, cocotb 2.1, Amaranth 0.5"),
+    dict(n=26, short="Emulation to Production", title="From Emulation to Production", sub="Hardware emulation, FPGA prototyping, software before silicon, the bring-up lab, silicon debug, characterisation and shmoo plots, qualification (JEDEC, AEC-Q100), yield ramp, test cost and production", march="rv32i_zicsr",
+         proof="Procedures and standards as published; qualification test list against the JEDEC and AEC documents named in the sources",
+         checked="JEDEC JESD22 test methods, AEC-Q100, Accellera SCE-MI"),
+    dict(n=27, short="PDK and Libraries", title="PDKs, Libraries and Memory IP", sub="What a PDK contains, standard-cell library design, characterisation and Liberty (NLDM, CCS, LVF), SRAM bitcells, macros and compilers, I/O libraries and analog IP, choosing, buying and integrating IP", march="rv32i_zicsr",
+         proof="Library structure checked against the open SKY130 and GF180MCU PDKs and their libraries",
+         checked="SkyWater SKY130 and GF180MCU open PDKs, Liberty format reference"),
+    dict(n=28, short="Architecture", title="Architecture, Performance Modelling and NoCs", sub="How architects decide, workload characterisation, Amdahl, Little and queueing, roofline, gem5 and SystemC/TLM, a trace-driven cache model, design-space exploration, specifications, performance validation, NoC topologies, routers, flow control, deadlock and QoS", march="rv32i_zicsr",
+         proof="The cache and queueing experiments run as printed (examples/perf/); queue results agree with M/M/1 theory and Little's law",
+         checked="Python 3 models in examples/perf, SystemC IEEE 1666, gem5 documentation"),
+    dict(n=29, short="Power and Package", title="Power, Package and Integrity", sub="Power analysis from estimates to sign-off, IR drop and electromigration, power and thermal budgets, packages from wire bond to flip chip, advanced packaging and chiplets, signal integrity, the power-delivery network and target impedance, thermal design", march="rv32i_zicsr",
+         proof="Worked numbers (junction temperature, target impedance) computed in the text",
+         checked="Black's equation, published package and bonding pitches, UCIe 2.0 and 3.0"),
+    dict(n=30, short="Functional Safety", title="Functional Safety", sub="ISO 26262 for semiconductors, hazards and ASILs, decomposition, hardware metrics (SPFM, LFM, PMHF), safety mechanisms, lockstep, FMEDA and dependent-failure analysis, fault injection, safety element out of context and the safety manual, other industries and safety with security", march="rv32i_zicsr",
+         proof="Metric targets and ASIL tables as given in ISO 26262:2018; three safety mechanisms in the Proving Ground graded by formal proof",
+         checked="ISO 26262:2018 parts 5, 9 and 11, IEC 61508, ISO/SAE 21434"),
+    dict(n=31, short="Linux on the SoC", title="Linux on a RISC-V SoC", sub="RV32 Linux booted on QEMU with OpenSBI and a minimal init, the SoC's device tree, kernel configuration and Buildroot, GPIO and watchdog drivers for this SoC, booting and debugging early boot, the Advanced Interrupt Architecture, the RISC-V IOMMU, and porting Zephyr and FreeRTOS", march="rv32i_zicsr",
+         proof="OpenSBI 1.5.1 and Linux 6.12 (rv32_defconfig) built here and booted on QEMU's RV32 virt machine to a user-space init; the SoC device tree compiles with dtc; both drivers compile as modules against the same kernel",
+         checked="Linux 6.12, OpenSBI 1.5.1, QEMU 8.2 (Ubuntu 24.04), dtc 1.7, GCC riscv64-linux-gnu 13"),
+    dict(n=32, short="RTL Quality", title="RTL Quality and Tape-out", sub="RTL coding guidelines, lint with a real Verilator run, CDC and RDC as a sign-off flow, design reviews and checklists, version control and continuous integration for hardware, the tape-out checklist, ECOs, spare cells and steppings", march="rv32i_zicsr",
+         proof="The lint example runs as printed with Verilator 5.020; the fixed version lints clean",
+         checked="Verilator 5.020"),
 ]
 HERE, REPO = L.HERE, L.REPO
 import os
@@ -206,7 +227,7 @@ def nav_html(v, toc):
 
 ACTIVITY_JS = r"""(function(){const g=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},p=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const d=new Date().toISOString().slice(0,10),D=g('atlas.days')||{};D[d]=(D[d]||0)+1;p('atlas.days',D);
-const m=location.pathname.match(/vol(\d+)\.html$/);if(!m)return;const v=+m[1],R=g('atlas.read')||{};let t0=Date.now(),last=null;
+const m=location.pathname.match(/\/vol(\d+)(?:\.html)?$/);if(!m)return;const v=+m[1],R=g('atlas.read')||{};let t0=Date.now(),last=null;
 const hs=[...document.querySelectorAll('section.ch h3[id]')].filter(h=>!/^Check yourself/.test(h.textContent.trim()));if(!hs.length)return;
 const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting&&e.boundingClientRect.top<0&&Date.now()-t0>4000){const k='vol'+v+'.html#'+e.target.id;if(!R[k]){R[k]=Date.now();p('atlas.read',R);}}
  if(e.isIntersecting){last=e.target;const s=e.target.closest('section.ch'),h2=s&&s.querySelector('h2');p('atlas.last',{v:v,id:e.target.id,lt:e.target.textContent.trim(),ct:h2?h2.textContent.replace(/^\d+/,'').trim():'',t:Date.now()});}}},{threshold:0});
@@ -273,6 +294,7 @@ def page(title, desc, inner, css, js, fname="index.html"):
 {WIDGET_TAG if WDG_MARK in inner else ''}
 <script>{ACTIVITY_JS}</script>
 <script src="account.js" defer></script>
+<script src="report.js" defer></script>
 <script>{THEME_JS}</script>
 </body>
 </html>
@@ -385,15 +407,19 @@ def main():
     for fn, h in plat_pages.items():
         (REPO / fn).write_text(h)
     (REPO / "search.json").write_text(plat_ctx["search_json"])
+    (REPO / "lessonmap.json").write_text(json.dumps(plat_ctx["lessonmap"], separators=(",", ":")))
+    (REPO / "server" / "routes_data.js").write_text("// Generated by book/build.py from the routes in book/sitepages.py: lessons and problems per route.\n"
+        "export const ROUTES = " + json.dumps(plat_ctx["routes"], separators=(",", ":")) + ";\n")
     (REPO / "widgets.js").write_text((REPO / "book" / "widgets.js").read_text())
     (REPO / "account.js").write_text((REPO / "book" / "js" / "account.js").read_text())
+    (REPO / "report.js").write_text((REPO / "book" / "js" / "report.js").read_text())
     for v, _ in vols_out:
         (REPO / f"vol{v['n']}.html").write_text(v["html"])
     (REPO / "index.html").write_text(page(f"{BOOK_NAME}: {TAGLINE}", f"{TAGLINE}. By {AUTHOR}.", cat_html, css,
                                           (HERE / "js" / "catalog.js").read_text()))
     import datetime
     today = datetime.date.today().isoformat()
-    urls = [SITE] + [f"{SITE}{fn}" for fn in plat_pages if fn not in ("admin.html", "welcome.html")] + [f"{SITE}vol{v['n']}.html" for v, _ in vols_out]
+    urls = [SITE] + [f"{SITE}{fn}" for fn in plat_pages if fn not in ("admin.html", "welcome.html", "cert.html", "board.html")] + [f"{SITE}vol{v['n']}.html" for v, _ in vols_out]
     (REPO / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{u}</loc><lastmod>{today}</lastmod></url>\n" for u in urls) + "</urlset>\n")
     (REPO / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: {SITE}sitemap.xml\n")

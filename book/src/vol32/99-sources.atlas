@@ -1,0 +1,8 @@
+@chapter v32-sources | Sources and further reading
+| Topic | Source |
+| Coding guidelines | M. Keating, P. Bricaud, <i>Reuse Methodology Manual</i>, 3rd edition; C. Cummings, "Nonblocking assignments in Verilog synthesis, coding styles that kill!" (SNUG 2000) and his clock-domain-crossing and reset papers; lowRISC Verilog coding style guide |
+| Lint | Verilator manual (warnings and lint options); Verible documentation (CHIPS Alliance); Slang documentation |
+| CDC and RDC | C. Cummings, "Clock domain crossing (CDC) design and verification techniques using SystemVerilog" (SNUG 2008); vendor CDC methodology guides |
+| Reviews and process | the project's own checklists; ISO 26262 part 8 for change and configuration management where safety applies |
+| Tape-out | foundry tape-out forms and design kits; the open SKY130 and Tiny Tapeout precheck flows as public examples |
+| ECO | Cadence Conformal ECO and Synopsys Formality ECO documentation |

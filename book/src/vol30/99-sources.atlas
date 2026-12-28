@@ -1,0 +1,9 @@
+@chapter v30-sources | Sources and further reading
+| Topic | Source |
+| Automotive functional safety | ISO 26262:2018, parts 1 to 12 (part 11: semiconductors) |
+| Industrial | IEC 61508:2010 |
+| Intended functionality | ISO 21448:2022 (SOTIF) |
+| Cybersecurity | ISO/SAE 21434:2021; UNECE Regulation No. 155 |
+| Failure rates | IEC 61709; SN 29500; IEC TR 62380 |
+| Other industries | RTCA DO-254; EN 50126/50128/50129; IEC 60601 and IEC 62304; ISO 13849 |
+| Practice | D. Smith, K. Simpson, <i>The Safety Critical Systems Handbook</i>, 5th edition; the safety manuals that microcontroller vendors publish for ASIL D parts |

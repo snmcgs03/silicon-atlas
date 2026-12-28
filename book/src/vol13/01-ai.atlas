@@ -1,0 +1,60 @@
+@part II | AI in EDA
+
+@chapter mleda | Machine learning inside the tools
+> EDA tools solve huge optimisation problems with heuristics tuned by experts. Machine learning now helps in three ways: predicting results early (so the flow does not have to run to find out), searching tool settings automatically, and learning parts of the optimisation itself. This chapter separates what is in production from what is still argued over.
+goals: Name the three ways ML is used in EDA; Explain flow-parameter search and prediction models; Weigh the evidence in the reinforcement-learning placement debate; Plan the data a team needs
+
+## Three uses
+| Use | Example | Status |
+| Prediction | congestion or timing predicted from placement; DRC hotspots from layout; IR drop from a power map | in tools and in-house flows; accuracy depends on training data from similar designs |
+| Search over tool settings | Synopsys DSO.ai, Cadence Cerebrus: many place-and-route runs with settings chosen by a learning optimiser to improve PPA | commercial, in production at many companies; costs compute and licences |
+| Learned optimisation | reinforcement learning for macro placement (Google's work, later named AlphaChip), learned heuristics in synthesis and routing | research and some in-house use; results disputed |
+
+## Prediction models
+- Inputs: features from the netlist and layout (pin density, net fan-out, cell area per grid tile), often as images or graphs.
+- Models: convolutional networks on layout grids, graph neural networks on netlists, gradient-boosted trees on features.
+- Value: earlier feedback, fewer full-flow iterations.
+- Limits: a model trained on one node, library or design style transfers poorly; it must be retrained and validated against signed-off results.
+
+## The macro-placement debate
+- 2021: a Nature paper from Google reported deep reinforcement learning placing macros comparably to or better than human experts in hours; layouts were used in TPU chips.
+- 2023: researchers at UC San Diego (Cheng, Kahng and others) reproduced the open-source Circuit Training code and found that well-tuned classical methods (for example simulated annealing and commercial macro placers) matched or beat it on their benchmarks; others questioned the evaluation.
+- 2024: the authors published an addendum in Nature and a public rebuttal, and described further production use; critics, including Igor Markov in Communications of the ACM, maintained their objections.
+- What to take from it: compare against the strongest baselines on public benchmarks, report compute time, and judge methods by signed-off PPA on real designs.
+
+## What a team needs
+| Item | Why |
+| Clean, labelled data from past runs (settings, reports, final PPA) | every ML approach learns from it |
+| A fast, reproducible flow | search methods run it hundreds of times |
+| Compute and licence budget | parallel runs cost money |
+| A baseline and a hold-out design | to know whether the model helps on new work |
+?? What does flow-parameter search optimise, and what does it cost? || Tool settings across many place-and-route runs to improve PPA; it costs compute and licences for those runs.
+?? What is the main lesson of the reinforcement-learning placement debate for engineers? || Judge methods against strong baselines on public benchmarks with compute time reported, by signed-off results.
+
+@chapter llmrtl | Large language models for RTL and verification
+> Language models now write Verilog, testbenches, assertions and scripts, and answer questions about specifications. They are useful assistants and unreliable authors. Hardware's cost of a bug makes the checking discipline more important than the model.
+goals: List where LLMs help in a hardware flow; Know the public benchmarks and what they measure; Set rules for using them safely in a team
+
+## Where they help
+| Task | Notes |
+| Boilerplate: register blocks, wrappers, testbench skeletons, scripts | high value, easy to check |
+| Assertions from a specification sentence | review each; run them formally |
+| Explaining unfamiliar code, logs and tool messages | saves time; verify the explanation |
+| Writing small RTL blocks | must be verified like any human code; models confidently produce wrong logic |
+| Chat over internal documents (retrieval) | company specifications and past bugs; access control matters |
+
+## Benchmarks
+- VerilogEval (NVIDIA, 2023): problems from HDLBits with simulation-based checking; pass@k is the fraction solved within k samples.
+- RTLLM (2023 to 2024): larger design tasks with functional checks and synthesis.
+- Domain-adapted models: NVIDIA's ChipNeMo (2023) adapted a general model with chip-design data for an assistant, script generation and bug summarisation.
+Benchmarks show syntax is easy and correctness on larger designs is not; scores on small problems do not transfer to a 50,000-line block.
+
+## Rules for a team
+1. Treat generated RTL as untrusted: lint, simulate, formally check, review, exactly as for any other code.
+2. Never paste confidential RTL or specifications into a service the company has not approved; check where data goes and whether it trains the model.
+3. Keep the human author responsible: the reviewer signs off on what was merged, not the tool.
+4. Check licences of generated code and of training data where the company requires it.
+5. Measure: track whether assisted work has fewer or more bugs found later.
+The Proving Ground in this book is a good test: paste a problem to a model, then let the formal check grade the answer.
+?? What does pass@k measure? || The fraction of problems a model solves with at least one correct answer among k samples.
+?? Why is generated RTL treated as untrusted? || Models produce plausible but wrong logic; only lint, simulation, formal checks and review establish correctness.

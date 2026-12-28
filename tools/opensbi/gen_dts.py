@@ -47,7 +47,7 @@ print(f"""/dts-v1/;
                       interrupt-parent = <&plic>; interrupts = <10>; }};
     gpio@10060000 {{ compatible = "atlas,gpio"; reg = <0x10060000 0x1000>; interrupt-parent = <&plic>; interrupts = <3>; }};
     dma@10080000 {{ compatible = "atlas,dma"; reg = <0x10080000 0x1000>; interrupt-parent = <&plic>; interrupts = <4>; }};
-    watchdog@10090000 {{ compatible = "atlas,wdt"; reg = <0x10090000 0x1000>; interrupt-parent = <&plic>; interrupts = <5>; }};
+    watchdog@10090000 {{ compatible = "atlas,wdt"; reg = <0x10090000 0x1000>; clock-frequency = <{CLK}>; interrupt-parent = <&plic>; interrupts = <5>; }};
     spi@10040000 {{ compatible = "atlas,spi-xip"; reg = <0x10040000 0x1000>, <0x20000000 0x1000000>;
                    interrupt-parent = <&plic>; interrupts = <6>; }};
     timer@100a0000 {{ compatible = "atlas,pwm-timer"; reg = <0x100a0000 0x100>; #pwm-cells = <2>;

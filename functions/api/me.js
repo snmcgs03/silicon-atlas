@@ -12,6 +12,8 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestDelete({ request, env }) {
   const { user, error } = await requireUser(env, request, true); if (error) return error;
   const id = user.id;
+  // tables added in later releases: a database set up before them may not have them yet
+  for (const t of ['reports', 'ratings', 'board', 'certs']) await env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(id).run().catch(() => {});
   await env.DB.batch([
     env.DB.prepare('DELETE FROM job_files WHERE job_id IN (SELECT id FROM jobs WHERE user_id = ?)').bind(id),
     env.DB.prepare('DELETE FROM jobs WHERE user_id = ?').bind(id),

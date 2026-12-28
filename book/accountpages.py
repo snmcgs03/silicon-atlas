@@ -24,6 +24,13 @@ CSS = """<style>
 .admtiles div{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:14px 16px}.admtiles b{display:block;font:800 28px var(--display);color:var(--ink)}.admtiles span{color:var(--muted);font-size:13px}
 .admbars{display:flex;align-items:flex-end;gap:3px;height:120px;padding:8px 0}.admbars i{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px}
 .admt{width:100%;border-collapse:collapse;font-size:14px}.admt td,.admt th{padding:7px 8px;border-bottom:1px solid var(--rule-2);text-align:left}
+#admrep .btn-ghost2.on,#admch .btn-ghost2.on{border-color:var(--accent);color:var(--accent)} .admbar2{display:inline-block;height:8px;border-radius:4px;background:var(--accent);vertical-align:middle} .neg{color:var(--warn)}
+.certwrap{display:grid;place-items:center;padding:40px 16px}.cert{width:min(900px,100%);aspect-ratio:1.414;background:#fffdf6;color:#14203a;border:10px solid #0f1a30;outline:3px solid #d9a441;outline-offset:-22px;border-radius:6px;padding:54px 64px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-shadow:var(--shadow)}
+.cert .loginmark{width:88px;height:88px}.cert h1{font:800 34px/1.1 var(--display);letter-spacing:.02em;margin:14px 0 4px;color:#0f1a30}.cert .ck{font:700 12px var(--mono);letter-spacing:.22em;color:#a07020;text-transform:uppercase}
+.cert .cn{font:800 40px/1.15 var(--display);margin:22px 0 8px;border-bottom:2px solid #d9a441;padding:0 24px 8px}.cert p{margin:6px 0;font-size:17px;max-width:640px}.cert .cr{font:700 22px var(--display);color:#0f1a30}
+.cert .cf{display:flex;justify-content:space-between;width:100%;margin-top:28px;font:12px var(--mono);color:#5a6478}.certbtns{display:flex;gap:10px;justify-content:center;margin:18px 0}
+@media print{body *{visibility:hidden}.cert,.cert *{visibility:visible}.cert{position:fixed;left:0;top:0;width:100%;box-shadow:none}@page{size:A4 landscape;margin:8mm}}
+.brd td:first-child{font:700 15px var(--mono);color:var(--muted);width:40px}.brd tr.me td{background:var(--accent-soft,rgba(107,76,230,.08))} #admrep td{vertical-align:top} #admrep td:nth-child(4){max-width:420px}
 </style>"""
 
 GOOGLE_G = ('<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/>'
@@ -56,7 +63,49 @@ host.innerHTML=`<div class="admtiles">${t(s.users,'readers signed up')}${t(s.new
 <section class="mecard"><div class="meh"><h3>By designation</h3></div><table class="admt">${s.byDesignation.map(x=>`<tr><td>${esc(DES[x.k]||x.k)}</td><td>${x.n}</td></tr>`).join('')}</table></section>
 <section class="mecard"><div class="meh"><h3>Readers</h3><span>${u.readers.length} shown, newest first</span></div><div class="lbtns"><a class="btn-gold" href="/api/admin/users?csv=1">Download CSV</a></div>
 <div class="tw"><table class="admt"><tr><th>Name</th><th>E-mail</th><th>Designation</th><th>Joined</th><th>Last seen</th><th>Active days</th></tr>${u.readers.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td>${esc(DES[r.designation]||'')}</td><td>${esc(r.created)}</td><td>${esc(r.seen)}</td><td>${r.days}</td></tr>`).join('')}</table></div></section>`;
-}).catch(e=>{host.innerHTML='<p>'+esc(e.message||'Not available.')+'</p>';});})();"""
+loadReports('open');loadChapters();
+}).catch(e=>{host.innerHTML='<p>'+esc(e.message||'Not available.')+'</p>';});
+const KIND={wrong:'Wrong',typo:'Typo',unclear:'Unclear',broken:'Broken',other:'Other'};
+function loadReports(st){get('/api/admin/reports?status='+st).then(j=>{let box=document.getElementById('admrep');if(!box){box=document.createElement('section');box.className='mecard';box.id='admrep';host.appendChild(box);}
+const c={};j.counts.forEach(x=>c[x.k]=x.n);const tab=k=>`<button class="btn-ghost2${k===st?' on':''}" data-st="${k}">${k[0].toUpperCase()+k.slice(1)} (${k==='all'?(c.open||0)+(c.fixed||0)+(c.declined||0):(c[k]||0)})</button>`;
+box.innerHTML=`<div class="meh"><h3>Reported mistakes</h3><span>from the button at the end of every chapter</span></div><div class="lbtns">${['open','fixed','declined','all'].map(tab).join('')}</div>`
++(j.reports.length?`<div class="tw"><table class="admt"><tr><th>Date</th><th>Chapter</th><th>Kind</th><th>Report</th><th>From</th><th></th></tr>${j.reports.map(r=>`<tr><td>${esc(r.created)}</td><td><a href="/${esc(r.page.replace('.html',''))}#${esc(r.anchor)}" target="_blank">${esc(r.page.replace('.html',''))}#${esc(r.anchor)}</a></td><td>${esc(KIND[r.kind]||r.kind)}</td><td>${r.quote?`<i>&#8220;${esc(r.quote)}&#8221;</i><br>`:''}${esc(r.body)}</td><td>${esc(r.name)}<br><small>${esc(r.email)}</small></td><td>${r.status==='open'?`<button class="btn-ghost2" data-id="${r.id}" data-to="fixed">Fixed</button> <button class="btn-ghost2" data-id="${r.id}" data-to="declined">Decline</button>`:`<button class="btn-ghost2" data-id="${r.id}" data-to="open">Reopen</button>`}</td></tr>`).join('')}</table></div>`:'<p>Nothing here.</p>');
+box.onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.st){loadReports(b.dataset.st);return;}
+const r=await fetch('/api/admin/reports',{method:'POST',headers:{'x-atlas':'1','content-type':'application/json'},body:JSON.stringify({id:+b.dataset.id,status:b.dataset.to})});if(r.ok)loadReports(st);};
+}).catch(()=>{});}
+function loadChapters(){Promise.all([get('/api/admin/chapters'),fetch('/lessonmap.json').then(r=>r.json())]).then(([d,M])=>{
+const ch={},key=(v,c)=>'vol'+v+'.html#'+c;
+for(const [k,[v,c,t,o]] of Object.entries(M)){const K=key(v,c);(ch[K]=ch[K]||{v,c,t,o,les:[],reads:[]}).les.push(k);}
+const R={};d.reads.forEach(x=>R[x.k]=x.n);
+const rows=Object.entries(ch).map(([K,x])=>{const r=x.les.map(k=>R[k]||0);return {K,...x,readers:Math.max(0,...r),first:r[0]||0,last:r[r.length-1]||0};});
+d.ratings.forEach(x=>{const c=ch[x.page+'#'+x.anchor];if(c){c.up=x.up;c.down=x.down;}});d.reports.forEach(x=>{const c=ch[x.page+'#'+x.anchor];if(c)c.rep=x.n;});
+rows.forEach(x=>{const c=ch[x.K];x.up=c.up||0;x.down=c.down||0;x.rep=c.rep||0;x.keep=x.first?Math.round(100*x.last/x.first):0;});
+let box=document.getElementById('admch');if(!box){box=document.createElement('section');box.className='mecard';box.id='admch';host.appendChild(box);}
+const max=Math.max(1,...rows.map(x=>x.readers));
+const views={read:['Most read',(a,b)=>b.readers-a.readers],unclear:['Most "not clear"',(a,b)=>(b.down-b.up)-(a.down-a.up)||b.down-a.down],drop:['Biggest drop inside a chapter',(a,b)=>(a.first<3?999:a.keep)-(b.first<3?999:b.keep)],vol:['By volume',(a,b)=>a.v-b.v||a.o-b.o]};
+const draw=v=>{const list=rows.slice().sort(views[v][1]).slice(0,v==='vol'?rows.length:30);
+box.innerHTML=`<div class="meh"><h3>Chapters</h3><span>${d.readers} readers with synced progress; a reader counts once per lesson</span></div><div class="lbtns">${Object.entries(views).map(([k,[n]])=>`<button class="btn-ghost2${k===v?' on':''}" data-v="${k}">${n}</button>`).join('')}</div>
+<div class="tw"><table class="admt"><tr><th>Chapter</th><th>Readers</th><th>Kept to the last lesson</th><th>Clear</th><th>Not clear</th><th>Open reports</th></tr>${list.map(x=>`<tr><td><a href="/vol${x.v}#${esc(x.c)}" target="_blank">${x.v} &#183; ${esc(x.t)}</a></td><td><i class="admbar2" style="width:${Math.round(80*x.readers/max)}px"></i> ${x.readers}</td><td>${x.first?x.keep+'%':'-'}</td><td>${x.up}</td><td class="${x.down>x.up?'neg':''}">${x.down}</td><td>${x.rep}</td></tr>`).join('')}</table></div>`;
+box.querySelector('.lbtns').onclick=e=>{const b=e.target.closest('button');if(b)draw(b.dataset.v);};};draw('read');}).catch(()=>{});}
+})();"""
+
+CERT_JS = r"""(function(){const id=new URLSearchParams(location.search).get('id')||'',$=x=>document.getElementById(x),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+if(!/^[A-Za-z0-9_-]{6,20}$/.test(id)){$('cw').innerHTML='<p>No certificate id in this link.</p>';return;}
+fetch('/api/cert/'+id).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.error||'Not found');return j;})).then(c=>{
+const url=location.origin+'/cert?id='+c.id;document.title='Certificate: '+c.name+' · '+c.routeName+' · Silicon Atlas';
+$('cn').textContent=c.name;$('cr').textContent=c.routeName;$('cs').textContent=c.lessons+' of '+c.lessonsTotal+' lessons read'+(c.labsTotal?' and '+c.labs+' of '+c.labsTotal+' design problems proved by formal checking':'')+'.';
+$('cd').textContent='Issued '+c.issued;$('ci').textContent='Verify: '+url;$('cert').hidden=false;$('cbtn').hidden=false;
+$('cprint').onclick=()=>window.print();$('ccopy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(url);$('ccopy').textContent='Link copied';};
+$('cin').href='https://www.linkedin.com/sharing/share-offsite/?url='+encodeURIComponent(url);
+}).catch(e=>{$('cw').innerHTML='<p>'+esc(e.message)+'. Check the link.</p>';});})();"""
+
+BOARD_JS = r"""(function(){const $=x=>document.getElementById(x),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const DES={student:'Student',fresher:'Fresher',engineer:'Engineer',lead:'Senior / Lead',manager:'Manager',teacher:'Teacher',other:'Other'};
+async function load(){const r=await fetch('/api/board');const j=await r.json().catch(()=>({}));if(!r.ok){$('bd').innerHTML='<p>'+esc(j.error||'Sign in to see the leaderboard.')+'</p>';return;}
+$('bjoin').textContent=j.joined?'Leave the leaderboard':'Join the leaderboard';$('bjoin').dataset.on=j.joined?'0':'1';$('bjoin').hidden=false;
+$('bd').innerHTML=j.board.length?'<div class="tw"><table class="admt brd"><tr><th>#</th><th>Name</th><th>Designation</th><th>Problems proved</th><th>Lessons read</th><th>Streak (days)</th></tr>'+j.board.map((b,i)=>`<tr class="${b.me?'me':''}"><td>${i+1}</td><td>${esc(b.name)}</td><td>${esc(DES[b.designation]||'')}</td><td>${b.labs}</td><td>${b.lessons}</td><td>${b.streak}</td></tr>`).join('')+'</table></div>':'<p>Nobody has joined yet. Be the first.</p>';}
+$('bjoin').onclick=async()=>{const A=window.atlasAccount;if(A&&A.sync)await A.sync();await fetch('/api/board',{method:'POST',headers:{'x-atlas':'1','content-type':'application/json'},body:JSON.stringify({on:$('bjoin').dataset.on==='1'})});load();};
+document.addEventListener('atlas:account',()=>{const A=window.atlasAccount;if(A&&A.user&&A.sync)A.sync().then(load);});load().catch(()=>{$('bd').innerHTML='<p>The site\'s server is not reachable.</p>';});})();"""
 
 PRIVACY_ROWS = [("Name", "From Google, editable by you", "Shown on your account; counting readers"),
                 ("E-mail address", "From Google (verified)", "Identifying your account; the owner's reader list"),
@@ -64,6 +113,10 @@ PRIVACY_ROWS = [("Name", "From Google, editable by you", "Shown on your account;
                 ("Designation (optional)", "You choose it", "Counting readers by designation"),
                 ("Days you opened the site", "Recorded once a day", "Counting active readers"),
                 ("Your progress and layout jobs", "Saved by the pages you use", "Syncing across devices; running layouts"),
+                ("Mistakes you report", "What you type in Report a mistake", "Fixing the book; the owner sees your name and e-mail with it"),
+                ("Chapter ratings (clear or not clear)", "The buttons at the end of a chapter", "Finding chapters to improve; the owner sees totals only"),
+                ("Leaderboard entry (only if you join)", "Your name, designation, problems proved, lessons read, streak", "Shown to signed-in readers; leave at any time"),
+                ("Certificates you request", "Your name, the route and its counts on the day", "Anyone with the certificate link can see them, to verify it"),
                 ("Consent time, sign-up and last-seen dates", "Recorded automatically", "Record of your consent; counting readers")]
 
 
@@ -91,11 +144,20 @@ def pages(ctx, topbar, phero, footer):
 <h3>Where it is stored</h3><p>In a Cloudflare D1 database used only by this site. Sign-in sessions are stored as one-way hashes.</p>
 <h3>Your choices</h3><ul><li>Change your name or designation: My Atlas, Account, Edit.</li><li>Delete everything: My Atlas, Account, Delete my account and data. It is erased at once.</li><li>Questions: open an issue at <a href="https://github.com/snmcgs03/silicon-atlas/issues">github.com/snmcgs03/silicon-atlas/issues</a>.</li></ul>
 <p class="small">Last updated: 23 December 2026.</p></div></main>''' + footer())
+    cert = (topbar("") + f'''<main class="certwrap" id="cw"><div class="cert" id="cert" hidden>{EMBLEM}<div class="ck">Silicon Atlas</div><h1>Certificate of completion</h1>
+<p>This certifies that</p><div class="cn" id="cn"></div><p>completed the route</p><div class="cr" id="cr"></div><p id="cs"></p>
+<p style="font-size:13px;color:#5a6478">Self-paced study on silicon-atlas.pages.dev; problems are graded automatically by formal proof.</p>
+<div class="cf"><span id="cd"></span><span>Shashank Nadig M, author</span><span id="ci"></span></div></div>
+<div class="certbtns" id="cbtn" hidden><button class="btn-gold" id="cprint">Print or save as PDF</button><button class="btn-ghost2" id="ccopy">Copy the link</button><a class="btn-ghost2" id="cin" target="_blank" rel="noopener">Share on LinkedIn</a></div></main>''' + footer())
+    board = (topbar("") + phero("Leaderboard", "Readers who", "prove the most", "Only readers who join appear here, with their name and designation. Ranked by problems proved, then lessons read.")
+             + '''<main class="band"><div class="band-in"><div class="lbtns"><button class="btn-gold" id="bjoin" hidden></button></div><div id="bd"><p>Loading...</p></div></div></main>''' + footer())
     admin = (topbar("") + phero("Owner", "Readers", "dashboard", "Counts and the reader list. Visible only to the e-mail addresses set as owner.")
              + '<main class="band"><div class="band-in adm" id="adm"><p>Loading&#8230;</p></div></main>' + footer())
     return {
         "login.html": page("Silicon Atlas · Sign in", "Sign in to Silicon Atlas, the executable chip-design book.", CSS + login, css, LOGIN_JS, "login.html"),
         "welcome.html": page("Silicon Atlas · Welcome", "Finish signing in to Silicon Atlas.", CSS + welcome, css, WELCOME_JS, "welcome.html"),
         "privacy.html": page("Silicon Atlas · Privacy", "What Silicon Atlas keeps about readers and why.", privacy, css, "", "privacy.html"),
+        "cert.html": page("Silicon Atlas · Certificate", "A Silicon Atlas route certificate.", CSS + cert, css, CERT_JS, "cert.html"),
+        "board.html": page("Silicon Atlas · Leaderboard", "Readers who chose to appear, by problems proved.", CSS + board, css, BOARD_JS, "board.html"),
         "admin.html": page("Silicon Atlas · Readers", "Owner dashboard.", CSS + admin, css, ADMIN_JS, "admin.html"),
     }

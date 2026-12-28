@@ -1,0 +1,194 @@
+@part I | The standard and the process
+
+@chapter fusaintro | Functional safety and ISO 26262
+> Functional safety is freedom from unreasonable risk caused by malfunctions of electrical and electronic systems. For cars the standard is ISO 26262 (second edition, 2018); for industry IEC 61508. A chip for these markets is designed, verified and documented to the standard, and an assessor checks the evidence.
+goals: Explain what functional safety covers and what it does not; Name the parts of ISO 26262 that apply to semiconductors; Describe the roles in a safety project
+
+## What it covers
+| Covered | Not covered here |
+| random hardware faults (a transistor or wire fails in the field) | security attacks (ISO/SAE 21434, @fusasec) |
+| systematic faults (design and process mistakes) | intended-function limits of a sensor or algorithm (SOTIF, ISO 21448) |
+| the process that keeps both under control | |
+
+## ISO 26262 for chip designers
+| Part | Content |
+| 2 | management of functional safety: safety plan, roles, safety culture, confirmation measures |
+| 4 and 5 | system and hardware development: safety requirements, hardware metrics (@fusametrics) |
+| 8 | supporting processes: configuration, change management, tool confidence, use of proven parts |
+| 9 | ASIL decomposition, analysis of dependent failures, safety analyses |
+| 11 | guidelines for semiconductors: faults in digital, analog, memory, multi-core; failure-rate estimation; examples |
+
+## Roles and evidence
+- Safety manager in the project, independent confirmation reviews and assessment, functional safety assessor (often an external body).
+- Work products: safety plan, safety requirements, safety analyses (FMEDA, dependent failures), verification reports, safety manual, safety case.
+- Tool confidence: each tool whose error could inject or miss a fault gets a tool confidence level and, where needed, qualification.
+?? What kind of faults does ISO 26262 address? || Random hardware faults and systematic faults in electrical and electronic systems; not security attacks or the limits of the intended function.
+?? Which part of ISO 26262 gives guidance specific to semiconductors? || Part 11.
+
+@chapter asil | Hazards, ASILs and safety goals
+> Safety starts at the vehicle: what could go wrong, how bad, how often, can the driver control it. The answer is an ASIL, from A (lowest) to D (highest), and it flows down as requirements to every part, including the chip.
+goals: Derive an ASIL from severity, exposure and controllability; Write safety goals and requirements; Apply ASIL decomposition
+
+## Hazard analysis and risk assessment
+| Parameter | Classes |
+| Severity S | S0 no injuries to S3 life-threatening |
+| Exposure E | E0 incredible to E4 high probability |
+| Controllability C | C0 controllable in general to C3 difficult or uncontrollable |
+The combination maps to QM (no ASIL needed), A, B, C or D; S3, E4, C3 gives ASIL D.
+
+## From safety goals to the chip
+- Safety goal (vehicle level), for example: avoid unintended full braking.
+- Functional safety requirements (system), technical safety requirements (electronics), hardware safety requirements (the chip): for example, detect a fault in the brake-command data path within 10 ms and enter the safe state.
+- Fault-tolerant time interval: from fault to hazard; the chip's detection plus reaction time must fit inside it.
+
+## ASIL decomposition
+A requirement may be split over two sufficiently independent elements. The ASIL of the original goal stays in brackets, because it still governs the analyses of independence.
+| Original | Allowed decompositions |
+| ASIL D | D(D) + QM(D); C(D) + A(D); B(D) + B(D) |
+| ASIL C | C(C) + QM(C); B(C) + A(C) |
+| ASIL B | B(B) + QM(B); A(B) + A(B) |
+| ASIL A | A(A) + QM(A) |
+Independence must be shown by dependent-failure analysis (@fmeda). Decomposition lowers the ASIL of development of each element, not the hardware metrics of the whole item.
+
+?? Which ASIL do S3, E4 and C3 give? || ASIL D.
+?? What must be shown when an ASIL is decomposed over two elements? || That they are sufficiently independent, through dependent-failure analysis.
+
+@chapter fusametrics | Hardware metrics: SPFM, LFM and PMHF
+> ISO 26262 sets numeric targets for random hardware faults. The chip's FMEDA shows how much of its failure rate is covered by safety mechanisms, which faults remain, and the resulting probability of violating a safety goal.
+goals: Classify faults as safe, single-point, residual and latent; Compute SPFM and LFM; Know the targets per ASIL
+
+## Fault classes
+| Class | Meaning |
+| Safe | cannot violate the safety goal, alone or with one other fault |
+| Single-point | violates the goal and no safety mechanism covers its element |
+| Residual | part of a covered element's failure rate that the mechanism misses |
+| Multiple-point, detected or perceived | combined with another, it could violate the goal, but it is detected |
+| Latent multiple-point | as above, but not detected: it waits for a second fault |
+
+## The metrics
+| Metric | Formula | Targets (ASIL B / C / D) |
+| SPFM (single-point fault metric) | 1 - (single-point + residual) / total safety-related failure rate | at least 90% / 97% / 99% |
+| LFM (latent fault metric) | 1 - latent multiple-point / (total - single-point - residual) | at least 60% / 80% / 90% |
+| PMHF (probabilistic metric for random hardware failures) | residual rate, roughly, in FIT (failures per 10^9 hours) | under 100 FIT (B, C), under 10 FIT (D), for the whole item |
+A chip is usually given a share of the item's PMHF budget, for example 1 to a few FIT for an ASIL D microcontroller.
+
+## Failure rates
+Base failure rates per transistor, per bit of memory, per package come from IEC TR 62380, SN 29500 or the foundry's data; Part 11 explains the method. Permanent and transient faults (soft errors from particles) are counted separately.
+?? What does SPFM measure? || The fraction of the safety-related failure rate that is not single-point or residual, i.e. covered by safety mechanisms.
+?? What SPFM does ASIL D require? || At least 99%.
+
+@part II | Designing a safe chip
+
+@chapter fusamech | Safety mechanisms in hardware
+> Safety mechanisms detect or tolerate faults: duplicate and compare, encode and check, test periodically, watch time. The FMEDA gives each a diagnostic coverage; the safety manual tells the integrator how to use them.
+goals: Choose a safety mechanism per block type; Estimate its diagnostic coverage; Design the error-reporting path
+
+## The common mechanisms
+| Mechanism | Covers | Typical coverage |
+| Dual-core lockstep (identical cores, delayed by a few cycles, outputs compared) | CPU logic | high (99% claimed for well-designed lockstep) |
+| Triple modular redundancy with voting | small critical logic, registers | high, also tolerates the fault |
+| ECC on memories and buses (SECDED) | SRAM, caches, interconnect data | high for single-bit errors; detects double |
+| Parity | registers, address and control | medium to high for single-bit |
+| CRC, end-to-end protection | data paths, messages | high |
+| Watchdogs (windowed) and program-flow monitoring | software and clock failures | medium |
+| Logic BIST and memory BIST at start-up or periodically | latent faults | coverage of the test (@lbist) |
+| Clock monitors, voltage monitors, temperature monitors | clocks and supplies | high for their failure modes |
+| Register read-back and configuration locks | configuration corruption | medium |
+
+## Lockstep in detail
+Two copies of the core run the same instructions. The second runs a few cycles behind (temporal diversity) and may be placed rotated or mirrored (physical diversity), so a single disturbance does not hit both the same way. A comparator checks outputs every cycle; any mismatch is reported as a fault within a cycle.
+
+## Error reporting
+- A fault-collection and control unit gathers every mechanism's alarm, classifies it, and drives an error pin and interrupts.
+- Safe state: the system's defined reaction (reset, isolate, degrade); the chip must reach it within the fault-tolerant time interval.
+- The reporting path itself needs a mechanism (for example a dual-rail alarm signal, periodic test of the alarm path), or its faults are latent.
+?? Why does lockstep delay one core by a few cycles? || So a single transient disturbance does not affect both copies identically (common-cause), which would hide the fault.
+?? Why must the error-reporting path be tested? || A fault in it would be latent: it would hide the next real fault.
+
+@chapter fmeda | FMEDA and dependent-failure analysis
+> The FMEDA (failure modes, effects and diagnostic analysis) is the spreadsheet that proves the metrics. Dependent-failure analysis shows that redundant parts do not fail together.
+goals: Build an FMEDA row by row; Explain how design data feeds it; Run a dependent-failure analysis
+
+## FMEDA
+| Column | Example |
+| Part or block | CPU core 0 register file |
+| Failure rate (FIT) | from the area or bit count and the base failure rate |
+| Failure mode | stuck bit, transient flip |
+| Distribution of the mode | e.g. 50% permanent / 50% transient |
+| Safety-related? | yes |
+| Effect on the safety goal | wrong data to the brake command |
+| Safety mechanism | lockstep comparator |
+| Diagnostic coverage (single-point) | 99% |
+| Latent coverage | 90% (start-up BIST of the comparator) |
+| Single-point, residual, latent FIT | computed |
+Tools import the netlist hierarchy and area so the failure rates follow the real design; fault injection (@faultinj) verifies the claimed coverages.
+
+## Dependent-failure analysis (DFA)
+Finds causes that defeat redundancy: shared clock, shared reset, shared supply, shared temperature, physical proximity, the same design bug in both copies (systematic). Measures: separate clocks and supplies or monitors on them, physical separation in the floorplan, diversity, independent reset paths.
+?? Where do the failure rates in an FMEDA come from? || Base failure rates (per area, bit or package) from standards or foundry data, scaled by the real design's area and bit counts.
+?? Give two common causes that DFA looks for in a lockstep pair. || Shared clock or reset and physical proximity (also shared supply and the same design bug).
+
+@chapter faultinj | Fault injection and safety verification
+> Coverage numbers in an FMEDA are claims until verified. Fault-injection campaigns insert faults into the design and check that safety mechanisms catch them, and that nothing else escapes.
+goals: Plan a fault-injection campaign; Classify the results; Use formal methods to speed it up
+
+## The campaign
+| Step | Detail |
+| Fault list | stuck-at 0/1 and transients (bit flips) on flops and nets, sampled statistically or exhaustive for critical blocks |
+| Workload | a test that exercises the function (the safety goal's use case) |
+| Observation points | functional outputs (where a fault becomes a failure) and detection points (alarms) |
+| Run | inject, simulate or emulate, compare with the fault-free run |
+| Classify | safe, detected, dangerous undetected (residual), latent |
+Tools: Synopsys VC Z01X, Cadence Xcelium Safety, Siemens and others; emulation for long workloads.
+
+## Formal help
+- Structural analysis removes faults that cannot reach an output (safe by construction).
+- Formal proves that a fault in a protected register is always caught by the checker, without simulation.
+- Sampling with confidence: a statistically chosen subset of faults gives a coverage with a confidence interval.
+
+## Other verification
+- Requirements-based tests of every safety mechanism (each alarm fires, each reaction happens).
+- Verification of the safety manual's assumptions of use.
+- Back-to-back comparison of the FMEDA's assumptions with the injection results.
+?? What result of a fault injection counts against SPFM? || A dangerous fault that changes a functional output without any safety mechanism detecting it (residual).
+
+@chapter seooc | Safety element out of context and the safety manual
+> A chip vendor does not know the car its chip will be in. It develops the chip as a safety element out of context (SEooC) with assumed requirements, and ships a safety manual that tells the integrator what they must do to make the assumptions true.
+goals: Explain SEooC development; List the contents of a safety manual; Describe what integrators must do
+
+## SEooC
+- Assumed safety requirements and assumed ASIL (for example a microcontroller developed to ASIL D).
+- Assumptions of use: for example, software must run the start-up self-tests, check the watchdog, read error registers within the fault-tolerant time.
+- The integrator checks that the assumptions match their system.
+
+## The safety manual
+| Section | Content |
+| Safety concept | which mechanisms exist and what they cover |
+| Assumptions of use | what the system and software must do |
+| Configuration | how to enable and test each mechanism |
+| Metrics | the chip's FMEDA results for its use cases |
+| Failure rates | FIT figures and their sources |
+| Known limitations and errata | anything that affects safety |
+The FMEDA itself is usually shared under NDA; certification of the development process by an assessor adds confidence.
+?? What is an assumption of use? || A condition the integrating system must fulfil (for example running self-tests at start-up) for the chip's safety claims to hold.
+
+@chapter fusasec | Other standards, and safety with security
+> Cars are not the only safety market, and safety is not independent of security: an attacker can cause a hazard. This chapter maps the related standards and how they meet in a chip.
+goals: Name the safety standards of other industries; Explain how ISO/SAE 21434 relates to ISO 26262; Design features that serve both
+
+## Standards by industry
+| Industry | Standard |
+| General industrial | IEC 61508 (SIL 1 to 4) |
+| Automotive | ISO 26262 (ASIL A to D), SOTIF ISO 21448 |
+| Avionics hardware | DO-254 (DAL A to E) |
+| Railway | EN 50126, 50128, 50129 |
+| Medical | IEC 60601, IEC 62304 (software) |
+| Machinery | ISO 13849, IEC 62061 |
+
+## Safety and security together
+- ISO/SAE 21434 covers cybersecurity engineering for road vehicles: threat analysis and risk assessment (TARA), security goals, monitoring in the field.
+- UNECE regulation R155 requires a cybersecurity management system for type approval of new vehicles.
+- Shared features: secure boot (@cryboot) ensures the safety software is the right software; memory protection and ECC protect both; debug locking (@dftsec) closes an attack path.
+- Conflicts: a safety reaction (reset on error) can be abused for denial of service; a security lock must not block a safety diagnostic.
+?? Which standard covers cybersecurity for road vehicles? || ISO/SAE 21434.
+?? Give one example where safety and security requirements conflict. || A reset-on-error safety reaction can be triggered on purpose by an attacker as denial of service.

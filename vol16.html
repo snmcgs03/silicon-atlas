@@ -887,11 +887,13 @@ code, pre, kbd, samp, textarea, .mono, .lerr, .codebox { font-variant-ligatures:
 .wbbar { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--good) var(--p), var(--rule) var(--p)); }
 /* text never turns operators like |=> or -> into arrow glyphs (contextual alternates off everywhere) */
 body { font-feature-settings: "calt" 0; }
+.tcert { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 18px 0 4px; padding: 14px 16px; border: 1px dashed var(--rule); border-radius: 14px; }
+.tcert .tcmsg { color: var(--muted); font-size: 14px; } .tcert .tcmsg a { color: var(--accent); font-weight: 600; }
 
 </style>
 </head>
 <body>
-<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 16 · Practice, Economics and Review</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" title="The Extensions">2</a><a href="vol3.html" title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" class=cur title="Practice, Economics and Review">16</a><a href="vol17.html" title="Design Verification">17</a><a href="vol18.html" title="Protocols">18</a><a href="vol19.html" title="Static Timing Analysis">19</a><a href="vol20.html" title="Design for Test">20</a><a href="vol21.html" title="Physical Implementation">21</a><a href="vol22.html" title="Analog and Mixed-Signal Design">22</a><a href="vol23.html" title="Formal Verification and Protocol Compliance">23</a><a href="vol24.html" title="Hardware Security and Cryptography">24</a><a href="vol25.html" title="Above RTL: HLS and Hardware Generators">25</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><div class="sitelinks"><a href="tracks.html">Routes</a><a href="lab.html">Proving Ground</a><a href="interviews.html">Interview Room</a><a href="playground.html">Workbench</a><a href="start.html">Legend</a></div><a class="srclink" href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">Source code on GitHub &#8599;</a><h4>Part I · Practice</h4><ol><li><a href="#practice"><span class="n">1</span><span>Engineering practice: from specification to production</span></a></li><li><a href="#economics"><span class="n">2</span><span>Chip economics: wafers, yield and chiplets</span></a></li><li><a href="#casestudies"><span class="n">3</span><span>Case studies: four SoCs through the lens of every volume</span></a></li><li><a href="#cheatsheet"><span class="n">4</span><span>Cheat sheet: one table per volume</span></a></li><li><a href="#glossary"><span class="n">5</span><span>Glossary</span></a></li></ol><h4>Part II · The SoC lead's documents</h4><ol><li><a href="#specs"><span class="n">6</span><span>Specifications: architecture and micro-architecture</span></a></li><li><a href="#bringup"><span class="n">7</span><span>Bring-up checklist for this SoC</span></a></li><li><a href="#errata"><span class="n">8</span><span>Errata: documenting a silicon bug</span></a></li><li><a href="#schedule"><span class="n">9</span><span>Schedule, staffing and IP selection</span></a></li><li><a href="#interview"><span class="n">10</span><span>Interview questions by role</span></a></li></ol><h4>Part III · Review</h4><ol><li><a href="#quizbank"><span class="n">11</span><span>Quiz bank: every Check yourself question</span></a></li><li><a href="#v16-sources"><span class="n">A</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 16 of 0-25</span><h1><span>Practice,</span><span class="gold-text">Economics and Review</span></h1><p class="sub">Engineering practice, die cost and chiplet economics, four case-study SoCs, a cheat sheet per volume, a glossary and the quiz bank.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">11 <small style="font-size:14px;color:#93a3c0">in 3 parts</small></dd></div><div><dt>Verified</dt><dd>Cost and yield models computed; quiz bank of every Check-yourself question generated from the book</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Source</dt><dd><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas &#8599;</a></dd></div><div><dt>Checked against</dt><dd>Python</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v16-part-i"><div class="pn">Part I</div><h2>Practice</h2><p>How chips are actually built by teams: the process, the money, and four real systems that put every volume together.</p></div>
+<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 16 · Practice, Economics and Review</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" title="The Extensions">2</a><a href="vol3.html" title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" class=cur title="Practice, Economics and Review">16</a><a href="vol17.html" title="Design Verification">17</a><a href="vol18.html" title="Protocols">18</a><a href="vol19.html" title="Static Timing Analysis">19</a><a href="vol20.html" title="Design for Test">20</a><a href="vol21.html" title="Physical Implementation">21</a><a href="vol22.html" title="Analog and Mixed-Signal Design">22</a><a href="vol23.html" title="Formal Verification and Protocol Compliance">23</a><a href="vol24.html" title="Hardware Security and Cryptography">24</a><a href="vol25.html" title="Above RTL: HLS and Hardware Generators">25</a><a href="vol26.html" title="From Emulation to Production">26</a><a href="vol27.html" title="PDKs, Libraries and Memory IP">27</a><a href="vol28.html" title="Architecture, Performance Modelling and NoCs">28</a><a href="vol29.html" title="Power, Package and Integrity">29</a><a href="vol30.html" title="Functional Safety">30</a><a href="vol31.html" title="Linux on a RISC-V SoC">31</a><a href="vol32.html" title="RTL Quality and Tape-out">32</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><div class="sitelinks"><a href="tracks.html">Routes</a><a href="lab.html">Proving Ground</a><a href="interviews.html">Interview Room</a><a href="playground.html">Workbench</a><a href="start.html">Legend</a></div><a class="srclink" href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">Source code on GitHub &#8599;</a><h4>Part I · Practice</h4><ol><li><a href="#practice"><span class="n">1</span><span>Engineering practice: from specification to production</span></a></li><li><a href="#economics"><span class="n">2</span><span>Chip economics: wafers, yield and chiplets</span></a></li><li><a href="#casestudies"><span class="n">3</span><span>Case studies: four SoCs through the lens of every volume</span></a></li><li><a href="#cheatsheet"><span class="n">4</span><span>Cheat sheet: one table per volume</span></a></li><li><a href="#glossary"><span class="n">5</span><span>Glossary</span></a></li></ol><h4>Part II · The SoC lead's documents</h4><ol><li><a href="#specs"><span class="n">6</span><span>Specifications: architecture and micro-architecture</span></a></li><li><a href="#bringup"><span class="n">7</span><span>Bring-up checklist for this SoC</span></a></li><li><a href="#errata"><span class="n">8</span><span>Errata: documenting a silicon bug</span></a></li><li><a href="#schedule"><span class="n">9</span><span>Schedule, staffing and IP selection</span></a></li><li><a href="#interview"><span class="n">10</span><span>Interview questions by role</span></a></li></ol><h4>Part III · Running a chip business</h4><ol><li><a href="#bizmodels"><span class="n">11</span><span>Business models of the semiconductor industry</span></a></li><li><a href="#bizproduct"><span class="n">12</span><span>From customer to product: requirements, briefs and datasheets</span></a></li><li><a href="#bizcost"><span class="n">13</span><span>Unit cost, NRE and price</span></a></li><li><a href="#bizfund"><span class="n">14</span><span>Funding and building a chip start-up</span></a></li></ol><h4>Part IV · Review</h4><ol><li><a href="#quizbank"><span class="n">15</span><span>Quiz bank: every Check yourself question</span></a></li><li><a href="#v16-sources"><span class="n">A</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 16 of 0-32</span><h1><span>Practice,</span><span class="gold-text">Economics and Review</span></h1><p class="sub">Engineering practice, die cost and chiplet economics, four case-study SoCs, a cheat sheet per volume, a glossary and the quiz bank.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">15 <small style="font-size:14px;color:#93a3c0">in 4 parts</small></dd></div><div><dt>Verified</dt><dd>Cost and yield models computed; quiz bank of every Check-yourself question generated from the book</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Source</dt><dd><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas &#8599;</a></dd></div><div><dt>Checked against</dt><dd>Python</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v16-part-i"><div class="pn">Part I</div><h2>Practice</h2><p>How chips are actually built by teams: the process, the money, and four real systems that put every volume together.</p></div>
 
 <section class="ch" id="practice"><h2><span class="num">1</span>Engineering practice: from specification to production</h2><div class="prereq"><span class="pk">Before you read</span><a href="vol0.html#chipflow">The chip flow, end to end</a> <a href="vol12.html#tapeout">A Tiny Tapeout project, ready to submit</a><span class="pa">Assumes: The flow (Volumes 0 and 12).</span></div>
 <p class="lede">A chip is a project of tens to thousands of engineers over one to three years, with one irreversible step in the middle. The practice that makes it work is a sequence of documents, reviews and sign-offs, each one closing a class of risk.</p>
@@ -979,7 +981,7 @@ body { font-feature-settings: "calt" 0; }
 <li>When do chiplets beat one large die?
 <details class="ans"><summary>Answer</summary><div><p>When the yield gain of small dies outweighs the cost of die-to-die interfaces and advanced packaging, typically for large dies on new nodes.</p></div></details></li>
 </ol>
-<div class="prereq next"><span class="pk">Where this leads</span><a href="vol18.html#prd2d"><span class="vv">Vol 18</span>Die-to-die: UCIe and chiplet links</a></div></section>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol18.html#prd2d"><span class="vv">Vol 18</span>Die-to-die: UCIe and chiplet links</a> <a href="vol26.html#yieldramp"><span class="vv">Vol 26</span>Yield ramp, test cost and production</a></div></section>
 
 <section class="ch" id="casestudies"><h2><span class="num">3</span>Case studies: four SoCs through the lens of every volume</h2><div class="prereq"><span class="pk">Before you read</span><a href="#economics">Chip economics: wafers, yield and chiplets</a> <a href="vol6.html#socarch">Anatomy of a RISC-V SoC</a><span class="pa">Assumes: The SoC of Volume 6.</span></div>
 <p class="lede">Each system below uses almost every volume of this book; what differs is which constraint dominates. Reading a real chip as a set of these choices is the skill that turns the volumes into design judgement.</p>
@@ -1371,8 +1373,150 @@ body { font-feature-settings: "calt" 0; }
 </table></div>
 </section>
 
-<div class="part navy-bg hud" id="v16-part-iii"><div class="pn">Part III</div><h2>Review</h2><p>Every "Check yourself" question of the book, collected automatically.</p></div>
-<section class="ch" id="quizbank"><h2><span class="num">11</span>Quiz bank: every Check yourself question</h2>
+<div class="part navy-bg hud" id="v16-part-iii"><div class="pn">Part III</div><h2>Running a chip business</h2><p></p></div>
+
+<section class="ch" id="bizmodels"><h2><span class="num">11</span>Business models of the semiconductor industry</h2><div class="prereq"><span class="pk">Before you read</span><a href="#economics">Chip economics: wafers, yield and chiplets</a><span class="pa">Assumes: Chip economics.</span></div>
+<p class="lede">A chip company makes money in one of a few ways: selling chips it designs, licensing designs others build into their chips, designing for others, or making chips for others. The model decides the team, the capital and the risks.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Compare fabless, IP, design-services, foundry and IDM models</li><li>Understand where value and margins sit</li><li>Pick a model for a start-up</li></ul></div>
+
+<h3 id="bizmodels--the-models">The models</h3>
+<div class="tw"><table class="tight">
+<tr><th>Model</th><th>Sells</th><th>Capital</th><th>Examples of the model</th></tr>
+<tr><td>Fabless</td><td>chips, made by a foundry</td><td>design teams, EDA, IP, masks, inventory</td><td>Qualcomm, NVIDIA, AMD, Broadcom, MediaTek</td></tr><tr><td>IP licensing</td><td>designs (cores, interfaces) for others' chips</td><td>engineering; little inventory</td><td>Arm, Synopsys and Cadence IP, SiFive, Imagination</td></tr><tr><td>Design services</td><td>engineering hours, tape-out projects</td><td>people</td><td>many service companies, including in India</td></tr><tr><td>Foundry</td><td>manufacturing</td><td>fabs (tens of billions of dollars)</td><td>TSMC, Samsung Foundry, GlobalFoundries, UMC, SMIC</td></tr><tr><td>IDM</td><td>designs and makes its own chips</td><td>both</td><td>Intel, Texas Instruments, Infineon, NXP (partly), Micron</td></tr><tr><td>OSAT</td><td>assembly and test</td><td>factories</td><td>ASE, Amkor, JCET</td></tr>
+</table></div>
+
+<h3 id="bizmodels--where-value-sits">Where value sits</h3>
+<ul><li>Design and IP carry the highest margins per unit of capital; foundries and memory carry high capital and cycles.</li><li>A fabless company's gross margin is price minus cost of goods (wafer, package, test, yield loss); operating costs are mostly engineering and EDA.</li><li>IP companies earn up-front licence fees and per-unit royalties; their revenue lags design wins by years.</li></ul>
+
+<h3 id="bizmodels--for-a-start-up">For a start-up</h3>
+<div class="tw"><table class="tight">
+<tr><th>If the team has</th><th>Consider</th></tr>
+<tr><td>a differentiated product idea and a customer pulling for it</td><td>fabless product</td></tr><tr><td>deep expertise in an interface or core but no product channel</td><td>IP</td></tr><tr><td>strong engineers and no funding yet</td><td>services first, product later (a common path; keep the product team separate)</td></tr>
+</table></div>
+<h3 id="bizmodels--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Why does an IP company's revenue lag its design wins?
+<details class="ans"><summary>Answer</summary><div><p>Royalties are paid only when customers' chips ship, often years after the licence is signed.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="bizproduct"><h2><span class="num">12</span>From customer to product: requirements, briefs and datasheets</h2><div class="prereq"><span class="pk">Before you read</span><a href="#bizmodels">Business models of the semiconductor industry</a> <a href="#specs">Specifications: architecture and micro-architecture</a><span class="pa">Assumes: Specifications.</span></div>
+<p class="lede">A chip is a product only if someone buys it. Product definition turns customer problems into requirements, the requirements into a specification, and the specification into documents customers read: a product brief, a datasheet, a reference manual.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Run product definition with customers</li><li>Write a product brief and a datasheet</li><li>Plan the documents a customer needs to design in</li></ul></div>
+
+<h3 id="bizproduct--product-definition">Product definition</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Output</th></tr>
+<tr><td>Talk to customers and channel partners; collect their problems, not their solutions</td><td>interview notes, ranked needs</td></tr><tr><td>Size the market</td><td>units per year, price per unit, competing products and their prices</td></tr><tr><td>Requirements</td><td>performance, power, cost target, package, interfaces, software, certifications</td></tr><tr><td>Commit</td><td>market requirements document signed by business and engineering</td></tr>
+</table></div>
+
+<h3 id="bizproduct--the-documents-a-customer-needs">The documents a customer needs</h3>
+<div class="tw"><table class="tight">
+<tr><th>Document</th><th>Content</th></tr>
+<tr><td>Product brief (2 pages)</td><td>what it is, key features, block diagram, target applications</td></tr><tr><td>Datasheet</td><td>pin-out, electrical characteristics (absolute maximum ratings, recommended operating conditions, DC and AC tables at stated conditions), timing diagrams, package drawing, ordering information</td></tr><tr><td>Reference manual</td><td>every register and feature for software</td></tr><tr><td>Errata</td><td>known issues per stepping (<a href="#errata">Errata: documenting a silicon bug</a>)</td></tr><tr><td>Hardware design guide and reference schematic</td><td>power sequencing, decoupling, layout rules</td></tr><tr><td>Software: SDK, drivers, examples</td><td>customers' time to first result</td></tr><tr><td>Safety manual, security target (where needed)</td><td><a href="vol30.html#seooc">Safety element out of context and the safety manual</a></td></tr>
+</table></div>
+<p>Datasheet numbers come from characterisation with guard bands (<a href="vol26.html#charact">Characterisation: shmoo, corners and margins</a>); "typical" values say at which conditions.</p>
+<h3 id="bizproduct--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>What does a datasheet's "absolute maximum ratings" table mean?
+<details class="ans"><summary>Answer</summary><div><p>Stress limits beyond which the part may be damaged; it is not guaranteed to work there, only to survive.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="bizcost"><h2><span class="num">13</span>Unit cost, NRE and price</h2><div class="prereq"><span class="pk">Before you read</span><a href="#bizproduct">From customer to product: requirements, briefs and datasheets</a><span class="pa">Assumes: Yield and wafers.</span></div>
+<p class="lede">Whether a chip makes money depends on a few numbers: die size, wafer price, yield, package and test costs, the one-time engineering cost and the volume over which it is spread. A small model makes the trade-offs visible early.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Compute dies per wafer and yield</li><li>Build unit cost from die to packaged part</li><li>Amortise NRE over volume and set a price</li></ul></div>
+
+<h3 id="bizcost--the-model">The model</h3>
+<div class="tw"><table class="tight">
+<tr><th>Quantity</th><th>Formula or source</th></tr>
+<tr><td>Gross dies per wafer</td><td>pi (d/2)^2 / A - pi d / sqrt(2A), with d the usable wafer diameter and A the die area</td></tr><tr><td>Die yield</td><td>negative binomial (1 + A D0 / alpha)^-alpha, or Poisson exp(-A D0) (<a href="vol26.html#yieldramp">Yield ramp, test cost and production</a>)</td></tr><tr><td>Good die cost</td><td>wafer price / (gross dies x yield)</td></tr><tr><td>Unit cost</td><td>(good die + package + test) / final test yield</td></tr><tr><td>NRE per unit</td><td>(masks + IP licences + EDA + team + qualification) / lifetime volume</td></tr><tr><td>Price</td><td>(unit cost + NRE per unit) / (1 - target gross margin)</td></tr>
+</table></div>
+<p><a class="src" href="https://github.com/snmcgs03/silicon-atlas/blob/main/examples/business/chipcost.py" target="_blank" rel="noopener" title="Open on GitHub"><code>examples/business/chipcost.py</code></a> computes it for two illustrative cases (inputs are assumptions, not quotes):</p>
+<div class="tw"><table class="tight">
+<tr><th>Case</th><th>Die</th><th>Gross dies</th><th>Yield</th><th>Unit cost</th><th>At volume</th><th>Price at 55% margin</th></tr>
+<tr><td>28 nm microcontroller-class</td><td>12 mm2</td><td>5,468</td><td>98.8%</td><td>$0.80</td><td>10 million: $1.20 with NRE</td><td>$2.67</td></tr><tr><td>5 nm accelerator</td><td>400 mm2</td><td>137</td><td>68.7%</td><td>$390</td><td>200,000: $1,140 with NRE</td><td>$2,534</td></tr>
+</table></div>
+<div class="codewrap"><div class="cap"><span>examples/business/chipcost.py</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/examples/business/chipcost.py" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">&quot;&quot;&quot;What does one chip cost, and what must it sell for? A first-order unit-cost and break-even model
+(Silicon Atlas, Volume 16). All inputs are assumptions to replace with your own quotes.
+usage: python3 chipcost.py&quot;&quot;&quot;
+import math
+
+def dies_per_wafer(die_mm2, wafer_mm=300, edge_mm=3):
+    &quot;&quot;&quot;Gross dies: wafer area over die area, minus the partial dies lost at the edge (a standard approximation).&quot;&quot;&quot;
+    d = wafer_mm - 2 * edge_mm
+    return int(math.pi * (d / 2) ** 2 / die_mm2 - math.pi * d / math.sqrt(2 * die_mm2))
+
+def yield_nb(die_mm2, d0_per_cm2, alpha=3.0):
+    &quot;&quot;&quot;Negative-binomial yield with clustering parameter alpha (Poisson is the limit of large alpha).&quot;&quot;&quot;
+    return (1 + die_mm2 / 100 * d0_per_cm2 / alpha) ** (-alpha)
+
+def unit_cost(p):
+    gross = dies_per_wafer(p[&quot;die_mm2&quot;])
+    y = yield_nb(p[&quot;die_mm2&quot;], p[&quot;d0&quot;])
+    die = p[&quot;wafer_cost&quot;] / (gross * y)
+    packaged = (die + p[&quot;package&quot;] + p[&quot;test&quot;]) / p[&quot;final_yield&quot;]
+    return gross, y, die, packaged
+
+def report(name, p):
+    gross, y, die, unit = unit_cost(p)
+    print(f&quot;\n{name}&quot;)
+    print(f&quot;  {p[&#x27;die_mm2&#x27;]} mm2 die, {gross} gross dies per 300 mm wafer, die yield {100 * y:.1f}%&quot;)
+    print(f&quot;  good die ${die:.2f}; packaged and tested ${unit:.2f}&quot;)
+    print(f&quot;  {&#x27;volume&#x27;:&gt;10} {&#x27;NRE per unit&#x27;:&gt;13} {&#x27;total per unit&#x27;:&gt;15} {&#x27;price at 55% gross margin&#x27;:&gt;27}&quot;)
+    for vol in p[&quot;volumes&quot;]:
+        nre = p[&quot;nre&quot;] / vol
+        total = unit + nre
+        print(f&quot;  {vol:&gt;10,} {nre:&gt;13.2f} {total:&gt;15.2f} {total / (1 - 0.55):&gt;27.2f}&quot;)
+
+report(&quot;A 28 nm microcontroller-class SoC (illustrative)&quot;, dict(
+    die_mm2=12, wafer_cost=3000, d0=0.10, package=0.15, test=0.08, final_yield=0.98,
+    nre=4_000_000, volumes=[1_000_000, 10_000_000, 50_000_000]))
+report(&quot;A 5 nm accelerator die (illustrative)&quot;, dict(
+    die_mm2=400, wafer_cost=17000, d0=0.10, package=150, test=40, final_yield=0.95,
+    nre=150_000_000, volumes=[50_000, 200_000, 1_000_000]))</pre></div>
+
+<h3 id="bizcost--what-the-numbers-say">What the numbers say</h3>
+<ul><li>Small chips: NRE dominates until volumes reach millions; package and test are a large share of unit cost.</li><li>Large chips at advanced nodes: wafer price and yield dominate; splitting into chiplets can raise yield at the cost of packaging (<a href="vol29.html#advpkg">Advanced packaging: interposers, bridges, hybrid bonding and chiplets</a>).</li><li>Gross margin pays for the next chip: semiconductor product companies typically aim well above 50%.</li></ul>
+<h3 id="bizcost--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>Doubling a die from 200 to 400 mm2 roughly halves gross dies. What else happens to cost per good die?
+<details class="ans"><summary>Answer</summary><div><p>Yield also falls, so cost per good die more than doubles.</p></div></details></li>
+<li>Why does NRE matter more for small chips?
+<details class="ans"><summary>Answer</summary><div><p>Their unit cost is low, so a fixed engineering cost spread over the volume is a large share of each unit.</p></div></details></li>
+</ol>
+</section>
+
+<section class="ch" id="bizfund"><h2><span class="num">14</span>Funding and building a chip start-up</h2><div class="prereq"><span class="pk">Before you read</span><a href="#bizcost">Unit cost, NRE and price</a><span class="pa">Assumes: Everything above.</span></div>
+<p class="lede">Chips need more money and more time before first revenue than most start-ups. This chapter lays out the stages, what investors look for, and the government programmes that help, with India's as the worked example.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Plan the funding stages to first revenue</li><li>Know what investors and customers check</li><li>Use government design programmes where eligible</li></ul></div>
+
+<h3 id="bizfund--the-stages">The stages</h3>
+<div class="tw"><table class="tight">
+<tr><th>Stage</th><th>Milestone</th><th>Typical use of money</th></tr>
+<tr><td>Pre-seed / seed</td><td>team, architecture, a customer letter of intent, FPGA prototype or test chip plan</td><td>first engineers, EDA access, IP evaluation</td></tr><tr><td>Series A</td><td>test chip or first product tape-out; design wins in progress</td><td>masks, IP licences, verification, bring-up</td></tr><tr><td>Series B and later</td><td>production silicon, qualification, ramp</td><td>production masks, inventory, sales and support</td></tr>
+</table></div>
+<p>Time from founding to revenue is often three to five years; the plan must survive a respin.</p>
+
+<h3 id="bizfund--what-investors-and-customers-check">What investors and customers check</h3>
+<ul><li>A real customer problem with a named buyer and a price.</li><li>A team that has shipped silicon before, in each critical area (architecture, design, verification, physical design, software).</li><li>A plan for IP: what is built, what is licensed, and the royalties.</li><li>A realistic schedule with a respin buffer, and the cost model (<a href="#bizcost">Unit cost, NRE and price</a>).</li></ul>
+
+<h3 id="bizfund--india-government-support-for-chip-design">India: government support for chip design</h3>
+<ul><li>The Semicon India Programme's Design Linked Incentive (DLI) scheme, run by MeitY through the India Semiconductor Mission, started in 2022: product design incentive of up to 50% of eligible expenditure capped at 15 crore rupees per application, and a deployment incentive of 6% to 4% of net sales over five years capped at 30 crore rupees, plus design infrastructure (a national EDA grid, IP cores, prototyping and post-silicon validation support).</li><li>Semicon 2.0 (guidelines issued in 2026) moves design support towards milestone-linked seed funding (50% of project cost, capped at 15 crore rupees per application for start-ups and MSMEs), equity co-investment or royalty-based funding for other companies, and a sales incentive on net sales for five years.</li><li>Terms, eligibility (domestic ownership rules) and the application process change: check the India Semiconductor Mission site (ism.gov.in) before planning around them.</li></ul>
+<p>Other countries run similar programmes (for example the US and European Chips Acts); they mostly fund fabs, research and workforce, and some fund design start-ups.</p>
+<div class="box trap"><b>Pitfall</b><p>Government incentives reimburse or co-fund; they do not replace customers. A plan that works only with a grant is not yet a business.</p></div>
+<h3 id="bizfund--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>What two incentives did India's DLI scheme offer design companies from 2022?
+<details class="ans"><summary>Answer</summary><div><p>A product design incentive of up to 50% of eligible expenditure (capped at 15 crore rupees) and a deployment incentive of 6% to 4% of net sales over five years (capped at 30 crore rupees).</p></div></details></li>
+<li>Why must a chip start-up's plan include a respin buffer?
+<details class="ans"><summary>Answer</summary><div><p>First silicon often needs fixes; without time and money for another tape-out, one bug can end the company.</p></div></details></li>
+</ol>
+</section>
+
+
+<div class="part navy-bg hud" id="v16-part-iv"><div class="pn">Part IV</div><h2>Review</h2><p>Every "Check yourself" question of the book, collected automatically.</p></div>
+<section class="ch" id="quizbank"><h2><span class="num">15</span>Quiz bank: every Check yourself question</h2>
 <p class="lede">All 459 "Check yourself" questions of the book in one place, by volume and chapter, with their answers folded. Generated by tools/prac/prac.py at build time, so it grows with the book.</p>
 <h3 id="quizbank--volume-0">Volume 0</h3>
 <p><b><a href="vol0.html#charge">Electricity for chip designers</a></b></p>
@@ -2204,6 +2348,7 @@ body { font-feature-settings: "calt" 0; }
 <tr><td>Chiplet economics</td><td>AMD, "Pioneering chiplet technology and design for the AMD EPYC and Ryzen processor families", ISCA 2021</td></tr>
 <tr><td>Case studies</td><td>Apple, NVIDIA, Infineon, Renesas, Analog Devices product pages and Hot Chips presentations</td></tr>
 <tr><td>Practice</td><td>J. Bergeron, <i>Writing Testbenches</i>; Accellera SystemRDL 2.0 and IP-XACT (IEEE 1685)</td></tr>
+<tr><td>Business</td><td>India Semiconductor Mission, Design Linked Incentive scheme and Semicon 2.0 guidelines (ism.gov.in, meity.gov.in); PIB backgrounder on the DLI scheme (January 2026); C. Stapper on yield models; industry cost models from public foundry and analyst reports (inputs in examples/business are assumptions)</td></tr>
 </table></div>
 </section>
 </main></div>
@@ -2714,12 +2859,13 @@ body { font-feature-settings: "calt" 0; }
 
 <script>(function(){const g=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},p=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const d=new Date().toISOString().slice(0,10),D=g('atlas.days')||{};D[d]=(D[d]||0)+1;p('atlas.days',D);
-const m=location.pathname.match(/vol(\d+)\.html$/);if(!m)return;const v=+m[1],R=g('atlas.read')||{};let t0=Date.now(),last=null;
+const m=location.pathname.match(/\/vol(\d+)(?:\.html)?$/);if(!m)return;const v=+m[1],R=g('atlas.read')||{};let t0=Date.now(),last=null;
 const hs=[...document.querySelectorAll('section.ch h3[id]')].filter(h=>!/^Check yourself/.test(h.textContent.trim()));if(!hs.length)return;
 const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting&&e.boundingClientRect.top<0&&Date.now()-t0>4000){const k='vol'+v+'.html#'+e.target.id;if(!R[k]){R[k]=Date.now();p('atlas.read',R);}}
  if(e.isIntersecting){last=e.target;const s=e.target.closest('section.ch'),h2=s&&s.querySelector('h2');p('atlas.last',{v:v,id:e.target.id,lt:e.target.textContent.trim(),ct:h2?h2.textContent.replace(/^\d+/,'').trim():'',t:Date.now()});}}},{threshold:0});
 hs.forEach(h=>io.observe(h));})();</script>
 <script src="account.js" defer></script>
+<script src="report.js" defer></script>
 <script>(function(){const T=[["", "System", "light or dark, as your device", "#f6f7fb", "#081226", "#8f6cf5"], ["iris", "Iris", "the default: paper white and iris", "#f6f7fb", "#0b1a33", "#8f6cf5"], ["midnight", "Midnight", "the default, after dark", "#081226", "#0e1d38", "#74b3ff"], ["wafer", "Wafer", "cream and copper", "#f8f3ec", "#22140c", "#c8693d"], ["cleanroom", "Cleanroom", "white and teal", "#f4f8f8", "#072226", "#17a596"], ["notebook", "Lab notebook", "paper and blue ink", "#f3ecd9", "#141d33", "#2f5cc0"], ["monsoon", "Monsoon", "slate green and rain blue", "#eef1ef", "#13201d", "#468a64"], ["scope", "Oscilloscope", "black and trace green", "#050b07", "#0a140e", "#4cf08a"], ["goldbond", "Gold bond", "black and bond-wire gold", "#0b0a08", "#15130f", "#e9b949"], ["tapeout", "Tape-out night", "magenta and cyan neon", "#12081f", "#7df9ff", "#ff5fc8"], ["hotspot", "Hotspot", "an IR-drop heat map", "#0f0a0a", "#ff7a3d", "#d61f3c"], ["photonic", "Photonic", "deep blue spectrum", "#060a1c", "#59d4ff", "#ff6fb0"], ["contrast", "High contrast", "maximum legibility", "#000000", "#ffffff", "#ffe500"]];const de=document.documentElement;
 const cur=()=>{try{return localStorage.getItem('atlas.theme')||''}catch(e){return ''}};
 const sw=t=>'<i style="--a:'+t[3]+';--b:'+t[4]+';--c:'+t[5]+'"></i>';

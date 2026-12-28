@@ -1,0 +1,1 @@
+obj-m += atlas-gpio.o atlas-wdt.o

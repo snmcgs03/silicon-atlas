@@ -1,0 +1,205 @@
+@part I | What the foundry gives you
+
+@chapter pdk | The PDK: what is inside and what each file is for
+> A process design kit is the contract between the foundry and the designer. Every tool in the flow reads some part of it. Knowing what each file is, and who makes it, tells you where a problem comes from when the flow disagrees with silicon.
+goals: List the parts of a PDK and the tool that reads each; Explain corners, models and rule decks; Know what comes from the foundry and what from library vendors
+
+## The parts
+| Part | Format | Read by |
+| Device models | SPICE (BSIM-CMG for FinFET and GAA, BSIM4 for planar) with corners and statistics | circuit simulators, characterisation |
+| Design rules | rule manual (PDF) and DRC decks (Calibre SVRF, Pegasus, ICV) | DRC |
+| LVS deck | rule deck that extracts devices from layout | LVS |
+| Parasitic extraction | technology files (layer stack, thicknesses, permittivity) for StarRC, Quantus, Calibre xACT | RC extraction |
+| Layer map and technology | GDS layer numbers; LEF technology (layers, vias, rules) | layout and place and route |
+| P-cells and symbols | parameterised transistor, resistor, capacitor and inductor layouts | custom layout |
+| DFM and fill | metal fill rules, recommended rules, litho and CMP checks | sign-off |
+| Reliability | EM limits per layer and temperature, ageing models | EM/IR sign-off (@emir) |
+| ESD and latch-up rules | guard rings, clamp guidance | I/O and custom layout |
+
+## Who makes what
+| From | Provides |
+| Foundry | PDK, device models, rule decks, sometimes a foundation library |
+| Library vendor (Arm, Synopsys, Cadence, or the foundry) | standard cells, memories, I/Os, with views for every tool |
+| IP vendor | PHYs, PLLs, analog IP, interface controllers |
+| You | the design, plus custom cells when needed |
+
+## Corners and models
+- Process corners: typical (TT), slow (SS), fast (FF), cross (SF, FS); statistical models for Monte Carlo.
+- Voltage and temperature: each PVT combination needs its own characterised library for timing (@libchar).
+- Back-end corners: RC worst, C worst, RC best, C best, typical; combined with PVT for multi-corner sign-off (@stamulti).
+
+## Open PDKs
+SkyWater SKY130 and GlobalFoundries GF180MCU are open; IHP SG13G2 (130 nm SiGe BiCMOS) is open as well. They let anyone run the full flow, as Volume 12 does, and show what a commercial PDK contains without an NDA.
+
+!! Mixing a PDK version with libraries characterised on another version is a common silent error. Check that every view says the same PDK revision.
+?? Which PDK file decides whether a layout is legal? || The DRC rule deck (with the design rule manual behind it).
+?? Why are there RC-worst and C-worst corners? || Resistance-dominated and capacitance-dominated paths are worst under different metal variations, so both are signed off.
+
+@part II | Standard cells
+
+@chapter stdcell | Designing a standard-cell library
+> A standard cell is a small layout with fixed height that abuts its neighbours in rows. The library's choices (height, drive strengths, cell set) set the area, speed and power of every digital block built from it.
+goals: Explain cell height in tracks and why it matters; List the cell set of a library and why it contains each kind; Describe the views a cell ships with
+
+## Architecture of a cell
+| Parameter | Meaning | Typical choice |
+| Height | number of metal-2 routing tracks it spans | 6 to 7.5 tracks (dense), 9 to 12 tracks (fast) at mature nodes; fewer at advanced nodes |
+| Power rails | VDD and VSS on the top and bottom edges, shared with the row above and below | rails in metal 1, or buried or backside power at the newest nodes |
+| Pin access | inputs and output on metal 1 or local interconnect at legal grid points | enough hit points for the router |
+| Well and taps | wells continue cell to cell; tap cells placed at fixed pitch | tap-less cells with tap rows |
+
+## The cell set
+| Kind | Examples | Why |
+| Combinational | INV, NAND, NOR, AOI, OAI, XOR, MUX, full adder | logic synthesis needs a rich set to pick from |
+| Drive strengths | X1, X2, X4, X8 ... | sizing to meet timing on long nets |
+| Sequential | DFF with reset or set, scan DFF, latch, multi-bit flops | registers and scan (@scandesign) |
+| Clock | clock buffers and inverters with balanced rise and fall, ICG cells | clock tree (@picts) |
+| Power | isolation, level shifters, retention flops, power switches | low-power design (@upf) |
+| Physical | fill, decap, tap, end-cap, tie-high, tie-low, antenna diodes | rules and power integrity |
+| Threshold flavours | the same cells in LVT, SVT, HVT (and ULVT) | trade speed against leakage per path |
+
+## The views of a library
+| View | Contains | Read by |
+| Liberty (.lib) | timing, power, noise per PVT (@libchar) | synthesis, STA, power |
+| LEF (abstract) | size, pins, blockages | place and route |
+| GDS | full layout | DRC, LVS, tape-out |
+| Verilog | functional model | simulation |
+| CDL or SPICE netlist | transistor netlist | LVS, characterisation |
+| ATPG models | fault models | test generation (@atpgalg) |
+
+?? Why does a library include the same NAND2 in several threshold voltages? || So paths with slack use slower, low-leakage cells and critical paths use fast, leakier ones.
+?? What is a tap cell for? || It ties the wells to the supplies at regular intervals to prevent latch-up when the cells themselves have no well contacts.
+
+@chapter libchar | Characterisation and the Liberty file
+> Synthesis, timing and power tools never simulate transistors. They read tables in the Liberty file, made by simulating every cell, every arc, at every input slew and output load, at each corner. The quality of those tables bounds the accuracy of sign-off.
+goals: Explain how a cell is characterised; Read NLDM, CCS and LVF data; Know what goes wrong in characterisation
+
+## What is characterised
+| Data | How |
+| Delay and output slew per timing arc | SPICE runs over a grid of input slew x output load, typically 7 x 7 |
+| Setup, hold, recovery, removal of sequential cells | bisection on the data-to-clock offset until the output fails |
+| Input pin capacitance | measured per pin, sometimes per transition |
+| Internal and switching power, leakage per input state | integrated supply current |
+| Noise immunity | how big a glitch the input tolerates |
+Tools: Synopsys PrimeLib (SiliconSmart), Cadence Liberate; open: CharLib and lctime (LibreCell), both driving ngspice.
+
+## Timing models
+| Model | Data | Accuracy |
+| NLDM | delay and slew tables from slew and load | fine at older nodes; weak with resistive wires |
+| CCS (Synopsys) or ECSM (Cadence) | output current or voltage waveforms over time | needed below about 40 nm, and for noise and power |
+| LVF (Liberty Variation Format) | sigma of delay, slew and constraints per arc | statistical on-chip variation for advanced nodes (@staocv) |
+
+## A Liberty fragment
+`cell (NAND2_X1)` holds `area`, then `pin (A)` with `capacitance`, then `pin (ZN)` with `function : "!(A & B)"` and a `timing ()` group naming `related_pin : "A"`, `timing_sense : negative_unate`, and tables `cell_rise`, `cell_fall`, `rise_transition`, `fall_transition` indexed by `index_1` (input slew) and `index_2` (output load).
+
+## What goes wrong
+- A grid that does not cover the real slews and loads: tools extrapolate, which can be badly wrong.
+- Wrong measurement thresholds (delay at 50%, slew from 10 to 90% or 20 to 80%) mixed between libraries.
+- Missing arcs (for example a non-unate arc in an XOR) or wrong conditions on state-dependent arcs.
+- Too few corners: a chip that must run at 0.6 V needs libraries at 0.6 V, not interpolation.
+
+?? What is the difference between NLDM and CCS? || NLDM stores delay and slew numbers; CCS stores the output current waveform, which models resistive loads and noise more accurately.
+?? What does LVF add? || The standard deviation of delay, slew and constraints per arc, for statistical timing.
+
+@part III | Memories and other IP
+
+@chapter sram | SRAM: the bitcell, the array and the compiler
+> On most SoCs memory takes a third to more than half of the area. SRAM macros are not drawn by hand per design: a memory compiler generates them from a few parameters, with all the views, from a bitcell the foundry has qualified.
+goals: Explain the 6T bitcell and its margins; Describe the periphery of an SRAM macro; Use a memory compiler's parameters and outputs; Know the alternatives: register files, ROM, 8T cells
+
+## The 6T bitcell
+Two cross-coupled inverters hold the bit; two access transistors connect it to the bit lines when the word line is high.
+| Margin | Meaning | What hurts it |
+| Read stability (static noise margin) | reading must not flip the cell | strong access transistor, low voltage |
+| Write margin | the write driver must overpower the cell | weak access transistor, strong pull-up |
+| Read current | how fast the bit line discharges | low voltage, slow corners |
+These pull against each other, which is why SRAM sets the chip's minimum voltage (Vmin). Assist circuits (word-line under-drive, negative bit line, supply collapse during write) widen the margins.
+
+## The macro
+| Part | Role |
+| Row decoder and word-line drivers | select one row |
+| Column multiplexer | several columns share one sense amplifier |
+| Sense amplifiers | detect a small bit-line difference quickly |
+| Write drivers | force the bit lines |
+| Timing control and self-timed replica path | fire the sense amplifier when the bit line has developed enough difference |
+| Redundancy | spare rows and columns for repair (@mbistrep) |
+| Test and power features | BIST interface, light sleep (retention), deep sleep, shut down |
+
+## The memory compiler
+| Input | Example |
+| Words x bits | 4096 x 64 |
+| Column mux | 4, 8, 16 (sets the aspect ratio) |
+| Ports | single port, two port (one read, one write), dual port (two read/write) |
+| Options | bit-write mask, redundancy, power modes, BIST collar, threshold flavour |
+Outputs: Liberty for each PVT, LEF, GDS, Verilog model, datasheet with area, access time, cycle time, leakage. Compilers are licensed per node from the foundry or memory IP vendors.
+
+## Other memories
+| Kind | Use |
+| Register file (8T or latch based) | small, many ports, at high speed |
+| 8T bitcell | separate read port: no read disturb, lower Vmin |
+| ROM (via or contact programmed) | boot code, constants |
+| Flop or latch arrays from standard cells | very small memories; easier timing, more area |
+| eFuse, OTP, embedded flash, MRAM, RRAM | non-volatile storage (@cryotp) |
+
+?? Why does SRAM usually set a chip's minimum voltage? || The 6T cell's read stability and write margin both shrink at low voltage and pull against each other.
+?? What does the column multiplexer trade? || Shape and sense-amplifier count: more columns per amplifier means a wider, shorter macro with fewer amplifiers.
+
+@chapter ioip | I/O libraries, PLLs and analog IP
+> The edge of the chip is analog and electrical: pads with ESD protection, level shifting and drive control. PLLs, regulators and sensors sit among the digital logic. These come as hard IP with their own integration rules.
+goals: List the cells of an I/O library; Integrate a PLL and other analog IP; Check integration rules
+
+## An I/O library
+| Cell | Role |
+| General-purpose I/O | input, output, enable, pull-up, pull-down, drive strength, slew control, Schmitt input |
+| Supply pads | core and I/O supplies and grounds, with their ESD clamps |
+| Analog pads | direct connection with ESD protection and low capacitance |
+| Corner and filler cells | continue the pad ring and its supply rails |
+| Power-on control and breaker cells | sequence supplies, split the ring into domains |
+The ring must keep ESD paths continuous: every pad discharges to a clamp within the allowed resistance (@iodesd).
+
+## PLLs and analog IP
+- Deliverables: GDS or a black-box abstract, Liberty with timing at the digital interface, integration guide, characterisation report.
+- Integration rules: keep-out zones, dedicated clean supplies, guard rings, shielding of the reference clock, no digital routing over sensitive areas.
+- Verification: the digital interface is simulated with a behavioural model; the analog behaviour is the vendor's responsibility, backed by silicon data.
+
+?? Why are I/O pads split by breaker cells? || To separate supply domains in the pad ring, so different I/O voltages and noisy and quiet supplies stay apart.
+
+@chapter ipselect | Choosing, buying and integrating IP
+> No company builds everything. An SoC is mostly licensed IP: processor cores, interconnect, PHYs, controllers, memories. Choosing well, contracting well and integrating carefully decide schedule and risk.
+goals: Evaluate an IP vendor; Read the commercial terms; Run an IP integration with checks
+
+## Evaluating IP
+| Question | Evidence to ask for |
+| Is it proven in silicon on my node? | test-chip reports, number of tape-outs, characterisation data |
+| Does it meet the standard? | compliance certificates (PCI-SIG integrators list, USB-IF), interoperability reports |
+| Is it verified? | verification plan, coverage, list of known issues (errata) |
+| Can I integrate it? | integration guide, reference constraints (SDC), UPF, test (DFT) strategy |
+| Will they support me? | support model, response times, local application engineers |
+| PPA | area, power and frequency at my corners, not only at typical |
+
+## Commercial terms
+| Term | Meaning |
+| License fee | up-front, per project or per node |
+| Royalty | per chip shipped, often a percentage of price or a fixed amount |
+| Scope | which products, nodes and sites may use it |
+| Deliverables | RTL or encrypted netlist, hard macro views, testbench, documents |
+| Support and updates | duration and response times |
+| Liability and indemnity | who pays if the IP infringes a patent or fails |
+| Export control | which countries and customers |
+
+## Integration checklist
+- Lint and CDC/RDC on the IP in your configuration, with waivers reviewed.
+- Constraints: merge the IP's SDC; check clocks, generated clocks and false paths.
+- Power intent: merge the IP's UPF.
+- DFT: scan, MBIST and test access as the IP expects.
+- Physical: hard-macro placement, halo, pin access, power hookup, keep-out zones.
+- Verification: the vendor's VIP and tests run in your environment; your own integration tests.
+- Version control: record the exact IP release and configuration in the design database.
+
+## Build or buy
+| Build when | Buy when |
+| it differentiates the product | it is a commodity (USB, PCIe PHY) |
+| no vendor meets the need | a proven vendor exists on your node |
+| royalties would exceed the cost of a team | time to market matters more than cost |
+?? What is the first evidence to ask for when evaluating a PHY? || Silicon proof on your process node: test-chip characterisation reports.
+?? What is a royalty? || A per-chip payment to the IP vendor for every unit shipped.

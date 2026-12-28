@@ -1,0 +1,196 @@
+<chapter id="dtsoc" title="The device tree of this SoC">
+<p class="lede">Linux learns the hardware from the device tree, not from the code. For this SoC the tree is generated from the same memory map as the RTL, so the two cannot drift. This chapter reads the tree node by node and checks it with the device-tree compiler.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Generate and compile the SoC's device tree</li><li>Read each node and the binding it follows</li><li>Add a node for a new peripheral correctly</li></ul></div>
+
+<h3>Generate and check</h3>
+<div class="tw"><table class="tight">
+<tr><th>Command (repository root)</th><th>Result</th></tr>
+<tr><td><code>python3 tools/opensbi/gen_dts.py 2 &gt; build/soc2.dts</code></td><td>the tree for two harts</td></tr><tr><td><code>dtc -I dts -O dtb -o build/soc2.dtb build/soc2.dts</code></td><td>compiles without errors (dtc 1.7)</td></tr><tr><td><code>dtc -I dtb -O dts build/soc2.dtb</code></td><td>decompiles back, to compare</td></tr>
+</table></div>
+<p>The generator takes every address and interrupt number from <code>rtl/soc/soc_apb.sv</code> and <code>rtl/soc/soc_top.sv</code>.</p>
+
+<h3>The nodes</h3>
+<div class="tw"><table class="tight">
+<tr><th>Node</th><th>Binding and meaning</th></tr>
+<tr><td><code>/cpus/cpu@N</code></td><td><code>riscv,isa-base</code>, <code>riscv,isa-extensions</code>, <code>mmu-type = "riscv,sv32"</code>; a <code>riscv,cpu-intc</code> child is each hart's local interrupt controller</td></tr><tr><td><code>/memory@80000000</code></td><td>DRAM base and size; the simulation model has 1 MiB, Linux needs at least 32 MiB (<a href="@socboot">@@T:socboot@@</a>)</td></tr><tr><td><code>clint@2000000</code></td><td><code>sifive,clint0</code>: machine timer and software interrupts for each hart (used by OpenSBI; Linux uses SBI for the timer)</td></tr><tr><td><code>interrupt-controller@c000000</code></td><td><code>sifive,plic-1.0.0</code>: external interrupts; contexts 2h and 2h+1 are hart h's M and S modes</td></tr><tr><td><code>serial@10000000</code></td><td><code>ns16550a</code>, PLIC source 10; the console in <code>chosen/stdout-path</code></td></tr><tr><td><code>gpio@10060000</code></td><td><code>atlas,gpio</code>, PLIC source 3: driver in <a href="@atlasdrv">@@T:atlasdrv@@</a></td></tr><tr><td><code>watchdog@10090000</code></td><td><code>atlas,wdt</code>, PLIC source 5, <code>clock-frequency</code> for the counter: driver in <a href="@atlasdrv">@@T:atlasdrv@@</a></td></tr><tr><td><code>dma@</code>, <code>spi@</code>, <code>timer@</code>, <code>i2c@</code>, <code>rtc@</code>, <code>pinctrl@</code></td><td>this SoC's own blocks with <code>atlas,*</code> compatibles; the EEPROM under <code>i2c</code> uses the upstream <code>atmel,24c02</code> binding</td></tr><tr><td><code>poweroff</code>, <code>reboot</code></td><td><code>syscon-poweroff</code> and <code>syscon-reboot</code> on the test device, so <code>poweroff</code> and <code>reboot</code> work</td></tr>
+</table></div>
+
+<h3>Adding a peripheral</h3>
+<p>1. Pick a compatible string: <code>vendor,device</code>, and reuse an upstream binding when the hardware is compatible with an existing one (as the UART is with 16550). 2. <code>reg</code> with the base and size from the address map; <code>interrupts</code> with the PLIC source number and <code>interrupt-parent</code>. 3. Write or reuse a binding document (YAML schema under <code>Documentation/devicetree/bindings/</code> in the kernel), and check it with <code>make dt_binding_check</code> and <code>make dtbs_check</code>. 4. Generate the node from the same source as the RTL address map.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why are the PLIC contexts listed as pairs per hart?
+<details class="ans"><summary>Answer</summary><div><p>Each hart has a machine-mode and a supervisor-mode external-interrupt context; Linux uses the supervisor one.</p></div></details></li>
+<li>When should a new block reuse an existing compatible string?
+<details class="ans"><summary>Answer</summary><div><p>When it is register-compatible with that device, so the upstream driver works unchanged.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="kbuild" title="Configuring and building the kernel">
+<p class="lede">A kernel for a new SoC starts from the architecture's default configuration and adds the drivers the device tree needs. This chapter lists the options that matter for RV32 and this SoC, and how a root file system is added.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Start from rv32_defconfig and add what this SoC needs</li><li>Build an initramfs</li><li>Use Buildroot for a complete system</li></ul></div>
+
+<h3>The options that matter</h3>
+<div class="tw"><table class="tight">
+<tr><th>Option</th><th>Why</th></tr>
+<tr><td><code>rv32_defconfig</code> (sets <code>CONFIG_32BIT</code>, <code>CONFIG_MMU</code>, Sv32)</td><td>a 32-bit RISC-V kernel</td></tr><tr><td><code>CONFIG_RISCV_SBI</code>, <code>CONFIG_SERIAL_8250</code>, <code>CONFIG_SERIAL_OF_PLATFORM</code>, <code>CONFIG_SERIAL_EARLYCON</code></td><td>firmware calls and the console</td></tr><tr><td><code>CONFIG_SIFIVE_PLIC</code></td><td>the external interrupt controller</td></tr><tr><td><code>CONFIG_GPIOLIB</code>, <code>CONFIG_GPIOLIB_IRQCHIP</code>, <code>CONFIG_WATCHDOG</code>, <code>CONFIG_WATCHDOG_CORE</code></td><td>the frameworks the atlas drivers use (all set in rv32_defconfig of v6.12)</td></tr><tr><td><code>CONFIG_POWER_RESET_SYSCON</code>, <code>CONFIG_POWER_RESET_SYSCON_POWEROFF</code></td><td><code>poweroff</code> and <code>reboot</code> through the test device</td></tr><tr><td><code>CONFIG_BLK_DEV_INITRD</code>, <code>CONFIG_INITRAMFS_SOURCE</code></td><td>a root file system built into the kernel image</td></tr><tr><td>ISA options (<code>CONFIG_RISCV_ISA_C</code>, <code>FPU</code>, <code>CONFIG_RISCV_ISA_V</code> only if the cores have it)</td><td>match the hardware exactly: a kernel built for an extension the core lacks traps at boot</td></tr>
+</table></div>
+
+<h3>An initramfs</h3>
+<p><code>CONFIG_INITRAMFS_SOURCE</code> can name a text list of files: <code>dir /dev 755 0 0</code>, <code>nod /dev/console 600 0 0 c 5 1</code>, <code>file /init &lt;path to init&gt; 755 0 0</code>. The kernel runs <code>/init</code> as the first process. For bring-up, <code>/init</code> can be a few lines of C built with the kernel's own minimal C library (<code>tools/include/nolibc</code>), as <a href="@linuxqemu">@@T:linuxqemu@@</a> does; for a real system it is BusyBox or systemd.</p>
+
+<h3>Buildroot</h3>
+<p>Buildroot builds the toolchain, OpenSBI, the kernel, BusyBox and a root file system from one configuration: start from <code>qemu_riscv32_virt_defconfig</code>, add a board directory with this SoC's device tree and kernel fragment, then <code>make</code>. Yocto is the alternative for products that need package management and long-term maintenance.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why must the kernel's ISA options match the cores exactly?
+<details class="ans"><summary>Answer</summary><div><p>The kernel uses the enabled extensions; if a core lacks one, the first such instruction traps and the boot fails.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="atlasdrv" title="Writing the drivers: GPIO and watchdog">
+<p class="lede">Two drivers for this SoC's own blocks, written against the kernel's frameworks: gpiolib with an interrupt chip for the GPIO, and the watchdog core for the two-stage watchdog. Both compile as modules against Linux 6.12 for RV32.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Structure a platform driver with a device-tree match</li><li>Implement a gpio_chip with rising-edge interrupts</li><li>Implement watchdog_ops for a two-stage watchdog</li><li>Build out-of-tree modules</li></ul></div>
+
+<h3>The shape of a platform driver</h3>
+<div class="tw"><table class="tight">
+<tr><th>Part</th><th>Role</th></tr>
+<tr><td><code>of_device_id</code> table with the compatible string</td><td>binds the driver to the device-tree node</td></tr><tr><td><code>probe</code></td><td>map registers (<code>devm_platform_ioremap_resource</code>), read properties, register with the framework</td></tr><tr><td><code>devm_*</code> helpers</td><td>release resources automatically when the device goes away</td></tr><tr><td><code>module_platform_driver</code></td><td>registers the driver</td></tr>
+</table></div>
+
+<h3>GPIO: gpiolib and an interrupt chip</h3>
+<p>The registers (from <code>rtl/soc/soc_gpio.sv</code>): <code>IN</code>, <code>OUT</code>, <code>OE</code>, <code>RISE_IE</code>, <code>RISE_IP</code> (write 1 to clear).</p>
+<ul><li><code>gpio_chip</code> callbacks: <code>get</code>, <code>set</code>, <code>get_direction</code>, <code>direction_input</code>, <code>direction_output</code> (value written before the line is driven, so it does not glitch).</li><li>Read-modify-write of shared registers under a raw spinlock (it can run from interrupt context).</li><li>Interrupts: an immutable <code>irq_chip</code> with <code>ack</code> (write RISE_IP), <code>mask</code> and <code>unmask</code> (RISE_IE); <code>set_type</code> accepts only rising edges, because that is all the hardware detects.</li><li>The PLIC line is a chained parent: the handler reads pending and enabled bits and dispatches each with <code>generic_handle_domain_irq</code>.</li></ul>
+<include src="examples/linux/atlas-gpio.c"/>
+
+<h3>Watchdog: the watchdog core</h3>
+<p>The registers (from <code>rtl/soc/soc_wdt.sv</code>): <code>CTRL</code> (EN, RSTEN, LOCK), <code>LOAD</code>, <code>COUNT</code>, <code>KICK</code> (key 0x5A5A5A5A), <code>STATUS</code> (BITE1). The first expiry sets BITE1, the second resets the SoC, so <code>LOAD</code> is set to half the timeout.</p>
+<ul><li><code>start</code>, <code>stop</code>, <code>ping</code>, <code>set_timeout</code>, <code>get_timeleft</code> map onto the registers; a locked watchdog (LOCK set by firmware) refuses changes with <code>-EPERM</code>.</li><li>If the boot loader already started it, the driver sets <code>WDOG_HW_RUNNING</code> so the core keeps feeding it until user space takes over.</li><li>The first-stage interrupt is not requested: clearing BITE1 services the watchdog, so an interrupt handler that cleared it would defeat it.</li></ul>
+<include src="examples/linux/atlas-wdt.c"/>
+
+<h3>Building them</h3>
+<div class="tw"><table class="tight">
+<tr><th>Command</th><th>Result</th></tr>
+<tr><td><code>make -C $HOME/linux ARCH=riscv CROSS_COMPILE=riscv64-linux-gnu- M=$PWD modules</code> (in <code>examples/linux</code>, with <code>$HOME/linux</code> a configured and built v6.12 tree)</td><td><code>atlas-gpio.ko</code> and <code>atlas-wdt.ko</code></td></tr><tr><td>on the target: <code>insmod atlas-gpio.ko</code>, then <code>gpiodetect</code> and <code>gpioinfo</code> (libgpiod)</td><td>the 32 lines appear</td></tr><tr><td><code>insmod atlas-wdt.ko</code>, then <code>cat /sys/class/watchdog/watchdog0/timeout</code></td><td>30 (seconds, the default)</td></tr>
+</table></div>
+<p>Both modules were compiled here without warnings against Linux 6.12 built with rv32_defconfig. They have not run on hardware: the SoC model needs more DRAM than the simulation provides (<a href="@socboot">@@T:socboot@@</a>); the next step is the FPGA board.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why is the watchdog's first-stage interrupt not used by the driver?
+<details class="ans"><summary>Answer</summary><div><p>Clearing BITE1 in the handler would service the watchdog, so a hung system would never be reset.</p></div></details></li>
+<li>Why does set_type accept only IRQ_TYPE_EDGE_RISING?
+<details class="ans"><summary>Answer</summary><div><p>The hardware detects only rising edges; accepting other types would silently not work.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="socboot" title="Booting on the SoC and debugging early boot">
+<p class="lede">QEMU proves the software; the SoC proves the hardware. This chapter plans the move from QEMU to the SoC model and to an FPGA board, and lists the tools that show what happens before the console works.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Plan memory, time and images for booting on the SoC</li><li>Use earlycon, OpenSBI's console and the debugger to find early failures</li><li>Read a boot failure from its symptoms</li></ul></div>
+
+<h3>From QEMU to the SoC</h3>
+<div class="tw"><table class="tight">
+<tr><th>Platform</th><th>Memory</th><th>Time to a shell</th><th>What it proves</th></tr>
+<tr><td>QEMU virt, RV32 (<a href="@linuxqemu">@@T:linuxqemu@@</a>)</td><td>128 MiB</td><td>seconds</td><td>kernel, OpenSBI and user space</td></tr><tr><td>SoC RTL in Verilator with a large DRAM model</td><td>64 MiB or more</td><td>about 10^9 cycles: hours of simulation</td><td>the real CPU, MMU, caches, PLIC, UART</td></tr><tr><td>FPGA board with DDR (Volume 6, FPGA build)</td><td>256 MiB and up</td><td>seconds at 50 to 100 MHz</td><td>everything, with real I/O</td></tr>
+</table></div>
+<p>The images are the same: OpenSBI <code>fw_jump</code> or <code>fw_dynamic</code>, the kernel <code>Image</code>, the device tree of this SoC with the real memory size.</p>
+
+<h3>Seeing early boot</h3>
+<div class="tw"><table class="tight">
+<tr><th>Tool</th><th>Shows</th></tr>
+<tr><td>OpenSBI banner on the UART</td><td>firmware ran, harts counted, the domain and the next-stage address</td></tr><tr><td><code>earlycon=sbi</code> or <code>earlycon=uart8250,mmio,0x10000000</code> on the kernel command line</td><td>kernel messages before the console driver probes</td></tr><tr><td><code>keep_bootcon</code>, <code>ignore_loglevel</code></td><td>keep and show every message</td></tr><tr><td>JTAG debugger with GDB on <code>vmlinux</code> (<a href="@jtagdebug">@@T:jtagdebug@@</a>)</td><td>where a hart stopped, the trap cause in <code>scause</code> and <code>stval</code></td></tr><tr><td>QEMU <code>-d int,guest_errors</code> and <code>-s -S</code> with GDB</td><td>the same on QEMU</td></tr>
+</table></div>
+
+<h3>Reading the symptom</h3>
+<div class="tw"><table class="tight">
+<tr><th>Symptom</th><th>Usual cause</th></tr>
+<tr><td>no OpenSBI banner</td><td>wrong load address, UART clock or baud rate, or the core is not reaching the firmware</td></tr><tr><td>banner, then nothing</td><td>wrong <code>FW_JUMP_ADDR</code>, device tree not passed in <code>a1</code>, or the kernel built for extensions the core lacks</td></tr><tr><td>earlycon output stops at "Unable to handle kernel paging request"</td><td>MMU or page-table walker problem, wrong memory size in the tree</td></tr><tr><td>hangs at "clocksource" or "sched_clock"</td><td>timer interrupts not arriving: CLINT or SBI timer, <code>timebase-frequency</code> wrong</td></tr><tr><td>no prompt after "Run /init"</td><td>init missing or built for the wrong ABI (RV32 versus RV64, hard or soft float)</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>The OpenSBI banner prints and then nothing appears. Name two likely causes.
+<details class="ans"><summary>Answer</summary><div><p>A wrong next-stage address (FW_JUMP_ADDR) or a device tree not passed in a1; also a kernel built for extensions the core lacks.</p></div></details></li>
+<li>What does earlycon give you?
+<details class="ans"><summary>Answer</summary><div><p>Kernel messages through a simple early console before the real console driver has probed.</p></div></details></li>
+</ol>
+</chapter>
+
+<part n="II" title="Interrupts and I/O for larger systems">
+</part>
+
+<chapter id="aiaint" title="The Advanced Interrupt Architecture: APLIC and IMSIC">
+<p class="lede">The PLIC serves small systems well. Larger ones, and any with virtualisation or PCIe MSIs, need the Advanced Interrupt Architecture, ratified in 2023: an IMSIC per hart that receives interrupts as memory writes, an APLIC for wired interrupts, and new CSRs.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Explain the three parts of the AIA</li><li>Compare PLIC and APLIC+IMSIC</li><li>Describe what changes for software and for the SoC</li></ul></div>
+
+<h3>The three parts</h3>
+<div class="tw"><table class="tight">
+<tr><th>Part</th><th>Role</th></tr>
+<tr><td>AIA CSRs (Smaia, Ssaia)</td><td><code>mtopi</code>, <code>stopi</code> (highest pending interrupt), <code>miselect</code>/<code>mireg</code> and <code>siselect</code>/<code>sireg</code> (indirect access to interrupt files), priorities for local interrupts</td></tr><tr><td>IMSIC (incoming MSI controller), one per hart and privilege level</td><td>an interrupt is a 32-bit write of an identity to the hart's IMSIC page; per-identity pending and enable bits in an interrupt file; virtual interrupt files for guests</td></tr><tr><td>APLIC (advanced PLIC)</td><td>wired interrupts: delivered directly to harts (like a PLIC) or converted to MSIs into IMSICs; separate domains for M and S modes</td></tr>
+</table></div>
+
+<h3>PLIC against AIA</h3>
+<div class="tw"><table class="tight">
+<tr><th></th><th>PLIC</th><th>APLIC + IMSIC</th></tr>
+<tr><td>Delivery</td><td>wired lines to each hart context</td><td>memory writes (MSIs), or direct for small systems</td></tr><tr><td>PCIe MSI and MSI-X</td><td>needs a bridge</td><td>native</td></tr><tr><td>Virtualisation</td><td>interrupts trapped and emulated</td><td>guest interrupt files: interrupts go straight to a virtual hart</td></tr><tr><td>Inter-processor interrupts</td><td>through the CLINT or SBI</td><td>an MSI to the other hart's IMSIC</td></tr><tr><td>Scale</td><td>tens of harts</td><td>up to 16,384 harts in the current version</td></tr>
+</table></div>
+
+<h3>For software and the SoC</h3>
+<ul><li>Linux 6.12 has drivers for the APLIC (direct and MSI modes) and IMSIC in <code>drivers/irqchip/irq-riscv-aplic-*.c</code> and <code>irq-riscv-imsic-*.c</code>; OpenSBI and the device tree describe them.</li><li>The SoC needs IMSIC pages in the address map that every device and the IOMMU can write, and an interconnect that orders an MSI write after the data it signals.</li><li>This book's SoC keeps the PLIC: two harts and no PCIe do not need the AIA.</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>How does an IMSIC receive an interrupt?
+<details class="ans"><summary>Answer</summary><div><p>As a memory write of the interrupt identity to the hart's IMSIC page.</p></div></details></li>
+<li>Why does virtualisation benefit from the AIA?
+<details class="ans"><summary>Answer</summary><div><p>Guest interrupt files let devices deliver interrupts straight to a virtual hart without the hypervisor emulating each one.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="riommu" title="The RISC-V IOMMU">
+<p class="lede">Devices that do DMA can read and write any memory unless something stops them. An IOMMU translates and checks every device access, so a device sees only the memory its driver or its virtual machine owns. The RISC-V IOMMU specification 1.0 was ratified in 2023.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Explain why an SoC with DMA-capable devices needs an IOMMU</li><li>Describe the RISC-V IOMMU's data structures and queues</li><li>Know its software status</li></ul></div>
+
+<h3>Why</h3>
+<div class="tw"><table class="tight">
+<tr><th>Without an IOMMU</th><th>With one</th></tr>
+<tr><td>a buggy or malicious device can overwrite the kernel</td><td>each device is confined to its own address space</td></tr><tr><td>a device in a virtual machine needs the hypervisor to copy data</td><td>the device uses guest addresses directly (pass-through)</td></tr><tr><td>contiguous physical buffers needed for large DMA</td><td>scattered pages look contiguous to the device</td></tr>
+</table></div>
+
+<h3>How it works</h3>
+<div class="tw"><table class="tight">
+<tr><th>Structure</th><th>Role</th></tr>
+<tr><td>Device directory table</td><td>indexed by device ID (for PCIe, the requester ID): a device context per device</td></tr><tr><td>Device context</td><td>enables translation, points to the first-stage and second-stage page tables, or to a process directory</td></tr><tr><td>Process directory table</td><td>per process address space (PASID) for shared virtual addressing</td></tr><tr><td>Page tables</td><td>the same formats as the harts (Sv39, Sv48, Sv57; Sv32 for 32-bit), two stages for virtual machines</td></tr><tr><td>Command queue</td><td>software writes invalidation and fence commands (IOTINVAL, IOFENCE)</td></tr><tr><td>Fault queue</td><td>the IOMMU reports translation faults to software</td></tr><tr><td>IOATC</td><td>the IOMMU's translation cache; PCIe ATS lets devices cache translations too</td></tr>
+</table></div>
+<p>The IOMMU can also translate MSI writes to the IMSICs of the AIA, so interrupts from pass-through devices reach the right virtual hart.</p>
+
+<h3>Status</h3>
+<ul><li>The base specification is at version 1.0 with ratified extensions for QoS identifiers and invalidation refinements.</li><li>Linux added its RISC-V IOMMU driver in version 6.13 (it is not in the 6.12 tree used in this volume); the driver requires a 64-bit kernel.</li><li>QEMU emulates it (<code>riscv-iommu-pci</code> and a platform device on the virt machine).</li><li>For this book's 32-bit SoC: the DMA engine is trusted and coherent; an IOMMU becomes necessary with PCIe, virtualisation or untrusted devices.</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What indexes the device directory table?
+<details class="ans"><summary>Answer</summary><div><p>The device ID; for PCIe, the requester ID of the function.</p></div></details></li>
+<li>Why does an IOMMU need a command queue?
+<details class="ans"><summary>Answer</summary><div><p>So software can invalidate cached translations and fence after it changes page tables.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="rtosport" title="Porting Zephyr and FreeRTOS to a new RISC-V SoC">
+<p class="lede">Not every product runs Linux. Small and real-time systems run an RTOS. Porting one to a new RISC-V SoC is a short list of well-defined pieces: start-up code, the timer, the interrupt controller, the console and a board description.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>List the pieces of an RTOS port</li><li>Port FreeRTOS's RISC-V port to this SoC</li><li>Describe a Zephyr board and SoC definition</li></ul></div>
+
+<h3>The pieces</h3>
+<div class="tw"><table class="tight">
+<tr><th>Piece</th><th>FreeRTOS</th><th>Zephyr</th></tr>
+<tr><td>CPU and context switch</td><td><code>portable/GCC/RISC-V</code> (ready)</td><td><code>arch/riscv</code> (ready)</td></tr><tr><td>Tick timer</td><td><code>configMTIME_BASE_ADDRESS</code>, <code>configMTIMECMP_BASE_ADDRESS</code> for the CLINT</td><td>the RISC-V machine timer driver, from the device tree</td></tr><tr><td>Interrupt controller</td><td>your PLIC claim and complete in the external interrupt handler</td><td>the PLIC driver, from the device tree</td></tr><tr><td>Console</td><td>your UART putchar</td><td>the ns16550 driver</td></tr><tr><td>Board</td><td><code>FreeRTOSConfig.h</code>, linker script, start-up</td><td>a board directory with <code>board.yml</code>, a devicetree <code>.dts</code>, Kconfig defaults; an SoC directory if the SoC is new</td></tr>
+</table></div>
+
+<h3>FreeRTOS on this SoC</h3>
+<p>Volume 14's real-time kernel (<a href="@rtos">@@T:rtos@@</a>) shows the mechanism. With FreeRTOS: set <code>configMTIME_BASE_ADDRESS</code> to 0x0200BFF8 and <code>configMTIMECMP_BASE_ADDRESS</code> to 0x02004000 (the CLINT of this SoC), <code>configCPU_CLOCK_HZ</code> and <code>configTICK_RATE_HZ</code>, point <code>mtvec</code> to <code>freertos_risc_v_trap_handler</code>, and forward external interrupts from the PLIC.</p>
+
+<h3>Zephyr on this SoC</h3>
+<p>Zephyr uses a device tree like Linux: the SoC's <code>.dtsi</code> lists the same nodes as <a href="@dtsoc">@@T:dtsoc@@</a> with Zephyr's bindings (<code>sifive,clint0</code>, <code>sifive,plic-1.0.0</code>, <code>ns16550</code>), and a board <code>.dts</code> adds memory sizes and the console. <code>west build -b &lt;board&gt; samples/hello_world</code> then builds without new driver code; the atlas peripherals need small Zephyr drivers like their Linux ones.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What must a FreeRTOS RISC-V port be told about the timer?
+<details class="ans"><summary>Answer</summary><div><p>The addresses of mtime and mtimecmp in the CLINT, and the clock and tick rates.</p></div></details></li>
+</ol>
+</chapter>
+

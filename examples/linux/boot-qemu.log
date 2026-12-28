@@ -1,0 +1,29 @@
+# Selected lines of the boot log of build_and_boot.sh (QEMU 8.2, OpenSBI 1.5.1, Linux 6.12 rv32_defconfig)
+OpenSBI v1.5
+Platform Name             : riscv-virtio,qemu
+Platform HART Count       : 2
+Platform Timer Device     : aclint-mtimer @ 10000000Hz
+Firmware Base             : 0x80000000
+Domain0 Next Address      : 0x80400000
+Boot HART ISA Extensions  : sstc,zicntr,zihpm,zicboz,zicbom,sdtrig,svadu
+[    0.000000] Linux version 6.12.0 (root@vm) (riscv64-linux-gnu-gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #1 SMP Mon Dec 28 14:50:28 UTC 2026
+[    0.000000] Machine model: riscv-virtio,qemu
+[    0.000000] SBI specification v2.0 detected
+[    0.000000] SBI implementation ID=0x1 Version=0x10005
+[    0.000000] Kernel command line: console=ttyS0 earlycon=sbi
+[    0.093439] smp: Brought up 1 node, 2 CPUs
+[    0.105542] Memory: 94764K/126976K available (9352K kernel code, 8860K rwdata, 4096K rodata, 4245K init, 337K bss, 31368K reserved, 0K cma-reserved)
+[    0.256290] iommu: Default domain type: Translated
+[    0.256480] iommu: DMA domain TLB invalidation policy: strict mode
+[    0.867904] Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
+[    0.892112] 10000000.serial: ttyS0 at MMIO 0x10000000 (irq = 12, base_baud = 230400) is a 16550A
+[    1.139308] Freeing unused kernel image (initmem) memory: 4244K
+[    1.140415] Run /init as init process
+Hello from user space on RV32 Linux (Silicon Atlas)
+processor	: 0
+mmu		: sv32
+processor	: 1
+mmu		: sv32
+MemTotal:          99852 kB
+init: done, powering off
+[    1.177019] reboot: Power down

@@ -3,7 +3,7 @@
 // welcome and privacy pages, the API (which checks its own access) and a few files those pages need stay open.
 // Without that configuration the site is served exactly as before.
 import { currentUser, gateOn, profileDone, setCookie } from '../server/lib.js';
-const OPEN = [/^\/login(\.html)?$/, /^\/privacy(\.html)?$/, /^\/api\//, /^\/robots\.txt$/, /^\/404(\.html)?$/, /^\/assets\/brand\//, /^\/favicon/];
+const OPEN = [/^\/login(\.html)?$/, /^\/privacy(\.html)?$/, /^\/api\//, /^\/robots\.txt$/, /^\/404(\.html)?$/, /^\/assets\/brand\//, /^\/cert(\.html)?$/, /^\/favicon/];
 const PROFILE = /^\/welcome(\.html)?$/;
 const redirect = (to, extra) => { const h = new Headers({ location: to, 'cache-control': 'no-store' }); if (extra) h.append('set-cookie', extra); return new Response(null, { status: 302, headers: h }); };
 export async function onRequest({ request, env, next }) {

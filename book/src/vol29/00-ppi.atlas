@@ -1,0 +1,185 @@
+@part I | Power analysis and sign-off
+
+@chapter poweranalysis | Power analysis: from estimates to sign-off
+> Power decides the package, the battery, the cooling and often the price. It is estimated at every stage, each time with better data: architecture estimates, RTL power, gate-level power with real activity, and sign-off with parasitics. Each stage has its typical error.
+goals: Separate the components of power; Run RTL and gate-level power with activity; Explain vectorless and vector-based analysis; Know the accuracy at each stage
+
+## The components
+| Component | Formula | Depends on |
+| Switching (dynamic) | alpha x C x V^2 x f | activity alpha, switched capacitance, voltage, frequency |
+| Internal (short-circuit and internal nodes) | from the Liberty power tables | input slew, load |
+| Leakage | per cell from Liberty, per input state | threshold voltage flavour, temperature (roughly doubles every 10 to 20 C at advanced nodes), voltage |
+| Glitch | extra transitions before outputs settle | logic depth, unbalanced paths; seen only with timing-aware simulation |
+Clock trees often take 20 to 40% of dynamic power: every clock buffer toggles twice per cycle.
+
+## The stages
+| Stage | Input | Tools | Typical error |
+| Architecture | energy per operation x operation counts | spreadsheets, models | 30 to 50% |
+| RTL power | RTL + activity (SAIF, VCD, FSDB) | Synopsys PrimePower RTL, Cadence Joules, Ansys PowerArtist | 15 to 25% |
+| Gate level, no layout | netlist + activity + wire-load estimate | PrimePower, Voltus, PrimeTime PX | 10 to 15% |
+| Sign-off | netlist + parasitics (SPEF) + timing-aware activity | PrimePower, Voltus | about 5% against silicon, when activity is right |
+
+## Activity
+- Vector-based: activity from simulation or emulation of a real use case (@emul); accurate for that case only.
+- Vectorless: default toggle rates (for example 10 to 20% on data, propagated through logic); fast, for early estimates and for IR-drop coverage.
+- Use cases: idle, typical, peak (the worst realistic workload), and power virus (worst possible, for the power-delivery limit).
+
+## Reducing power, by stage
+| Stage | Lever |
+| Architecture | the right amount of parallelism at a lower voltage; accelerators for the hot kernels; data movement |
+| RTL | clock gating (often 20 to 40% dynamic saving), operand isolation, avoiding needless toggles, memory light-sleep |
+| Implementation | multi-Vt cell swap, sizing, clock tree with fewer buffers, multi-bit flops |
+| System | DVFS and power gating (@upf), race to idle against slow and steady |
+
+?? Why does clock gating save so much? || The clock net and every flop's internal clock load toggle every cycle; gating stops them for idle registers.
+?? What is a power virus used for? || Finding the maximum current the power delivery network and the package must support.
+
+@chapter emir | IR drop and electromigration
+> Every cell takes current from the power grid. The grid's resistance makes the supply voltage at the cell lower than at the pad (IR drop), and sudden current steps make it dip further (dynamic drop). High current density slowly moves metal atoms (electromigration) until a wire opens. Both are signed off before tape-out.
+goals: Separate static and dynamic IR drop; Set IR budgets and fix violations; Explain electromigration and its limits; Run an EM/IR sign-off
+
+## IR drop
+| Kind | Cause | Analysis |
+| Static | average current x grid resistance | average power per cell, DC solve of the grid |
+| Dynamic | current surges (clock edges, many cells switching) through grid resistance and package inductance, softened by decap | time-domain simulation over a few cycles with vectors or vectorless switching |
+Budget: often about 5% of supply for static and 10% for dynamic, split between package and die; the timing libraries' voltage must cover it, or timing is checked with the actual drop per instance (IR-aware STA).
+Tools: Ansys RedHawk-SC, Cadence Voltus.
+
+## Fixes
+- More straps or wider straps in the upper metals, more vias in stacks.
+- Decoupling capacitance near switching hot spots (decap cells, or MIM and deep-trench capacitors where offered).
+- Spreading high-activity cells; staggering clock edges; avoiding many flops switching together.
+- More bumps or pads on the power rails; better package planes (@pdn).
+
+## Electromigration
+Current pushes metal atoms; over years voids open the wire or hillocks short it. Mean time to failure follows Black's equation, MTTF = A x J^-n x exp(Ea / kT), with current density J and temperature T. The PDK gives the allowed current density per layer, width and temperature, for DC (power) and RMS and peak (signals).
+| Net type | Concern |
+| Power grid | average (DC) current, high in lower metals near cells |
+| Clock and high-activity signals | RMS current heating and average current |
+| I/O and analog | high current, wide wires and many vias |
+?? What is the difference between static and dynamic IR drop? || Static is the steady drop from average current; dynamic adds the transient drop from current surges and package inductance, reduced by decap.
+?? Which two quantities make electromigration worse fastest? || Current density and temperature (Black's equation).
+
+@chapter budgets | Power and thermal budgets for a product
+> A chip's power is limited by what the product can deliver and remove: a phone at a few watts, a laptop at tens, a server accelerator at hundreds to over a thousand watts. The budget flows down from the product to the chip, to the blocks, and back up as measured numbers.
+goals: Build a power budget top-down; Relate power to junction temperature; Use the budget to steer design
+
+## The budget
+| Level | Example (a mobile SoC, sustained) |
+| Product | 3 to 5 W sustained for the whole phone's SoC before skin temperature limits |
+| Chip | CPU cluster, GPU, NPU, modem, memory interface, I/O and leakage, each with a share |
+| Block | each IP's share at its use case, tracked from architecture to sign-off |
+The tracker lists every block's estimate, the stage it came from and its error; the total plus uncertainty must fit.
+
+## Junction temperature
+T_junction = T_ambient + P x theta_JA (junction-to-ambient thermal resistance, C/W). With the package and heat sink split: theta_JA = theta_JC + theta_CS + theta_SA. Leakage rises with temperature, so a hot chip leaks more and heats more: check that the loop converges below the maximum junction temperature (often 105 or 125 C).
+?? A chip dissipates 10 W with theta_JA of 4 C/W at 45 C ambient. What is the junction temperature? || 45 + 10 x 4 = 85 C (before the leakage feedback is considered).
+
+@part II | Package and integrity
+
+@chapter pkgbasics | Packages: from wire bond to flip chip
+> The package carries signals and power from the die to the board, spreads heat and protects the die. Its type sets the number of I/Os, the electrical performance and the cost.
+goals: Compare the main package types; Explain bumps, substrate and balls; Choose a package for a product
+
+## Types
+| Type | Die connection | I/Os | Use |
+| QFN, QFP (lead frame) | wire bond | tens to about 200 | microcontrollers, sensors, analog |
+| Wire-bond BGA | wire bond to a laminate substrate | up to several hundred | mid-range SoCs |
+| Flip-chip BGA (FCBGA) | solder bumps or copper pillars on the die face, down to a laminate substrate | thousands | CPUs, GPUs, networking |
+| Wafer-level chip-scale (WLCSP) | balls directly on the die (fan-in) | tens to a few hundred | phones, small dies |
+| Fan-out wafer level (InFO and others) | moulded die with redistribution layers | hundreds to thousands | mobile application processors |
+| 2.5D and 3D (@advpkg) | interposer, bridges or stacked dies | tens of thousands of die-to-die connections | HBM, chiplets |
+
+## Inside a flip-chip package
+| Part | Role |
+| Bumps (C4) or micro-bumps and copper pillars | die to substrate, about 100 to 150 um pitch for C4 |
+| Substrate | build-up layers with fine lines and microvias, a core with planes |
+| Balls | substrate to board, often 0.8 to 1.0 mm pitch for large BGAs |
+| Lid and thermal interface material | heat path to the heat sink |
+| Underfill | absorbs thermal-expansion stress between die and substrate |
+
+## Choosing
+Pin count and power determine the type; signal speed sets the substrate layers; heat sets lid and material; volume and cost decide between suppliers (OSATs: ASE, Amkor, JCET and others, and foundries' own advanced packaging).
+?? Why is underfill used under a flip-chip die? || To spread the mechanical stress from different thermal expansion of die and substrate, protecting the bumps.
+
+@chapter advpkg | Advanced packaging: interposers, bridges, hybrid bonding and chiplets
+> When one die is too big, too expensive or mixes processes, the system is split into chiplets joined in one package. The joining technology sets the die-to-die bandwidth, energy per bit and cost.
+goals: Compare 2.5D interposers, bridges and 3D stacking; Relate bump pitch to bandwidth density; Plan a chiplet system with UCIe
+
+## The options
+| Technology | Examples | Connection pitch | Bandwidth density |
+| Organic substrate (standard package) | UCIe-S | 100 to 130 um bumps | lowest |
+| Silicon interposer (2.5D) | TSMC CoWoS-S | 40 to 55 um micro-bumps | high; carries HBM |
+| Silicon bridge in a substrate | Intel EMIB, TSMC CoWoS-L local silicon interconnect | 45 to 55 um | high, at lower cost than a full interposer |
+| Fan-out with redistribution layers | TSMC InFO, CoWoS-R | 40 um and up | medium to high |
+| 3D micro-bump stacking | Intel Foveros (36 um) | 25 to 50 um | very high |
+| Hybrid bonding (copper to copper, no solder) | TSMC SoIC, Intel Foveros Direct, UCIe-3D | 1 to 10 um | highest |
+Bandwidth per mm2 grows roughly with 1/pitch^2; energy per bit falls as wires get shorter.
+
+## Planning a chiplet system
+- Partition: what goes on the leading-edge node (compute) and what on older nodes (I/O, analog, SRAM-heavy parts).
+- Die-to-die interface: UCIe or a proprietary link; bandwidth per edge millimetre and latency budget (@linknow).
+- Known-good die: each chiplet must be tested before assembly; UCIe 2.0's manageability and DFx help.
+- Thermal: stacked dies trap heat; hot dies go on top or near the heat sink.
+- Power delivery: through the interposer or bridges, with TSVs in 3D.
+- Supply chain: dies from different fabs, assembly at one site, yield of the whole package = product of die and assembly yields.
+?? Why does hybrid bonding give so much more bandwidth than micro-bumps? || The connection pitch shrinks from tens of microns to a few or below, so connections per mm2 grow by orders of magnitude.
+?? How does package yield depend on its chiplets? || It is the product of each known-good die's test escape rate and the assembly yield, so testing dies before assembly is essential.
+
+@chapter si | Signal integrity
+> At tens of gigabits a wire is a transmission line. Reflections, loss, crosstalk and jitter close the eye. Signal integrity analysis makes sure the receiver can still tell a one from a zero, across the die, package and board.
+goals: Name the effects that close an eye; Use impedance and loss budgets; Analyse a channel end to end
+
+## Effects
+| Effect | Cause | Remedy |
+| Reflection | impedance discontinuities (vias, connectors, package) | controlled impedance (often 85 or 100 ohm differential), back-drilled vias, termination |
+| Loss | conductor (skin effect) and dielectric loss, growing with frequency | low-loss materials, shorter channels, equalisation (@equalise) |
+| Crosstalk | coupling between neighbouring traces | spacing, ground shielding, differential signalling |
+| Jitter | clock noise, supply noise, inter-symbol interference | clean PLLs, supply filtering, equalisation |
+| Simultaneous switching noise | many outputs switching through shared supply inductance | more power and ground pins, slower edges |
+
+## Analysis
+- Extract the channel as S-parameters (die, package, board, connector, cable).
+- Simulate with the transmitter and receiver models (IBIS-AMI) to get the eye and BER at the target rate.
+- Compare against the standard's channel requirements (for example insertion loss at Nyquist).
+?? Why are 100 ohm differential pairs used for high-speed links? || They control impedance to avoid reflections, and differential signalling rejects common-mode noise and crosstalk.
+
+@chapter pdn | Power integrity and the power-delivery network
+> The power delivery network runs from the regulator through the board, package and die grid to every transistor. Its impedance must stay below a target over a wide frequency range, or the supply droops when the load changes.
+goals: Compute a target impedance; Place decoupling across frequency; Analyse chip-package-board power together
+
+## Target impedance
+Z_target = allowed ripple / transient current. For 0.75 V with 5% allowed ripple and a 20 A load step: Z_target = 0.0375 / 20 = 1.9 milliohm.
+
+## Who handles which frequencies
+| Frequency | Provided by |
+| DC to tens of kHz | voltage regulator (VRM) control loop |
+| Tens of kHz to a few MHz | bulk capacitors on the board |
+| A few MHz to about 100 MHz | ceramic capacitors on the board and package |
+| About 100 MHz and up | on-die capacitance and decap cells, package capacitors under the die |
+The package and board inductance with on-die capacitance makes a resonance, typically between 50 and 200 MHz; its peak must stay under Z_target, or a workload repeating near that frequency causes large droops.
+
+## Chip-package-system analysis
+The die's power model (current over time from the power tools) drives a model of the package and board; the analysis returns the voltage at the die. Adaptive clocking and droop detectors react to remaining droops in nanoseconds.
+?? Compute Z_target for a 1.0 V rail, 3% ripple, 50 A step. || 0.03 / 50 = 0.6 milliohm.
+?? What makes the first-droop resonance? || Package and board inductance resonating with the on-die capacitance.
+
+@chapter thermal | Thermal design
+> Heat sets how long a chip can run at full speed. Thermal analysis predicts temperatures across the die and package, and the chip uses sensors and throttling to stay safe.
+goals: Model the heat path; Find and fix hot spots; Design thermal management in the chip
+
+## The heat path
+Junction to case (die, thermal interface, lid), case to sink (second thermal interface), sink to air or liquid. Each is a thermal resistance; power density matters as much as total power, because a 1 mm2 hot spot can be tens of degrees above the die average.
+
+## Analysis
+- Die-level: power map from the power tools on a grid, solved with the package model (Ansys RedHawk-SC Electrothermal, Cadence Celsius).
+- System-level: computational fluid dynamics of the enclosure.
+- 3D stacks: lower dies cannot reach the heat sink directly; thermal TSVs and placement decide.
+
+## Thermal management in the chip
+| Feature | Role |
+| Thermal sensors (diodes, ring oscillators) at hot spots | measure temperature |
+| Throttling | lower frequency and voltage when hot (DVFS) |
+| Thermal trip | shut down above an absolute limit |
+| Power capping | a power limit enforced by firmware using power estimates |
+?? Why does power density matter and not only total power? || Heat spreads limitedly in silicon, so a small high-power area becomes much hotter than the average.

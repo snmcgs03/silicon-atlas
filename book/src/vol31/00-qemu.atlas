@@ -1,0 +1,54 @@
+@part I | Linux on this SoC
+
+@chapter linuxqemu | Booting RV32 Linux on QEMU, step by step
+> Volume 14 listed what Linux needs from this SoC (@linuxpath). This volume does it. The first step is the one every bring-up team takes: boot the same software stack on QEMU's virt machine, which has the same kind of CPU, interrupt controllers and UART, so that later failures on the SoC are hardware problems, not software ones.
+goals: Build OpenSBI and the kernel for RV32; Build a one-file initramfs with the kernel's nolibc; Boot on QEMU and read the log line by line; Reproduce the whole run with one script
+
+## The pieces
+| Piece | Version used here | Role |
+| OpenSBI | 1.5.1, `PLATFORM=generic`, 32-bit | M-mode firmware: SBI services, PMP, starts the kernel in S-mode |
+| Linux | 6.12 (a long-term release), `rv32_defconfig` | the kernel, with the initramfs built in |
+| init | 25 lines of C with `tools/include/nolibc` | the first user process: prints, reads `/proc`, powers off |
+| QEMU | 8.2.2, `qemu-system-riscv32 -M virt` | two RV32 harts, CLINT (ACLINT), PLIC, 16550 UART, 128 MiB |
+| Compiler | Ubuntu's `riscv64-linux-gnu-gcc` 13.3 | builds RV32 code with `-march=rv32... -mabi=ilp32` |
+Ubuntu's QEMU package ships only the 64-bit OpenSBI, so the 32-bit firmware is built from source.
+
+## One script does everything
+`examples/linux/build_and_boot.sh` clones OpenSBI and Linux, builds both, builds the init, boots QEMU and then builds this SoC's drivers (@atlasdrv). On Ubuntu 24.04 or WSL, after installing the packages named at its top: `bash examples/linux/build_and_boot.sh`. The work goes to `$HOME/rv32linux`.
+@include examples/linux/build_and_boot.sh
+
+## The init
+The kernel runs `/init` from the initramfs as process 1. Here it mounts `/proc`, prints `/proc/cpuinfo` and `/proc/meminfo`, and calls `reboot(LINUX_REBOOT_CMD_POWER_OFF)`, which reaches QEMU's test device through SBI and ends the run. nolibc provides the system calls without a C library, so no RV32 libc is needed.
+@include examples/linux/init.c
+
+## The boot log, read line by line
+Selected lines from this run (the full log is about 300 lines):
+| Line | Meaning |
+| `OpenSBI v1.5` ... `Platform HART Count : 2` | firmware runs and found both harts from QEMU's device tree |
+| `Platform Timer Device : aclint-mtimer @ 10000000Hz` | the machine timer at 10 MHz (QEMU's timebase) |
+| `Firmware Base : 0x80000000`, `Domain0 Next Address : 0x80400000` | OpenSBI at the start of RAM, the kernel 4 MiB above it |
+| `Boot HART ISA Extensions : sstc,...` | Sstc lets the kernel program its own timer without an SBI call |
+| `Linux version 6.12.0 ... riscv64-linux-gnu-gcc 13.3.0` | the kernel starts in S-mode |
+| `SBI specification v2.0 detected` | the kernel found OpenSBI's interface |
+| `smp: Brought up 1 node, 2 CPUs` | the second hart started through SBI HSM |
+| `Memory: 94764K/126976K available` | 128 MiB minus firmware, kernel and reservations |
+| `10000000.serial: ttyS0 at MMIO 0x10000000 ... is a 16550A` | the 8250 driver probed the UART from the device tree |
+| `Run /init as init process` | user space begins |
+| `Hello from user space on RV32 Linux (Silicon Atlas)` | the init's first output |
+| `mmu : sv32` for both processors | 32-bit virtual memory on each hart |
+| `MemTotal: 99852 kB` | what user space sees |
+| `reboot: Power down` | the init powered off through SBI |
+The whole run takes about 1.2 seconds of simulated time. The selected lines are in `examples/linux/boot-qemu.log`.
+
+## From QEMU virt to this SoC
+| | QEMU virt | This SoC |
+| UART | 16550 at 0x1000_0000 | 16550-compatible at 0x1000_0000 |
+| Timer and IPIs | ACLINT at 0x0200_0000 | CLINT at 0x0200_0000 |
+| External interrupts | PLIC at 0x0C00_0000 | PLIC at 0x0C00_0000 |
+| RAM | 128 MiB at 0x8000_0000 | 1 MiB in simulation; DDR on the FPGA board |
+| Other devices | virtio | atlas GPIO, DMA, watchdog, SPI, timer, I2C, RTC |
+The address map was chosen to match, so the same kernel configuration is the starting point for both: the device tree changes (@dtsoc), and the kernel's ISA options must not exceed the SoC's cores (@kbuild). Booting this kernel on the SoC itself is the next step (@socboot), not yet done in this book.
+!! A kernel built for extensions the target lacks fails at boot. QEMU's virt CPU has more extensions than this SoC's cores; build with the SoC's ISA in mind (@kbuild).
+?? Why boot on QEMU before the SoC? || To prove the software stack first, so later failures on the SoC can be attributed to hardware.
+?? What does "Domain0 Next Address : 0x80400000" tell you? || OpenSBI will start the next stage (the kernel) at RAM base plus 4 MiB.
+?? How does the init end the run? || It calls reboot with power-off, which goes through SBI to QEMU's test device.

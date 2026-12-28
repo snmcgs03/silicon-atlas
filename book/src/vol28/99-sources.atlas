@@ -1,0 +1,9 @@
+@chapter v28-sources | Sources and further reading
+| Topic | Source |
+| Quantitative architecture | J. Hennessy, D. Patterson, <i>Computer Architecture: A Quantitative Approach</i>, 6th edition |
+| Analytic models | G. Amdahl (1967); J. Gustafson (1988); J. D. C. Little, "A proof for the queuing formula L = lambda W", 1961; L. Kleinrock, <i>Queueing Systems</i> |
+| Workloads | T. Sherwood et al., "Automatically characterizing large scale program behavior" (SimPoint), ASPLOS 2002; A. Yasin, "A top-down method for performance analysis", ISPASS 2014 |
+| Simulators | gem5 documentation (gem5.org); IEEE 1666-2023 SystemC with TLM-2.0 |
+| Performance counters | RISC-V privileged specification (hpmcounters) and the Sscofpmf extension |
+| Networks-on-chip | W. Dally, B. Towles, <i>Principles and Practices of Interconnection Networks</i>, 2004; N. Jerger, T. Krishna, L.-S. Peh, <i>On-Chip Networks</i>, 2nd edition |
+| Turn model | C. Glass, L. Ni, "The turn model for adaptive routing", ISCA 1992 |

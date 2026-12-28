@@ -1,0 +1,102 @@
+@part III | Running a chip business
+
+@chapter bizmodels | Business models of the semiconductor industry
+> A chip company makes money in one of a few ways: selling chips it designs, licensing designs others build into their chips, designing for others, or making chips for others. The model decides the team, the capital and the risks.
+goals: Compare fabless, IP, design-services, foundry and IDM models; Understand where value and margins sit; Pick a model for a start-up
+
+## The models
+| Model | Sells | Capital | Examples of the model |
+| Fabless | chips, made by a foundry | design teams, EDA, IP, masks, inventory | Qualcomm, NVIDIA, AMD, Broadcom, MediaTek |
+| IP licensing | designs (cores, interfaces) for others' chips | engineering; little inventory | Arm, Synopsys and Cadence IP, SiFive, Imagination |
+| Design services | engineering hours, tape-out projects | people | many service companies, including in India |
+| Foundry | manufacturing | fabs (tens of billions of dollars) | TSMC, Samsung Foundry, GlobalFoundries, UMC, SMIC |
+| IDM | designs and makes its own chips | both | Intel, Texas Instruments, Infineon, NXP (partly), Micron |
+| OSAT | assembly and test | factories | ASE, Amkor, JCET |
+
+## Where value sits
+- Design and IP carry the highest margins per unit of capital; foundries and memory carry high capital and cycles.
+- A fabless company's gross margin is price minus cost of goods (wafer, package, test, yield loss); operating costs are mostly engineering and EDA.
+- IP companies earn up-front licence fees and per-unit royalties; their revenue lags design wins by years.
+
+## For a start-up
+| If the team has | Consider |
+| a differentiated product idea and a customer pulling for it | fabless product |
+| deep expertise in an interface or core but no product channel | IP |
+| strong engineers and no funding yet | services first, product later (a common path; keep the product team separate) |
+?? Why does an IP company's revenue lag its design wins? || Royalties are paid only when customers' chips ship, often years after the licence is signed.
+
+@chapter bizproduct | From customer to product: requirements, briefs and datasheets
+> A chip is a product only if someone buys it. Product definition turns customer problems into requirements, the requirements into a specification, and the specification into documents customers read: a product brief, a datasheet, a reference manual.
+goals: Run product definition with customers; Write a product brief and a datasheet; Plan the documents a customer needs to design in
+
+## Product definition
+| Step | Output |
+| Talk to customers and channel partners; collect their problems, not their solutions | interview notes, ranked needs |
+| Size the market | units per year, price per unit, competing products and their prices |
+| Requirements | performance, power, cost target, package, interfaces, software, certifications |
+| Commit | market requirements document signed by business and engineering |
+
+## The documents a customer needs
+| Document | Content |
+| Product brief (2 pages) | what it is, key features, block diagram, target applications |
+| Datasheet | pin-out, electrical characteristics (absolute maximum ratings, recommended operating conditions, DC and AC tables at stated conditions), timing diagrams, package drawing, ordering information |
+| Reference manual | every register and feature for software |
+| Errata | known issues per stepping (@errata) |
+| Hardware design guide and reference schematic | power sequencing, decoupling, layout rules |
+| Software: SDK, drivers, examples | customers' time to first result |
+| Safety manual, security target (where needed) | @seooc |
+Datasheet numbers come from characterisation with guard bands (@charact); "typical" values say at which conditions.
+
+?? What does a datasheet's "absolute maximum ratings" table mean? || Stress limits beyond which the part may be damaged; it is not guaranteed to work there, only to survive.
+
+@chapter bizcost | Unit cost, NRE and price
+> Whether a chip makes money depends on a few numbers: die size, wafer price, yield, package and test costs, the one-time engineering cost and the volume over which it is spread. A small model makes the trade-offs visible early.
+goals: Compute dies per wafer and yield; Build unit cost from die to packaged part; Amortise NRE over volume and set a price
+
+## The model
+| Quantity | Formula or source |
+| Gross dies per wafer | pi (d/2)^2 / A - pi d / sqrt(2A), with d the usable wafer diameter and A the die area |
+| Die yield | negative binomial (1 + A D0 / alpha)^-alpha, or Poisson exp(-A D0) (@yieldramp) |
+| Good die cost | wafer price / (gross dies x yield) |
+| Unit cost | (good die + package + test) / final test yield |
+| NRE per unit | (masks + IP licences + EDA + team + qualification) / lifetime volume |
+| Price | (unit cost + NRE per unit) / (1 - target gross margin) |
+`examples/business/chipcost.py` computes it for two illustrative cases (inputs are assumptions, not quotes):
+| Case | Die | Gross dies | Yield | Unit cost | At volume | Price at 55% margin |
+| 28 nm microcontroller-class | 12 mm2 | 5,468 | 98.8% | $0.80 | 10 million: $1.20 with NRE | $2.67 |
+| 5 nm accelerator | 400 mm2 | 137 | 68.7% | $390 | 200,000: $1,140 with NRE | $2,534 |
+@include examples/business/chipcost.py
+
+## What the numbers say
+- Small chips: NRE dominates until volumes reach millions; package and test are a large share of unit cost.
+- Large chips at advanced nodes: wafer price and yield dominate; splitting into chiplets can raise yield at the cost of packaging (@advpkg).
+- Gross margin pays for the next chip: semiconductor product companies typically aim well above 50%.
+?? Doubling a die from 200 to 400 mm2 roughly halves gross dies. What else happens to cost per good die? || Yield also falls, so cost per good die more than doubles.
+?? Why does NRE matter more for small chips? || Their unit cost is low, so a fixed engineering cost spread over the volume is a large share of each unit.
+
+@chapter bizfund | Funding and building a chip start-up
+> Chips need more money and more time before first revenue than most start-ups. This chapter lays out the stages, what investors look for, and the government programmes that help, with India's as the worked example.
+goals: Plan the funding stages to first revenue; Know what investors and customers check; Use government design programmes where eligible
+
+## The stages
+| Stage | Milestone | Typical use of money |
+| Pre-seed / seed | team, architecture, a customer letter of intent, FPGA prototype or test chip plan | first engineers, EDA access, IP evaluation |
+| Series A | test chip or first product tape-out; design wins in progress | masks, IP licences, verification, bring-up |
+| Series B and later | production silicon, qualification, ramp | production masks, inventory, sales and support |
+Time from founding to revenue is often three to five years; the plan must survive a respin.
+
+## What investors and customers check
+- A real customer problem with a named buyer and a price.
+- A team that has shipped silicon before, in each critical area (architecture, design, verification, physical design, software).
+- A plan for IP: what is built, what is licensed, and the royalties.
+- A realistic schedule with a respin buffer, and the cost model (@bizcost).
+
+## India: government support for chip design
+- The Semicon India Programme's Design Linked Incentive (DLI) scheme, run by MeitY through the India Semiconductor Mission, started in 2022: product design incentive of up to 50% of eligible expenditure capped at 15 crore rupees per application, and a deployment incentive of 6% to 4% of net sales over five years capped at 30 crore rupees, plus design infrastructure (a national EDA grid, IP cores, prototyping and post-silicon validation support).
+- Semicon 2.0 (guidelines issued in 2026) moves design support towards milestone-linked seed funding (50% of project cost, capped at 15 crore rupees per application for start-ups and MSMEs), equity co-investment or royalty-based funding for other companies, and a sales incentive on net sales for five years.
+- Terms, eligibility (domestic ownership rules) and the application process change: check the India Semiconductor Mission site (ism.gov.in) before planning around them.
+Other countries run similar programmes (for example the US and European Chips Acts); they mostly fund fabs, research and workforce, and some fund design start-ups.
+
+!! Government incentives reimburse or co-fund; they do not replace customers. A plan that works only with a grant is not yet a business.
+?? What two incentives did India's DLI scheme offer design companies from 2022? || A product design incentive of up to 50% of eligible expenditure (capped at 15 crore rupees) and a deployment incentive of 6% to 4% of net sales over five years (capped at 30 crore rupees).
+?? Why must a chip start-up's plan include a respin buffer? || First silicon often needs fixes; without time and money for another tape-out, one bug can end the company.

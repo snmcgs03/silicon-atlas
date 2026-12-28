@@ -19568,6 +19568,1142 @@
 "ms": 47
 },
 {
+"base": "xyroute",
+"op": "lt-le",
+"desc": "a comparison",
+"line": 8,
+"src": "module xyroute (\n  input  logic [1:0] cx, cy,    // this router\n  input  logic [1:0] dx, dy,    // the packet's destination\n  output logic [4:0] port       // one-hot: {local, south, north, west, east}\n);\n  always_comb\n    if (dx > cx)      port = 5'b00001;\n    else if (dx <= cx) port = 5'b00010;\n    else if (dy > cy) port = 5'b00100;\n    else if (dy < cy) port = 5'b01000;\n    else              port = 5'b10000;\nendmodule\n",
+"ms": 1087
+},
+{
+"base": "xyroute",
+"op": "lt-le",
+"desc": "a comparison",
+"line": 10,
+"src": "module xyroute (\n  input  logic [1:0] cx, cy,    // this router\n  input  logic [1:0] dx, dy,    // the packet's destination\n  output logic [4:0] port       // one-hot: {local, south, north, west, east}\n);\n  always_comb\n    if (dx > cx)      port = 5'b00001;\n    else if (dx < cx) port = 5'b00010;\n    else if (dy > cy) port = 5'b00100;\n    else if (dy <= cy) port = 5'b01000;\n    else              port = 5'b10000;\nendmodule\n",
+"ms": 216
+},
+{
+"base": "xyroute",
+"op": "gt-ge",
+"desc": "a comparison",
+"line": 7,
+"src": "module xyroute (\n  input  logic [1:0] cx, cy,    // this router\n  input  logic [1:0] dx, dy,    // the packet's destination\n  output logic [4:0] port       // one-hot: {local, south, north, west, east}\n);\n  always_comb\n    if (dx >= cx)      port = 5'b00001;\n    else if (dx < cx) port = 5'b00010;\n    else if (dy > cy) port = 5'b00100;\n    else if (dy < cy) port = 5'b01000;\n    else              port = 5'b10000;\nendmodule\n",
+"ms": 198
+},
+{
+"base": "xyroute",
+"op": "gt-ge",
+"desc": "a comparison",
+"line": 9,
+"src": "module xyroute (\n  input  logic [1:0] cx, cy,    // this router\n  input  logic [1:0] dx, dy,    // the packet's destination\n  output logic [4:0] port       // one-hot: {local, south, north, west, east}\n);\n  always_comb\n    if (dx > cx)      port = 5'b00001;\n    else if (dx < cx) port = 5'b00010;\n    else if (dy >= cy) port = 5'b00100;\n    else if (dy < cy) port = 5'b01000;\n    else              port = 5'b10000;\nendmodule\n",
+"ms": 204
+},
+{
+"base": "xyroute",
+"op": "not-cond",
+"desc": "a condition",
+"line": 7,
+"src": "module xyroute (\n  input  logic [1:0] cx, cy,    // this router\n  input  logic [1:0] dx, dy,    // the packet's destination\n  output logic [4:0] port       // one-hot: {local, south, north, west, east}\n);\n  always_comb\n    if (!(dx > cx))      port = 5'b00001;\n    else if (dx < cx) port = 5'b00010;\n    else if (dy > cy) port = 5'b00100;\n    else if (dy < cy) port = 5'b01000;\n    else              port = 5'b10000;\nendmodule\n",
+"ms": 216
+},
+{
+"base": "xyroute",
+"op": "not-cond",
+"desc": "a condition",
+"line": 8,
+"src": "module xyroute (\n  input  logic [1:0] cx, cy,    // this router\n  input  logic [1:0] dx, dy,    // the packet's destination\n  output logic [4:0] port       // one-hot: {local, south, north, west, east}\n);\n  always_comb\n    if (dx > cx)      port = 5'b00001;\n    else if (!(dx < cx)) port = 5'b00010;\n    else if (dy > cy) port = 5'b00100;\n    else if (dy < cy) port = 5'b01000;\n    else              port = 5'b10000;\nendmodule\n",
+"ms": 216
+},
+{
+"base": "xyroute",
+"op": "not-cond",
+"desc": "a condition",
+"line": 9,
+"src": "module xyroute (\n  input  logic [1:0] cx, cy,    // this router\n  input  logic [1:0] dx, dy,    // the packet's destination\n  output logic [4:0] port       // one-hot: {local, south, north, west, east}\n);\n  always_comb\n    if (dx > cx)      port = 5'b00001;\n    else if (dx < cx) port = 5'b00010;\n    else if (!(dy > cy)) port = 5'b00100;\n    else if (dy < cy) port = 5'b01000;\n    else              port = 5'b10000;\nendmodule\n",
+"ms": 188
+},
+{
+"base": "xyroute",
+"op": "not-cond",
+"desc": "a condition",
+"line": 10,
+"src": "module xyroute (\n  input  logic [1:0] cx, cy,    // this router\n  input  logic [1:0] dx, dy,    // the packet's destination\n  output logic [4:0] port       // one-hot: {local, south, north, west, east}\n);\n  always_comb\n    if (dx > cx)      port = 5'b00001;\n    else if (dx < cx) port = 5'b00010;\n    else if (dy > cy) port = 5'b00100;\n    else if (!(dy < cy)) port = 5'b01000;\n    else              port = 5'b10000;\nendmodule\n",
+"ms": 94
+},
+{
+"base": "xyroute",
+"op": "flip-cmp",
+"desc": "a comparison direction",
+"line": 7,
+"src": "module xyroute (\n  input  logic [1:0] cx, cy,    // this router\n  input  logic [1:0] dx, dy,    // the packet's destination\n  output logic [4:0] port       // one-hot: {local, south, north, west, east}\n);\n  always_comb\n    if (dx < cx)      port = 5'b00001;\n    else if (dx < cx) port = 5'b00010;\n    else if (dy > cy) port = 5'b00100;\n    else if (dy < cy) port = 5'b01000;\n    else              port = 5'b10000;\nendmodule\n",
+"ms": 39
+},
+{
+"base": "xyroute",
+"op": "flip-cmp",
+"desc": "a comparison direction",
+"line": 9,
+"src": "module xyroute (\n  input  logic [1:0] cx, cy,    // this router\n  input  logic [1:0] dx, dy,    // the packet's destination\n  output logic [4:0] port       // one-hot: {local, south, north, west, east}\n);\n  always_comb\n    if (dx > cx)      port = 5'b00001;\n    else if (dx < cx) port = 5'b00010;\n    else if (dy < cy) port = 5'b00100;\n    else if (dy < cy) port = 5'b01000;\n    else              port = 5'b10000;\nendmodule\n",
+"ms": 70
+},
+{
+"base": "tokbucket",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 11,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens - 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 147
+},
+{
+"base": "tokbucket",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 12,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens + 3'd1;\nendmodule\n",
+"ms": 123
+},
+{
+"base": "tokbucket",
+"op": "eq-ne",
+"desc": "an equality test",
+"line": 8,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens == 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 91
+},
+{
+"base": "tokbucket",
+"op": "eq-ne",
+"desc": "an equality test",
+"line": 11,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant && tokens == 3'd7) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 94
+},
+{
+"base": "tokbucket",
+"op": "land-lor",
+"desc": "a logical operator",
+"line": 8,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req || tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 99
+},
+{
+"base": "tokbucket",
+"op": "land-lor",
+"desc": "a logical operator",
+"line": 11,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick || !grant && tokens != 3'd7) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 104
+},
+{
+"base": "tokbucket",
+"op": "land-lor",
+"desc": "a logical operator",
+"line": 11,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant || tokens != 3'd7) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 126
+},
+{
+"base": "tokbucket",
+"op": "land-lor",
+"desc": "a logical operator",
+"line": 12,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens + 3'd1;\n    else if (grant || !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 95
+},
+{
+"base": "tokbucket",
+"op": "const",
+"desc": "a constant",
+"line": 8,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 1;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 103
+},
+{
+"base": "tokbucket",
+"op": "not-cond",
+"desc": "a condition",
+"line": 10,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (!(rst)) tokens <= 3'd4;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 86
+},
+{
+"base": "tokbucket",
+"op": "not-cond",
+"desc": "a condition",
+"line": 11,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (!(tick && !grant && tokens != 3'd7)) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 96
+},
+{
+"base": "tokbucket",
+"op": "not-cond",
+"desc": "a condition",
+"line": 12,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens + 3'd1;\n    else if (!(grant && !tick)) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 139
+},
+{
+"base": "tokbucket",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 10,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd5;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 105
+},
+{
+"base": "tokbucket",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 11,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant && tokens != 3'd6) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 136
+},
+{
+"base": "tokbucket",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 11,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens + 3'd2;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 81
+},
+{
+"base": "tokbucket",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 12,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd2;\nendmodule\n",
+"ms": 118
+},
+{
+"base": "tokbucket",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 10,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd3;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 124
+},
+{
+"base": "tokbucket",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 11,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens + 3'd0;\n    else if (grant && !tick) tokens <= tokens - 3'd1;\nendmodule\n",
+"ms": 117
+},
+{
+"base": "tokbucket",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 12,
+"src": "module tokbucket (\n  input  logic       clk, rst,\n  input  logic       tick,      // add one token\n  input  logic       req,       // initiator wants to send\n  output logic       grant,     // send now\n  output logic [2:0] tokens\n);\n  assign grant = req && tokens != 0;\n  always_ff @(posedge clk)\n    if (rst) tokens <= 3'd4;\n    else if (tick && !grant && tokens != 3'd7) tokens <= tokens + 3'd1;\n    else if (grant && !tick) tokens <= tokens - 3'd0;\nendmodule\n",
+"ms": 118
+},
+{
+"base": "wormlock",
+"op": "eq-ne",
+"desc": "an equality test",
+"line": 17,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req != 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 124
+},
+{
+"base": "wormlock",
+"op": "eq-ne",
+"desc": "an equality test",
+"line": 26,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt == 0) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 192
+},
+{
+"base": "wormlock",
+"op": "const",
+"desc": "a constant",
+"line": 22,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 1;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 152
+},
+{
+"base": "wormlock",
+"op": "const",
+"desc": "a constant",
+"line": 24,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 2;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 175
+},
+{
+"base": "wormlock",
+"op": "const",
+"desc": "a constant",
+"line": 26,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 1) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 132
+},
+{
+"base": "wormlock",
+"op": "bit",
+"desc": "a bit index",
+"line": 27,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[0];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 134
+},
+{
+"base": "wormlock",
+"op": "bit",
+"desc": "a bit index",
+"line": 28,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[0];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 207
+},
+{
+"base": "wormlock",
+"op": "bit",
+"desc": "a bit index",
+"line": 29,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[0]];\n    end\nendmodule\n",
+"ms": 209
+},
+{
+"base": "wormlock",
+"op": "sized-bit",
+"desc": "a single-bit constant",
+"line": 17,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b0;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 207
+},
+{
+"base": "wormlock",
+"op": "not-cond",
+"desc": "a condition",
+"line": 15,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (!(ready)) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 169
+},
+{
+"base": "wormlock",
+"op": "not-cond",
+"desc": "a condition",
+"line": 16,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (!(busy)) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 152
+},
+{
+"base": "wormlock",
+"op": "not-cond",
+"desc": "a condition",
+"line": 17,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (!(req == 2'b11)) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 154
+},
+{
+"base": "wormlock",
+"op": "not-cond",
+"desc": "a condition",
+"line": 22,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (!(rst)) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 143
+},
+{
+"base": "wormlock",
+"op": "not-cond",
+"desc": "a condition",
+"line": 26,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (!(gnt != 0)) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 127
+},
+{
+"base": "wormlock",
+"op": "drop-else",
+"desc": "a missing else (two actions where there should be one)",
+"line": 17,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 134
+},
+{
+"base": "wormlock",
+"op": "drop-else",
+"desc": "a missing else (two actions where there should be one)",
+"line": 18,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 106
+},
+{
+"base": "wormlock",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 27,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[2];\n  last <= gnt[1];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 172
+},
+{
+"base": "wormlock",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 28,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[2];\n      busy <= !tail[gnt[1]];\n    end\nendmodule\n",
+"ms": 139
+},
+{
+"base": "wormlock",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 29,
+"src": "module wormlock (\n  input  logic       clk, rst,\n  input  logic [1:0] req,       // input ports requesting this output\n  input  logic [1:0] tail,      // the requesting flit is a tail flit\n  input  logic       ready,     // downstream can take a flit\n  output logic [1:0] gnt,       // one-hot grant this cycle\n  output logic       busy\n);\n  logic       own;\n     // which input holds the output while busy\n  logic       last;\n    // input granted last, for round-robin\n  always_comb begin\n    gnt = 2'b00;\n    if (ready) begin\n      if (busy) gnt[own] = req[own];\n      else if (req == 2'b11) gnt[!last] = 1'b1;\n      else gnt = req;\n    end\n  end\n  always_ff @(posedge clk)\n    if (rst) begin busy <= 0;\n  own <= 0;\n  last <= 1;\n  end\n    else if (gnt != 0) begin\n      own <= gnt[1];\n  last <= gnt[1];\n      busy <= !tail[gnt[2]];\n    end\nendmodule\n",
+"ms": 154
+},
+{
+"base": "occacc",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 18,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals - 8'd1;\n    end\nendmodule\n",
+"ms": 336
+},
+{
+"base": "occacc",
+"op": "eq-ne",
+"desc": "an equality test",
+"line": 8,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ == 4'd15;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 276
+},
+{
+"base": "occacc",
+"op": "eq-ne",
+"desc": "an equality test",
+"line": 9,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop && occ == 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 332
+},
+{
+"base": "occacc",
+"op": "land-lor",
+"desc": "a logical operator",
+"line": 8,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push || occ != 4'd15;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 371
+},
+{
+"base": "occacc",
+"op": "land-lor",
+"desc": "a logical operator",
+"line": 9,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop || occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 360
+},
+{
+"base": "occacc",
+"op": "const",
+"desc": "a constant",
+"line": 11,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 1;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 392
+},
+{
+"base": "occacc",
+"op": "const",
+"desc": "a constant",
+"line": 12,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 1;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 298
+},
+{
+"base": "occacc",
+"op": "const",
+"desc": "a constant",
+"line": 13,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 1;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 412
+},
+{
+"base": "occacc",
+"op": "not-cond",
+"desc": "a condition",
+"line": 11,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (!(rst)) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 344
+},
+{
+"base": "occacc",
+"op": "not-cond",
+"desc": "a condition",
+"line": 18,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (!(do_push)) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 361
+},
+{
+"base": "occacc",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 8,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd14;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 327
+},
+{
+"base": "occacc",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 9,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop && occ != 4'd1;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 311
+},
+{
+"base": "occacc",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 16,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd1, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 274
+},
+{
+"base": "occacc",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 16,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd1, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 321
+},
+{
+"base": "occacc",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 17,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd1, occ};\n      if (do_push) arrivals <= arrivals + 8'd1;\n    end\nendmodule\n",
+"ms": 340
+},
+{
+"base": "occacc",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 18,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd2;\n    end\nendmodule\n",
+"ms": 397
+},
+{
+"base": "occacc",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 18,
+"src": "module occacc (\n  input  logic       clk, rst,\n  input  logic       push, pop,\n  output logic [3:0] occ,       // entries now\n  output logic [15:0] area,     // sum of occ over all cycles\n  output logic [7:0] arrivals\n);\n  wire do_push = push && occ != 4'd15;\n  wire do_pop  = pop && occ != 4'd0;\n  always_ff @(posedge clk)\n    if (rst) begin occ <= 0;\n  area <= 0;\n  arrivals <= 0;\n  end\n    else begin\n      occ <= occ + {3'd0, do_push} - {3'd0, do_pop};\n      area <= area + {12'd0, occ};\n      if (do_push) arrivals <= arrivals + 8'd0;\n    end\nendmodule\n",
+"ms": 294
+},
+{
+"base": "perfcnt",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 17,
+"src": "module perfcnt (\n  input  logic       clk, rst,\n  input  logic [3:0] events,    // one pulse line per event\n  input  logic [1:0] sel,       // which event to count\n  input  logic       en,\n  input  logic       clr,       // clear count and overflow\n  output logic [3:0] count,\n  output logic       ovf,       // sticky overflow\n  output logic       irq\n);\n  wire hit = en && events[sel];\n  always_ff @(posedge clk)\n    if (rst || clr) begin count <= 0;\n  ovf <= 0;\n  end\n    else if (hit) begin\n      count <= count - 8'd1;\n      if (count == 8'hff) ovf <= 1;\n    end\n  assign irq = ovf;\nendmodule\n",
+"ms": 141
+},
+{
+"base": "perfcnt",
+"op": "land-lor",
+"desc": "a logical operator",
+"line": 11,
+"src": "module perfcnt (\n  input  logic       clk, rst,\n  input  logic [3:0] events,    // one pulse line per event\n  input  logic [1:0] sel,       // which event to count\n  input  logic       en,\n  input  logic       clr,       // clear count and overflow\n  output logic [3:0] count,\n  output logic       ovf,       // sticky overflow\n  output logic       irq\n);\n  wire hit = en || events[sel];\n  always_ff @(posedge clk)\n    if (rst || clr) begin count <= 0;\n  ovf <= 0;\n  end\n    else if (hit) begin\n      count <= count + 8'd1;\n      if (count == 8'hff) ovf <= 1;\n    end\n  assign irq = ovf;\nendmodule\n",
+"ms": 233
+},
+{
+"base": "perfcnt",
+"op": "land-lor",
+"desc": "a logical operator",
+"line": 13,
+"src": "module perfcnt (\n  input  logic       clk, rst,\n  input  logic [3:0] events,    // one pulse line per event\n  input  logic [1:0] sel,       // which event to count\n  input  logic       en,\n  input  logic       clr,       // clear count and overflow\n  output logic [3:0] count,\n  output logic       ovf,       // sticky overflow\n  output logic       irq\n);\n  wire hit = en && events[sel];\n  always_ff @(posedge clk)\n    if (rst && clr) begin count <= 0;\n  ovf <= 0;\n  end\n    else if (hit) begin\n      count <= count + 8'd1;\n      if (count == 8'hff) ovf <= 1;\n    end\n  assign irq = ovf;\nendmodule\n",
+"ms": 164
+},
+{
+"base": "perfcnt",
+"op": "const",
+"desc": "a constant",
+"line": 13,
+"src": "module perfcnt (\n  input  logic       clk, rst,\n  input  logic [3:0] events,    // one pulse line per event\n  input  logic [1:0] sel,       // which event to count\n  input  logic       en,\n  input  logic       clr,       // clear count and overflow\n  output logic [3:0] count,\n  output logic       ovf,       // sticky overflow\n  output logic       irq\n);\n  wire hit = en && events[sel];\n  always_ff @(posedge clk)\n    if (rst || clr) begin count <= 1;\n  ovf <= 0;\n  end\n    else if (hit) begin\n      count <= count + 8'd1;\n      if (count == 8'hff) ovf <= 1;\n    end\n  assign irq = ovf;\nendmodule\n",
+"ms": 142
+},
+{
+"base": "perfcnt",
+"op": "not-cond",
+"desc": "a condition",
+"line": 13,
+"src": "module perfcnt (\n  input  logic       clk, rst,\n  input  logic [3:0] events,    // one pulse line per event\n  input  logic [1:0] sel,       // which event to count\n  input  logic       en,\n  input  logic       clr,       // clear count and overflow\n  output logic [3:0] count,\n  output logic       ovf,       // sticky overflow\n  output logic       irq\n);\n  wire hit = en && events[sel];\n  always_ff @(posedge clk)\n    if (!(rst || clr)) begin count <= 0;\n  ovf <= 0;\n  end\n    else if (hit) begin\n      count <= count + 8'd1;\n      if (count == 8'hff) ovf <= 1;\n    end\n  assign irq = ovf;\nendmodule\n",
+"ms": 192
+},
+{
+"base": "perfcnt",
+"op": "not-cond",
+"desc": "a condition",
+"line": 16,
+"src": "module perfcnt (\n  input  logic       clk, rst,\n  input  logic [3:0] events,    // one pulse line per event\n  input  logic [1:0] sel,       // which event to count\n  input  logic       en,\n  input  logic       clr,       // clear count and overflow\n  output logic [3:0] count,\n  output logic       ovf,       // sticky overflow\n  output logic       irq\n);\n  wire hit = en && events[sel];\n  always_ff @(posedge clk)\n    if (rst || clr) begin count <= 0;\n  ovf <= 0;\n  end\n    else if (!(hit)) begin\n      count <= count + 8'd1;\n      if (count == 8'hff) ovf <= 1;\n    end\n  assign irq = ovf;\nendmodule\n",
+"ms": 150
+},
+{
+"base": "perfcnt",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 17,
+"src": "module perfcnt (\n  input  logic       clk, rst,\n  input  logic [3:0] events,    // one pulse line per event\n  input  logic [1:0] sel,       // which event to count\n  input  logic       en,\n  input  logic       clr,       // clear count and overflow\n  output logic [3:0] count,\n  output logic       ovf,       // sticky overflow\n  output logic       irq\n);\n  wire hit = en && events[sel];\n  always_ff @(posedge clk)\n    if (rst || clr) begin count <= 0;\n  ovf <= 0;\n  end\n    else if (hit) begin\n      count <= count + 8'd2;\n      if (count == 8'hff) ovf <= 1;\n    end\n  assign irq = ovf;\nendmodule\n",
+"ms": 162
+},
+{
+"base": "perfcnt",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 17,
+"src": "module perfcnt (\n  input  logic       clk, rst,\n  input  logic [3:0] events,    // one pulse line per event\n  input  logic [1:0] sel,       // which event to count\n  input  logic       en,\n  input  logic       clr,       // clear count and overflow\n  output logic [3:0] count,\n  output logic       ovf,       // sticky overflow\n  output logic       irq\n);\n  wire hit = en && events[sel];\n  always_ff @(posedge clk)\n    if (rst || clr) begin count <= 0;\n  ovf <= 0;\n  end\n    else if (hit) begin\n      count <= count + 8'd0;\n      if (count == 8'hff) ovf <= 1;\n    end\n  assign irq = ovf;\nendmodule\n",
+"ms": 140
+},
+{
+"base": "wwdog",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 17,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt - 4'd1;\nendmodule\n",
+"ms": 215
+},
+{
+"base": "wwdog",
+"op": "eq-ne",
+"desc": "an equality test",
+"line": 16,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt != 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 236
+},
+{
+"base": "wwdog",
+"op": "lt-le",
+"desc": "a comparison",
+"line": 13,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt <= 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 281
+},
+{
+"base": "wwdog",
+"op": "const",
+"desc": "a constant",
+"line": 8,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 1;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 250
+},
+{
+"base": "wwdog",
+"op": "const",
+"desc": "a constant",
+"line": 9,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 1;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 173
+},
+{
+"base": "wwdog",
+"op": "const",
+"desc": "a constant",
+"line": 13,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 2;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 191
+},
+{
+"base": "wwdog",
+"op": "const",
+"desc": "a constant",
+"line": 14,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 1;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 267
+},
+{
+"base": "wwdog",
+"op": "const",
+"desc": "a constant",
+"line": 16,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 2;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 288
+},
+{
+"base": "wwdog",
+"op": "not-cond",
+"desc": "a condition",
+"line": 8,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (!(rst)) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 244
+},
+{
+"base": "wwdog",
+"op": "not-cond",
+"desc": "a condition",
+"line": 11,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (!(fault)) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 236
+},
+{
+"base": "wwdog",
+"op": "not-cond",
+"desc": "a condition",
+"line": 12,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (!(kick)) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 208
+},
+{
+"base": "wwdog",
+"op": "not-cond",
+"desc": "a condition",
+"line": 13,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (!(cnt < 4'd4)) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 204
+},
+{
+"base": "wwdog",
+"op": "not-cond",
+"desc": "a condition",
+"line": 16,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (!(cnt == 4'd11)) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 212
+},
+{
+"base": "wwdog",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 13,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd5) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 207
+},
+{
+"base": "wwdog",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 16,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd12) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 233
+},
+{
+"base": "wwdog",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 17,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd2;\nendmodule\n",
+"ms": 246
+},
+{
+"base": "wwdog",
+"op": "drop-else",
+"desc": "a missing else (two actions where there should be one)",
+"line": 14,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 215
+},
+{
+"base": "wwdog",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 13,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd3) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 245
+},
+{
+"base": "wwdog",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 16,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd10) fault <= 1;\n    else cnt <= cnt + 4'd1;\nendmodule\n",
+"ms": 245
+},
+{
+"base": "wwdog",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 17,
+"src": "module wwdog (\n  input  logic clk, rst,\n  input  logic kick,\n  output logic [3:0] cnt,\n  output logic fault\n);\n  always_ff @(posedge clk)\n    if (rst) begin cnt <= 0;\n  fault <= 0;\n  end\n    else if (fault) cnt <= cnt;\n    else if (kick) begin\n      if (cnt < 4'd4) fault <= 1;\n      else cnt <= 0;\n    end\n    else if (cnt == 4'd11) fault <= 1;\n    else cnt <= cnt + 4'd0;\nendmodule\n",
+"ms": 179
+},
+{
+"base": "faultcol",
+"op": "eq-ne",
+"desc": "an equality test",
+"line": 18,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm == 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 153
+},
+{
+"base": "faultcol",
+"op": "eq-ne",
+"desc": "an equality test",
+"line": 23,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status == 0);\nendmodule\n",
+"ms": 212
+},
+{
+"base": "faultcol",
+"op": "and-or",
+"desc": "a bitwise operator",
+"line": 17,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status | ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 173
+},
+{
+"base": "faultcol",
+"op": "and-or",
+"desc": "a bitwise operator",
+"line": 17,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) & alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 212
+},
+{
+"base": "faultcol",
+"op": "land-lor",
+"desc": "a logical operator",
+"line": 18,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid || alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 208
+},
+{
+"base": "faultcol",
+"op": "land-lor",
+"desc": "a logical operator",
+"line": 21,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid || w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 146
+},
+{
+"base": "faultcol",
+"op": "const",
+"desc": "a constant",
+"line": 12,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 1;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 178
+},
+{
+"base": "faultcol",
+"op": "const",
+"desc": "a constant",
+"line": 14,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 1;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 156
+},
+{
+"base": "faultcol",
+"op": "const",
+"desc": "a constant",
+"line": 18,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 1) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 177
+},
+{
+"base": "faultcol",
+"op": "const",
+"desc": "a constant",
+"line": 19,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 2;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 161
+},
+{
+"base": "faultcol",
+"op": "const",
+"desc": "a constant",
+"line": 21,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 1;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 188
+},
+{
+"base": "faultcol",
+"op": "const",
+"desc": "a constant",
+"line": 23,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 1);\nendmodule\n",
+"ms": 228
+},
+{
+"base": "faultcol",
+"op": "bit",
+"desc": "a bit index",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[1] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 170
+},
+{
+"base": "faultcol",
+"op": "bit",
+"desc": "a bit index",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[0] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 147
+},
+{
+"base": "faultcol",
+"op": "bit",
+"desc": "a bit index",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[1] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 208
+},
+{
+"base": "faultcol",
+"op": "not-cond",
+"desc": "a condition",
+"line": 12,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (!(rst)) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 143
+},
+{
+"base": "faultcol",
+"op": "not-cond",
+"desc": "a condition",
+"line": 18,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!(!fvalid && alarm != 0)) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 149
+},
+{
+"base": "faultcol",
+"op": "not-cond",
+"desc": "a condition",
+"line": 21,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (!(fvalid && w1c[first])) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 172
+},
+{
+"base": "faultcol",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd1 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 160
+},
+{
+"base": "faultcol",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd2 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 245
+},
+{
+"base": "faultcol",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd3 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 172
+},
+{
+"base": "faultcol",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd2;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 189
+},
+{
+"base": "faultcol",
+"op": "swap-arms",
+"desc": "swapped branches of a ?: choice",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? alarm[1] : 2'd0 ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 256
+},
+{
+"base": "faultcol",
+"op": "swap-arms",
+"desc": "swapped branches of a ?: choice",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? alarm[2] : 2'd1 ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 169
+},
+{
+"base": "faultcol",
+"op": "swap-arms",
+"desc": "swapped branches of a ?: choice",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd3 : 2'd2;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 154
+},
+{
+"base": "faultcol",
+"op": "bitwise-not",
+"desc": "a missing inversion",
+"line": 17,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 164
+},
+{
+"base": "faultcol",
+"op": "to-xor",
+"desc": "a bitwise operator",
+"line": 17,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status ^ ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 223
+},
+{
+"base": "faultcol",
+"op": "to-xor",
+"desc": "a bitwise operator",
+"line": 17,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) ^ alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 208
+},
+{
+"base": "faultcol",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd0 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 227
+},
+{
+"base": "faultcol",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[2] ? 2'd1 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 163
+},
+{
+"base": "faultcol",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[2] ? 2'd1 : alarm[2] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 184
+},
+{
+"base": "faultcol",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 10,
+"src": "module faultcol (\n  input  logic       clk, rst,\n  input  logic [3:0] alarm,     // from four safety mechanisms\n  input  logic [3:0] w1c,       // software writes 1 to clear\n  output logic [3:0] status,    // sticky\n  output logic [1:0] first,     // which alarm came first\n  output logic       fvalid,\n  output logic       err_n      // error pin, active low\n);\n  wire [1:0] pick = alarm[0] ? 2'd0 : alarm[1] ? 2'd1 : alarm[3] ? 2'd2 : 2'd3;\n  always_ff @(posedge clk)\n    if (rst) begin status <= 0;\n  first <= 0;\n  fvalid <= 0;\n  end\n    else begin\n      status <= (status & ~w1c) | alarm;\n      if (!fvalid && alarm != 0) begin first <= pick;\n  fvalid <= 1;\n  end\n      else if (fvalid && w1c[first]) fvalid <= 0;\n    end\n  assign err_n = !(status != 0);\nendmodule\n",
+"ms": 150
+},
+{
+"base": "stickylog",
+"op": "land-lor",
+"desc": "a logical operator",
+"line": 11,
+"src": "module stickylog (\n  input  logic       clk, rst,\n  input  logic       err,\n  input  logic [7:0] addr,\n  input  logic       rd_clr,    // software read-and-clear\n  output logic [7:0] eaddr,\n  output logic       valid,\n  output logic       overflow\n);\n  always_ff @(posedge clk)\n    if (rst && rd_clr) begin valid <= 0;\n  overflow <= 0;\n  eaddr <= 0;\n  end\n    else if (err) begin\n      if (!valid) begin eaddr <= addr;\n  valid <= 1;\n  end\n      else overflow <= 1;\n    end\nendmodule\n",
+"ms": 140
+},
+{
+"base": "stickylog",
+"op": "const",
+"desc": "a constant",
+"line": 11,
+"src": "module stickylog (\n  input  logic       clk, rst,\n  input  logic       err,\n  input  logic [7:0] addr,\n  input  logic       rd_clr,    // software read-and-clear\n  output logic [7:0] eaddr,\n  output logic       valid,\n  output logic       overflow\n);\n  always_ff @(posedge clk)\n    if (rst || rd_clr) begin valid <= 1;\n  overflow <= 0;\n  eaddr <= 0;\n  end\n    else if (err) begin\n      if (!valid) begin eaddr <= addr;\n  valid <= 1;\n  end\n      else overflow <= 1;\n    end\nendmodule\n",
+"ms": 139
+},
+{
+"base": "stickylog",
+"op": "const",
+"desc": "a constant",
+"line": 17,
+"src": "module stickylog (\n  input  logic       clk, rst,\n  input  logic       err,\n  input  logic [7:0] addr,\n  input  logic       rd_clr,    // software read-and-clear\n  output logic [7:0] eaddr,\n  output logic       valid,\n  output logic       overflow\n);\n  always_ff @(posedge clk)\n    if (rst || rd_clr) begin valid <= 0;\n  overflow <= 0;\n  eaddr <= 0;\n  end\n    else if (err) begin\n      if (!valid) begin eaddr <= addr;\n  valid <= 2;\n  end\n      else overflow <= 1;\n    end\nendmodule\n",
+"ms": 236
+},
+{
+"base": "stickylog",
+"op": "const",
+"desc": "a constant",
+"line": 19,
+"src": "module stickylog (\n  input  logic       clk, rst,\n  input  logic       err,\n  input  logic [7:0] addr,\n  input  logic       rd_clr,    // software read-and-clear\n  output logic [7:0] eaddr,\n  output logic       valid,\n  output logic       overflow\n);\n  always_ff @(posedge clk)\n    if (rst || rd_clr) begin valid <= 0;\n  overflow <= 0;\n  eaddr <= 0;\n  end\n    else if (err) begin\n      if (!valid) begin eaddr <= addr;\n  valid <= 1;\n  end\n      else overflow <= 2;\n    end\nendmodule\n",
+"ms": 145
+},
+{
+"base": "stickylog",
+"op": "not-cond",
+"desc": "a condition",
+"line": 11,
+"src": "module stickylog (\n  input  logic       clk, rst,\n  input  logic       err,\n  input  logic [7:0] addr,\n  input  logic       rd_clr,    // software read-and-clear\n  output logic [7:0] eaddr,\n  output logic       valid,\n  output logic       overflow\n);\n  always_ff @(posedge clk)\n    if (!(rst || rd_clr)) begin valid <= 0;\n  overflow <= 0;\n  eaddr <= 0;\n  end\n    else if (err) begin\n      if (!valid) begin eaddr <= addr;\n  valid <= 1;\n  end\n      else overflow <= 1;\n    end\nendmodule\n",
+"ms": 134
+},
+{
+"base": "stickylog",
+"op": "not-cond",
+"desc": "a condition",
+"line": 15,
+"src": "module stickylog (\n  input  logic       clk, rst,\n  input  logic       err,\n  input  logic [7:0] addr,\n  input  logic       rd_clr,    // software read-and-clear\n  output logic [7:0] eaddr,\n  output logic       valid,\n  output logic       overflow\n);\n  always_ff @(posedge clk)\n    if (rst || rd_clr) begin valid <= 0;\n  overflow <= 0;\n  eaddr <= 0;\n  end\n    else if (!(err)) begin\n      if (!valid) begin eaddr <= addr;\n  valid <= 1;\n  end\n      else overflow <= 1;\n    end\nendmodule\n",
+"ms": 178
+},
+{
+"base": "stickylog",
+"op": "not-cond",
+"desc": "a condition",
+"line": 16,
+"src": "module stickylog (\n  input  logic       clk, rst,\n  input  logic       err,\n  input  logic [7:0] addr,\n  input  logic       rd_clr,    // software read-and-clear\n  output logic [7:0] eaddr,\n  output logic       valid,\n  output logic       overflow\n);\n  always_ff @(posedge clk)\n    if (rst || rd_clr) begin valid <= 0;\n  overflow <= 0;\n  eaddr <= 0;\n  end\n    else if (err) begin\n      if (!(!valid)) begin eaddr <= addr;\n  valid <= 1;\n  end\n      else overflow <= 1;\n    end\nendmodule\n",
+"ms": 139
+},
+{
+"base": "mxscale",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 9,
+"src": "module mxscale (\n  input  logic [7:0] e0, e1, e2, e3,  // biased exponents (bias 127) of four FP32 values in a block\n  output logic [7:0] scale            // E8M0 shared scale for MXFP4\n);\n  logic [7:0] m01, m23, m;\n  assign m01 = e0 > e1 ? e0 : e1;\n  assign m23 = e2 > e3 ? e2 : e3;\n  assign m = m01 > m23 ? m01 : m23;\n  assign scale = m < 8'd2 ? 8'd0 : m + 8'd2;\nendmodule\n",
+"ms": 33
+},
+{
+"base": "mxscale",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 9,
+"src": "module mxscale (\n  input  logic [7:0] e0, e1, e2, e3,  // biased exponents (bias 127) of four FP32 values in a block\n  output logic [7:0] scale            // E8M0 shared scale for MXFP4\n);\n  logic [7:0] m01, m23, m;\n  assign m01 = e0 > e1 ? e0 : e1;\n  assign m23 = e2 > e3 ? e2 : e3;\n  assign m = m01 > m23 ? m01 : m23;\n  assign scale = m < 8'd2 ? 8'd0 : m - 8'd3;\nendmodule\n",
+"ms": 35
+},
+{
+"base": "mxscale",
+"op": "swap-arms",
+"desc": "swapped branches of a ?: choice",
+"line": 6,
+"src": "module mxscale (\n  input  logic [7:0] e0, e1, e2, e3,  // biased exponents (bias 127) of four FP32 values in a block\n  output logic [7:0] scale            // E8M0 shared scale for MXFP4\n);\n  logic [7:0] m01, m23, m;\n  assign m01 = e0 > e1 ? e1 : e0;\n  assign m23 = e2 > e3 ? e2 : e3;\n  assign m = m01 > m23 ? m01 : m23;\n  assign scale = m < 8'd2 ? 8'd0 : m - 8'd2;\nendmodule\n",
+"ms": 32
+},
+{
+"base": "mxscale",
+"op": "swap-arms",
+"desc": "swapped branches of a ?: choice",
+"line": 7,
+"src": "module mxscale (\n  input  logic [7:0] e0, e1, e2, e3,  // biased exponents (bias 127) of four FP32 values in a block\n  output logic [7:0] scale            // E8M0 shared scale for MXFP4\n);\n  logic [7:0] m01, m23, m;\n  assign m01 = e0 > e1 ? e0 : e1;\n  assign m23 = e2 > e3 ? e3 : e2;\n  assign m = m01 > m23 ? m01 : m23;\n  assign scale = m < 8'd2 ? 8'd0 : m - 8'd2;\nendmodule\n",
+"ms": 36
+},
+{
+"base": "mxscale",
+"op": "swap-arms",
+"desc": "swapped branches of a ?: choice",
+"line": 8,
+"src": "module mxscale (\n  input  logic [7:0] e0, e1, e2, e3,  // biased exponents (bias 127) of four FP32 values in a block\n  output logic [7:0] scale            // E8M0 shared scale for MXFP4\n);\n  logic [7:0] m01, m23, m;\n  assign m01 = e0 > e1 ? e0 : e1;\n  assign m23 = e2 > e3 ? e2 : e3;\n  assign m = m01 > m23 ? m23 : m01;\n  assign scale = m < 8'd2 ? 8'd0 : m - 8'd2;\nendmodule\n",
+"ms": 37
+},
+{
+"base": "mxscale",
+"op": "swap-arms",
+"desc": "swapped branches of a ?: choice",
+"line": 9,
+"src": "module mxscale (\n  input  logic [7:0] e0, e1, e2, e3,  // biased exponents (bias 127) of four FP32 values in a block\n  output logic [7:0] scale            // E8M0 shared scale for MXFP4\n);\n  logic [7:0] m01, m23, m;\n  assign m01 = e0 > e1 ? e0 : e1;\n  assign m23 = e2 > e3 ? e2 : e3;\n  assign m = m01 > m23 ? m01 : m23;\n  assign scale = m < 8'd2 ? m : 8'd0 - 8'd2;\nendmodule\n",
+"ms": 29
+},
+{
+"base": "mxscale",
+"op": "flip-cmp",
+"desc": "a comparison direction",
+"line": 6,
+"src": "module mxscale (\n  input  logic [7:0] e0, e1, e2, e3,  // biased exponents (bias 127) of four FP32 values in a block\n  output logic [7:0] scale            // E8M0 shared scale for MXFP4\n);\n  logic [7:0] m01, m23, m;\n  assign m01 = e0 < e1 ? e0 : e1;\n  assign m23 = e2 > e3 ? e2 : e3;\n  assign m = m01 > m23 ? m01 : m23;\n  assign scale = m < 8'd2 ? 8'd0 : m - 8'd2;\nendmodule\n",
+"ms": 27
+},
+{
+"base": "mxscale",
+"op": "flip-cmp",
+"desc": "a comparison direction",
+"line": 7,
+"src": "module mxscale (\n  input  logic [7:0] e0, e1, e2, e3,  // biased exponents (bias 127) of four FP32 values in a block\n  output logic [7:0] scale            // E8M0 shared scale for MXFP4\n);\n  logic [7:0] m01, m23, m;\n  assign m01 = e0 > e1 ? e0 : e1;\n  assign m23 = e2 < e3 ? e2 : e3;\n  assign m = m01 > m23 ? m01 : m23;\n  assign scale = m < 8'd2 ? 8'd0 : m - 8'd2;\nendmodule\n",
+"ms": 33
+},
+{
+"base": "mxscale",
+"op": "flip-cmp",
+"desc": "a comparison direction",
+"line": 8,
+"src": "module mxscale (\n  input  logic [7:0] e0, e1, e2, e3,  // biased exponents (bias 127) of four FP32 values in a block\n  output logic [7:0] scale            // E8M0 shared scale for MXFP4\n);\n  logic [7:0] m01, m23, m;\n  assign m01 = e0 > e1 ? e0 : e1;\n  assign m23 = e2 > e3 ? e2 : e3;\n  assign m = m01 < m23 ? m01 : m23;\n  assign scale = m < 8'd2 ? 8'd0 : m - 8'd2;\nendmodule\n",
+"ms": 31
+},
+{
+"base": "mxscale",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 9,
+"src": "module mxscale (\n  input  logic [7:0] e0, e1, e2, e3,  // biased exponents (bias 127) of four FP32 values in a block\n  output logic [7:0] scale            // E8M0 shared scale for MXFP4\n);\n  logic [7:0] m01, m23, m;\n  assign m01 = e0 > e1 ? e0 : e1;\n  assign m23 = e2 > e3 ? e2 : e3;\n  assign m = m01 > m23 ? m01 : m23;\n  assign scale = m < 8'd2 ? 8'd0 : m - 8'd1;\nendmodule\n",
+"ms": 38
+},
+{
 "base": "dx_popcount",
 "op": "lt-le",
 "desc": "a comparison",

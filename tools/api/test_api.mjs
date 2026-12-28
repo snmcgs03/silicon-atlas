@@ -1,5 +1,6 @@
 // End-to-end test of the Silicon Atlas back end: compulsory Google sign-in, one-screen profile, progress,
 // owner dashboard, layout jobs and account deletion. Runs against `wrangler pages dev` and tools/api/mock.mjs.
+import { ROUTES } from './server/routes_data.js';
 const B = 'http://127.0.0.1:8788', M = 'http://127.0.0.1:8790';
 let jar = {}; let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
@@ -78,10 +79,56 @@ r = await fetch(`${B}/api/gds/runner/${id}`, { method: 'POST', headers: { author
 const js = await (await req(`/api/gds/jobs/${id}`)).json(); ok(js.status === 'done' && js.files.length === 1, 'job done, only allowed files kept');
 jar = owner; r = await req(`/api/gds/jobs/${id}`); ok(r.status === 404 || r.status === 403, 'another reader cannot read the job'); jar = reader;
 
+// report a mistake
+r = await req('/api/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); ok(r.status === 403, 'report: CSRF header required');
+r = await req('/api/report', { method: 'POST', headers: W, body: JSON.stringify({ page: '../etc', anchor: 'x', kind: 'typo', body: 'hello there' }) }); ok(r.status === 400, 'report: bad page refused');
+r = await req('/api/report', { method: 'POST', headers: W, body: JSON.stringify({ page: 'vol25.html', anchor: 'xlscrc', kind: 'nonsense', body: 'hello there' }) }); ok(r.status === 400, 'report: bad kind refused');
+r = await req('/api/report', { method: 'POST', headers: W, body: JSON.stringify({ page: 'vol25.html', anchor: 'xlscrc', kind: 'wrong', quote: '75 cells', body: 'Should be 74 cells?' }) }); ok(r.status === 200, 'report saved');
+r = await req('/api/admin/reports'); ok(r.status === 403, 'report list is owner-only');
+jar = owner; let rep = await (await req('/api/admin/reports')).json(); ok(rep.reports.length === 1 && rep.reports[0].email === 'user@example.com' && rep.reports[0].anchor === 'xlscrc', 'owner sees the report');
+r = await req('/api/admin/reports', { method: 'POST', headers: W, body: JSON.stringify({ id: rep.reports[0].id, status: 'fixed' }) }); ok(r.status === 200, 'owner marks it fixed');
+rep = await (await req('/api/admin/reports')).json(); ok(rep.reports.length === 0 && rep.counts.some((c) => c.k === 'fixed' && c.n === 1), 'fixed report leaves the open list'); jar = reader;
+
+// chapter ratings
+r = await req('/api/rate', { method: 'POST', headers: W, body: JSON.stringify({ page: 'vol28.html', anchor: 'analytic', value: 5 }) }); ok(r.status === 400, 'rating: bad value refused');
+r = await req('/api/rate', { method: 'POST', headers: W, body: JSON.stringify({ page: 'vol28.html', anchor: 'analytic', value: -1 }) }); ok(r.status === 200, 'rating saved');
+r = await req('/api/rate', { method: 'POST', headers: W, body: JSON.stringify({ page: 'vol28.html', anchor: 'analytic', value: 1 }) }); ok(r.status === 200, 'rating changed');
+let rt = await (await req('/api/rate?page=vol28.html')).json(); ok(rt.ratings.analytic === 1, 'reader sees own rating');
+
+// certificates
+const RID = 'eda', RT = ROUTES[RID];
+r = await req('/api/cert', { method: 'POST', headers: W, body: JSON.stringify({ route: 'nope' }) }); ok(r.status === 400, 'cert: unknown route refused');
+r = await req('/api/cert', { method: 'POST', headers: W, body: JSON.stringify({ route: RID }) }); let cj = await r.json(); ok(r.status === 400 && cj.ok === false && cj.lessonsTotal === RT.lessons.length, 'cert refused before the route is done');
+const readAll = Object.fromEntries(RT.lessons.map((k) => [k, 1])), labAll = Object.fromEntries(RT.labs.map((k) => [k, 1]));
+await req('/api/progress', { method: 'PUT', headers: W, body: JSON.stringify({ 'atlas.read': readAll, 'sa-lab': { ...labAll, mux4: 1 } }) });
+r = await req('/api/cert', { method: 'POST', headers: W, body: JSON.stringify({ route: RID }) }); cj = await r.json(); ok(r.status === 200 && cj.ok && /^\/cert\?id=/.test(cj.url), 'cert issued when the route is done');
+r = await req('/api/cert', { method: 'POST', headers: W, body: JSON.stringify({ route: RID }) }); const cj2 = await r.json(); ok(cj2.id === cj.id, 'same cert returned again');
+const pub = await fetch(`${B}/api/cert/${cj.id}`); const pj = await pub.json(); ok(pub.status === 200 && pj.name === '=HYPERLINK("x")' && pj.routeName === RT.name && pj.lessons === RT.lessons.length, 'cert verifiable without sign-in');
+r = await fetch(`${B}/cert?id=${cj.id}`, { redirect: 'manual' }); ok(r.status === 200 || r.status === 308, 'cert page open without sign-in');
+r = await fetch(`${B}/api/cert/doesnotexist`); ok(r.status === 404, 'unknown cert 404');
+const certId = cj.id;
+
+// leaderboard (opt-in)
+let bd = await (await req('/api/board')).json(); ok(bd.board.length === 0 && bd.joined === false, 'board empty until someone joins');
+r = await req('/api/board', { method: 'POST', headers: W, body: JSON.stringify({ on: 'yes' }) }); ok(r.status === 400, 'board: bad body refused');
+r = await req('/api/board', { method: 'POST', headers: W, body: JSON.stringify({ on: true }) }); ok(r.status === 200, 'joined board');
+bd = await (await req('/api/board')).json(); ok(bd.joined && bd.board.length === 1 && bd.board[0].me && bd.board[0].labs === RT.labs.length + 1 && bd.board[0].lessons === RT.lessons.length && bd.board[0].streak >= 1, 'board lists counts and streak');
+ok(!('email' in bd.board[0]), 'board does not show e-mail');
+
+// owner's chapter view
+r = await req('/api/admin/chapters'); ok(r.status === 403, 'chapter view is owner-only');
+jar = owner; const chv = await (await req('/api/admin/chapters')).json();
+ok(chv.ratings.some((x) => x.anchor === 'analytic' && x.up === 1) && chv.reads.some((x) => x.k === RT.lessons[0] && x.n === 1), 'owner sees ratings and reads');
+bd = await (await req('/api/board')).json(); ok(bd.board.length === 1 && !bd.board[0].me && !bd.joined, 'other readers see the board'); jar = reader;
+
 // sign out, sign in again, delete
 r = await req('/api/auth/logout', { method: 'POST', headers: W }); ok(r.status === 200 && !jar.sa_sid, 'logout');
 r = await req('/vol1.html'); ok(r.status === 302, 'gated again after logout');
 [, cb] = await signIn('/vol1.html', { email: 'user@example.com', sub: '111', name: 'Test Reader' }); ok(cb.headers.get('location') === '/vol1.html', 'returning reader skips welcome');
 r = await req('/api/me', { method: 'DELETE', headers: W }); ok(r.status === 200, 'account erased');
 jar = owner; const st2 = await (await req('/api/admin/stats')).json(); ok(st2.users === 1 && st2.layouts === 0, 'erased reader gone from counts and jobs');
+const rep2 = await (await req('/api/admin/reports?status=all')).json(); ok(rep2.reports.length === 0, 'erased reader\'s reports gone');
+r = await fetch(`${B}/api/cert/${certId}`); ok(r.status === 404, 'erased reader\'s certificate gone');
+const bd2 = await (await req('/api/board')).json(); ok(bd2.board.length === 0, 'erased reader left the board');
+const ch2 = await (await req('/api/admin/chapters')).json(); ok(ch2.ratings.length === 0, 'erased reader\'s ratings gone');
 console.log(`api ${pass} passed ${fail} failed`);

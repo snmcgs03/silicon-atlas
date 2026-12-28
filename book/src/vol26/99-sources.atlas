@@ -1,0 +1,9 @@
+@chapter v26-sources | Sources and further reading
+| Topic | Source |
+| Emulation and prototyping | Accellera SCE-MI 2.4 standard; vendor documentation for Cadence Palladium and Protium, Synopsys ZeBu and HAPS, Siemens Veloce; R. Mehta, <i>ASIC/SoC Functional Design Verification</i>, 2018 |
+| Virtual platforms | IEEE 1666-2023 (SystemC); QEMU documentation |
+| Bring-up and silicon debug | RISC-V Debug Specification 1.0; RISC-V Efficient Trace (E-trace) and N-trace specifications; Arm CoreSight architecture |
+| Failure analysis | ASM International, <i>Microelectronics Failure Analysis Desk Reference</i>, 7th edition |
+| Characterisation and test | M. Bushnell, V. Agrawal, <i>Essentials of Electronic Testing</i>, 2000; IEEE 1149.1 and 1687 |
+| Qualification | JEDEC JESD47 (stress-test-driven qualification) and the JESD22 test methods named in @qual; JESD74; JESD78; JS-001 and JS-002; AEC-Q100 Rev J |
+| Yield | C. Stapper, "Modeling of integrated circuit defect sensitivities", IBM J. Res. Dev., 1983; AEC-Q001 (part average testing) |

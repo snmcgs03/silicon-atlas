@@ -48,19 +48,19 @@
     if (!cfg || !cfg.accounts) { host.innerHTML = '<p class="small">Accounts are not switched on for this copy of the site, so progress stays in this browser. Use Export and Import below to move it.</p>'; return; }
     if (!me) { host.innerHTML = `<p>Sign in to keep this progress on every device.</p><div class="lbtns"><a class="btn-gold" href="/login?next=%2Fme.html">Sign in</a></div>`; return; }
     host.innerHTML = `<div class="acrow">${me.avatar ? `<img src="${esc(me.avatar)}" alt="" width="48" height="48" referrerpolicy="no-referrer">` : ''}<div><b>${esc(me.name || '')}</b><span>${esc(me.email || '')}${me.designation ? ' &#183; ' + esc(DES[me.designation] || me.designation) : ''} &#183; progress synced</span></div></div>
-      <div class="lbtns"><a class="btn-ghost2" href="/welcome?edit=1&amp;next=%2Fme.html">Edit name and designation</a><button class="btn-ghost2" id="acsync">Sync now</button><button class="btn-ghost2" id="acout">Sign out</button><button class="btn-ghost2" id="acdel">Delete my account and data</button>${me.admin ? '<a class="btn-gold" href="/admin">Readers dashboard</a>' : ''}</div>
+      <div class="lbtns"><a class="btn-ghost2" href="/welcome?edit=1&amp;next=%2Fme.html">Edit name and designation</a><button class="btn-ghost2" id="acsync">Sync now</button><button class="btn-ghost2" id="acout">Sign out</button><button class="btn-ghost2" id="acdel">Delete my account and data</button><a class="btn-ghost2" href="/board">Leaderboard</a><a class="btn-ghost2" href="/tracks">Certificates (on each route)</a>${me.admin ? '<a class="btn-gold" href="/admin">Readers dashboard</a>' : ''}</div>
       <p class="small">What is kept and why: <a href="/privacy">privacy notice</a>.</p><p class="small" id="acmsg"></p>`;
     const msg = (t) => { document.getElementById('acmsg').textContent = t; };
     document.getElementById('acsync').onclick = async () => { await sync(); msg('Synced.'); };
     document.getElementById('acout').onclick = async () => { await push(); try { await api('/api/auth/logout', { method: 'POST', headers: W }); } catch (x) {} location.href = '/login'; };
     document.getElementById('acdel').onclick = async () => {
-      if (!confirm('Delete your Silicon Atlas account? This erases your name, e-mail, saved progress and layout jobs on the server. Progress in this browser stays.')) return;
+      if (!confirm('Delete your Silicon Atlas account? This erases your name, e-mail, saved progress, layout jobs, reports, ratings, leaderboard entry and certificates on the server. Progress in this browser stays.')) return;
       try { await api('/api/me', { method: 'DELETE', headers: W }); location.href = '/login'; } catch (x) { msg('Could not delete: ' + x.message); } };
   }
   async function init() {
     let cfg = null;
     try { const r = await api('/api/me'); me = r.user; cfg = r.configured; } catch (e) { accountCard(null); return; }
-    window.atlasAccount = { user: me, configured: cfg };
+    window.atlasAccount = { user: me, configured: cfg, sync };
     document.dispatchEvent(new CustomEvent('atlas:account', { detail: window.atlasAccount }));
     if (cfg && cfg.accounts) button();
     accountCard(cfg);

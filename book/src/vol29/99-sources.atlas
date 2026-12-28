@@ -1,0 +1,8 @@
+@chapter v29-sources | Sources and further reading
+| Topic | Source |
+| Power analysis | Synopsys PrimePower, Cadence Joules and Voltus, Ansys PowerArtist and RedHawk-SC documentation |
+| Electromigration | J. Black, "Electromigration: a brief survey and some recent results", IEEE Trans. Electron Devices, 1969 |
+| Power integrity | L. Smith, E. Bogatin, <i>Principles of Power Integrity for PDN Design</i>, 2017; M. Swaminathan, E. Engin, <i>Power Integrity Modeling and Design for Semiconductors and Systems</i> |
+| Signal integrity | E. Bogatin, <i>Signal and Power Integrity, Simplified</i>, 3rd edition; IBIS-AMI (IBIS 7.x) |
+| Packaging | J. Lau, <i>Chiplet Design and Heterogeneous Integration Packaging</i>, 2023; TSMC 3DFabric, Intel EMIB and Foveros public descriptions; UCIe 2.0 and 3.0 specifications |
+| Thermal | JEDEC JESD51 series (thermal measurement) |

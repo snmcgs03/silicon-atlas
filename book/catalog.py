@@ -283,6 +283,54 @@ T = [
     ("chis", "Chisel and generators", "Chisel, CIRCT, SpinalHDL, Amaranth, PipelineC, Bluespec", "impl", "taught", "chisel", [], "Generator languages compared, with the same counter in three of them."),
     ("cocotbt", "cocotb and generated-RTL verification", "cocotb, VUnit, pyuvm, equivalence of generated RTL", "impl", "run", "genverify", [], "cocotb tests on XLS-generated RTL pass on Icarus; DSLX problems proved equal to XLS output."),
     ("lablap", "Your laptop lab", "VS Code, OSS CAD Suite, RTL Studio, WSL, XLS", "impl", "run", "laptoplab", [], "Windows and Linux, every command written out."),
+    # ---- standards now (Vol 10) and AI hardware now (Vol 8) ----
+    ("memstd", "HBM3E, HBM4 and LPDDR6", "JESD270-4, JESD209-6, sizing a memory system", "io", "taught", "memnow", [], "What each new generation changed and what it means for the controller and PHY."),
+    ("linkstd", "PCIe 7.0, CXL 4.0, UCIe 3.0, 1.6T Ethernet", "128 GT/s, bundled ports, 64 GT/s chiplets, 200G lanes", "io", "taught", "linknow", [], "The current version of every link standard and the design consequences."),
+    ("llmhw", "LLM inference hardware", "Prefill, decode, KV cache, batching, speculative decoding", "uarch", "run", "llminfer", [], "A throughput model run for a 70B model: why decode is bandwidth-bound."),
+    ("fp4", "FP8, microscaling and FP4", "E4M3, E5M2, MXFP4, NVFP4", "uarch", "run", "lowprec", [], "Block-scaled 4-bit formats measured against INT8."),
+    ("attn", "Attention in hardware", "Tiling, online softmax, FlashAttention", "uarch", "taught", "attnhw", [], "Why the N x N matrix never leaves the chip."),
+    ("aifab", "AI scale-up and scale-out", "NVLink, UALink, Ultra Ethernet, collectives", "io", "taught", "aifabric", [], "Parallelism, its traffic and the fabrics that carry it."),
+    # ---- emulation to production (Vol 26) ----
+    ("emu", "Emulation and FPGA prototyping", "Palladium, ZeBu, Veloce, HAPS, transactors, speed bridges", "impl", "taught", "emul", [], "Running the SoC at megahertz before tape-out."),
+    ("bringupl", "Bring-up and silicon debug", "Power-on order, JTAG, scan dump, trace, FIB", "impl", "taught", "silbringup", [], "The first days with first silicon, step by step."),
+    ("charq", "Characterisation and qualification", "Shmoo, corner lots, HTOL, ESD, latch-up, AEC-Q100", "impl", "taught", "charact", [], "From a working part to a product with a datasheet."),
+    ("prod", "Yield ramp and production test", "Poisson yield, wafer sort, final test, SLT, PAT", "impl", "taught", "yieldramp", [], "What testing costs and how yield is learned."),
+    # ---- PDKs, libraries and memory IP (Vol 27) ----
+    ("pdkt", "What a PDK contains", "Models, rule decks, extraction, layer maps, corners", "pd", "taught", "pdk", [], "Every file in a PDK and the tool that reads it."),
+    ("cells", "Standard-cell libraries", "Tracks, cell set, Vt flavours, views", "pd", "taught", "stdcell", [], "The library choices that set a block's PPA."),
+    ("charl", "Characterisation and Liberty", "NLDM, CCS, LVF, setup and hold bisection", "pd", "taught", "libchar", [], "How the numbers in a .lib are made."),
+    ("sramc", "SRAM and memory compilers", "6T margins, assists, periphery, compilers, 8T, ROM", "pd", "taught", "sram", [], "Why SRAM sets Vmin, and what a compiler delivers."),
+    ("ipbuy", "Choosing and integrating IP", "Silicon proof, compliance, royalties, integration checks", "soc", "taught", "ipselect", [], "Build or buy, and how to integrate without surprises."),
+    # ---- architecture, performance modelling and NoCs (Vol 28) ----
+    ("archm", "Architecture decisions with models", "Workloads, top-down, SimPoint, DSE, specifications", "uarch", "taught", "archflow", [], "From workloads to a specification, with the cheapest model that answers."),
+    ("queues", "Analytic performance models", "Amdahl, Gustafson, Little's law, M/M/1, roofline", "uarch", "run", "analytic", [], "A queue simulated and checked against theory."),
+    ("simmod", "Performance simulators", "gem5, SystemC TLM-2.0, trace-driven cache model", "uarch", "run", "perfmodel", [], "A cache model run on tiled and naive matrix multiply."),
+    ("noc", "Networks-on-chip", "Mesh, XY routing, wormhole, credits, VCs, deadlock, QoS", "soc", "built", "nocbasics", [], "Routers and flow control, with XY routing, credits and a QoS regulator graded in the Proving Ground."),
+    # ---- power, package and integrity (Vol 29) ----
+    ("pwrsign", "Power analysis and sign-off", "Switching, glitch, leakage, vector and vectorless, accuracy by stage", "sec", "taught", "poweranalysis", [], "From an estimate to sign-off, and what each stage gets wrong."),
+    ("irem", "IR drop and electromigration", "Static and dynamic drop, decap, Black's equation", "sec", "taught", "emir", [], "Keeping the supply up and the wires alive."),
+    ("pkg", "Packages and chiplets", "FCBGA, fan-out, CoWoS, EMIB, Foveros, hybrid bonding", "pd", "taught", "pkgbasics", [], "From wire bond to hybrid bonding, with pitches and bandwidths."),
+    ("sipi", "Signal and power integrity, thermal", "Eyes, S-parameters, target impedance, decap, heat path", "sec", "taught", "pdn", [], "The die, package and board as one electrical and thermal system."),
+    # ---- functional safety (Vol 30) ----
+    ("iso26262", "ISO 26262 for chips", "ASILs, decomposition, part 11, safety lifecycle", "sec", "taught", "fusaintro", [], "What the standard asks of a semiconductor."),
+    ("fmetrics", "Safety metrics and FMEDA", "SPFM, LFM, PMHF, dependent failures", "sec", "taught", "fusametrics", [], "The numbers an assessor checks, and how they are computed."),
+    ("fmech", "Safety mechanisms", "Lockstep, TMR, ECC, watchdogs, BIST, fault injection", "sec", "built", "fusamech", [], "Lockstep, voting and a windowed watchdog graded by formal proof."),
+    # ---- Linux on the SoC (Vol 31) ----
+    ("linuxrv32", "RV32 Linux on QEMU", "OpenSBI, rv32_defconfig, nolibc init", "sw", "run", "linuxqemu", [], "Built and booted here, with the boot log in the chapter."),
+    ("dts", "The SoC's device tree", "Bindings, PLIC contexts, compatible strings, dtc", "sw", "run", "dtsoc", [], "Generated from the RTL memory map and compiled with dtc."),
+    ("lxdrv", "Linux drivers for the SoC", "gpiolib, irq_chip, watchdog core", "sw", "run", "atlasdrv", [], "Two platform drivers compiled against Linux 6.12."),
+    ("aia", "AIA, IMSIC and APLIC", "MSIs, interrupt files, virtualisation", "priv", "taught", "aiaint", [], "The interrupt architecture for large and virtualised RISC-V systems."),
+    ("iommu", "The RISC-V IOMMU", "Device context, page tables, queues, ATS", "priv", "taught", "riommu", [], "Confining DMA, and pass-through for virtual machines."),
+    ("rtosp", "Porting Zephyr and FreeRTOS", "Timer, PLIC, console, board files", "sw", "taught", "rtosport", [], "The short list of pieces for a new SoC."),
+    # ---- RTL quality and tape-out (Vol 32) ----
+    ("rtlq", "RTL coding guidelines", "Latches, widths, resets, clocks, FSMs, structure", "impl", "taught", "rtlrules", [], "The rules every downstream tool depends on."),
+    ("lint", "Lint", "Verilator, Verible, Slang, commercial lint, waivers", "impl", "run", "lintflow", [], "A real lint run on six classic mistakes, and the clean fix."),
+    ("signoffq", "Reviews, CI and tape-out", "Checklists, regressions, sign-off evidence, ECOs, steppings", "impl", "taught", "tochecklist", [], "How a team ships a chip without assuming anything."),
+    # ---- AI in EDA (Vol 13) and business (Vol 16) ----
+    ("aieda", "Machine learning in EDA", "Prediction, DSO.ai and Cerebrus, the AlphaChip debate", "eda", "taught", "mleda", [], "What is in production and what is still argued over."),
+    ("llmhw2", "LLMs for RTL and verification", "VerilogEval, RTLLM, ChipNeMo, rules for teams", "eda", "taught", "llmrtl", [], "Useful assistants, unreliable authors."),
+    ("biz", "Chip business models and cost", "Fabless, IP, foundry; unit cost, NRE, price", "prac", "run", "bizcost", [], "A unit-cost and break-even model run for two chips."),
+    ("startup", "Funding a chip start-up", "Stages, investors, India's DLI and Semicon 2.0", "prac", "taught", "bizfund", [], "From seed to production silicon."),
 ]
 
 def render(name, tagline, author, vols, where, ev, stats, search, checks, problems):
@@ -338,6 +386,13 @@ def render(name, tagline, author, vols, where, ev, stats, search, checks, proble
         21: '<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h7v12M10 13h11M14 3v10"/>',
         22: '<path d="M2 12c2.5-6 5-6 7.5 0s5 6 7.5 0 3.5-4 5-3"/>',
         23: '<path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+        32: '<path d="M4 4h16v16H4z"/><path d="M8 9l2 2 4-4"/><path d="M8 15h8"/>',
+        31: '<path d="M12 3c-3 0-4 3-4 6v3l-2 4h12l-2-4V9c0-3-1-6-4-6z"/><path d="M9 20h6"/>',
+        30: '<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+        29: '<rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+        28: '<circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6h8M8 18h8M6 8v8M18 8v8"/>',
+        27: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 10h16M4 16h16M10 4v16M16 4v16"/>',
+        26: '<path d="M4 20V10l4-4 4 4 4-4 4 4v10z"/><path d="M8 20v-5h8v5"/>',
         25: '<path d="M4 18h16"/><path d="M6 14h12"/><path d="M8 10h8"/><path d="M12 3v4"/><path d="M10 5l2-2 2 2"/>',
         24: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1.5"/>',
         18: '<path d="M4 7h16M4 12h10M4 17h16"/><path d="M17 9l3 3-3 3"/>',
@@ -368,7 +423,7 @@ def render(name, tagline, author, vols, where, ev, stats, search, checks, proble
         "proof": '<path d="M5 5h14v14H5z"/><path d="m8 12 3 3 5-6"/><path d="M5 9h3M16 5v3"/>',
         "harts": '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     }
-    VCOL = {25: "#7fc8f0", 24: "#e9b45a", 23: "#7c6cff", 22: "#e3a857", 21: "#4fb3a9", 20: "#d9607a", 19: "#0091ff", 18: "#e5484d", 17: "#2fbf8f", 0: "#8f6cf5", 7: "#e2b65a", 8: "#f07a6a", 9: "#5ad1a0", 10: "#6aa8f0", 11: "#f0a05a", 12: "#b98af5", 13: "#5ac8e2", 14: "#e2d15a", 15: "#f06aa8", 16: "#9ab0c8", 1: "#22b8cf", 2: "#e2b65a", 3: "#5b95f5", 4: "#f07a6a", 5: "#5ad6a4", 6: "#b07ce8"}
+    VCOL = {32: "#4fc3b0", 31: "#f2c14e", 30: "#f06a5a", 29: "#e0b04a", 28: "#58c48a", 27: "#9a86ff", 26: "#5aa8e8", 25: "#7fc8f0", 24: "#e9b45a", 23: "#7c6cff", 22: "#e3a857", 21: "#4fb3a9", 20: "#d9607a", 19: "#0091ff", 18: "#e5484d", 17: "#2fbf8f", 0: "#8f6cf5", 7: "#e2b65a", 8: "#f07a6a", 9: "#5ad1a0", 10: "#6aa8f0", 11: "#f0a05a", 12: "#b98af5", 13: "#5ac8e2", 14: "#e2d15a", 15: "#f06aa8", 16: "#9ab0c8", 1: "#22b8cf", 2: "#e2b65a", 3: "#5b95f5", 4: "#f07a6a", 5: "#5ad6a4", 6: "#b07ce8"}
     def svg(k): return f'<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICON[k]}</svg>'
     live = [v for v in vols if not v.get("empty")]
     themes = "".join(f'<a class="theme" style="--tc:{VCOL[v["n"]]}" href="vol{v["n"]}.html">{svg(v["n"])}<span>{html.escape(v.get("short", v["title"]))}</span><small>VOL {v["n"]}</small></a>'

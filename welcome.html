@@ -887,6 +887,8 @@ code, pre, kbd, samp, textarea, .mono, .lerr, .codebox { font-variant-ligatures:
 .wbbar { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--good) var(--p), var(--rule) var(--p)); }
 /* text never turns operators like |=> or -> into arrow glyphs (contextual alternates off everywhere) */
 body { font-feature-settings: "calt" 0; }
+.tcert { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 18px 0 4px; padding: 14px 16px; border: 1px dashed var(--rule); border-radius: 14px; }
+.tcert .tcmsg { color: var(--muted); font-size: 14px; } .tcert .tcmsg a { color: var(--accent); font-weight: 600; }
 
 </style>
 </head>
@@ -906,6 +908,13 @@ body { font-feature-settings: "calt" 0; }
 .admtiles div{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:14px 16px}.admtiles b{display:block;font:800 28px var(--display);color:var(--ink)}.admtiles span{color:var(--muted);font-size:13px}
 .admbars{display:flex;align-items:flex-end;gap:3px;height:120px;padding:8px 0}.admbars i{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px}
 .admt{width:100%;border-collapse:collapse;font-size:14px}.admt td,.admt th{padding:7px 8px;border-bottom:1px solid var(--rule-2);text-align:left}
+#admrep .btn-ghost2.on,#admch .btn-ghost2.on{border-color:var(--accent);color:var(--accent)} .admbar2{display:inline-block;height:8px;border-radius:4px;background:var(--accent);vertical-align:middle} .neg{color:var(--warn)}
+.certwrap{display:grid;place-items:center;padding:40px 16px}.cert{width:min(900px,100%);aspect-ratio:1.414;background:#fffdf6;color:#14203a;border:10px solid #0f1a30;outline:3px solid #d9a441;outline-offset:-22px;border-radius:6px;padding:54px 64px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-shadow:var(--shadow)}
+.cert .loginmark{width:88px;height:88px}.cert h1{font:800 34px/1.1 var(--display);letter-spacing:.02em;margin:14px 0 4px;color:#0f1a30}.cert .ck{font:700 12px var(--mono);letter-spacing:.22em;color:#a07020;text-transform:uppercase}
+.cert .cn{font:800 40px/1.15 var(--display);margin:22px 0 8px;border-bottom:2px solid #d9a441;padding:0 24px 8px}.cert p{margin:6px 0;font-size:17px;max-width:640px}.cert .cr{font:700 22px var(--display);color:#0f1a30}
+.cert .cf{display:flex;justify-content:space-between;width:100%;margin-top:28px;font:12px var(--mono);color:#5a6478}.certbtns{display:flex;gap:10px;justify-content:center;margin:18px 0}
+@media print{body *{visibility:hidden}.cert,.cert *{visibility:visible}.cert{position:fixed;left:0;top:0;width:100%;box-shadow:none}@page{size:A4 landscape;margin:8mm}}
+.brd td:first-child{font:700 15px var(--mono);color:var(--muted);width:40px}.brd tr.me td{background:var(--accent-soft,rgba(107,76,230,.08))} #admrep td{vertical-align:top} #admrep td:nth-child(4){max-width:420px}
 </style><div class="topbar"><a class="mark" href="index.html">Silicon Atlas</a><nav><a href="index.html">Book</a><a href="learn.html">Lessons</a><a href="tracks.html">Routes</a><a href="lab.html">Proving Ground</a><a href="interviews.html">Interview Room</a><a href="playground.html">Workbench</a><a href="start.html">Legend</a><a href="me.html">My Atlas</a><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener" class="gh" aria-label="Source on GitHub" title="Source on GitHub">GitHub &#8599;</a></nav><button class="ksearch" type="button" aria-label="Search everything"><span>Search</span><kbd>Ctrl K</kbd></button><a class="btn-gold tstart" href="start.html">Start &#8594;</a></div><div class="kpal" hidden><div class="kbox"><input type="search" placeholder="Search lessons, chapters, problems, interview questions" aria-label="Search everything"><ol></ol><p class="khelp">&#8593;&#8595; to move &#183; Enter to open &#183; Esc to close</p></div></div>
 <script>(function(){const pal=document.querySelector('.kpal'),inp=pal.querySelector('input'),ol=pal.querySelector('ol');let idx=null,cur=0,hits=[];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -937,12 +946,13 @@ const j=await r.json().catch(()=>({}));if(!r.ok){$('werr').textContent=j.error||
 
 <script>(function(){const g=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},p=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const d=new Date().toISOString().slice(0,10),D=g('atlas.days')||{};D[d]=(D[d]||0)+1;p('atlas.days',D);
-const m=location.pathname.match(/vol(\d+)\.html$/);if(!m)return;const v=+m[1],R=g('atlas.read')||{};let t0=Date.now(),last=null;
+const m=location.pathname.match(/\/vol(\d+)(?:\.html)?$/);if(!m)return;const v=+m[1],R=g('atlas.read')||{};let t0=Date.now(),last=null;
 const hs=[...document.querySelectorAll('section.ch h3[id]')].filter(h=>!/^Check yourself/.test(h.textContent.trim()));if(!hs.length)return;
 const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting&&e.boundingClientRect.top<0&&Date.now()-t0>4000){const k='vol'+v+'.html#'+e.target.id;if(!R[k]){R[k]=Date.now();p('atlas.read',R);}}
  if(e.isIntersecting){last=e.target;const s=e.target.closest('section.ch'),h2=s&&s.querySelector('h2');p('atlas.last',{v:v,id:e.target.id,lt:e.target.textContent.trim(),ct:h2?h2.textContent.replace(/^\d+/,'').trim():'',t:Date.now()});}}},{threshold:0});
 hs.forEach(h=>io.observe(h));})();</script>
 <script src="account.js" defer></script>
+<script src="report.js" defer></script>
 <script>(function(){const T=[["", "System", "light or dark, as your device", "#f6f7fb", "#081226", "#8f6cf5"], ["iris", "Iris", "the default: paper white and iris", "#f6f7fb", "#0b1a33", "#8f6cf5"], ["midnight", "Midnight", "the default, after dark", "#081226", "#0e1d38", "#74b3ff"], ["wafer", "Wafer", "cream and copper", "#f8f3ec", "#22140c", "#c8693d"], ["cleanroom", "Cleanroom", "white and teal", "#f4f8f8", "#072226", "#17a596"], ["notebook", "Lab notebook", "paper and blue ink", "#f3ecd9", "#141d33", "#2f5cc0"], ["monsoon", "Monsoon", "slate green and rain blue", "#eef1ef", "#13201d", "#468a64"], ["scope", "Oscilloscope", "black and trace green", "#050b07", "#0a140e", "#4cf08a"], ["goldbond", "Gold bond", "black and bond-wire gold", "#0b0a08", "#15130f", "#e9b949"], ["tapeout", "Tape-out night", "magenta and cyan neon", "#12081f", "#7df9ff", "#ff5fc8"], ["hotspot", "Hotspot", "an IR-drop heat map", "#0f0a0a", "#ff7a3d", "#d61f3c"], ["photonic", "Photonic", "deep blue spectrum", "#060a1c", "#59d4ff", "#ff6fb0"], ["contrast", "High contrast", "maximum legibility", "#000000", "#ffffff", "#ffe500"]];const de=document.documentElement;
 const cur=()=>{try{return localStorage.getItem('atlas.theme')||''}catch(e){return ''}};
 const sw=t=>'<i style="--a:'+t[3]+';--b:'+t[4]+';--c:'+t[5]+'"></i>';
