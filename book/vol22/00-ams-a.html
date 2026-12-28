@@ -111,7 +111,7 @@
 </table></div>
 
 <h3>Other loops that need the same analysis</h3>
-<ul><li>LDO regulators (output capacitor and its ESR create the poles).</li><li>PLLs (@amspll).</li><li>Common-mode feedback in fully differential amplifiers.</li><li>Bandgap references with internal op-amps.</li></ul>
+<ul><li>LDO regulators (output capacitor and its ESR create the poles).</li><li>PLLs (<a href="@amspll">@@T:amspll@@</a>).</li><li>Common-mode feedback in fully differential amplifiers.</li><li>Bandgap references with internal op-amps.</li></ul>
 
 <h3>Checking stability in simulation</h3>
 <p>Break the loop with a stability probe (Middlebrook or Tian method) to keep loading; sweep across corners and load capacitance. Transient step tests confirm.</p>

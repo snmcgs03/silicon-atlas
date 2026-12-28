@@ -1,0 +1,233 @@
+@part III | Hardware generators and verification above RTL
+
+@chapter chisel | Chisel, FIRRTL and CIRCT
+> Chisel is a hardware construction language embedded in Scala. It is not HLS: you still describe registers and wires cycle by cycle, but a full programming language builds the circuit, so one generator can produce a whole family of designs.
+goals: Explain the difference between a generator language and HLS; Read a Chisel module; Describe the path Chisel to FIRRTL to CIRCT firtool to Verilog; Name the projects built with Chisel
+
+## Generator, not scheduler
+| | HLS (XLS, Vitis HLS) | Generator (Chisel, SpinalHDL, Amaranth) |
+| You describe | an algorithm | registers, wires and logic |
+| Clock cycles | chosen by the tool | chosen by you |
+| What the language adds | scheduling, binding, pipelining | loops, functions, classes, types and libraries that build RTL |
+| Output | RTL plus a schedule | RTL that matches your structure one to one |
+| Typical use | datapaths, DSP, streaming | processors, SoCs, parameterised IP families |
+
+## A counter in Chisel
+The file is `examples/above_rtl/Counter.scala`. `RegInit` makes a register with a reset value; `when` is a conditional assignment; `io` is a bundle of ports. The implicit `clock` and `reset` ports are added by `Module`.
+@include examples/above_rtl/Counter.scala
+This file is not compiled by the book's own checks (it needs Scala and sbt); it follows the Chisel 6 API.
+
+## The compile path
+| Stage | Tool | Form |
+| Elaborate | Chisel (runs your Scala program) | a circuit graph |
+| Emit | Chisel | FIRRTL, a typed hardware IR |
+| Lower and optimise | CIRCT `firtool` (MLIR based) | lowered FIRRTL, then HW and SV dialects |
+| Emit RTL | `firtool` | SystemVerilog |
+Chisel 3.6 and earlier used the Scala FIRRTL compiler; Chisel 5 and later use CIRCT's `firtool`. `ChiselStage.emitSystemVerilog` runs the whole path.
+
+## Why teams use it
+- Parameterisation is ordinary code: a cache generator takes sets, ways and line size and emits only what is asked for.
+- Libraries: Decoupled (ready/valid), Queue, Arbiter, Mux1H, and Diplomacy in Rocket Chip for negotiating bus parameters.
+- Projects: Rocket Chip and BOOM (RISC-V cores), Chipyard (SoC framework), many research and commercial chips.
+
+## Costs
+- Generated Verilog has machine names; debugging needs the mapping back to Scala.
+- A two-language team: designers must read Scala, verification often stays in SystemVerilog or cocotb.
+- Timing closure is still yours: Chisel does not pipeline anything you did not write.
+
+! Chisel moves elaboration into a real language. It does not move scheduling; that is what HLS does.
+?? Is Chisel a high-level synthesis tool? || No. It is a generator language: you still describe the registers and the cycle behaviour; Scala builds the circuit.
+?? What does CIRCT firtool do? || It lowers and optimises FIRRTL through MLIR dialects and emits SystemVerilog.
+?? Name two open-source processors written in Chisel. || Rocket and BOOM, both used in Chipyard.
+
+@chapter hdlgens | Other generator languages
+> Chisel is the best known, not the only one. Each of these languages makes a different trade between host language, abstraction level and tool support.
+goals: Compare SpinalHDL, Amaranth, PipelineC, Bluespec, Clash and MyHDL/Migen; Read the same counter in two of them; Pick one for a given team
+
+## The field
+| Language | Host | Idea | Known use |
+| Chisel | Scala | generator, FIRRTL/CIRCT backend | Rocket, BOOM, Chipyard |
+| SpinalHDL | Scala | generator with strong clock-domain and width checks, emits Verilog/VHDL directly | VexRiscv, NaxRiscv |
+| Amaranth | Python | generator, formerly nMigen, uses Yosys as its backend | FPGA designs, LUNA USB |
+| Migen | Python | the predecessor of Amaranth | LiteX SoC builder |
+| MyHDL | Python | Python as an HDL, converts to Verilog/VHDL | teaching, small IP |
+| PipelineC | C-like | write combinational C functions; the tool adds pipeline registers to meet a clock | FPGA datapaths |
+| Bluespec SystemVerilog | own language | rules with atomic actions; the compiler builds the scheduling logic; compiler `bsc` open source since 2020 | Piccolo, Flute RISC-V cores |
+| Clash | Haskell | functional descriptions compiled to RTL | DSP, research |
+
+## The same counter in SpinalHDL
+The file is `examples/above_rtl/CounterSpinal.scala`. `Reg(...) init(0)` is a register with reset; `in`/`out` declare ports. Not compiled by the book's checks (needs Scala and sbt).
+@include examples/above_rtl/CounterSpinal.scala
+
+## The same counter in Amaranth
+The file is `examples/above_rtl/counter_amaranth.py`; `python3 counter_amaranth.py` (after `pip install amaranth amaranth-yosys`) writes `counter_amaranth.v`. `m.d.sync +=` assigns on the clock edge of the default domain. This one is run by the book's checks.
+@include examples/above_rtl/counter_amaranth.py
+
+## How to choose
+| If the team | Consider |
+| already writes Scala or wants the Chipyard ecosystem | Chisel |
+| wants Scala but direct, readable Verilog output | SpinalHDL |
+| works in Python and targets FPGAs with open tools | Amaranth, LiteX |
+| writes C models and wants pipelining for free | PipelineC, or C++ HLS (@hlscpp) |
+| wants correctness by construction for concurrency | Bluespec |
+| ships IP to customers who expect SystemVerilog | stay in SystemVerilog, generate with scripts |
+
+!! The generated RTL is what goes to synthesis, lint, CDC, DFT and sign-off. Whatever the source language, those reports are on the Verilog, and someone must read it.
+?? Which of these languages adds pipeline registers for you? || PipelineC (and HLS tools). Chisel, SpinalHDL and Amaranth put registers only where you write them.
+?? What is special about Bluespec? || Behaviour is written as rules that fire atomically; the compiler generates the logic that decides which rules fire each cycle.
+
+@chapter genverify | Verifying generated hardware
+> The source is not the chip. Whatever language you start in, you have to show that the RTL that goes to synthesis does what the model does. This chapter is the checklist, with cocotb as the test bench and equivalence checking as the proof.
+goals: List the four checks for generated RTL; Write a cocotb test against a Python golden model; Use XLS equivalence checking between IR versions; Know where LEC and formal fit
+
+## The four checks
+| Check | Compares | Tool |
+| Source tests | the model against known answers | DSLX `#[test]`, Scala tests, C++ test bench |
+| RTL simulation | generated RTL against a golden model | cocotb, UVM, Verilator C++ |
+| IR or RTL equivalence | one form of the design against another, for all inputs | XLS `check_ir_equivalence_main`, Yosys `equiv_*`, commercial LEC |
+| Properties | the RTL against assertions | SVA with SymbiYosys or a commercial formal tool (see @fvbasics) |
+Source tests alone are not enough: a tool bug, a wrong flag or a wrong reset convention appears only in the RTL.
+
+## cocotb in one page
+cocotb runs Python coroutines next to a Verilog or VHDL simulator (Icarus, Verilator, Questa, Xcelium, VCS). The test reads and writes DUT signals as Python attributes, waits on `Timer` and `RisingEdge`, and compares with any Python model: `zlib`, `numpy`, your own reference.
+@include examples/above_rtl/test_crc32.py
+`python3 examples/above_rtl/test_crc32.py` builds `crc32_byte.v` with Icarus and runs both tests: 200 random messages against `zlib.crc32`, then the check value 0xCBF43926. Both pass.
+
+## A streaming test with back-pressure
+`examples/above_rtl/test_accum.py` drives the XLS proc `accum.v` through its ready/valid channels, stalls the output 40% of the time, and checks 100 running totals. Two details matter: sample handshakes after `ReadOnly()` (settled values before the edge), and reach the XLS port names that start with `_` through `dut._id("_in_ch", extended=False)`.
+
+## Equivalence inside XLS
+`check_ir_equivalence_main a.ir b.ir` proves two IR files compute the same function, for example the unoptimised and optimised IR, or a design before and after a source refactor. It returns a counterexample when they differ.
+
+## Equivalence after codegen
+Hand-written RTL against generated RTL: in Yosys, read both, rename one, build a miter (`miter -equiv -flatten -make_assert gold gate miter`) and prove it with `sat -verify -prove-asserts -show-ports miter`. The book's DSLX problems in the Proving Ground were checked this way. For synthesis and later netlists, a commercial LEC (Conformal, Formality) does the same at scale (@fvequiv).
+
+## cocotb, VUnit and UVM
+| | cocotb | VUnit | UVM |
+| Language | Python | Python runner, tests in VHDL or SystemVerilog | SystemVerilog classes |
+| Strength | golden models in Python, fast to write | test discovery, regression running, VHDL | reuse, constrained random, coverage at chip scale |
+| Simulators | Icarus, Verilator, GHDL, commercial | GHDL, NVC, commercial | commercial (UVM needs full SV class support) |
+| Typical place | blocks, generated RTL, FPGA, open-source | VHDL houses, FPGA | ASIC block and SoC sign-off |
+They mix: cocotb or VUnit for the block, UVM for the subsystem. cocotb is covered further in @cocotb.
+
+! Prove the generated RTL, not the source. The RTL is what is built.
+?? Why are DSLX tests not enough to sign off an XLS block? || They test the source model. Codegen flags, reset behaviour and tool bugs are only visible in the generated RTL, which needs its own simulation or an equivalence proof.
+?? How do you prove a hand-written module equals a generated one in Yosys? || Read both, build a miter with miter -equiv, then sat -verify -prove-asserts on the miter.
+
+@chapter whenwhat | Choosing: RTL, HLS or a generator
+> A decision table for the start of a block, and what each choice means for the rest of the flow.
+goals: Pick an entry language for a block; Predict the effect on verification, timing and handover; Avoid the common mistakes
+
+## Decision table
+| Block | Good fit | Why |
+| Control-heavy: bus bridge, arbiter, CSR file, FSM | SystemVerilog RTL | exact cycle behaviour is the specification |
+| Datapath with loops: filter, transform, codec stage, CRC | HLS (XLS, Vitis HLS, Catapult) | many micro-architectures from one source; scheduling is the hard part |
+| Family of similar blocks: caches, NoC routers, cores with options | generator (Chisel, SpinalHDL) or SV with generate | parameters drive structure |
+| FPGA prototype in Python shop | Amaranth or LiteX | one language for design and tests |
+| Algorithm still changing | HLS or a C model first | the model changes cheaply; RTL later |
+| Clock-domain crossings, resets, IO | always RTL, reviewed by hand | tools should not guess these |
+
+## What changes downstream
+| Area | Effect of HLS or a generator |
+| Lint and CDC | run on generated RTL; waive machine names carefully |
+| Timing | HLS: set the clock target in the tool and re-run; generator: same as RTL |
+| ECO | small late fixes are hard; regenerate and re-verify, or patch the netlist |
+| Handover | ship the generated RTL plus the source and the exact tool version |
+| Reviews | review the source for intent and the RTL reports for cost |
+
+## Mistakes to avoid
+- Treating HLS area numbers as final: check after synthesis (@xlscrc shows how far one block's numbers can move with the clock).
+- Mixing tool versions across a team: generated RTL changes between releases. Pin the version, as this volume pins XLS v0.0.0-11580-ga4435354f.
+- Hand-editing generated RTL: the next regeneration overwrites it.
+
+?? Which block in an SoC should never be left to HLS? || Clock-domain crossings, reset logic and IO: their behaviour must be exact and reviewed by hand.
+?? What must ship with generated RTL? || The source, the exact tool version and the generation flags, so anyone can reproduce it.
+
+@chapter laptoplab | Your laptop lab: VS Code, OSS CAD Suite, RTL Studio and XLS
+> A complete open-source front-end lab on one laptop, Windows or Linux: write Verilog or DSLX in VS Code, lint, simulate, view waves, draw schematics and FSMs, synthesise with Yosys, and run the XLS flow. Every command is written out in full.
+goals: Install OSS CAD Suite on Windows and Linux; Add RTL Studio and a waveform viewer to VS Code; Install XLS on Linux or in WSL; Run the Volume 25 examples end to end
+
+## What goes where
+| Tool | Windows | Linux |
+| VS Code | native | native |
+| OSS CAD Suite (Yosys, Icarus, Verilator, slang, GHDL, GTKWave, SymbiYosys, nextpnr) | native `.exe` archive | `.tgz` archive |
+| RTL Studio (VS Code extension) | native | native |
+| Google XLS | inside WSL (XLS ships Linux x64 only) | native |
+| Python, cocotb | native or WSL | native |
+
+## Windows: OSS CAD Suite
+1. Open https://github.com/YosysHQ/oss-cad-suite-build/releases/latest and download the file named `oss-cad-suite-windows-x64-` followed by the date and `.exe`.
+2. Run it and extract to `C:\oss-cad-suite-root`, a path without spaces. This creates `C:\oss-cad-suite-root\oss-cad-suite`.
+3. In PowerShell: `. C:\oss-cad-suite-root\oss-cad-suite\environment.ps1` (note the dot and space at the start). In CMD: `C:\oss-cad-suite-root\oss-cad-suite\environment.bat`.
+4. Check: `yosys -V`, `iverilog -V`, `verilator --version`.
+Run step 3 in every new terminal, or add `C:\oss-cad-suite-root\oss-cad-suite\bin` to your user PATH.
+
+## Linux: OSS CAD Suite
+| Command | Purpose |
+| `mkdir -p $HOME/tools && cd $HOME/tools` | a place for tools |
+| download `oss-cad-suite-linux-x64-` date `.tgz` from the same releases page | the archive |
+| `tar -xzf oss-cad-suite-linux-x64-*.tgz` | creates `$HOME/tools/oss-cad-suite` |
+| `source $HOME/tools/oss-cad-suite/environment` | set PATH for this shell |
+| `echo 'source $HOME/tools/oss-cad-suite/environment' >> $HOME/.bashrc` | every new shell |
+| `yosys -V; iverilog -V; verilator --version` | check |
+
+## VS Code extensions
+- RTL Studio: open the Extensions view (Ctrl+Shift+X), search for RTL Studio by fpga2K, and check the publisher against https://github.com/fpga2K/RTL-Studio before installing. It gives slang linting, schematics with cross-probing and hierarchy drill-down, an FSM viewer with a transition table, cocotb and VUnit test runs, and DSLX support with an Install Google XLS (DSLX) action. It expects OSS CAD Suite, Graphviz `dot` and Verible; its README lists tested versions.
+- VaporView (`lramseyer.vaporview`): opens `.vcd`, `.fst` and `.ghw` waveforms inside VS Code. RTL Studio uses it.
+- Graphviz: Windows `winget install Graphviz.Graphviz`; Ubuntu `sudo apt install graphviz`.
+The book's own Workbench gives the same schematic, FSM, synthesis and waveform views in the browser with nothing installed.
+
+## Windows: WSL for XLS
+| Step | Command (PowerShell as administrator unless noted) |
+| Install WSL with Ubuntu | `wsl --install -d Ubuntu` then restart |
+| Open Ubuntu | `wsl` (from any PowerShell) |
+| Tools inside Ubuntu | `sudo apt update && sudo apt install -y curl python3-pip iverilog git` |
+| Your Windows files from Ubuntu | `/mnt/c/Users/<your Windows user name>` |
+| VS Code into WSL | in Ubuntu, `code .` in a folder (installs the WSL server the first time) |
+Continue with the Linux XLS steps below inside Ubuntu.
+
+## Linux (or WSL): XLS
+| Command | Purpose |
+| `mkdir -p $HOME/xls-release && cd $HOME/xls-release` | download folder |
+| `TAG=v0.0.0-11580-ga4435354f` | the release this volume was checked with (newer ones are on https://github.com/google/xls/releases) |
+| `curl -LO https://github.com/google/xls/releases/download/$TAG/xls-$TAG-linux-x64.tar.gz` | about 190 MB |
+| `tar -xzf xls-$TAG-linux-x64.tar.gz` | creates `xls-$TAG-linux-x64` |
+| `ln -sfn $HOME/xls-release/xls-$TAG-linux-x64 $HOME/xls` | a short, fixed path |
+| `$HOME/xls/interpreter_main --version` | check |
+| `echo 'export XLS=$HOME/xls' >> $HOME/.bashrc && export XLS=$HOME/xls` | the variable the book's script uses |
+
+## Run the Volume 25 examples
+| Command, from the repository root | Result |
+| `cd examples/above_rtl` | the examples |
+| `bash run_xls.sh crc32.x crc32_byte` | 1 test passes; writes `out/crc32_byte.v` (same as `crc32_byte.v` in the folder) |
+| `bash run_xls.sh crc32.x crc32_byte --generator=pipeline --delay_model=sky130 --clock_period_ps=800 --reset=rst` | 2-stage pipelined version |
+| `bash run_xls.sh accum.x Accum --generator=pipeline --pipeline_stages=1 --delay_model=unit --reset=rst` | proc test passes; writes `out/accum.v` |
+| `bash run_xls.sh lang.x alu` | quickcheck runs; writes `out/alu.v` |
+| `pip install cocotb` (add `--break-system-packages` on Ubuntu 24.04 system Python, or use a venv) | cocotb 2.x |
+| `python3 test_crc32.py` | 2 tests pass on Icarus |
+| `python3 test_accum.py` | 1 test passes on Icarus |
+| `pip install amaranth amaranth-yosys && python3 counter_amaranth.py` | writes `counter_amaranth.v` |
+| `yosys -p "read_verilog crc32_byte.v; synth -top crc32_byte; stat"` | 75 cells |
+
+## When something fails
+| Symptom | Fix |
+| `yosys: command not found` | run the environment script again in this terminal |
+| `run_xls.sh: XLS: set XLS to ...` | `export XLS=$HOME/xls` |
+| cocotb: `Unable to accurately represent 1(ns)` | the build needs a timescale; the book's tests pass `timescale=("1ns", "1ps")` |
+| XLS binaries refuse to run on Windows | they are Linux programs; run them in WSL |
+| WSL very slow on files under `/mnt/c` | keep the work inside the Linux home folder (`$HOME`) |
+
+?? Why does XLS need WSL on Windows? || Its releases are Linux x64 binaries only.
+?? Which command sets up OSS CAD Suite in an existing PowerShell? || A dot-sourced environment.ps1: `. C:\oss-cad-suite-root\oss-cad-suite\environment.ps1`.
+
+@chapter v25-sources | Sources and further reading
+| Source | For |
+| google/xls on GitHub and google.github.io/xls | XLS tools, DSLX reference, IR semantics, codegen options |
+| Coussy and Morawiec (eds.), <i>High-Level Synthesis: from Algorithm to Digital Circuit</i> | scheduling and binding theory |
+| AMD Vitis HLS user guide (UG1399) | directives, interfaces, reports |
+| Siemens Catapult and Cadence Stratus documentation | C++/SystemC HLS in ASIC flows |
+| chisel-lang.org; circt.llvm.org | Chisel and the CIRCT compiler |
+| spinalhdl.github.io; amaranth-lang.org; pipelinec on GitHub; B-Lang-org/bsc | other generator languages |
+| docs.cocotb.org; vunit.github.io | Python-based verification |
+| YosysHQ/oss-cad-suite-build; fpga2K/RTL-Studio | the laptop lab |
+Everything in @xlscrc, @genverify and @laptoplab that shows a number or a pass was run with XLS v0.0.0-11580-ga4435354f, Yosys from OSS CAD Suite / YoWASP, Icarus Verilog 12 and cocotb 2.1.

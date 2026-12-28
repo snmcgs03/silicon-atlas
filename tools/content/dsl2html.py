@@ -13,7 +13,8 @@ Source format, one item per line:
   ! text                         a "remember" box
   !! text                        a "pitfall" box
   ?? question || answer          a Check-yourself question
-Inline: `code`, **bold**, @id links to a chapter (rendered as <a href="@id">).
+  @include path/in/repo          a source listing taken from a file in the repository (built by book/build.py)
+Inline: `code`, **bold**, [text](@id) or a bare @id links to a chapter (a bare one shows the chapter's title).
 usage: python3 tools/content/dsl2html.py   (converts every book/src/vol*/ file)
 """
 import html, pathlib, re, sys
@@ -24,6 +25,9 @@ def inline(t):
     t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t)
     t = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", t)
     t = re.sub(r"\[([^\]]+)\]\(@([\w-]+)\)", r'<a href="@\2">\1</a>', t)
+    # a bare @id becomes a link showing the chapter's title (outside code spans)
+    parts = re.split(r"(<code>.*?</code>)", t)
+    t = "".join(x if x.startswith("<code>") else re.sub(r'(?<![\w"/@.])@([a-z][\w-]*[a-z0-9])', r'<a href="@\1">@@T:\1@@</a>', x) for x in parts)
     return t
 
 def convert(src):
@@ -55,6 +59,7 @@ def convert(src):
         elif line.startswith("@chapter "):
             close_chapter(); cid, _, t = line[9:].partition("|"); extra = ' n="A"' if cid.strip().endswith("-sources") else ""
             out.append(f'<chapter id="{cid.strip()}"{extra} title="{html.escape(t.strip())}">'); chapter_open = True
+        elif line.startswith("@include "): flush(); out.append(f'<include src="{html.escape(line[9:].strip())}"/>')
         elif line.startswith("> "): flush(); out.append(f'<p class="lede">{inline(line[2:])}</p>')
         elif line.startswith("goals:"):
             flush(); items = [x.strip() for x in line[6:].split(";") if x.strip()]

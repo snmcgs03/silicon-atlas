@@ -22,7 +22,7 @@
 <p>Resistance per length rises steeply as wires shrink; via resistance becomes significant. A long net on M2 can be many times slower than on an upper layer: layer promotion and buffering together fix it.</p>
 
 <h3>Crosstalk</h3>
-<p>Coupling capacitance between neighbours causes delta delay (slower or faster switching) and glitches. Fixes in routing: spacing, shielding with grounded wires, layer change, and limiting parallel run length. STA with SI annotation confirms (@stasi).</p>
+<p>Coupling capacitance between neighbours causes delta delay (slower or faster switching) and glitches. Fixes in routing: spacing, shielding with grounded wires, layer change, and limiting parallel run length. STA with SI annotation confirms (<a href="@stasi">@@T:stasi@@</a>).</p>
 
 <h3>Antenna effect</h3>
 <p>During fabrication, a long metal wire connected only to a gate collects charge from plasma etching and can damage the gate oxide. The rule limits metal area to gate area ratio per layer.</p>
@@ -80,7 +80,7 @@
 <p>After timing is met, the tool downsizes and swaps to high-Vt on paths with positive slack. Done last so it uses only the slack that remains.</p>
 
 <h3>ECOs late in the project</h3>
-<p>Functional ECOs change logic after the netlist is frozen. Metal-only ECOs reuse spare cells so only metal masks change, saving cost after base layers are fabricated (@ecoch).</p>
+<p>Functional ECOs change logic after the netlist is frozen. Metal-only ECOs reuse spare cells so only metal masks change, saving cost after base layers are fabricated (<a href="@ecoch">@@T:ecoch@@</a>).</p>
 <h3>Check yourself</h3>
 <ol class="q">
 <li>Why fix hold after CTS rather than before?
@@ -114,7 +114,7 @@
 <p>Electrical rule checks: floating gates, wells not tied, nets driven by several outputs, power to ground paths, missing ESD connections.</p>
 
 <h3>Antenna check</h3>
-<p>Run on the final layout with the fab's ratios per layer and diode credit (@piroute).</p>
+<p>Run on the final layout with the fab's ratios per layer and diode credit (<a href="@piroute">@@T:piroute@@</a>).</p>
 
 <h3>Fill and density</h3>
 <p>Chemical-mechanical polishing needs uniform density. Dummy metal fill is inserted after routing (timing-aware fill keeps distance from critical nets), then extraction is rerun with fill.</p>
@@ -239,7 +239,7 @@
 <p>Seal ring around the die, scribe line test structures, logo and ID marks, alignment marks, metal fill, and the die-to-package (bump or bond) map.</p>
 
 <h3>After tape-out</h3>
-<p>Prepare for silicon: bring-up boards, test programs (@atepat), validation plans, and the ECO strategy if bugs are found (spare cells for metal fixes).</p>
+<p>Prepare for silicon: bring-up boards, test programs (<a href="@atepat">@@T:atepat@@</a>), validation plans, and the ECO strategy if bugs are found (spare cells for metal fixes).</p>
 <h3>Check yourself</h3>
 <ol class="q">
 <li>Why run equivalence checking at the very end?

@@ -1,0 +1,81 @@
+@part VI | Python-based verification
+
+@chapter cocotb | cocotb: test benches in Python
+> cocotb (coroutine co-simulation test bench) drives a Verilog or VHDL simulator from Python. The DUT stays in the HDL; the stimulus, checking and golden model are Python. It is the common choice for open-source IP, FPGA teams and generated RTL, and it sits beside UVM rather than replacing it.
+goals: Explain how cocotb attaches to a simulator; Write tests with triggers, clocks and concurrent coroutines; Build driver, monitor and scoreboard pieces in Python; Run tests with the Makefile flow or the Python runner; Choose between cocotb, VUnit and UVM
+
+## How it works
+| Piece | Role |
+| Simulator | Icarus, Verilator, GHDL, NVC, Questa, Xcelium, VCS, Riviera; runs the HDL as usual |
+| VPI / VHPI / FLI | the simulator's C interface; cocotb loads a library through it |
+| Embedded Python | runs your test module inside the simulator process |
+| Scheduler | runs coroutines; each `await` hands control back to the simulator until the trigger fires |
+| Handles | `dut.data.value = 5` writes a signal, `int(dut.out.value)` reads one; hierarchy works like attributes (`dut.u_core.pc`) |
+Time only moves when every coroutine is waiting. Writes are applied at the end of the current step, like non-blocking assignments.
+
+## Triggers
+| Trigger | Waits until |
+| `Timer(10, unit="ns")` | simulation time advances |
+| `RisingEdge(dut.clk)`, `FallingEdge`, `Edge` | the signal changes that way |
+| `ReadOnly()` | all signals have settled in this step (read only, no writes) |
+| `ReadWrite()` | the end of this step, writes still allowed |
+| `ClockCycles(dut.clk, 5)` | five rising edges |
+| `First(a, b)`, `Combine(a, b)` | either trigger, or both |
+| an `Event` or `Queue` | another coroutine signals |
+
+## A test
+- `@cocotb.test()` marks an `async def` test taking `dut`.
+- `cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())` runs a clock in the background.
+- `cocotb.start_soon(coro)` starts any coroutine concurrently (driver, monitor); `await task` waits for it to end.
+- `assert` fails the test with a message; `dut._log.info(...)` logs with simulation time.
+- Tests in one module run one after another in the same simulation, so state carries over: reset the DUT at the start of each test.
+
+## A complete example
+The test below drives a generated streaming block through ready/valid channels with random back-pressure and checks every output against a Python model. It is `examples/above_rtl/test_accum.py`; the DUT is the XLS proc in @xlsprocs.
+@include examples/above_rtl/test_accum.py
+Two details: handshakes are sampled after `ReadOnly()` so the values are settled before the edge; ports whose names start with `_` are reached with `dut._id(name, extended=False)`.
+
+## Driver, monitor, scoreboard in Python
+| UVM piece (@dvuvm) | cocotb equivalent |
+| sequence item | a Python class or dataclass |
+| sequence | a Python generator or list of items |
+| driver | a coroutine that awaits the clock and sets signals |
+| monitor | a coroutine that samples handshakes and pushes items to a `Queue` |
+| scoreboard | compares monitor output with a Python model; `assert` on mismatch |
+| constrained random | `random` with a fixed seed, or the `cocotb-coverage` package for constraints and coverage |
+| full UVM structure | the `pyuvm` package implements UVM classes and phasing in Python |
+| bus agents | `cocotbext-axi` (AXI, AXI-Lite, AXI-Stream), plus community packages for Ethernet, PCIe, UART, SPI and others |
+
+## Running
+| Flow | How |
+| Makefile | set `SIM`, `TOPLEVEL_LANG`, `VERILOG_SOURCES`, `TOPLEVEL`, `COCOTB_TEST_MODULES`, then `include $(shell cocotb-config --makefiles)/Makefile.sim`; run `make`. `examples/above_rtl/Makefile` is a working one |
+| Python runner | `from cocotb_tools.runner import get_runner`; `get_runner("icarus").build(...)` then `.test(...)`; the bottom of each example test file does this |
+| pytest | call the runner from a pytest function to get test discovery and parallel runs |
+| Results | `results.xml` in JUnit format for CI dashboards |
+Changing the top level in the Makefile flow needs `make clean` first, because the compiled simulation is reused.
+
+## cocotb 2.0 changes worth knowing
+| Before 2.0 | 2.0 |
+| `Timer(10, units="ns")` | `Timer(10, unit="ns")` |
+| `MODULE=` in Makefiles | `COCOTB_TEST_MODULES=` |
+| `cocotb.runner` | `cocotb_tools.runner` |
+| `BinaryValue` | `LogicArray` and plain `int` conversion |
+Old examples on the web often use the pre-2.0 names.
+
+## VUnit
+VUnit is a Python test runner for VHDL and SystemVerilog test benches: it finds tests in HDL files, compiles in dependency order, runs each test in its own simulation, and reports. The tests themselves stay in HDL, with VUnit's check and logging libraries. Use it where the team writes VHDL test benches or wants a regression runner without moving checks to Python.
+
+## cocotb, VUnit or UVM
+| Need | Choose |
+| golden model already in Python or C (via Python bindings) | cocotb |
+| open-source simulators only (Icarus, Verilator, GHDL) | cocotb or VUnit |
+| VHDL team, HDL test benches | VUnit |
+| reuse across projects, verification IP from vendors, sign-off coverage on a large ASIC | UVM |
+| block tests early, UVM later at subsystem | cocotb for blocks, UVM above |
+
+!! cocotb speed is set by the simulator plus the Python crossing on every signal access. Move per-cycle work into the HDL or a transaction-level model when tests become slow; drive transactions, not single bits.
+! cocotb is a test bench, not a methodology. Structure (drivers, monitors, scoreboards, coverage) is your job, or pyuvm's.
+?? When does simulation time advance in cocotb? || Only when every running coroutine is waiting on a trigger.
+?? Why sample a ready/valid handshake after ReadOnly()? || So both signals have settled in this time step; sampling earlier can see the old value and miss or double-count a transfer.
+?? A Makefile run fails with "Can not find root handle" after changing TOPLEVEL. Why? || The old compiled simulation was reused. Run make clean, then make.
+?? What is pyuvm? || A Python implementation of UVM classes and phasing on top of cocotb.

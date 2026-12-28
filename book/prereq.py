@@ -377,6 +377,21 @@ PRE.update({
     "cryengine":  (["cryside"], "SoC buses and DMA."),
     "crycert":    (["cryengine"], "Everything in this volume."),
     "v24-sources": ([], ""),
+    "cocotb":     (["dvdpi"], "Python; the scoreboard idea from UVM."),
+    # ---------------- Volume 25: above RTL
+    "abovertl":   (["hdl", "pipeline"], "Writing RTL and pipelining by hand."),
+    "hlssched":   (["abovertl"], "Dataflow graphs; clock period and delay."),
+    "hlscpp":     (["hlssched"], "C++."),
+    "xlsflow":    (["hlssched"], "A Linux shell (Windows readers use WSL, see the laptop lab)."),
+    "dslx":       (["xlsflow"], "Any typed programming language."),
+    "xlsprocs":   (["dslx"], "Ready/valid handshakes."),
+    "xlscrc":     (["xlsprocs"], "XOR and shift registers."),
+    "chisel":     (["abovertl"], "Scala helps but is not needed to follow."),
+    "hdlgens":    (["chisel"], "Python helps."),
+    "genverify":  (["xlscrc", "cocotb", "fvequiv"], "Simulation test benches and equivalence checking."),
+    "whenwhat":   (["genverify", "hlscpp", "hdlgens"], "Everything in this volume."),
+    "laptoplab":  (["xlsflow"], "A terminal; no other background."),
+    "v25-sources": ([], ""),
 })
 
 PATHS = [

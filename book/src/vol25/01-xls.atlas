@@ -1,0 +1,171 @@
+@part II | Google XLS and DSLX
+
+@chapter xlsflow | Google XLS: the flow and its tools
+> XLS is Google's open-source HLS toolchain (Apache 2.0). You write DSLX, test it as software, lower it to an intermediate representation, optimise it, and generate Verilog with or without pipelining. Every command in this chapter was run on XLS release v0.0.0-11580-ga4435354f.
+goals: Name each XLS tool and the file it produces; Run the flow from a .x file to Verilog; Choose between combinational and pipelined codegen; Use delay models and clock targets
+
+## The flow
+| Step | Tool | In | Out |
+| Write | your editor | — | `design.x` (DSLX with `#[test]` functions) |
+| Test | `interpreter_main` | `design.x` | pass/fail of every test |
+| Lower | `ir_converter_main` | `design.x` | `design.ir` (XLS IR) |
+| Optimise | `opt_main` | `design.ir` | `design.opt.ir` |
+| Generate RTL | `codegen_main` | `design.opt.ir` | `design.v` (Verilog or SystemVerilog) |
+| Prove | `prove_quickcheck_main`, `check_ir_equivalence_main` | `.x`, `.ir` | proof or counterexample |
+| Format | `dslx_fmt` | `.x` | formatted `.x` |
+| Editor support | `dslx_ls` | — | language server for VS Code |
+
+## The commands, in order
+| Command | Purpose |
+| `interpreter_main add.x --dslx_stdlib_path=$XLS/xls/dslx/stdlib` | run all tests in the file |
+| `ir_converter_main add.x --top=add --dslx_stdlib_path=$XLS/xls/dslx/stdlib > add.ir` | lower the function `add` |
+| `opt_main add.ir > add.opt.ir` | optimise |
+| `codegen_main add.opt.ir --generator=combinational --output_verilog_path=add.v` | combinational Verilog |
+| `codegen_main add.opt.ir --generator=pipeline --pipeline_stages=2 --delay_model=unit --reset=rst --output_verilog_path=add_p.v` | 2-stage pipeline |
+| `codegen_main crc.opt.ir --generator=pipeline --delay_model=sky130 --clock_period_ps=800 --reset=rst --output_verilog_path=crc_p.v` | as many stages as the clock needs |
+`$XLS` is the folder you unpacked the release into (@laptoplab).
+
+## What the IR looks like
+For `fn add(a: u8, b: u8) -> u8 { a + b }` the optimised IR is a single node: `ret add.3: bits[8] = add(a, b)`, inside `top fn __add__add(a: bits[8], b: bits[8]) -> bits[8]`. The IR is a typed dataflow graph of bit-vector operations; every optimisation and the scheduler work on it.
+
+## Combinational output
+| Port | Width |
+| `a`, `b` | inputs, 8 bits |
+| `out` | output, 8 bits: the function's return value |
+The body is `assign out = a + b;` through one named wire. Function arguments become input ports and the return value becomes `out`; `--module_name=` sets the module name.
+
+## Pipelined output
+With `--pipeline_stages=2` the same adder gets input flops, one pipeline register stage and output flops, all reset by `rst` (synchronous, from `--reset=rst`). Stage boundaries are marked in comments (`// ===== Pipe stage 1:`), which makes the generated RTL easy to read against the schedule.
+
+## Delay models and clock targets
+`--delay_model` selects characterised operation delays (`unit`, `sky130`, `asap7`). With `--clock_period_ps` the scheduler chooses the number of stages. For the CRC-32 byte update of @xlscrc:
+| Delay model | Clock period | Pipeline stages chosen |
+| unit | 800 ps | 1 |
+| sky130 | 800 ps | 2 |
+| asap7 | 120 ps | 5 |
+
+## Status
+XLS describes itself as experimental and not an officially supported Google product; DSLX syntax still changes between releases. Pin the release you use in a project, as this book does.
+
+?? Which tool lowers DSLX to XLS IR? || `ir_converter_main`, with `--top=` naming the function or proc.
+?? What does `--clock_period_ps` change in codegen? || With a delay model, the scheduler picks the number of pipeline stages so each stage fits the clock period.
+?? What is the output port of a generated function called? || `out`.
+
+@chapter dslx | The DSLX language
+> DSLX looks like Rust and behaves like hardware: every value has an exact bit width, loops have fixed bounds and unroll, and there is no hidden state. This chapter is a working reference, with every example checked by the XLS interpreter.
+goals: Use DSLX types and literals; Write functions, loops, match and structs; Write parametric functions; Test with #[test] and #[quickcheck], and prove properties
+
+## Types
+| Type | Meaning |
+| `u8`, `s16`, `uN[37]`, `sN[5]` | unsigned or signed bits of any width |
+| `bool` | `u1` |
+| `u8[4]` | array of four `u8` |
+| `(u8, u16)` | tuple |
+| `struct Pixel { r: u8, g: u8, b: u8 }` | named fields |
+| `enum Op : u2 { ADD = 0, SUB = 1 }` | enumeration with an explicit width |
+Literals carry their type: `u8:5`, `s18:0`, `u32:0xEDB88320`. Widths never change silently; `x as u12` widens or narrows explicitly.
+
+## Functions and expressions
+Everything is an expression; the last expression is the result. `let` binds names (immutable). `if c { a } else { b }` builds a multiplexer.
+!! There is no assignment and no mutable variable. A value that changes in a loop is carried as the loop's accumulator.
+
+## Loops
+`for (i, acc): (u32, u32) in u32:0..u32:8 { body }(init)` runs the body 8 times with `acc` carried from one iteration to the next; the loop is unrolled into hardware. The bound must be a constant.
+
+## match
+`match op { Op::ADD => a + b, Op::SUB => a - b, Op::AND => a & b, Op::OR => a | b }` selects one of four results by `op`: a multiplexer.
+The generated Verilog for this four-way ALU is a priority select with the add and subtract computed in parallel and the result chosen by `op`.
+
+## Parametric functions
+`fn sat_add<N: u32>(a: uN[N], b: uN[N]) -> uN[N]` works for any width; `std::uadd_with_overflow<N>(a, b)` returns the carry and the sum, and `all_ones!<uN[N]>()` is the saturation value. Call it as `sat_add(u8:200, u8:100)` (result `u8:255`) or with `u4` values; the width is inferred.
+
+## The standard library
+`import std;` gives helpers such as `std::uadd_with_overflow` and `std::clog2`, and the stdlib folder also contains floating-point (`float32.x`, `bfloat16.x`, `apfloat.x`) and fixed-point modules.
+
+## Tests and properties
+| Annotation | Runs | Example |
+| `#[test]` | once, with `assert_eq` | `assert_eq(sat_add(u8:200, u8:100), u8:255);` |
+| `#[quickcheck]` | on random inputs (JIT, `--compare=jit`) | `fn sat_add_never_wraps(a: u8, b: u8) -> bool { sat_add(a, b) >= a }` |
+| `#[test_proc]` | a proc network until it signals done | @xlsprocs |
+`prove_quickcheck_main` proves a quickcheck for all inputs with a solver, or prints a counterexample: the property above is proved, not just sampled.
+
+?? Write the DSLX literal for an 18-bit signed zero. || `s18:0`
+?? How does a DSLX for loop become hardware? || It is unrolled: the body is copied once per iteration, with the accumulator wired from each copy to the next.
+?? What is the difference between #[quickcheck] run by the interpreter and prove_quickcheck_main? || The first tests random inputs; the second proves the property for every input or returns a counterexample.
+
+@chapter xlsprocs | Procs and channels
+> Functions compute a result from their inputs. Procs are stateful processes that run forever, talking to other procs through channels. They are how XLS describes streaming hardware, and they generate ready/valid interfaces.
+goals: Write a proc with config, init and next; Connect procs with channels and spawn; Test a proc network with #[test_proc]; Read the ports XLS generates for channels
+
+## The parts of a proc
+| Part | Role |
+| member declarations | the channels the proc owns, e.g. `in_ch: chan<u32> in;` |
+| `config(...)` | runs once: receives channel ends, spawns child procs, returns the members |
+| `init { u32:0 }` | the initial state |
+| `next(acc: u32)` | one activation: receive, compute, send; returns the next state |
+
+## A running sum
+Each activation consumes one value and produces the new total. Tokens order the side effects: the send happens after the receive. The file is `examples/above_rtl/accum.x`, test proc included.
+@include examples/above_rtl/accum.x
+
+## Testing
+A `#[test_proc]` proc creates channels with `chan<u32>("to_dut")`, spawns the design, sends values, receives results, checks them with `assert_eq` and finally sends `true` on its terminator channel. For the running sum: send 5, expect 5; send 7, expect 12.
+
+## The generated interface
+Codegen of the proc with `--generator=pipeline --pipeline_stages=1 --reset=rst` gives:
+| Port | Direction | Meaning |
+| `clk`, `rst` | in | clock, synchronous reset |
+| `_in_ch` [31:0], `_in_ch_vld` | in | input data and valid |
+| `_in_ch_rdy` | out | design ready to accept |
+| `_out_ch` [31:0], `_out_ch_vld` | out | output data and valid |
+| `_out_ch_rdy` | in | consumer ready |
+A transfer happens when valid and ready are both high, the same rule as AXI-Stream. `examples/above_rtl/test_accum.py` drives 100 values into `accum.v` with cocotb while stalling the output at random, and checks every total. The state register (`____state` in the generated RTL) holds `acc`.
+
+## Patterns
+| Need | Proc pattern |
+| Streaming filter | one recv, compute, one send per activation |
+| Multi-cycle algorithm | state carries a counter and partial results |
+| Pipeline of algorithms | several procs spawned by a top proc, joined by channels |
+| Optional input | non-blocking receive `recv_non_blocking` with a valid flag |
+
+?? What do config, init and next each do? || config wires channels and spawns children once; init gives the starting state; next is one activation that returns the next state.
+?? When does a transfer happen on a generated channel? || In a cycle where both valid and ready are high.
+?? Why do recv and send take and return tokens? || Tokens express ordering between side effects, so the tool knows the send must follow the receive.
+
+@chapter xlscrc | Worked example: CRC-32 from DSLX to gates
+> One block all the way through: the CRC-32 used by Ethernet, written in DSLX, tested against the standard check value, turned into Verilog by XLS and synthesised by Yosys. Every number here was produced by running the tools.
+goals: Write a bit-serial algorithm as a DSLX loop; Test against a known check value; Read the generated Verilog; Compare pipelined variants and gate counts
+
+## The algorithm
+CRC-32 (IEEE 802.3) uses the reflected polynomial 0xEDB88320. For each byte: XOR it into the low byte of the CRC, then eight times shift right and XOR the polynomial if the bit shifted out was 1. Start from 0xFFFFFFFF, invert at the end.
+
+## The DSLX
+The file is `examples/above_rtl/crc32.x` in the repository. Line 4 makes `mask` all ones when the low bit is 1, so line 5 XORs the polynomial only then, with no branch.
+@include examples/above_rtl/crc32.x
+
+## The test
+The standard check: the CRC-32 of the ASCII string "123456789" is 0xCBF43926. The test feeds the nine bytes through `crc32_byte` starting from 0xFFFFFFFF and checks that the inverted result equals 0xCBF43926. `interpreter_main` reports 1 test ran, 0 failed.
+
+## Generated Verilog
+`codegen_main --generator=combinational --module_name=crc32_byte` produces a 101-line module with ports `crc` [31:0], `data` [7:0] and `out` [31:0]. The unrolled loop appears as eight `mask` wires and XOR networks; XLS has already folded the constant polynomial into fixed XOR patterns.
+
+## Gates
+Yosys `synth -top crc32_byte` on that Verilog: 75 cells, of which 57 XNOR, 17 XOR and 1 NOT. A byte-wide CRC-32 is a pure XOR network, which is exactly what the cell list shows: no adders and no multiplexers.
+The generated module is `examples/above_rtl/crc32_byte.v`; `examples/above_rtl/test_crc32.py` checks it against Python's `zlib.crc32` with cocotb (@genverify). Paste it into the Workbench's synthesis or schematic tool to see the same result in the browser.
+
+## Pipelining by clock target
+| Delay model | Clock period | Stages |
+| sky130 | 800 ps | 2 |
+| asap7 | 120 ps | 5 |
+The same source gives different hardware for different technologies and clocks without editing a line.
+
+## A FIR filter for comparison
+A 4-tap FIR with 8-bit signed samples and coefficients and an 18-bit result (`acc + (x[i] as s18) * (c[i] as s18)` in a loop) passes its tests (1,2,3,4 with all-ones taps gives 10; four products of −128·−128 give 65,536) and synthesises to about 2,000 generic gates, dominated by the four multipliers. Datapath size, not lines of code, sets the cost.
+
+## What this teaches
+- The DSLX test, the generated RTL and the synthesised netlist must agree; that agreement is the verification argument (@genverify).
+- Reading generated Verilog is a skill: find the ports, the stage markers and the large operators.
+
+?? What is the CRC-32 check value for "123456789"? || 0xCBF43926.
+?? Why does the synthesised CRC contain only XOR and XNOR cells? || CRC is linear over GF(2): with the polynomial fixed, every output bit is an XOR of input bits.
+?? Why did the asap7 run produce more stages than sky130? || Its target clock period (120 ps) is far shorter, so the scheduler splits the XOR network across more stages.

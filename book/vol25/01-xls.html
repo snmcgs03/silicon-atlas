@@ -1,0 +1,181 @@
+<part n="II" title="Google XLS and DSLX">
+</part>
+
+<chapter id="xlsflow" title="Google XLS: the flow and its tools">
+<p class="lede">XLS is Google's open-source HLS toolchain (Apache 2.0). You write DSLX, test it as software, lower it to an intermediate representation, optimise it, and generate Verilog with or without pipelining. Every command in this chapter was run on XLS release v0.0.0-11580-ga4435354f.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Name each XLS tool and the file it produces</li><li>Run the flow from a .x file to Verilog</li><li>Choose between combinational and pipelined codegen</li><li>Use delay models and clock targets</li></ul></div>
+
+<h3>The flow</h3>
+<div class="tw"><table class="tight">
+<tr><th>Step</th><th>Tool</th><th>In</th><th>Out</th></tr>
+<tr><td>Write</td><td>your editor</td><td>—</td><td><code>design.x</code> (DSLX with <code>#[test]</code> functions)</td></tr><tr><td>Test</td><td><code>interpreter_main</code></td><td><code>design.x</code></td><td>pass/fail of every test</td></tr><tr><td>Lower</td><td><code>ir_converter_main</code></td><td><code>design.x</code></td><td><code>design.ir</code> (XLS IR)</td></tr><tr><td>Optimise</td><td><code>opt_main</code></td><td><code>design.ir</code></td><td><code>design.opt.ir</code></td></tr><tr><td>Generate RTL</td><td><code>codegen_main</code></td><td><code>design.opt.ir</code></td><td><code>design.v</code> (Verilog or SystemVerilog)</td></tr><tr><td>Prove</td><td><code>prove_quickcheck_main</code>, <code>check_ir_equivalence_main</code></td><td><code>.x</code>, <code>.ir</code></td><td>proof or counterexample</td></tr><tr><td>Format</td><td><code>dslx_fmt</code></td><td><code>.x</code></td><td>formatted <code>.x</code></td></tr><tr><td>Editor support</td><td><code>dslx_ls</code></td><td>—</td><td>language server for VS Code</td></tr>
+</table></div>
+
+<h3>The commands, in order</h3>
+<div class="tw"><table class="tight">
+<tr><th>Command</th><th>Purpose</th></tr>
+<tr><td><code>interpreter_main add.x --dslx_stdlib_path=$XLS/xls/dslx/stdlib</code></td><td>run all tests in the file</td></tr><tr><td><code>ir_converter_main add.x --top=add --dslx_stdlib_path=$XLS/xls/dslx/stdlib &gt; add.ir</code></td><td>lower the function <code>add</code></td></tr><tr><td><code>opt_main add.ir &gt; add.opt.ir</code></td><td>optimise</td></tr><tr><td><code>codegen_main add.opt.ir --generator=combinational --output_verilog_path=add.v</code></td><td>combinational Verilog</td></tr><tr><td><code>codegen_main add.opt.ir --generator=pipeline --pipeline_stages=2 --delay_model=unit --reset=rst --output_verilog_path=add_p.v</code></td><td>2-stage pipeline</td></tr><tr><td><code>codegen_main crc.opt.ir --generator=pipeline --delay_model=sky130 --clock_period_ps=800 --reset=rst --output_verilog_path=crc_p.v</code></td><td>as many stages as the clock needs</td></tr>
+</table></div>
+<p><code>$XLS</code> is the folder you unpacked the release into (<a href="@laptoplab">@@T:laptoplab@@</a>).</p>
+
+<h3>What the IR looks like</h3>
+<p>For <code>fn add(a: u8, b: u8) -&gt; u8 { a + b }</code> the optimised IR is a single node: <code>ret add.3: bits[8] = add(a, b)</code>, inside <code>top fn __add__add(a: bits[8], b: bits[8]) -&gt; bits[8]</code>. The IR is a typed dataflow graph of bit-vector operations; every optimisation and the scheduler work on it.</p>
+
+<h3>Combinational output</h3>
+<div class="tw"><table class="tight">
+<tr><th>Port</th><th>Width</th></tr>
+<tr><td><code>a</code>, <code>b</code></td><td>inputs, 8 bits</td></tr><tr><td><code>out</code></td><td>output, 8 bits: the function's return value</td></tr>
+</table></div>
+<p>The body is <code>assign out = a + b;</code> through one named wire. Function arguments become input ports and the return value becomes <code>out</code>; <code>--module_name=</code> sets the module name.</p>
+
+<h3>Pipelined output</h3>
+<p>With <code>--pipeline_stages=2</code> the same adder gets input flops, one pipeline register stage and output flops, all reset by <code>rst</code> (synchronous, from <code>--reset=rst</code>). Stage boundaries are marked in comments (<code>// ===== Pipe stage 1:</code>), which makes the generated RTL easy to read against the schedule.</p>
+
+<h3>Delay models and clock targets</h3>
+<p><code>--delay_model</code> selects characterised operation delays (<code>unit</code>, <code>sky130</code>, <code>asap7</code>). With <code>--clock_period_ps</code> the scheduler chooses the number of stages. For the CRC-32 byte update of <a href="@xlscrc">@@T:xlscrc@@</a>:</p>
+<div class="tw"><table class="tight">
+<tr><th>Delay model</th><th>Clock period</th><th>Pipeline stages chosen</th></tr>
+<tr><td>unit</td><td>800 ps</td><td>1</td></tr><tr><td>sky130</td><td>800 ps</td><td>2</td></tr><tr><td>asap7</td><td>120 ps</td><td>5</td></tr>
+</table></div>
+
+<h3>Status</h3>
+<p>XLS describes itself as experimental and not an officially supported Google product; DSLX syntax still changes between releases. Pin the release you use in a project, as this book does.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Which tool lowers DSLX to XLS IR?
+<details class="ans"><summary>Answer</summary><div><p><code>ir_converter_main</code>, with <code>--top=</code> naming the function or proc.</p></div></details></li>
+<li>What does <code>--clock_period_ps</code> change in codegen?
+<details class="ans"><summary>Answer</summary><div><p>With a delay model, the scheduler picks the number of pipeline stages so each stage fits the clock period.</p></div></details></li>
+<li>What is the output port of a generated function called?
+<details class="ans"><summary>Answer</summary><div><p><code>out</code>.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="dslx" title="The DSLX language">
+<p class="lede">DSLX looks like Rust and behaves like hardware: every value has an exact bit width, loops have fixed bounds and unroll, and there is no hidden state. This chapter is a working reference, with every example checked by the XLS interpreter.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Use DSLX types and literals</li><li>Write functions, loops, match and structs</li><li>Write parametric functions</li><li>Test with #[test] and #[quickcheck], and prove properties</li></ul></div>
+
+<h3>Types</h3>
+<div class="tw"><table class="tight">
+<tr><th>Type</th><th>Meaning</th></tr>
+<tr><td><code>u8</code>, <code>s16</code>, <code>uN[37]</code>, <code>sN[5]</code></td><td>unsigned or signed bits of any width</td></tr><tr><td><code>bool</code></td><td><code>u1</code></td></tr><tr><td><code>u8[4]</code></td><td>array of four <code>u8</code></td></tr><tr><td><code>(u8, u16)</code></td><td>tuple</td></tr><tr><td><code>struct Pixel { r: u8, g: u8, b: u8 }</code></td><td>named fields</td></tr><tr><td><code>enum Op : u2 { ADD = 0, SUB = 1 }</code></td><td>enumeration with an explicit width</td></tr>
+</table></div>
+<p>Literals carry their type: <code>u8:5</code>, <code>s18:0</code>, <code>u32:0xEDB88320</code>. Widths never change silently; <code>x as u12</code> widens or narrows explicitly.</p>
+
+<h3>Functions and expressions</h3>
+<p>Everything is an expression; the last expression is the result. <code>let</code> binds names (immutable). <code>if c { a } else { b }</code> builds a multiplexer.</p>
+<div class="box trap"><b>Pitfall</b><p>There is no assignment and no mutable variable. A value that changes in a loop is carried as the loop's accumulator.</p></div>
+
+<h3>Loops</h3>
+<p><code>for (i, acc): (u32, u32) in u32:0..u32:8 { body }(init)</code> runs the body 8 times with <code>acc</code> carried from one iteration to the next; the loop is unrolled into hardware. The bound must be a constant.</p>
+
+<h3>match</h3>
+<p><code>match op { Op::ADD =&gt; a + b, Op::SUB =&gt; a - b, Op::AND =&gt; a &amp; b, Op::OR =&gt; a | b }</code> selects one of four results by <code>op</code>: a multiplexer. The generated Verilog for this four-way ALU is a priority select with the add and subtract computed in parallel and the result chosen by <code>op</code>.</p>
+
+<h3>Parametric functions</h3>
+<p><code>fn sat_add&lt;N: u32&gt;(a: uN[N], b: uN[N]) -&gt; uN[N]</code> works for any width; <code>std::uadd_with_overflow&lt;N&gt;(a, b)</code> returns the carry and the sum, and <code>all_ones!&lt;uN[N]&gt;()</code> is the saturation value. Call it as <code>sat_add(u8:200, u8:100)</code> (result <code>u8:255</code>) or with <code>u4</code> values; the width is inferred.</p>
+
+<h3>The standard library</h3>
+<p><code>import std;</code> gives helpers such as <code>std::uadd_with_overflow</code> and <code>std::clog2</code>, and the stdlib folder also contains floating-point (<code>float32.x</code>, <code>bfloat16.x</code>, <code>apfloat.x</code>) and fixed-point modules.</p>
+
+<h3>Tests and properties</h3>
+<div class="tw"><table class="tight">
+<tr><th>Annotation</th><th>Runs</th><th>Example</th></tr>
+<tr><td><code>#[test]</code></td><td>once, with <code>assert_eq</code></td><td><code>assert_eq(sat_add(u8:200, u8:100), u8:255);</code></td></tr><tr><td><code>#[quickcheck]</code></td><td>on random inputs (JIT, <code>--compare=jit</code>)</td><td><code>fn sat_add_never_wraps(a: u8, b: u8) -&gt; bool { sat_add(a, b) &gt;= a }</code></td></tr><tr><td><code>#[test_proc]</code></td><td>a proc network until it signals done</td><td><a href="@xlsprocs">@@T:xlsprocs@@</a></td></tr>
+</table></div>
+<p><code>prove_quickcheck_main</code> proves a quickcheck for all inputs with a solver, or prints a counterexample: the property above is proved, not just sampled.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Write the DSLX literal for an 18-bit signed zero.
+<details class="ans"><summary>Answer</summary><div><p><code>s18:0</code></p></div></details></li>
+<li>How does a DSLX for loop become hardware?
+<details class="ans"><summary>Answer</summary><div><p>It is unrolled: the body is copied once per iteration, with the accumulator wired from each copy to the next.</p></div></details></li>
+<li>What is the difference between #[quickcheck] run by the interpreter and prove_quickcheck_main?
+<details class="ans"><summary>Answer</summary><div><p>The first tests random inputs; the second proves the property for every input or returns a counterexample.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="xlsprocs" title="Procs and channels">
+<p class="lede">Functions compute a result from their inputs. Procs are stateful processes that run forever, talking to other procs through channels. They are how XLS describes streaming hardware, and they generate ready/valid interfaces.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Write a proc with config, init and next</li><li>Connect procs with channels and spawn</li><li>Test a proc network with #[test_proc]</li><li>Read the ports XLS generates for channels</li></ul></div>
+
+<h3>The parts of a proc</h3>
+<div class="tw"><table class="tight">
+<tr><th>Part</th><th>Role</th></tr>
+<tr><td>member declarations</td><td>the channels the proc owns, e.g. <code>in_ch: chan&lt;u32&gt; in;</code></td></tr><tr><td><code>config(...)</code></td><td>runs once: receives channel ends, spawns child procs, returns the members</td></tr><tr><td><code>init { u32:0 }</code></td><td>the initial state</td></tr><tr><td><code>next(acc: u32)</code></td><td>one activation: receive, compute, send; returns the next state</td></tr>
+</table></div>
+
+<h3>A running sum</h3>
+<p>Each activation consumes one value and produces the new total. Tokens order the side effects: the send happens after the receive. The file is <code>examples/above_rtl/accum.x</code>, test proc included.</p>
+<include src="examples/above_rtl/accum.x"/>
+
+<h3>Testing</h3>
+<p>A <code>#[test_proc]</code> proc creates channels with <code>chan&lt;u32&gt;("to_dut")</code>, spawns the design, sends values, receives results, checks them with <code>assert_eq</code> and finally sends <code>true</code> on its terminator channel. For the running sum: send 5, expect 5; send 7, expect 12.</p>
+
+<h3>The generated interface</h3>
+<p>Codegen of the proc with <code>--generator=pipeline --pipeline_stages=1 --reset=rst</code> gives:</p>
+<div class="tw"><table class="tight">
+<tr><th>Port</th><th>Direction</th><th>Meaning</th></tr>
+<tr><td><code>clk</code>, <code>rst</code></td><td>in</td><td>clock, synchronous reset</td></tr><tr><td><code>_in_ch</code> [31:0], <code>_in_ch_vld</code></td><td>in</td><td>input data and valid</td></tr><tr><td><code>_in_ch_rdy</code></td><td>out</td><td>design ready to accept</td></tr><tr><td><code>_out_ch</code> [31:0], <code>_out_ch_vld</code></td><td>out</td><td>output data and valid</td></tr><tr><td><code>_out_ch_rdy</code></td><td>in</td><td>consumer ready</td></tr>
+</table></div>
+<p>A transfer happens when valid and ready are both high, the same rule as AXI-Stream. <code>examples/above_rtl/test_accum.py</code> drives 100 values into <code>accum.v</code> with cocotb while stalling the output at random, and checks every total. The state register (<code>____state</code> in the generated RTL) holds <code>acc</code>.</p>
+
+<h3>Patterns</h3>
+<div class="tw"><table class="tight">
+<tr><th>Need</th><th>Proc pattern</th></tr>
+<tr><td>Streaming filter</td><td>one recv, compute, one send per activation</td></tr><tr><td>Multi-cycle algorithm</td><td>state carries a counter and partial results</td></tr><tr><td>Pipeline of algorithms</td><td>several procs spawned by a top proc, joined by channels</td></tr><tr><td>Optional input</td><td>non-blocking receive <code>recv_non_blocking</code> with a valid flag</td></tr>
+</table></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What do config, init and next each do?
+<details class="ans"><summary>Answer</summary><div><p>config wires channels and spawns children once; init gives the starting state; next is one activation that returns the next state.</p></div></details></li>
+<li>When does a transfer happen on a generated channel?
+<details class="ans"><summary>Answer</summary><div><p>In a cycle where both valid and ready are high.</p></div></details></li>
+<li>Why do recv and send take and return tokens?
+<details class="ans"><summary>Answer</summary><div><p>Tokens express ordering between side effects, so the tool knows the send must follow the receive.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="xlscrc" title="Worked example: CRC-32 from DSLX to gates">
+<p class="lede">One block all the way through: the CRC-32 used by Ethernet, written in DSLX, tested against the standard check value, turned into Verilog by XLS and synthesised by Yosys. Every number here was produced by running the tools.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Write a bit-serial algorithm as a DSLX loop</li><li>Test against a known check value</li><li>Read the generated Verilog</li><li>Compare pipelined variants and gate counts</li></ul></div>
+
+<h3>The algorithm</h3>
+<p>CRC-32 (IEEE 802.3) uses the reflected polynomial 0xEDB88320. For each byte: XOR it into the low byte of the CRC, then eight times shift right and XOR the polynomial if the bit shifted out was 1. Start from 0xFFFFFFFF, invert at the end.</p>
+
+<h3>The DSLX</h3>
+<p>The file is <code>examples/above_rtl/crc32.x</code> in the repository. Line 4 makes <code>mask</code> all ones when the low bit is 1, so line 5 XORs the polynomial only then, with no branch.</p>
+<include src="examples/above_rtl/crc32.x"/>
+
+<h3>The test</h3>
+<p>The standard check: the CRC-32 of the ASCII string "123456789" is 0xCBF43926. The test feeds the nine bytes through <code>crc32_byte</code> starting from 0xFFFFFFFF and checks that the inverted result equals 0xCBF43926. <code>interpreter_main</code> reports 1 test ran, 0 failed.</p>
+
+<h3>Generated Verilog</h3>
+<p><code>codegen_main --generator=combinational --module_name=crc32_byte</code> produces a 101-line module with ports <code>crc</code> [31:0], <code>data</code> [7:0] and <code>out</code> [31:0]. The unrolled loop appears as eight <code>mask</code> wires and XOR networks; XLS has already folded the constant polynomial into fixed XOR patterns.</p>
+
+<h3>Gates</h3>
+<p>Yosys <code>synth -top crc32_byte</code> on that Verilog: 75 cells, of which 57 XNOR, 17 XOR and 1 NOT. A byte-wide CRC-32 is a pure XOR network, which is exactly what the cell list shows: no adders and no multiplexers. The generated module is <code>examples/above_rtl/crc32_byte.v</code>; <code>examples/above_rtl/test_crc32.py</code> checks it against Python's <code>zlib.crc32</code> with cocotb (<a href="@genverify">@@T:genverify@@</a>). Paste it into the Workbench's synthesis or schematic tool to see the same result in the browser.</p>
+
+<h3>Pipelining by clock target</h3>
+<div class="tw"><table class="tight">
+<tr><th>Delay model</th><th>Clock period</th><th>Stages</th></tr>
+<tr><td>sky130</td><td>800 ps</td><td>2</td></tr><tr><td>asap7</td><td>120 ps</td><td>5</td></tr>
+</table></div>
+<p>The same source gives different hardware for different technologies and clocks without editing a line.</p>
+
+<h3>A FIR filter for comparison</h3>
+<p>A 4-tap FIR with 8-bit signed samples and coefficients and an 18-bit result (<code>acc + (x[i] as s18) * (c[i] as s18)</code> in a loop) passes its tests (1,2,3,4 with all-ones taps gives 10; four products of −128·−128 give 65,536) and synthesises to about 2,000 generic gates, dominated by the four multipliers. Datapath size, not lines of code, sets the cost.</p>
+
+<h3>What this teaches</h3>
+<ul><li>The DSLX test, the generated RTL and the synthesised netlist must agree; that agreement is the verification argument (<a href="@genverify">@@T:genverify@@</a>).</li><li>Reading generated Verilog is a skill: find the ports, the stage markers and the large operators.</li></ul>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>What is the CRC-32 check value for "123456789"?
+<details class="ans"><summary>Answer</summary><div><p>0xCBF43926.</p></div></details></li>
+<li>Why does the synthesised CRC contain only XOR and XNOR cells?
+<details class="ans"><summary>Answer</summary><div><p>CRC is linear over GF(2): with the polynomial fixed, every output bit is an XOR of input bits.</p></div></details></li>
+<li>Why did the asap7 run produce more stages than sky130?
+<details class="ans"><summary>Answer</summary><div><p>Its target clock period (120 ps) is far shorter, so the scheduler splits the XOR network across more stages.</p></div></details></li>
+</ol>
+</chapter>
+

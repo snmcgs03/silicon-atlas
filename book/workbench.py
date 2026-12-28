@@ -1,4 +1,4 @@
-"""The Workbench page (playground.html): fifteen chip-design tools that run in the browser.
+"""The Workbench page (playground.html): seventeen chip-design tools that run in the browser.
 
 Yosys (YoWASP, WebAssembly) synthesises; book/wb/engine.js simulates, times and tests the netlist;
 ngspice (EEcircuit engine, WebAssembly) runs circuits; netlistsvg draws schematics. No server.
@@ -48,6 +48,14 @@ CSS = r"""
 .wbnote { font-size: 13px; color: var(--muted); margin: 12px 0; max-width: 100ch; }
 .wbwavew, .wbsch { overflow: auto; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); padding: 6px; margin: 10px 0; }
 .wbsch svg { max-width: none; background: #fff; }
+.wbsch g[id^="cell_"] { cursor: pointer; } .wbsch g.wbsel > * { stroke: #e0a030 !important; stroke-width: 3px !important; }
+.wbcrumb { font: 13px var(--mono); margin: 8px 0; } .wbcrumb a { color: var(--accent); }
+.wbprobe { font: 13px var(--body); padding: 8px 12px; border: 1px dashed var(--rule); border-radius: 10px; margin: 6px 0; } .wbprobe a { color: var(--accent); }
+.wbfsm { background: #fff; } .wbfsm .fn { fill: #eaf7ef; stroke: #2fa86a; stroke-width: 2; } .wbfsm .fd { fill: #fdf3e0; stroke: #e0a030; stroke-width: 2.4; }
+.wbfsm .fu { fill: #fdeceb; stroke: #e2503c; stroke-width: 2.4; stroke-dasharray: 5 3; } .wbfsm .fin { fill: none; stroke-width: 1.4; }
+.wbfsm .fe { fill: none; stroke: #55607a; stroke-width: 1.5; } .wbfsm .fr { stroke: #111; stroke-width: 2; } .wbfsm .fah { fill: #55607a; }
+.wbfsm .fs { font: 700 12px var(--mono); fill: #111; } .wbfsm .fl { font: 10.5px var(--mono); fill: #2b3550; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.wbnotes { font-size: 14px; margin: 8px 0 12px; } .wbnotes li { margin: 4px 0; }
 .wbwave .wn { font: 12px var(--mono); fill: var(--ink); } .wbwave .wn.output { fill: var(--accent); } .wbwave .wn.internal { fill: var(--muted); }
 .wbwave .wt { font: 10px var(--mono); fill: var(--muted); }
 .wbwave .wc { fill: none; stroke: var(--muted); stroke-width: 1.2; }
@@ -73,13 +81,13 @@ CSS = r"""
 def page(ctx, topbar, phero, footer, yowasp_ver):
     js_files = ["engine.js", "presets.js", "ui.js"]
     js = "\n".join((HERE / "wb" / f).read_text() for f in js_files).replace("__VER__", yowasp_ver)
-    n_tools = 16
+    n_tools = 17
     inner = (topbar("playground.html") + phero("Workbench", "Your bench,", "in the browser",
-        "Sixteen chip-design tools on one page. Fifteen run on your machine in WebAssembly and JavaScript, with no account and no upload: "
-        "synthesis, schematics, FPGA mapping, simulation with waveforms and coverage, formal proof and equivalence, static timing, "
-        "fault simulation, ATPG, scan, logic and memory BIST, fault diagnosis and SPICE. The sixteenth turns your design into a real "
-        "SKY130 layout with OpenROAD; it runs on a build server and needs you to sign in with GitHub.",
-        stats=((n_tools, "tools"), ("15", "in your browser"), ("SKY130", "real layouts"), ("Yosys · ngspice · OpenROAD", "real engines")))
+        "Seventeen chip-design tools on one page. Sixteen run on your machine in WebAssembly and JavaScript, with no upload: "
+        "synthesis, schematics with hierarchy and cross-probing to the source, an FSM viewer, FPGA mapping, simulation with waveforms and coverage, "
+        "formal proof and equivalence, static timing, fault simulation, ATPG, scan, logic and memory BIST, fault diagnosis and SPICE. "
+        "The seventeenth turns your design into a real SKY130 layout with OpenROAD on a build server.",
+        stats=((n_tools, "tools"), ("16", "in your browser"), ("SKY130", "real layouts"), ("Yosys · ngspice · OpenROAD", "real engines")))
         + f'''<style>{CSS}</style><main class="band"><div class="band-in wb">
 <nav id="wbRail" aria-label="Tools"></nav>
 <section>
@@ -113,10 +121,10 @@ stat
 </div>
 <div id="wbR" aria-live="polite"></div>
 <div class="wbwhy">
-<div><b>Private by design</b>Fifteen tools process your RTL in this tab; nothing is uploaded. Only Place &amp; route sends the design to the layout runner, and only when you press Run.</div>
+<div><b>Private by design</b>Sixteen tools process your RTL in this tab; nothing is uploaded. Only Place &amp; route sends the design to the layout runner, and only when you press Run.</div>
 <div><b>Real engines</b>Yosys does synthesis and proofs, ngspice runs circuits; the simulation, timing and test engine is open source in <code>book/wb/engine.js</code>.</div>
 <div><b>Works offline</b>After the first run the engines are cached by your browser; a train or a lab without internet is fine.</div>
-<div><b>Linked to the book</b>Every tool has chapters behind it: Volume 0 for logic and timing, 12 for DFT and scan, 13 for STA and ATPG inside, 9 and 22 for analog, 17 and 23 for verification and formal, 20 for test, 21 for place and route.</div>
+<div><b>Linked to the book</b>Every tool has chapters behind it: Volume 0 for logic and timing, 12 for DFT and scan, 13 for STA and ATPG inside, 9 and 22 for analog, 17 and 23 for verification and formal, 20 for test, 21 for place and route, 25 for HLS and generated RTL.</div>
 </div>
 </section></div></main>''' + footer())
-    return ctx["page"]("Silicon Atlas · Workbench", "Sixteen chip-design tools: synthesis, schematics, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis, SPICE in the browser, and a real OpenROAD RTL-to-GDSII flow on SKY130.", inner, ctx["css"], js, "playground.html")
+    return ctx["page"]("Silicon Atlas · Workbench", "Seventeen chip-design tools: synthesis, schematics with cross-probing, an FSM viewer, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis, SPICE in the browser, and a real OpenROAD RTL-to-GDSII flow on SKY130.", inner, ctx["css"], js, "playground.html")

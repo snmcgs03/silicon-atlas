@@ -1,0 +1,123 @@
+<part n="I" title="Why and how hardware is made above RTL">
+</part>
+
+<chapter id="abovertl" title="Why design above RTL">
+<p class="lede">RTL describes every register and every cycle. High-level synthesis (HLS) and hardware generators let the designer describe less and the tool decide more. This chapter sets out what is automated, what is not, and where each approach pays off.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Name the decisions RTL makes explicit that HLS automates</li><li>Separate HLS from hardware generators</li><li>Recognise designs that suit HLS and designs that do not</li><li>Read quality-of-results claims critically</li></ul></div>
+
+<h3>What RTL makes you decide</h3>
+<div class="tw"><table class="tight">
+<tr><th>Decision</th><th>In RTL</th><th>In HLS</th></tr>
+<tr><td>Which operation in which cycle</td><td>you write the registers</td><td>the scheduler</td></tr><tr><td>Which hardware unit does each operation</td><td>you instantiate it</td><td>the binder (resource sharing)</td></tr><tr><td>How many pipeline stages</td><td>you place registers</td><td>from a clock target or a stage count</td></tr><tr><td>Interfaces and handshakes</td><td>you write them</td><td>generated from a declaration</td></tr><tr><td>State machine for multi-cycle work</td><td>you write it</td><td>generated</td></tr><tr><td>Bit widths</td><td>explicit</td><td>explicit (good HLS) or inferred</td></tr>
+</table></div>
+
+<h3>Two different ideas</h3>
+<div class="tw"><table class="tight">
+<tr><th>Approach</th><th>The designer writes</th><th>The tool produces</th><th>Examples</th></tr>
+<tr><td>High-level synthesis</td><td>an algorithm (function, loop, process)</td><td>RTL with chosen timing</td><td>Vitis HLS, Catapult, Stratus, Bambu, Google XLS</td></tr><tr><td>Hardware generator</td><td>a program that builds a circuit</td><td>the exact circuit described, parameterised</td><td>Chisel, SpinalHDL, Amaranth</td></tr>
+</table></div>
+<p>HLS changes who decides the timing; a generator only changes the language you describe the same RTL in.</p>
+
+<h3>Where HLS pays off</h3>
+<ul><li>Datapath-heavy blocks: filters, transforms, codecs, compression, crypto, matrix and vector units.</li><li>Algorithms that change often or must be explored (many architectures from one source).</li><li>Teams with algorithm engineers who can share a single model with hardware.</li><li>Designs where a bit-accurate model in C/C++ or DSLX already exists and doubles as the verification reference.</li></ul>
+
+<h3>Where RTL stays better</h3>
+<ul><li>Control-dominated logic: arbiters, bus fabrics, cache controllers, CDC, reset and clock logic.</li><li>Tight timing at the edge of the process, with hand-placed registers.</li><li>Interfaces defined by a standard down to the cycle (AXI subordinates, PHY interfaces).</li><li>Anything where the generated structure must be audited line by line (safety, security).</li></ul>
+
+<h3>Quality of results</h3>
+<p>HLS output is judged like any RTL: area, timing, power after synthesis. Vendors report HLS within a few percent of hand RTL on datapaths; on control logic the gap is larger. Always compare on the same synthesis flow, the same clock and the same throughput, not on lines of code.</p>
+
+<h3>What does not change</h3>
+<p>Synthesis, timing closure, physical design, DFT and sign-off still happen on the generated RTL. Engineers who read RTL well use HLS well: they can tell what the tool built.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Name three decisions an HLS scheduler makes that an RTL designer makes by hand.
+<details class="ans"><summary>Answer</summary><div><p>Which cycle each operation runs in, how many pipeline stages there are, and which hardware unit is shared by which operations.</p></div></details></li>
+<li>Is Chisel an HLS tool?
+<details class="ans"><summary>Answer</summary><div><p>No: it is a hardware generator. You describe the circuit (registers included) in Scala; it does not schedule operations for you.</p></div></details></li>
+<li>Which block is the worse fit for HLS: a 64-tap FIR or an AXI crossbar?
+<details class="ans"><summary>Answer</summary><div><p>The AXI crossbar: it is control-dominated and its behaviour is defined cycle by cycle.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="hlssched" title="How HLS works: scheduling, binding, pipelining">
+<p class="lede">Every HLS tool, from Vitis HLS to Google XLS, turns a dataflow graph into a schedule and a set of hardware units. Understanding these steps is what lets you predict and steer the result.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Build the dataflow graph of a function</li><li>Schedule it with ASAP, ALAP and resource limits</li><li>Explain binding and resource sharing</li><li>Pipeline a loop and compute its initiation interval</li></ul></div>
+
+<h3>From code to a dataflow graph</h3>
+<p>Parse, type-check, inline functions, unroll fixed loops, and turn the program into a graph whose nodes are operations (add, multiply, compare, select) and whose edges are values. Control flow becomes select (multiplexer) nodes; this is if-conversion.</p>
+
+<h3>Scheduling</h3>
+<p>Assign each node to a clock cycle (stage) so that dependencies are respected and each stage fits in the clock period.</p>
+<div class="tw"><table class="tight">
+<tr><th>Method</th><th>Idea</th></tr>
+<tr><td>ASAP</td><td>every node as early as its inputs allow</td></tr><tr><td>ALAP</td><td>every node as late as the outputs allow</td></tr><tr><td>List scheduling</td><td>ASAP with a limit on units per type per cycle</td></tr><tr><td>SDC / ILP scheduling</td><td>linear constraints on start times, solved optimally; used by XLS and modern tools</td></tr>
+</table></div>
+<p>Each operation's delay comes from a delay model characterised for the target technology (XLS ships models for SKY130 and ASAP7).</p>
+
+<h3>Binding and resource sharing</h3>
+<p>Operations in different cycles can share one hardware unit through multiplexers. Sharing saves area when the unit is big (multipliers, dividers) and costs area and delay when it is small (adders, comparators), because the multiplexers cost more than the unit.</p>
+
+<h3>Pipelining</h3>
+<p>A pipelined design accepts new inputs every II cycles (initiation interval) and returns results after a latency of L cycles.</p>
+<div class="tw"><table class="tight">
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Latency</td><td>cycles from input to its output</td></tr><tr><td>Initiation interval (II)</td><td>cycles between successive inputs; II = 1 is full throughput</td></tr><tr><td>Throughput</td><td>1 / II results per cycle</td></tr><tr><td>Recurrence</td><td>a loop-carried dependency that limits II</td></tr>
+</table></div>
+<p>For a loop whose iteration depends on the previous one through a chain of delay D and a clock period T, the minimum II is ceil(D / T) (per carried value).</p>
+
+<h3>Loop transformations</h3>
+<div class="tw"><table class="tight">
+<tr><th>Transformation</th><th>Effect</th></tr>
+<tr><td>Unroll</td><td>copies the body: more parallel hardware, fewer iterations</td></tr><tr><td>Pipeline</td><td>overlaps iterations at the initiation interval</td></tr><tr><td>Partition arrays</td><td>splits a memory so several elements are read per cycle</td></tr><tr><td>Flatten / merge</td><td>removes loop overheads between nested loops</td></tr><tr><td>Dataflow</td><td>runs successive functions as concurrent stages with FIFOs</td></tr>
+</table></div>
+
+<h3>The interface</h3>
+<p>The tool also generates ports: plain wires, valid/ready handshakes, memory interfaces or AXI. In XLS, functions get plain ports and procs get ready/valid channels.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>A loop body takes 3 cycles and has no loop-carried dependency. What II can it reach if pipelined?
+<details class="ans"><summary>Answer</summary><div><p>II = 1: a new iteration can start every cycle.</p></div></details></li>
+<li>Why can sharing a 32-bit adder make a design bigger?
+<details class="ans"><summary>Answer</summary><div><p>The multiplexers added in front of it can cost as much area as the adder and they add delay.</p></div></details></li>
+<li>What limits II when an accumulator is updated every iteration?
+<details class="ans"><summary>Answer</summary><div><p>The recurrence: the next addition needs the previous result, so II is at least the delay of the add-and-feedback path in cycles.</p></div></details></li>
+</ol>
+</chapter>
+
+<chapter id="hlscpp" title="C and C++ HLS in industry">
+<p class="lede">Most commercial HLS takes C++ with directives. This chapter maps the main tools, the coding style they expect and the directives that decide the hardware.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Compare the main C++ HLS tools</li><li>Write HLS-friendly C++</li><li>Use the common directives</li><li>Avoid constructs HLS cannot synthesise</li></ul></div>
+
+<h3>The tools</h3>
+<div class="tw"><table class="tight">
+<tr><th>Tool</th><th>Vendor</th><th>Typical target</th></tr>
+<tr><td>Vitis HLS</td><td>AMD (Xilinx)</td><td>AMD FPGAs</td></tr><tr><td>Catapult</td><td>Siemens EDA</td><td>ASIC and FPGA</td></tr><tr><td>Stratus</td><td>Cadence</td><td>ASIC (SystemC and C++)</td></tr><tr><td>Intel HLS / oneAPI</td><td>Intel (Altera)</td><td>Intel FPGAs</td></tr><tr><td>Bambu (PandA)</td><td>Politecnico di Milano, open source</td><td>ASIC and FPGA research</td></tr><tr><td>XLS[cc]</td><td>Google, open source</td><td>C++ front end to the XLS flow</td></tr>
+</table></div>
+
+<h3>HLS-friendly C++</h3>
+<ul><li>Fixed-size arrays and loops with compile-time bounds.</li><li>Arbitrary-precision types (<code>ap_int&lt;12&gt;</code>, <code>ac_int&lt;12,true&gt;</code>, <code>ac_fixed</code>) instead of <code>int</code> and <code>float</code> where widths matter.</li><li>No dynamic memory, no recursion, no unbounded pointers, no system calls.</li><li>One top-level function whose arguments become the ports.</li></ul>
+
+<h3>Common directives (Vitis HLS names)</h3>
+<div class="tw"><table class="tight">
+<tr><th>Directive</th><th>Effect</th></tr>
+<tr><td><code>#pragma HLS PIPELINE II=1</code></td><td>pipeline a loop or function at the given interval</td></tr><tr><td><code>#pragma HLS UNROLL factor=4</code></td><td>unroll a loop</td></tr><tr><td><code>#pragma HLS ARRAY_PARTITION variable=a complete</code></td><td>turn an array into registers or banks</td></tr><tr><td><code>#pragma HLS INTERFACE m_axi port=p</code></td><td>memory-mapped AXI master port</td></tr><tr><td><code>#pragma HLS INTERFACE axis port=s</code></td><td>AXI4-Stream port</td></tr><tr><td><code>#pragma HLS INTERFACE s_axilite port=return</code></td><td>control registers on AXI-Lite</td></tr><tr><td><code>#pragma HLS DATAFLOW</code></td><td>run sub-functions concurrently with FIFOs between them</td></tr>
+</table></div>
+<p>Catapult and Stratus use their own directive files with the same concepts.</p>
+
+<h3>Verification comes for free, partly</h3>
+<p>The same C++ runs as a software test (C simulation), then as C/RTL co-simulation, where the generated RTL is driven with the same test vectors. A mismatch means a tool or directive problem, not an algorithm bug.</p>
+
+<h3>Reading the reports</h3>
+<p>Every tool reports latency, II, resources (LUTs, DSPs, BRAM or estimated gates) and the estimated clock. Check the schedule viewer when II is not met: it shows the recurrence or the port conflict that limits it.</p>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>Why use <code>ap_int&lt;12&gt;</code> instead of <code>int</code> for a 12-bit sample?
+<details class="ans"><summary>Answer</summary><div><p>So the hardware is 12 bits wide; <code>int</code> would build 32-bit arithmetic.</p></div></details></li>
+<li>What does C/RTL co-simulation check?
+<details class="ans"><summary>Answer</summary><div><p>That the generated RTL produces the same outputs as the C++ for the same test vectors.</p></div></details></li>
+<li>Name an open-source C-based HLS tool.
+<details class="ans"><summary>Answer</summary><div><p>Bambu (PandA); also XLS[cc] for C++ into the XLS flow.</p></div></details></li>
+</ol>
+</chapter>
+

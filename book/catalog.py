@@ -276,6 +276,13 @@ T = [
     ("keycry", "Randomness, OTP and keys", "TRNG, DRBG, eFuse, anti-fuse, PUF, key slots", "sec", "built", "cryotp", [], "OTP write-once logic and entropy health tests graded by proof."),
     ("bootcry", "Secure boot end to end", "ROM steps, manifests, anti-rollback, revocation, attestation", "sec", "built", "cryboot", [], "Every boot stage and failure path; boot checks in the Proving Ground."),
     ("pqccry", "Post-quantum cryptography", "ML-KEM, ML-DSA, SLH-DSA, LMS, CNSA 2.0", "sec", "built", "pqc", [], "Standards, sizes, NTT and Keccak kernels; an NTT butterfly graded by proof."),
+    # ---- above RTL: HLS and hardware generators (Volume 25) ----
+    ("hlsth", "How HLS works", "Scheduling, binding, pipelining, initiation interval", "impl", "taught", "hlssched", [], "From a dataflow graph to a schedule; II = ceil(D/T)."),
+    ("hlsind", "C++ HLS in industry", "Vitis HLS, Catapult, Stratus, directives, co-simulation", "impl", "taught", "hlscpp", [], "HLS-friendly C++, the common directives and how to read the reports."),
+    ("xls", "Google XLS and DSLX", "DSLX, IR, opt, codegen, procs, quickcheck", "impl", "run", "xlsflow", [], "Every command run on a pinned XLS release; CRC-32 taken from DSLX to gates."),
+    ("chis", "Chisel and generators", "Chisel, CIRCT, SpinalHDL, Amaranth, PipelineC, Bluespec", "impl", "taught", "chisel", [], "Generator languages compared, with the same counter in three of them."),
+    ("cocotbt", "cocotb and generated-RTL verification", "cocotb, VUnit, pyuvm, equivalence of generated RTL", "impl", "run", "genverify", [], "cocotb tests on XLS-generated RTL pass on Icarus; DSLX problems proved equal to XLS output."),
+    ("lablap", "Your laptop lab", "VS Code, OSS CAD Suite, RTL Studio, WSL, XLS", "impl", "run", "laptoplab", [], "Windows and Linux, every command written out."),
 ]
 
 def render(name, tagline, author, vols, where, ev, stats, search, checks, problems):
@@ -331,6 +338,7 @@ def render(name, tagline, author, vols, where, ev, stats, search, checks, proble
         21: '<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h7v12M10 13h11M14 3v10"/>',
         22: '<path d="M2 12c2.5-6 5-6 7.5 0s5 6 7.5 0 3.5-4 5-3"/>',
         23: '<path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+        25: '<path d="M4 18h16"/><path d="M6 14h12"/><path d="M8 10h8"/><path d="M12 3v4"/><path d="M10 5l2-2 2 2"/>',
         24: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1.5"/>',
         18: '<path d="M4 7h16M4 12h10M4 17h16"/><path d="M17 9l3 3-3 3"/>',
         17: '<path d="M9 12l2 2 4-4"/><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
@@ -360,7 +368,7 @@ def render(name, tagline, author, vols, where, ev, stats, search, checks, proble
         "proof": '<path d="M5 5h14v14H5z"/><path d="m8 12 3 3 5-6"/><path d="M5 9h3M16 5v3"/>',
         "harts": '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     }
-    VCOL = {24: "#e9b45a", 23: "#7c6cff", 22: "#e3a857", 21: "#4fb3a9", 20: "#d9607a", 19: "#0091ff", 18: "#e5484d", 17: "#2fbf8f", 0: "#8f6cf5", 7: "#e2b65a", 8: "#f07a6a", 9: "#5ad1a0", 10: "#6aa8f0", 11: "#f0a05a", 12: "#b98af5", 13: "#5ac8e2", 14: "#e2d15a", 15: "#f06aa8", 16: "#9ab0c8", 1: "#22b8cf", 2: "#e2b65a", 3: "#5b95f5", 4: "#f07a6a", 5: "#5ad6a4", 6: "#b07ce8"}
+    VCOL = {25: "#7fc8f0", 24: "#e9b45a", 23: "#7c6cff", 22: "#e3a857", 21: "#4fb3a9", 20: "#d9607a", 19: "#0091ff", 18: "#e5484d", 17: "#2fbf8f", 0: "#8f6cf5", 7: "#e2b65a", 8: "#f07a6a", 9: "#5ad1a0", 10: "#6aa8f0", 11: "#f0a05a", 12: "#b98af5", 13: "#5ac8e2", 14: "#e2d15a", 15: "#f06aa8", 16: "#9ab0c8", 1: "#22b8cf", 2: "#e2b65a", 3: "#5b95f5", 4: "#f07a6a", 5: "#5ad6a4", 6: "#b07ce8"}
     def svg(k): return f'<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICON[k]}</svg>'
     live = [v for v in vols if not v.get("empty")]
     themes = "".join(f'<a class="theme" style="--tc:{VCOL[v["n"]]}" href="vol{v["n"]}.html">{svg(v["n"])}<span>{html.escape(v.get("short", v["title"]))}</span><small>VOL {v["n"]}</small></a>'

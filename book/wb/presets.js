@@ -127,6 +127,66 @@ expect gnt=0b1000
 step
 expect gnt=0b0010
 random 60`, sdc: `create_clock -period 1.0 [get_ports clk]` },
+'Bus handshake FSM (FSM viewer)': { tool: 'fsm', A: `// A request/grant controller with deliberate faults for the FSM viewer to find:
+// RETRY and HOLD pass control to each other but nothing enters them (unreachable),
+// ERROR never leaves (dead end), and SPARE is declared but never used.
+module top(input clk, input rst, input req, input gnt, input done, input err,
+           output busy, output fault);
+  localparam [2:0] IDLE = 3'd0, ASK = 3'd1, XFER = 3'd2, ERROR = 3'd3, RETRY = 3'd4, HOLD = 3'd5, SPARE = 3'd6;
+  reg [2:0] st;
+  always @(posedge clk)
+    if (rst) st <= IDLE;
+    else case (st)
+      IDLE:  if (req) st <= ASK;
+      ASK:   if (gnt) st <= XFER;
+      XFER:  if (err) st <= ERROR; else if (done) st <= IDLE;
+      ERROR: st <= ERROR;
+      RETRY: if (gnt) st <= ASK; else st <= HOLD;
+      HOLD:  st <= RETRY;
+      default: st <= IDLE;
+    endcase
+  assign busy = st == ASK || st == XFER;
+  assign fault = st == ERROR;
+endmodule`, stim: `reset 1
+set req=1 gnt=0 done=0 err=0
+step
+expect busy=1 fault=0
+set gnt=1
+step
+expect busy=1
+set done=1 gnt=0
+step
+expect busy=0 fault=0
+set done=0
+step
+set gnt=1
+step
+expect busy=1
+set err=1 gnt=0
+step
+expect fault=1 busy=0
+set err=0 req=0
+step 3
+expect fault=1
+random 20`, sdc: `create_clock -name clk -period 2.0 [get_ports clk]` },
+'Hierarchy: adder from full adders (schematic)': { tool: 'schem', A: `// Open the schematic, then double-click u1 to see inside a full adder;
+// click any block to find the line it came from.
+module fa(input a, b, ci, output s, co);
+  assign s  = a ^ b ^ ci;
+  assign co = (a & b) | (ci & (a ^ b));
+endmodule
+module top(input [1:0] a, b, input ci, output [1:0] s, output co);
+  wire c1;
+  fa u0(.a(a[0]), .b(b[0]), .ci(ci), .s(s[0]), .co(c1));
+  fa u1(.a(a[1]), .b(b[1]), .ci(c1), .s(s[1]), .co(co));
+endmodule`, stim: `set a=1 b=1 ci=1
+expect s=3 co=0
+set a=2 b=1 ci=0
+expect s=3 co=0
+set a=3 b=1 ci=0
+expect s=0 co=1
+random 20`, sdc: `set_input_delay 0.2 [all_inputs]
+set_output_delay 0.2 [all_outputs]` },
 'Mod-10 counter with an assertion': { tool: 'prove', A: `// "Prove" checks every input sequence for N cycles after reset.
 module top(input clk, rst, en, output reg [3:0] q);
   always @(posedge clk)

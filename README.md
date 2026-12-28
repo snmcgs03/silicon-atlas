@@ -5,7 +5,7 @@ By Shashank Nadig M.
 
 [![Read online](https://img.shields.io/badge/read-online-9a7cff)](https://silicon-atlas.pages.dev/) [![Release](https://img.shields.io/github/v/tag/snmcgs03/silicon-atlas?label=release&color=22b8cf)](https://github.com/snmcgs03/silicon-atlas/tags) ![Text: CC BY-SA 4.0](https://img.shields.io/badge/text-CC%20BY--SA%204.0-lightgrey) ![Code: Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-blue)
 
-Twenty-five volumes (0 to 24), three tested processor cores, an AXI crossbar, a streaming FFT and an INT8 systolic array, a coherent multi-core cluster, a complete SoC, a mini operating system and an RTOS, SKY130 synthesis with a Tiny Tapeout project, EDA algorithms you can run, design verification (SystemVerilog, UVM, formal), on-chip and off-chip protocols, static timing analysis, design for test, physical implementation, analog and mixed-signal design, formal verification with protocol compliance, and hardware security and cryptography,
+Twenty-six volumes (0 to 25), three tested processor cores, an AXI crossbar, a streaming FFT and an INT8 systolic array, a coherent multi-core cluster, a complete SoC, a mini operating system and an RTOS, SKY130 synthesis with a Tiny Tapeout project, EDA algorithms you can run, design verification (SystemVerilog, UVM, formal), on-chip and off-chip protocols, static timing analysis, design for test, physical implementation, analog and mixed-signal design, formal verification with protocol compliance, hardware security and cryptography, and design above RTL (HLS with Google XLS, Chisel and other generators, cocotb),
 built so that every claim can be checked: every assembly listing is assembled at build time,
 every runnable example is executed (in the page's own simulator or on QEMU), every RTL listing
 is the tested source, and every performance number comes from a script in `tests/`.
@@ -17,12 +17,12 @@ Offline: download the repository and open [`index.html`](index.html).
 
 | Part | What it is |
 |---|---|
-| [Book](https://silicon-atlas.pages.dev/) | 25 volumes, 315 chapters; every listing tested |
-| [Lessons](https://silicon-atlas.pages.dev/learn.html) | 1,605 lessons (every chapter section) in 14 domains, with 12 live widgets in key chapters |
+| [Book](https://silicon-atlas.pages.dev/) | 26 volumes, 328 chapters; every listing tested |
+| [Lessons](https://silicon-atlas.pages.dev/learn.html) | 1,684 lessons (every chapter section) in 15 domains, with 12 live widgets in key chapters |
 | [Routes](https://silicon-atlas.pages.dev/tracks.html) | 13 role-based routes through the book, the Proving Ground and the Interview Room |
-| [Proving Ground](https://silicon-atlas.pages.dev/lab.html) | 2,639 RTL and verification problems (implement, fix, debug, optimise, verify), graded by formal proof in the browser (Yosys/WebAssembly), with a waveform viewer for every counterexample |
-| [Interview Room](https://silicon-atlas.pages.dev/interviews.html) | 848 questions with model answers and 1,716 follow-ups, in 13 areas, plus a timed mock-interview mode |
-| [Workbench](https://silicon-atlas.pages.dev/playground.html) | 16 tools: synthesis, schematics, FPGA mapping, simulation and coverage, formal, STA, ATPG, scan, BIST, diagnosis, SPICE in the browser, and real SKY130 place-and-route (OpenROAD) |
+| [Proving Ground](https://silicon-atlas.pages.dev/lab.html) | 2,718 RTL and verification problems (implement, fix, debug, optimise, verify), graded by formal proof in the browser (Yosys/WebAssembly), with a waveform viewer for every counterexample |
+| [Interview Room](https://silicon-atlas.pages.dev/interviews.html) | 873 questions with model answers and 1,766 follow-ups, in 14 areas, plus a timed mock-interview mode |
+| [Workbench](https://silicon-atlas.pages.dev/playground.html) | 17 tools: synthesis, schematics with hierarchy and cross-probing, an FSM viewer, FPGA mapping, simulation and coverage, formal, STA, ATPG, scan, BIST, diagnosis, SPICE in the browser, and real SKY130 place-and-route (OpenROAD) |
 | [My Atlas](https://silicon-atlas.pages.dev/me.html) | Your progress, streak, skill map and next steps, synced across devices with Google sign-in; 13 colour themes |
 | [Legend](https://silicon-atlas.pages.dev/start.html) | What is where; course packs for teachers; onboarding plans for teams |
 
@@ -57,6 +57,7 @@ Offline: download the repository and open [`index.html`](index.html).
 | [22 · Analog and Mixed-Signal Design](vol22.html) | gm/ID sizing, noise, stability and compensation, matching and layout, converter specifications, SAR, sigma-delta, pipeline and interleaved ADCs, PLL design, real-number models, calibration, sensors, analog IP integration, switched capacitors, references and LDOs, DACs, oscillators, the SerDes front end, ESD, bias circuits, filters |
 | [23 · Formal Verification and Protocol Compliance](vol23.html) | How model checkers work, writing properties, abstraction and convergence, equivalence checking, formal apps, formal CDC and RDC, formal sign-off, VIP and certification, AXI rules as properties, coherence protocols, datapaths, security, serial-standard compliance, arbiter and FIFO proofs, liveness, CHI, SoC-level formal, open-source formal, bug patterns |
 | [24 · Hardware Security and Cryptography](vol24.html) | Security goals and strength, SHA-256 and SHA-512, HMAC and key derivation, AES-128 and AES-256 with modes, RSA and elliptic curves, TRNG and DRBG, OTP, fuses, PUFs and key storage, secure boot end to end, post-quantum cryptography (ML-KEM, ML-DSA, SLH-DSA, LMS/XMSS, CNSA 2.0), side channels, the crypto subsystem, certification |
+| [25 · Above RTL: HLS and Hardware Generators](vol25.html) | Why design above RTL, scheduling, binding and pipelining, C++ HLS in industry, Google XLS and DSLX (functions, procs, a CRC-32 from DSLX to gates), Chisel and CIRCT, SpinalHDL, Amaranth, PipelineC, Bluespec, verifying generated RTL (cocotb, equivalence), choosing an entry language, and a laptop lab with VS Code, OSS CAD Suite, RTL Studio and XLS |
 
 ## What is in the repository
 
@@ -147,6 +148,8 @@ bash tests/run_mp_random.sh 400 4 4 400 0          # random multi-hart programs,
 bash tests/run_mp_programs.sh                      # SMP programs on 1, 2, 4 harts: RTL and qemu-system-riscv32 -smp N
 bash tests/run_soc.sh sw/soc/dma.c 2 flash +stats   # one SoC program, booted from flash by the boot ROM
 bash tests/run_soc_all.sh ../riscv-tests           # the whole SoC regression (build/soc_tests.txt)
+bash tools/xls/prove_dslx_refs.sh                  # DSLX-to-RTL references proved equal to XLS output
+(cd examples/above_rtl && python3 test_crc32.py)   # cocotb on XLS-generated RTL (Volume 25)
 bash tests/run_soc.sh sw/soc/dbg.c 2 flash +jtag_test   # JTAG debugger model: halt, step, registers, SBA
 bash tests/run_soc_openocd.sh                      # GDB -> OpenOCD -> JTAG -> the RTL (apt install openocd gdb-multiarch)
 bash tests/run_soc_opensbi.sh 2                    # OpenSBI 1.5.1 + S-mode payload on 2 harts (needs ../ext/opensbi)

@@ -3,6 +3,35 @@
 Every release lists what changed in the book and in the RTL, and which regressions were re-run on the final RTL.
 Errata (mistakes found after a release) are listed with the release that fixes them.
 
+## 2026-12-24 · release 17: above RTL (HLS, XLS, generators), cocotb, an FSM viewer
+
+- **Volume 25, Above RTL: HLS and Hardware Generators (12 chapters and sources).** Why design above RTL; scheduling,
+  binding, pipelining and the initiation interval; C++ HLS in industry (Vitis HLS, Catapult, Stratus, directives,
+  co-simulation); Google XLS and DSLX (the tools, the language, procs and channels) with a CRC-32 worked from DSLX to
+  gates; Chisel, FIRRTL and CIRCT; SpinalHDL, Amaranth, Migen, MyHDL, PipelineC, Bluespec and Clash; verifying
+  generated RTL (cocotb, XLS IR equivalence, Yosys miters, LEC); choosing between RTL, HLS and a generator; and a
+  laptop lab for Windows and Linux (VS Code, OSS CAD Suite, RTL Studio, VaporView, WSL, XLS) with every command written out.
+  Every DSLX listing was run on XLS v0.0.0-11580-ga4435354f; the examples are in `examples/above_rtl/`
+  (DSLX sources, the generated Verilog, `run_xls.sh`, cocotb tests that pass on Icarus, a Makefile, and the same
+  counter in Amaranth, Chisel and SpinalHDL).
+- **Volume 17: a cocotb chapter** (Part VI, Python-based verification): how cocotb attaches to a simulator,
+  triggers, drivers, monitors and scoreboards in Python, pyuvm and cocotbext-axi, the Makefile flow and the Python
+  runner, cocotb 2.0 changes, VUnit, and when to use cocotb, VUnit or UVM. The sources list moved to its own file.
+- **Workbench, 17 tools.** New **FSM viewer**: Yosys finds the state machines (`fsm_detect`, `fsm_extract`), the page
+  draws the state diagram and the transition table, names states from `localparam` and `enum` declarations, takes a
+  synchronous reset out of the graph, and flags unreachable states, dead ends, declared-but-unused states and unused
+  encodings; registers that drive a port are included. **Schematic**: the RTL view keeps the hierarchy (breadcrumbs,
+  double-click a block to open it) and clicking any cell selects its source lines in the editor. Two new examples.
+- **Proving Ground: 11 DSLX-to-RTL problems** (`book/lab_problems6.py`, new HLS area): population count, saturating add,
+  count leading zeros, absolute difference, Gray decode, bit reverse, maximum of three, parity, an enum ALU, CRC-8 and
+  luma from a struct. Each reference is proved equal to the Verilog XLS generated from the DSLX shown
+  (`tools/xls/prove_dslx_refs.sh`, 11 of 11 proved); 68 Debug problems from proven mutants.
+- **Interview Room:** 25 questions in a new area, HLS and generators.
+- **Chapter sources:** `@include path` puts a repository file in a chapter, and a bare `@id` now links to that chapter
+  with its title (Volumes 20 to 24 gain those links too).
+- **Counts:** 26 volumes, 328 chapters, 1,684 lessons in 15 domains, 2,718 graded problems, 873 interview questions
+  with 1,766 follow-ups.
+
 ## 2026-12-23 · release 16: five new volumes, sign-in, real layouts, a new emblem
 
 - **Four new volumes, 78 chapters and 4 source lists, 484 lessons.** Volume 20, Design for Test (20 chapters, from test economics and

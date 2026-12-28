@@ -947,3 +947,5 @@ from lab_problems4 import PROBLEMS4
 PROBLEMS += PROBLEMS4
 from lab_problems5 import PROBLEMS5
 PROBLEMS += PROBLEMS5
+from lab_problems6 import PROBLEMS6
+PROBLEMS += PROBLEMS6

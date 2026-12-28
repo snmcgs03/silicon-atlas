@@ -78,7 +78,7 @@
 <p>One X captured into the MISR makes the signature unknown. LBIST designs must be X-free: bounded memories, analog outputs, uninitialised flops and multicycle paths are blocked or masked with X-bounding logic.</p>
 
 <h3>Coverage of random patterns</h3>
-<p>Random patterns detect most faults quickly, then saturate on random-resistant faults (@testpoints).</p>
+<p>Random patterns detect most faults quickly, then saturate on random-resistant faults (<a href="@testpoints">@@T:testpoints@@</a>).</p>
 <div class="tw"><table class="tight">
 <tr><th>Patterns</th><th>Typical stuck-at coverage</th></tr>
 <tr><td>1,000</td><td>70–80 %</td></tr><tr><td>10,000</td><td>85–90 %</td></tr><tr><td>100,000</td><td>90–93 %</td></tr><tr><td>with test points</td><td>95–98 %</td></tr>
@@ -94,7 +94,7 @@
 </table></div>
 
 <h3>Running in the field</h3>
-<p>Automotive and industrial chips run LBIST at power-up (key-on) or periodically, with the tested core isolated from the system. Results feed the safety mechanism metrics (latent fault coverage, @dftsafety).</p>
+<p>Automotive and industrial chips run LBIST at power-up (key-on) or periodically, with the tested core isolated from the system. Results feed the safety mechanism metrics (latent fault coverage, <a href="@dftsafety">@@T:dftsafety@@</a>).</p>
 <h3>Check yourself</h3>
 <ol class="q">
 <li>How many states does a 16-bit LFSR with a primitive polynomial visit?

@@ -5,10 +5,10 @@
 <script>var SA_HOME='https://silicon-atlas.pages.dev/';if(/github\.io$/.test(location.hostname))location.replace(SA_HOME+location.pathname.replace(/^\/silicon-atlas\/?/,'')+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Silicon Atlas · Workbench</title>
-<meta name="description" content="Sixteen chip-design tools: synthesis, schematics, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis, SPICE in the browser, and a real OpenROAD RTL-to-GDSII flow on SKY130.">
+<meta name="description" content="Seventeen chip-design tools: synthesis, schematics with cross-probing, an FSM viewer, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis, SPICE in the browser, and a real OpenROAD RTL-to-GDSII flow on SKY130.">
 <link rel="canonical" href="https://silicon-atlas.pages.dev/playground.html">
 <meta property="og:type" content="book"><meta property="og:site_name" content="Silicon Atlas">
-<meta property="og:title" content="Silicon Atlas · Workbench"><meta property="og:description" content="Sixteen chip-design tools: synthesis, schematics, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis, SPICE in the browser, and a real OpenROAD RTL-to-GDSII flow on SKY130.">
+<meta property="og:title" content="Silicon Atlas · Workbench"><meta property="og:description" content="Seventeen chip-design tools: synthesis, schematics with cross-probing, an FSM viewer, FPGA mapping, simulation, formal, STA, ATPG, scan, BIST, diagnosis, SPICE in the browser, and a real OpenROAD RTL-to-GDSII flow on SKY130.">
 <meta property="og:url" content="https://silicon-atlas.pages.dev/playground.html"><meta property="og:image" content="https://silicon-atlas.pages.dev/assets/social.png">
 <meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image"><meta name="author" content="Shashank Nadig M">
@@ -902,7 +902,7 @@ ol.innerHTML=hits.map((e,i)=>'<li class="'+(i?'':'on')+'"><a href="'+e[2]+'"><sp
 document.querySelector('.ksearch').onclick=open;inp.oninput=draw;pal.onclick=e=>{if(e.target===pal)close();};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();pal.hidden?open():close();}
 else if(!pal.hidden){if(e.key==='Escape')close();else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();cur=Math.max(0,Math.min(hits.length-1,cur+(e.key==='ArrowDown'?1:-1)));[...ol.children].forEach((l,i)=>l.classList.toggle('on',i===cur));ol.children[cur]&&ol.children[cur].scrollIntoView({block:'nearest'});}
-else if(e.key==='Enter'&&hits[cur]){location.href=hits[cur][2];close();}}});})();</script><header class="hero phero navy-bg on-navy"><div class="hero-in one"><div><span class="pillk">Workbench</span><h1><span class="g1">Your bench,</span><span class="g2">in the browser</span></h1><p class="tag">Sixteen chip-design tools on one page. Fifteen run on your machine in WebAssembly and JavaScript, with no account and no upload: synthesis, schematics, FPGA mapping, simulation with waveforms and coverage, formal proof and equivalence, static timing, fault simulation, ATPG, scan, logic and memory BIST, fault diagnosis and SPICE. The sixteenth turns your design into a real SKY130 layout with OpenROAD; it runs on a build server and needs you to sign in with GitHub.</p><div class=pstats><div><b>16</b><span>tools</span></div><div><b>15</b><span>in your browser</span></div><div><b>SKY130</b><span>real layouts</span></div><div><b>Yosys · ngspice · OpenROAD</b><span>real engines</span></div></div></div></div></header><style>
+else if(e.key==='Enter'&&hits[cur]){location.href=hits[cur][2];close();}}});})();</script><header class="hero phero navy-bg on-navy"><div class="hero-in one"><div><span class="pillk">Workbench</span><h1><span class="g1">Your bench,</span><span class="g2">in the browser</span></h1><p class="tag">Seventeen chip-design tools on one page. Sixteen run on your machine in WebAssembly and JavaScript, with no upload: synthesis, schematics with hierarchy and cross-probing to the source, an FSM viewer, FPGA mapping, simulation with waveforms and coverage, formal proof and equivalence, static timing, fault simulation, ATPG, scan, logic and memory BIST, fault diagnosis and SPICE. The seventeenth turns your design into a real SKY130 layout with OpenROAD on a build server.</p><div class=pstats><div><b>17</b><span>tools</span></div><div><b>16</b><span>in your browser</span></div><div><b>SKY130</b><span>real layouts</span></div><div><b>Yosys · ngspice · OpenROAD</b><span>real engines</span></div></div></div></div></header><style>
 .wb [hidden] { display: none !important; }
 .wb { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 22px; align-items: start; }
 @media (max-width: 900px) { .wb { grid-template-columns: minmax(0, 1fr); } }
@@ -943,6 +943,14 @@ else if(e.key==='Enter'&&hits[cur]){location.href=hits[cur][2];close();}}});})()
 .wbnote { font-size: 13px; color: var(--muted); margin: 12px 0; max-width: 100ch; }
 .wbwavew, .wbsch { overflow: auto; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); padding: 6px; margin: 10px 0; }
 .wbsch svg { max-width: none; background: #fff; }
+.wbsch g[id^="cell_"] { cursor: pointer; } .wbsch g.wbsel > * { stroke: #e0a030 !important; stroke-width: 3px !important; }
+.wbcrumb { font: 13px var(--mono); margin: 8px 0; } .wbcrumb a { color: var(--accent); }
+.wbprobe { font: 13px var(--body); padding: 8px 12px; border: 1px dashed var(--rule); border-radius: 10px; margin: 6px 0; } .wbprobe a { color: var(--accent); }
+.wbfsm { background: #fff; } .wbfsm .fn { fill: #eaf7ef; stroke: #2fa86a; stroke-width: 2; } .wbfsm .fd { fill: #fdf3e0; stroke: #e0a030; stroke-width: 2.4; }
+.wbfsm .fu { fill: #fdeceb; stroke: #e2503c; stroke-width: 2.4; stroke-dasharray: 5 3; } .wbfsm .fin { fill: none; stroke-width: 1.4; }
+.wbfsm .fe { fill: none; stroke: #55607a; stroke-width: 1.5; } .wbfsm .fr { stroke: #111; stroke-width: 2; } .wbfsm .fah { fill: #55607a; }
+.wbfsm .fs { font: 700 12px var(--mono); fill: #111; } .wbfsm .fl { font: 10.5px var(--mono); fill: #2b3550; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.wbnotes { font-size: 14px; margin: 8px 0 12px; } .wbnotes li { margin: 4px 0; }
 .wbwave .wn { font: 12px var(--mono); fill: var(--ink); } .wbwave .wn.output { fill: var(--accent); } .wbwave .wn.internal { fill: var(--muted); }
 .wbwave .wt { font: 10px var(--mono); fill: var(--muted); }
 .wbwave .wc { fill: none; stroke: var(--muted); stroke-width: 1.2; }
@@ -996,10 +1004,10 @@ stat
 </div>
 <div id="wbR" aria-live="polite"></div>
 <div class="wbwhy">
-<div><b>Private by design</b>Fifteen tools process your RTL in this tab; nothing is uploaded. Only Place &amp; route sends the design to the layout runner, and only when you press Run.</div>
+<div><b>Private by design</b>Sixteen tools process your RTL in this tab; nothing is uploaded. Only Place &amp; route sends the design to the layout runner, and only when you press Run.</div>
 <div><b>Real engines</b>Yosys does synthesis and proofs, ngspice runs circuits; the simulation, timing and test engine is open source in <code>book/wb/engine.js</code>.</div>
 <div><b>Works offline</b>After the first run the engines are cached by your browser; a train or a lab without internet is fine.</div>
-<div><b>Linked to the book</b>Every tool has chapters behind it: Volume 0 for logic and timing, 12 for DFT and scan, 13 for STA and ATPG inside, 9 and 22 for analog, 17 and 23 for verification and formal, 20 for test, 21 for place and route.</div>
+<div><b>Linked to the book</b>Every tool has chapters behind it: Volume 0 for logic and timing, 12 for DFT and scan, 13 for STA and ATPG inside, 9 and 22 for analog, 17 and 23 for verification and formal, 20 for test, 21 for place and route, 25 for HLS and generated RTL.</div>
 </div>
 </section></div></main><footer class="foot navy-bg"><p><b>Silicon Atlas</b> &#169; 2026 Shashank Nadig M. Text and figures: CC BY-SA 4.0. RTL, software and tools: Apache-2.0. Proving Ground grading runs <a href="https://yowasp.org/" style="color:#c9b8ff">YoWASP Yosys</a> (ISC licence) in your browser. Source: <a href="https://github.com/snmcgs03/silicon-atlas" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas</a>.</p></footer>
 <script>
@@ -1714,6 +1722,66 @@ expect gnt=0b1000
 step
 expect gnt=0b0010
 random 60`, sdc: `create_clock -period 1.0 [get_ports clk]` },
+'Bus handshake FSM (FSM viewer)': { tool: 'fsm', A: `// A request/grant controller with deliberate faults for the FSM viewer to find:
+// RETRY and HOLD pass control to each other but nothing enters them (unreachable),
+// ERROR never leaves (dead end), and SPARE is declared but never used.
+module top(input clk, input rst, input req, input gnt, input done, input err,
+           output busy, output fault);
+  localparam [2:0] IDLE = 3'd0, ASK = 3'd1, XFER = 3'd2, ERROR = 3'd3, RETRY = 3'd4, HOLD = 3'd5, SPARE = 3'd6;
+  reg [2:0] st;
+  always @(posedge clk)
+    if (rst) st <= IDLE;
+    else case (st)
+      IDLE:  if (req) st <= ASK;
+      ASK:   if (gnt) st <= XFER;
+      XFER:  if (err) st <= ERROR; else if (done) st <= IDLE;
+      ERROR: st <= ERROR;
+      RETRY: if (gnt) st <= ASK; else st <= HOLD;
+      HOLD:  st <= RETRY;
+      default: st <= IDLE;
+    endcase
+  assign busy = st == ASK || st == XFER;
+  assign fault = st == ERROR;
+endmodule`, stim: `reset 1
+set req=1 gnt=0 done=0 err=0
+step
+expect busy=1 fault=0
+set gnt=1
+step
+expect busy=1
+set done=1 gnt=0
+step
+expect busy=0 fault=0
+set done=0
+step
+set gnt=1
+step
+expect busy=1
+set err=1 gnt=0
+step
+expect fault=1 busy=0
+set err=0 req=0
+step 3
+expect fault=1
+random 20`, sdc: `create_clock -name clk -period 2.0 [get_ports clk]` },
+'Hierarchy: adder from full adders (schematic)': { tool: 'schem', A: `// Open the schematic, then double-click u1 to see inside a full adder;
+// click any block to find the line it came from.
+module fa(input a, b, ci, output s, co);
+  assign s  = a ^ b ^ ci;
+  assign co = (a & b) | (ci & (a ^ b));
+endmodule
+module top(input [1:0] a, b, input ci, output [1:0] s, output co);
+  wire c1;
+  fa u0(.a(a[0]), .b(b[0]), .ci(ci), .s(s[0]), .co(c1));
+  fa u1(.a(a[1]), .b(b[1]), .ci(c1), .s(s[1]), .co(co));
+endmodule`, stim: `set a=1 b=1 ci=1
+expect s=3 co=0
+set a=2 b=1 ci=0
+expect s=3 co=0
+set a=3 b=1 ci=0
+expect s=0 co=1
+random 20`, sdc: `set_input_delay 0.2 [all_inputs]
+set_output_delay 0.2 [all_outputs]` },
 'Mod-10 counter with an assertion': { tool: 'prove', A: `// "Prove" checks every input sequence for N cycles after reset.
 module top(input clk, rst, en, output reg [3:0] q);
   always @(posedge clk)
@@ -1831,7 +1899,8 @@ const SKIN_URLS = [VENDOR + 'netlistsvg-default.svg', 'https://cdn.jsdelivr.net/
 const TOOLS = [
   ['Design', [
     ['synth', 'Synthesise', 'Gates, flip-flops and logic depth after Yosys optimisation', ['A']],
-    ['schem', 'Schematic', 'Draw the design as blocks (RTL view) or as gates', ['A', 'schem']],
+    ['schem', 'Schematic', 'RTL blocks or gates; click a block to open it, any cell to find its source line', ['A', 'schem']],
+    ['fsm', 'FSM viewer', 'Find the state machines: diagram, transition table, unreachable and dead-end states', ['A']],
     ['fpga', 'FPGA mapping', 'Map to iCE40 LUT4s or 6-input LUTs; LUT depth and a speed estimate', ['A', 'fpga']]]],
   ['Verify', [
     ['sim', 'Simulate', 'Run a stimulus, check outputs, see the waveform and toggle coverage', ['A', 'stim']],
@@ -1952,21 +2021,191 @@ R.synth = async () => {
     '<p class="wbnote">Generic gates before technology mapping (ABC does not run in the browser). Logic levels count gates on the deepest path between flip-flops or ports.</p>');
   $('wbDl').onclick = () => download('top_gates.v', d.files['gates.v']);
 };
+/* where a cell or wire came from: Yosys src attributes look like "a.v:12.5-14.20" (several joined by |) */
+function srcLines(src) {
+  if (!src) return null; let lo = Infinity, hi = 0;
+  for (const part of String(src).split('|')) { const m = part.match(/a\.v:(\d+)\.\d+-(\d+)\.\d+/); if (m) { lo = Math.min(lo, +m[1]); hi = Math.max(hi, +m[2]); } }
+  return hi ? [lo, hi] : null;
+}
+function showSource(lines) {
+  const ta = $('wbA'), L = ta.value.split('\n'); if (!lines) return;
+  const [lo, hi] = lines; let a = 0; for (let k = 0; k < lo - 1 && k < L.length; k++) a += L[k].length + 1;
+  let b = a; for (let k = lo - 1; k < hi && k < L.length; k++) b += L[k].length + 1;
+  ta.focus({ preventScroll: true }); ta.setSelectionRange(a, Math.max(a, b - 1));
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 20; ta.scrollTop = Math.max(0, (lo - 3) * lh);
+  ta.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+let SCH = null;   // { json, src: {module: {cell: src}}, types: {module: {cell: type}}, path: [module, ...] }
 R.schem = async () => {
   const gates = $('wbSchem').value === 'gates';
-  const script = gates ? NETSCRIPT.replace('async2sync\ndfflegalize -cell $_DFF_P_ 01 -cell $_DFF_N_ 01\n', '') : 'read_verilog -sv a.v\nhierarchy -top top\nprep -top top -flatten\nopt -full\nopt_clean -purge\nwrite_json net.json\n';
+  const script = gates ? NETSCRIPT.replace('async2sync\ndfflegalize -cell $_DFF_P_ 01 -cell $_DFF_N_ 01\n', '') : 'read_verilog -sv a.v\nhierarchy -top top\nprep -top top\nopt -full\nopt_clean -purge\nwrite_json net.json\n';
   const d = await yosys({ 'a.v': $('wbA').value }, script, ['net.json']);
   if (!d.files['net.json']) return out(box('err', '<b>Yosys stopped</b><pre class="lerr">' + esc(errorsOf(d.log)) + '</pre>'));
-  const json = JSON.parse(d.files['net.json']), cells = Object.keys(json.modules.top.cells).length;
-  for (const [mn, m] of Object.entries(json.modules)) { m.attributes = mn === 'top' ? { top: 1 } : {};
-    for (const c of Object.values(m.cells || {})) c.attributes = {}; for (const n of Object.values(m.netnames || {})) n.attributes = {}; }
-  if (cells > 400) return out(box('bad', `<b>${cells} cells is too many to draw clearly.</b> Try the RTL view, or a smaller block.`));
+  const json = JSON.parse(d.files['net.json']), src = {}, types = {};
+  for (const [mn, m] of Object.entries(json.modules)) { src[mn] = {}; types[mn] = {};
+    for (const [cn, c] of Object.entries(m.cells || {})) { src[mn][cn] = (c.attributes || {}).src || ''; types[mn][cn] = c.type; }
+    src[mn]['$module'] = (m.attributes || {}).src || ''; }
+  SCH = { json, src, types, path: ['top'], gates };
+  await drawSchem();
+};
+async function drawSchem() {
+  const { json, src, types, path, gates } = SCH, mod = path[path.length - 1];
+  const view = { creator: json.creator, modules: {} };
+  for (const [mn, m] of Object.entries(json.modules)) {        // netlistsvg draws the module marked top
+    const c2 = {}; for (const [cn, c] of Object.entries(m.cells || {})) c2[cn] = Object.assign({}, c, { attributes: {} });
+    const n2 = {}; for (const [nn, n] of Object.entries(m.netnames || {})) n2[nn] = Object.assign({}, n, { attributes: {} });
+    view.modules[mn] = Object.assign({}, m, { attributes: mn === mod ? { top: 1 } : {}, cells: c2, netnames: n2 });
+  }
+  const cells = Object.keys(json.modules[mod].cells || {}).length;
+  if (cells > 400) return out(box('bad', `<b>${cells} cells is too many to draw clearly.</b> Try the RTL view, open a submodule, or a smaller block.`));
   status('Drawing (netlistsvg + ELK layout)');
   await loadScript(ELK_URLS, 'ELK');
   const [nls, skin] = await Promise.all([loadScript(NLS_URLS, 'netlistsvg'), fetchText(SKIN_URLS)]);
-  const svg = await nls.render(skin, json);
-  out(`<div class="wbsch">${svg}</div><div class="lbtns"><button class="btn-ghost2" id="wbDl">Download SVG</button></div><p class="wbnote">${cells} ${gates ? 'gates and flip-flops' : 'RTL blocks'}; drawn by netlistsvg with the ELK layout engine.</p>`);
-  $('wbDl').onclick = () => download('schematic.svg', svg, 'image/svg+xml');
+  const svg = await nls.render(skin, view);
+  const crumbs = path.map((m, k) => k === path.length - 1 ? `<b>${esc(m)}</b>` : `<a href="#" data-up="${k}">${esc(m)}</a>`).join(' &#8250; ');
+  const subs = Object.entries(types[mod]).filter(([, t]) => json.modules[t]).map(([cn, t]) => `<a href="#" data-cell="${esc(cn)}">${esc(cn)} (${esc(t)})</a>`);
+  out(`<div class="wbcrumb">Module: ${crumbs}${subs.length ? ` &#183; open: ${subs.join(', ')}` : ''}</div>`
+    + `<div class="wbsch" id="wbSch">${svg}</div><div class="wbprobe" id="wbProbe">Click a cell to see where it comes from in the source${subs.length ? '; double-click a block to open it' : ''}.</div>`
+    + `<div class="lbtns"><button class="btn-ghost2" id="wbDl">Download SVG</button></div><p class="wbnote">${cells} ${gates ? 'gates and flip-flops' : 'RTL blocks'} in <code>${esc(mod)}</code>; drawn by netlistsvg with the ELK layout engine.${gates ? ' The gate view is flattened, so there are no submodules to open.' : ''}</p>`);
+  $('wbDl').onclick = () => download(mod + '_schematic.svg', svg, 'image/svg+xml');
+  const open = (cn) => { const t = types[mod][cn]; if (json.modules[t]) { SCH.path = path.concat(t); drawSchem().then(() => status('Opened ' + t)); return true; } return false; };
+  $('wbR').querySelector('.wbcrumb').onclick = (e) => { const a = e.target.closest('a'); if (!a) return; e.preventDefault();
+    if (a.dataset.up) { SCH.path = path.slice(0, +a.dataset.up + 1); drawSchem(); } else if (a.dataset.cell) open(a.dataset.cell); };
+  const host = $('wbSch');
+  const cellOf = (e) => {   // the cell under the pointer, also when the click lands in the blank inside a symbol
+    const g = e.target.closest('g[id^="cell_"]'); if (g && host.contains(g)) return g;
+    let best = null, area = Infinity;
+    for (const c of host.querySelectorAll('g[id^="cell_"]')) { const b = c.getBoundingClientRect();
+      if (e.clientX >= b.left - 2 && e.clientX <= b.right + 2 && e.clientY >= b.top - 2 && e.clientY <= b.bottom + 2 && b.width * b.height < area) { best = c; area = b.width * b.height; } }
+    return best; };
+  host.onclick = (e) => { const g = cellOf(e); if (!g) return; const cn = g.id.slice(5);
+    host.querySelectorAll('.wbsel').forEach((x) => x.classList.remove('wbsel')); g.classList.add('wbsel');
+    const lines = srcLines(src[mod][cn]), t = types[mod][cn];
+    $('wbProbe').innerHTML = `<b>${esc(cn)}</b>${t ? ` &#183; <code>${esc(t)}</code>` : ' &#183; port'}${lines ? ` &#183; source line${lines[0] === lines[1] ? ' ' + lines[0] : 's ' + lines[0] + '&#8211;' + lines[1]}` : ' &#183; no source location'}${json.modules[t] ? ' &#183; <a href="#" id="wbOpen">open this module</a>' : ''}`;
+    const o = $('wbOpen'); if (o) o.onclick = (ev) => { ev.preventDefault(); open(cn); };
+    showSource(lines); };
+  host.ondblclick = (e) => { const g = cellOf(e); if (g) open(g.id.slice(5)); };
+}
+
+/* ---------------- FSM viewer ---------------- */
+// Yosys finds state registers (fsm_detect), extracts them into $fsm cells (fsm_extract) and the cell's
+// parameters hold the state codes and the transition table; everything below decodes those parameters.
+const FSMSCRIPT = (mark) => 'read_verilog -sv a.v\nhierarchy -top top\nproc\nflatten\nopt -nosdff -nodffe\n'
+  + mark.map((w) => `setattr -set fsm_encoding "auto" top/w:${w}\n`).join('') + 'fsm_detect\nfsm_extract\nwrite_json fsm.json\n';
+const pint = (v) => (typeof v === 'number' ? v : parseInt(String(v).replace(/[^01]/g, '0'), 2) || 0);
+function stateNames(srcText) {
+  // value -> name, from localparam/parameter lists and enum declarations
+  const t = srcText.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, ''), groups = [];
+  const num = (x) => { x = x.trim().replace(/_/g, ''); let m;
+    if ((m = x.match(/^\d*\s*'\s*[sS]?([bBoOdDhH])\s*([0-9a-fA-F]+)$/))) return parseInt(m[2], { b: 2, o: 8, d: 10, h: 16 }[m[1].toLowerCase()]);
+    if (/^\d+$/.test(x)) return parseInt(x, 10); return null; };
+  for (const m of t.matchAll(/\b(?:localparam|parameter)\b([^;]*);/g)) {
+    const g = []; for (const it of m[1].replace(/^\s*(?:logic|reg|bit|int|integer)?\s*(?:\[[^\]]*\])?/, '').split(',')) { const q = it.match(/([A-Za-z_]\w*)\s*=\s*(.+)$/); if (q && num(q[2]) !== null) g.push([q[1], num(q[2])]); }
+    if (g.length) groups.push(g); }
+  for (const m of t.matchAll(/\benum\b[^{]*\{([^}]*)\}/g)) {
+    const g = []; let v = 0; for (const it of m[1].split(',')) { const q = it.trim().match(/^([A-Za-z_]\w*)\s*(?:=\s*(.+))?$/); if (!q) continue; if (q[2] !== undefined && num(q[2]) !== null) v = num(q[2]); g.push([q[1], v]); v++; }
+    if (g.length) groups.push(g); }
+  const use = (n) => (t.match(new RegExp('\\b' + n + '\\b\\s*:|<=\\s*' + n + '\\b|=\\s*' + n + '\\b\\s*;', 'g')) || []).length;
+  return { groups, use };
+}
+function decodeFsm(cell, mod, srcText) {
+  const P = cell.parameters, nIn = pint(P.CTRL_IN_WIDTH), nOut = pint(P.CTRL_OUT_WIDTH), sb = pint(P.STATE_BITS), ns = pint(P.STATE_NUM), lg = pint(P.STATE_NUM_LOG2), nt = pint(P.TRANS_NUM);
+  const st = String(P.STATE_TABLE), codes = [];
+  for (let k = 0; k < ns; k++) codes.push(st.slice(st.length - (k + 1) * sb, st.length - k * sb));
+  const rstRaw = String(P.STATE_RST), rst = /^[01]+$/.test(rstRaw) ? pint(rstRaw) : -1;
+  const tt = String(P.TRANS_TABLE), w = lg + nIn + lg + nOut, trans = [];
+  for (let k = 0; k < nt; k++) { const e = tt.slice(tt.length - (k + 1) * w, tt.length - k * w);
+    trans.push({ from: parseInt(e.slice(0, lg), 2), cond: e.slice(lg, lg + nIn), to: parseInt(e.slice(lg + nIn, lg + nIn + lg), 2) }); }
+  // names of the control inputs: CTRL_IN bit k is cond[nIn-1-k]
+  const bitName = {}; for (const [nn, n] of Object.entries(mod.netnames)) n.bits.forEach((b, i) => { if (typeof b === 'number' && (!bitName[b] || bitName[b][0] === '$')) bitName[b] = n.bits.length > 1 ? `${nn}[${i}]` : nn; });
+  const inNames = (cell.connections.CTRL_IN || []).map((b) => (bitName[b] || '?').replace(/^\\/, ''));
+  const condText = (c) => { const terms = []; for (let k = 0; k < nIn; k++) { const ch = c[nIn - 1 - k], nm = inNames[k][0] === '$' ? `(internal ${k})` : inNames[k]; if (ch === '1') terms.push(nm); else if (ch === '0') terms.push('!' + nm); } return terms.length ? terms.join(' & ') : 'always'; };
+  // a synchronous reset shows up as a control input that sends every state to the reset state: take it out of the graph
+  let srst = null;
+  if (rst >= 0) for (let k = 0; k < nIn && !srst; k++) for (const act of ['1', '0']) {
+    const pos = nIn - 1 - k, on = trans.filter((t) => t.cond[pos] === act);
+    if (/rst|reset/i.test(inNames[k]) && on.length && on.every((t) => t.to === rst) && new Set(on.map((t) => t.from)).size === ns) {
+      srst = { name: inNames[k], act };
+      for (let i = trans.length - 1; i >= 0; i--) if (trans[i].cond[pos] === act) trans.splice(i, 1);
+      trans.forEach((t) => { t.cond = t.cond.slice(0, pos) + '-' + t.cond.slice(pos + 1); });
+      break; } }
+  trans.forEach((t) => { t.text = condText(t.cond); });
+  // state names
+  const { groups, use } = stateNames(srcText), vals = codes.map((c) => parseInt(c, 2));
+  let best = null; for (const g of groups) { const hit = vals.filter((v) => g.some(([, x]) => x === v)).length; const sc = hit * 100 + g.reduce((s, [n]) => s + use(n), 0); if (hit >= Math.max(1, ns - 1) && (!best || sc > best.sc)) best = { g, sc }; }
+  const names = vals.map((v, k) => { if (best) { const c = best.g.filter(([, x]) => x === v); if (c.length) return c.sort((a, b) => use(b[0]) - use(a[0]))[0][0]; } return `${sb}'b${codes[k]}`; });
+  const declaredUnused = best ? best.g.filter(([n, x]) => !vals.includes(x)).map(([n, x]) => `${n} (${x})`) : [];
+  // graph analysis
+  const edges = {}; for (const t of trans) { const key = t.from + '>' + t.to; (edges[key] = edges[key] || []).push(t.text); }
+  const reach = new Set(); if (rst >= 0) { const q = [rst]; reach.add(rst); while (q.length) { const s = q.shift(); for (const t of trans) if (t.from === s && !reach.has(t.to)) { reach.add(t.to); q.push(t.to); } } }
+  const exits = (s) => trans.some((t) => t.from === s && t.to !== s);
+  const states = codes.map((c, k) => ({ k, code: c, name: names[k], reset: k === rst, unreachable: rst >= 0 && !reach.has(k), deadend: !exits(k) }));
+  return { reg: String(P.NAME).replace(/^\\/, ''), sb, states, trans, edges, rst, arst: (cell.connections.ARST || []).some((b) => b !== '0' && b !== 'x'), arstPol: pint(P.ARST_POLARITY),
+    arstName: (bitName[(cell.connections.ARST || [])[0]] || '').replace(/^\\/, ''), inNames, srst, unusedCodes: (1 << sb) - ns, declaredUnused };
+}
+function fsmSvg(F) {
+  const n = F.states.length, R = Math.max(110, n * 26), cx = R + 110, cy = R + 100, W = 2 * cx, H = 2 * cy, r = 26;
+  // place states round a circle in breadth-first order from reset, so most arrows join neighbours; unreachable states last
+  const order = [], seen = new Set(), q = F.rst >= 0 ? [F.rst] : [];
+  if (F.rst >= 0) seen.add(F.rst);
+  while (q.length) { const s = q.shift(); order.push(s); for (const t of F.trans) if (t.from === s && !seen.has(t.to)) { seen.add(t.to); q.push(t.to); } }
+  F.states.forEach((s) => { if (!seen.has(s.k)) order.push(s.k); });
+  const pos = []; order.forEach((k, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / n; pos[k] = [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
+  let g = `<svg class="wbfsm" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg"><defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="fah"/></marker></defs>`;
+  const short = (s) => (s.length > 30 ? s.slice(0, 28) + '&#8230;' : s);
+  for (const [key, conds] of Object.entries(F.edges)) {
+    const [a, b] = key.split('>').map(Number), label = conds.length > 1 ? conds.join(' | ') : conds[0];
+    if (a === b) { const [x, y] = pos[a], ang = Math.atan2(y - cy, x - cx), ux = Math.cos(ang), uy = Math.sin(ang), bx = x + ux * r, by = y + uy * r;
+      const p1 = [bx + (-uy) * 12 + ux * 44, by + ux * 12 + uy * 44], p2 = [bx - (-uy) * 12 + ux * 44, by - ux * 12 + uy * 44];
+      g += `<path d="M${x + ux * r - uy * 9},${y + uy * r + ux * 9} C${p1} ${p2} ${x + ux * r + uy * 9},${y + uy * r - ux * 9}" class="fe" marker-end="url(#fa)"><title>${esc(label)}</title></path>`;
+      g += `<text x="${x + ux * (r + 58)}" y="${y + uy * (r + 58) + 4}" class="fl" text-anchor="middle"><title>${esc(label)}</title>${short(esc(label))}</text>`; continue; }
+    const [x1, y1] = pos[a], [x2, y2] = pos[b], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L, bend = 26;
+    const mx = (x1 + x2) / 2 + nx * bend, my = (y1 + y2) / 2 + ny * bend;
+    const s1 = [x1 + (mx - x1) / Math.hypot(mx - x1, my - y1) * r, y1 + (my - y1) / Math.hypot(mx - x1, my - y1) * r], s2 = [x2 + (mx - x2) / Math.hypot(mx - x2, my - y2) * (r + 2), y2 + (my - y2) / Math.hypot(mx - x2, my - y2) * (r + 2)];
+    g += `<path d="M${s1} Q${mx},${my} ${s2}" class="fe" marker-end="url(#fa)"><title>${esc(label)}</title></path>`;
+    g += `<text x="${mx + nx * 6}" y="${my + ny * 6 + 4}" class="fl" text-anchor="middle"><title>${esc(label)}</title>${short(esc(label))}</text>`;
+  }
+  F.states.forEach((s, i) => { const [x, y] = pos[i], cls = s.unreachable ? 'fu' : s.deadend ? 'fd' : 'fn';
+    if (s.reset) { const ang = Math.atan2(y - cy, x - cx) - Math.PI / 2;   // from the side, clear of a self-loop
+      g += `<path d="M${x + Math.cos(ang) * (r + 34)},${y + Math.sin(ang) * (r + 34)} L${x + Math.cos(ang) * (r + 3)},${y + Math.sin(ang) * (r + 3)}" class="fe fr" marker-end="url(#fa)"/><text x="${x + Math.cos(ang) * (r + 40)}" y="${y + Math.sin(ang) * (r + 40) - 4}" class="fl" text-anchor="end">reset</text>`; }
+    g += `<circle cx="${x}" cy="${y}" r="${r}" class="${cls}"/>${s.reset ? `<circle cx="${x}" cy="${y}" r="${r - 4}" class="${cls} fin"/>` : ''}`;
+    g += `<text x="${x}" y="${y + 4}" class="fs" text-anchor="middle"><title>${esc(s.name)} = ${s.code}</title>${esc(s.name.length > 9 ? s.name.slice(0, 8) + '…' : s.name)}</text>`; });
+  return g + '</svg>';
+}
+R.fsm = async () => {
+  const A = $('wbA').value;
+  let d = await yosys({ 'a.v': A }, FSMSCRIPT([]), ['fsm.json']);
+  if (!d.files['fsm.json']) return out(box('err', '<b>Yosys stopped</b><pre class="lerr">' + esc(errorsOf(d.log)) + '</pre>'));
+  // a state register that drives a port, or whose users would not gain from recoding, is skipped by fsm_detect: mark it and run again
+  const skipped = [...d.log.matchAll(/Not marking top\.(\S+) as FSM state register:\n((?:\s{4}.*\n)+)/g)].map((m) => [m[1], m[2].trim().split('\n').map((x) => x.trim())]);
+  const markable = skipped.filter(([, why]) => why.every((x) => /connected to module port|benefit from recoding/.test(x))).map(([w]) => w);
+  if (markable.length) d = await yosys({ 'a.v': A }, FSMSCRIPT(markable), ['fsm.json']);
+  const mod = JSON.parse(d.files['fsm.json'] || '{"modules":{"top":{"cells":{},"netnames":{}}}}').modules.top;
+  const fsms = Object.values(mod.cells || {}).filter((c) => c.type === '$fsm').map((c) => decodeFsm(c, mod, A));
+  const why = skipped.filter(([w]) => !markable.includes(w)).map(([w, r]) => `<li><code>${esc(w)}</code>: ${esc(r.join(' '))}</li>`).join('');
+  if (!fsms.length) return out(box('bad', '<b>No state machine found.</b> Yosys looks for a register that is loaded only with constants or with its own value, through a multiplexer tree, and that controls logic by comparisons.')
+    + (why ? `<p>Registers Yosys looked at and skipped:</p><ul>${why}</ul>` : '')
+    + '<p class="wbnote">Typical reasons: the next state is computed arithmetically (a counter is not an FSM), the state register is assigned from an input, or the states are stored in a memory. Write the next state as constants in a case statement.</p>');
+  let h = '';
+  for (const F of fsms) {
+    const rs = F.rst >= 0 ? F.states[F.rst].name : null, unr = F.states.filter((s) => s.unreachable), dead = F.states.filter((s) => s.deadend);
+    h += `<h4>State register <code>${esc(F.reg)}</code>${markable.includes(F.reg) ? ' <small>(drives a port; marked for the viewer)</small>' : ''}</h4>`;
+    h += kv([['states', F.states.length], ['transitions', Object.keys(F.edges).length], ['state bits', F.sb], ['reset state', rs ? esc(rs) : 'none found', rs ? '' : 'neg'], ['unreachable', unr.length, unr.length ? 'neg' : ''], ['dead-end', dead.length, dead.length ? 'neg' : '']]);
+    h += `<div class="wbsch">${F.states.length <= 24 ? fsmSvg(F) : '<p>More than 24 states: see the table.</p>'}</div>`;
+    h += '<div class="wbleg"><span><i style="background:#2fa86a"></i>state</span><span><i style="background:#e0a030"></i>dead end (never leaves)</span><span><i style="background:#e2503c"></i>unreachable from reset</span><span>double circle: reset state</span></div>';
+    const notes = [];
+    if (F.arst) notes.push(`Asynchronous reset on <code>${esc(F.arstName)}</code> (active ${F.arstPol ? 'high' : 'low'}) goes to ${esc(rs || '?')}.`);
+    if (F.srst) notes.push(`Synchronous reset: <code>${esc(F.srst.name)}</code> = ${F.srst.act} sends every state to ${esc(rs)}; those transitions are left out of the diagram and the table.`);
+    if (rs === null) notes.push('No reset state was found: reachability cannot be checked. Add a reset that loads a constant state.');
+    if (unr.length) notes.push(`Unreachable from reset: ${unr.map((s) => '<code>' + esc(s.name) + '</code>').join(', ')}. Nothing leads there; either a transition is missing or the state is dead code.`);
+    if (dead.length) notes.push(`Dead end: ${dead.map((s) => '<code>' + esc(s.name) + '</code>').join(', ')}. Once entered, only reset leaves it. Intended for a fault or done state; a bug otherwise.`);
+    if (F.declaredUnused.length) notes.push(`Declared but never entered: ${F.declaredUnused.map((x) => '<code>' + esc(x) + '</code>').join(', ')}.`);
+    if (F.unusedCodes) notes.push(`${F.unusedCodes} of ${1 << F.sb} encodings of ${F.sb} bits are not states; make sure the default branch sends them to a safe state.`);
+    h += notes.length ? '<ul class="wbnotes">' + notes.map((x) => `<li>${x}</li>`).join('') + '</ul>' : '';
+    h += table(['From', 'Condition', 'To'], F.trans.map((t) => [esc(F.states[t.from].name), esc(t.text), esc(F.states[t.to].name) + (t.to === t.from ? ' <small>(stays)</small>' : '')]));
+    h += table(['State', 'Encoding', 'Reached from reset', 'Leaves'], F.states.map((s) => [esc(s.name) + (s.reset ? ' <small>(reset)</small>' : ''), s.code, F.rst < 0 ? '?' : s.unreachable ? '<b class="neg">no</b>' : 'yes', s.deadend ? '<b class="neg">never</b>' : 'yes']));
+  }
+  out(h + '<p class="wbnote">Found by Yosys <code>fsm_detect</code> and <code>fsm_extract</code> in the flattened design; conditions are the control inputs Yosys chose, after its own simplification. Hover an arrow or label for the full condition.</p>');
 };
 R.fpga = async () => {
   const fam = $('wbFpga').value;

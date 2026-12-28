@@ -1,0 +1,71 @@
+<part n="VI" title="Python-based verification">
+</part>
+
+<chapter id="cocotb" title="cocotb: test benches in Python">
+<p class="lede">cocotb (coroutine co-simulation test bench) drives a Verilog or VHDL simulator from Python. The DUT stays in the HDL; the stimulus, checking and golden model are Python. It is the common choice for open-source IP, FPGA teams and generated RTL, and it sits beside UVM rather than replacing it.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Explain how cocotb attaches to a simulator</li><li>Write tests with triggers, clocks and concurrent coroutines</li><li>Build driver, monitor and scoreboard pieces in Python</li><li>Run tests with the Makefile flow or the Python runner</li><li>Choose between cocotb, VUnit and UVM</li></ul></div>
+
+<h3>How it works</h3>
+<div class="tw"><table class="tight">
+<tr><th>Piece</th><th>Role</th></tr>
+<tr><td>Simulator</td><td>Icarus, Verilator, GHDL, NVC, Questa, Xcelium, VCS, Riviera; runs the HDL as usual</td></tr><tr><td>VPI / VHPI / FLI</td><td>the simulator's C interface; cocotb loads a library through it</td></tr><tr><td>Embedded Python</td><td>runs your test module inside the simulator process</td></tr><tr><td>Scheduler</td><td>runs coroutines; each <code>await</code> hands control back to the simulator until the trigger fires</td></tr><tr><td>Handles</td><td><code>dut.data.value = 5</code> writes a signal, <code>int(dut.out.value)</code> reads one; hierarchy works like attributes (<code>dut.u_core.pc</code>)</td></tr>
+</table></div>
+<p>Time only moves when every coroutine is waiting. Writes are applied at the end of the current step, like non-blocking assignments.</p>
+
+<h3>Triggers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Trigger</th><th>Waits until</th></tr>
+<tr><td><code>Timer(10, unit="ns")</code></td><td>simulation time advances</td></tr><tr><td><code>RisingEdge(dut.clk)</code>, <code>FallingEdge</code>, <code>Edge</code></td><td>the signal changes that way</td></tr><tr><td><code>ReadOnly()</code></td><td>all signals have settled in this step (read only, no writes)</td></tr><tr><td><code>ReadWrite()</code></td><td>the end of this step, writes still allowed</td></tr><tr><td><code>ClockCycles(dut.clk, 5)</code></td><td>five rising edges</td></tr><tr><td><code>First(a, b)</code>, <code>Combine(a, b)</code></td><td>either trigger, or both</td></tr><tr><td>an <code>Event</code> or <code>Queue</code></td><td>another coroutine signals</td></tr>
+</table></div>
+
+<h3>A test</h3>
+<ul><li><code>@cocotb.test()</code> marks an <code>async def</code> test taking <code>dut</code>.</li><li><code>cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())</code> runs a clock in the background.</li><li><code>cocotb.start_soon(coro)</code> starts any coroutine concurrently (driver, monitor); <code>await task</code> waits for it to end.</li><li><code>assert</code> fails the test with a message; <code>dut._log.info(...)</code> logs with simulation time.</li><li>Tests in one module run one after another in the same simulation, so state carries over: reset the DUT at the start of each test.</li></ul>
+
+<h3>A complete example</h3>
+<p>The test below drives a generated streaming block through ready/valid channels with random back-pressure and checks every output against a Python model. It is <code>examples/above_rtl/test_accum.py</code>; the DUT is the XLS proc in <a href="@xlsprocs">@@T:xlsprocs@@</a>.</p>
+<include src="examples/above_rtl/test_accum.py"/>
+<p>Two details: handshakes are sampled after <code>ReadOnly()</code> so the values are settled before the edge; ports whose names start with <code>_</code> are reached with <code>dut._id(name, extended=False)</code>.</p>
+
+<h3>Driver, monitor, scoreboard in Python</h3>
+<div class="tw"><table class="tight">
+<tr><th>UVM piece (<a href="@dvuvm">@@T:dvuvm@@</a>)</th><th>cocotb equivalent</th></tr>
+<tr><td>sequence item</td><td>a Python class or dataclass</td></tr><tr><td>sequence</td><td>a Python generator or list of items</td></tr><tr><td>driver</td><td>a coroutine that awaits the clock and sets signals</td></tr><tr><td>monitor</td><td>a coroutine that samples handshakes and pushes items to a <code>Queue</code></td></tr><tr><td>scoreboard</td><td>compares monitor output with a Python model; <code>assert</code> on mismatch</td></tr><tr><td>constrained random</td><td><code>random</code> with a fixed seed, or the <code>cocotb-coverage</code> package for constraints and coverage</td></tr><tr><td>full UVM structure</td><td>the <code>pyuvm</code> package implements UVM classes and phasing in Python</td></tr><tr><td>bus agents</td><td><code>cocotbext-axi</code> (AXI, AXI-Lite, AXI-Stream), plus community packages for Ethernet, PCIe, UART, SPI and others</td></tr>
+</table></div>
+
+<h3>Running</h3>
+<div class="tw"><table class="tight">
+<tr><th>Flow</th><th>How</th></tr>
+<tr><td>Makefile</td><td>set <code>SIM</code>, <code>TOPLEVEL_LANG</code>, <code>VERILOG_SOURCES</code>, <code>TOPLEVEL</code>, <code>COCOTB_TEST_MODULES</code>, then <code>include $(shell cocotb-config --makefiles)/Makefile.sim</code>; run <code>make</code>. <code>examples/above_rtl/Makefile</code> is a working one</td></tr><tr><td>Python runner</td><td><code>from cocotb_tools.runner import get_runner</code>; <code>get_runner("icarus").build(...)</code> then <code>.test(...)</code>; the bottom of each example test file does this</td></tr><tr><td>pytest</td><td>call the runner from a pytest function to get test discovery and parallel runs</td></tr><tr><td>Results</td><td><code>results.xml</code> in JUnit format for CI dashboards</td></tr>
+</table></div>
+<p>Changing the top level in the Makefile flow needs <code>make clean</code> first, because the compiled simulation is reused.</p>
+
+<h3>cocotb 2.0 changes worth knowing</h3>
+<div class="tw"><table class="tight">
+<tr><th>Before 2.0</th><th>2.0</th></tr>
+<tr><td><code>Timer(10, units="ns")</code></td><td><code>Timer(10, unit="ns")</code></td></tr><tr><td><code>MODULE=</code> in Makefiles</td><td><code>COCOTB_TEST_MODULES=</code></td></tr><tr><td><code>cocotb.runner</code></td><td><code>cocotb_tools.runner</code></td></tr><tr><td><code>BinaryValue</code></td><td><code>LogicArray</code> and plain <code>int</code> conversion</td></tr>
+</table></div>
+<p>Old examples on the web often use the pre-2.0 names.</p>
+
+<h3>VUnit</h3>
+<p>VUnit is a Python test runner for VHDL and SystemVerilog test benches: it finds tests in HDL files, compiles in dependency order, runs each test in its own simulation, and reports. The tests themselves stay in HDL, with VUnit's check and logging libraries. Use it where the team writes VHDL test benches or wants a regression runner without moving checks to Python.</p>
+
+<h3>cocotb, VUnit or UVM</h3>
+<div class="tw"><table class="tight">
+<tr><th>Need</th><th>Choose</th></tr>
+<tr><td>golden model already in Python or C (via Python bindings)</td><td>cocotb</td></tr><tr><td>open-source simulators only (Icarus, Verilator, GHDL)</td><td>cocotb or VUnit</td></tr><tr><td>VHDL team, HDL test benches</td><td>VUnit</td></tr><tr><td>reuse across projects, verification IP from vendors, sign-off coverage on a large ASIC</td><td>UVM</td></tr><tr><td>block tests early, UVM later at subsystem</td><td>cocotb for blocks, UVM above</td></tr>
+</table></div>
+<div class="box trap"><b>Pitfall</b><p>cocotb speed is set by the simulator plus the Python crossing on every signal access. Move per-cycle work into the HDL or a transaction-level model when tests become slow; drive transactions, not single bits.</p></div>
+<div class="box rule"><b>Remember</b><p>cocotb is a test bench, not a methodology. Structure (drivers, monitors, scoreboards, coverage) is your job, or pyuvm's.</p></div>
+<h3>Check yourself</h3>
+<ol class="q">
+<li>When does simulation time advance in cocotb?
+<details class="ans"><summary>Answer</summary><div><p>Only when every running coroutine is waiting on a trigger.</p></div></details></li>
+<li>Why sample a ready/valid handshake after ReadOnly()?
+<details class="ans"><summary>Answer</summary><div><p>So both signals have settled in this time step; sampling earlier can see the old value and miss or double-count a transfer.</p></div></details></li>
+<li>A Makefile run fails with "Can not find root handle" after changing TOPLEVEL. Why?
+<details class="ans"><summary>Answer</summary><div><p>The old compiled simulation was reused. Run make clean, then make.</p></div></details></li>
+<li>What is pyuvm?
+<details class="ans"><summary>Answer</summary><div><p>A Python implementation of UVM classes and phasing on top of cocotb.</p></div></details></li>
+</ol>
+</chapter>
+

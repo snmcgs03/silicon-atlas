@@ -17,7 +17,8 @@ const SKIN_URLS = [VENDOR + 'netlistsvg-default.svg', 'https://cdn.jsdelivr.net/
 const TOOLS = [
   ['Design', [
     ['synth', 'Synthesise', 'Gates, flip-flops and logic depth after Yosys optimisation', ['A']],
-    ['schem', 'Schematic', 'Draw the design as blocks (RTL view) or as gates', ['A', 'schem']],
+    ['schem', 'Schematic', 'RTL blocks or gates; click a block to open it, any cell to find its source line', ['A', 'schem']],
+    ['fsm', 'FSM viewer', 'Find the state machines: diagram, transition table, unreachable and dead-end states', ['A']],
     ['fpga', 'FPGA mapping', 'Map to iCE40 LUT4s or 6-input LUTs; LUT depth and a speed estimate', ['A', 'fpga']]]],
   ['Verify', [
     ['sim', 'Simulate', 'Run a stimulus, check outputs, see the waveform and toggle coverage', ['A', 'stim']],
@@ -138,21 +139,191 @@ R.synth = async () => {
     '<p class="wbnote">Generic gates before technology mapping (ABC does not run in the browser). Logic levels count gates on the deepest path between flip-flops or ports.</p>');
   $('wbDl').onclick = () => download('top_gates.v', d.files['gates.v']);
 };
+/* where a cell or wire came from: Yosys src attributes look like "a.v:12.5-14.20" (several joined by |) */
+function srcLines(src) {
+  if (!src) return null; let lo = Infinity, hi = 0;
+  for (const part of String(src).split('|')) { const m = part.match(/a\.v:(\d+)\.\d+-(\d+)\.\d+/); if (m) { lo = Math.min(lo, +m[1]); hi = Math.max(hi, +m[2]); } }
+  return hi ? [lo, hi] : null;
+}
+function showSource(lines) {
+  const ta = $('wbA'), L = ta.value.split('\n'); if (!lines) return;
+  const [lo, hi] = lines; let a = 0; for (let k = 0; k < lo - 1 && k < L.length; k++) a += L[k].length + 1;
+  let b = a; for (let k = lo - 1; k < hi && k < L.length; k++) b += L[k].length + 1;
+  ta.focus({ preventScroll: true }); ta.setSelectionRange(a, Math.max(a, b - 1));
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 20; ta.scrollTop = Math.max(0, (lo - 3) * lh);
+  ta.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+let SCH = null;   // { json, src: {module: {cell: src}}, types: {module: {cell: type}}, path: [module, ...] }
 R.schem = async () => {
   const gates = $('wbSchem').value === 'gates';
-  const script = gates ? NETSCRIPT.replace('async2sync\ndfflegalize -cell $_DFF_P_ 01 -cell $_DFF_N_ 01\n', '') : 'read_verilog -sv a.v\nhierarchy -top top\nprep -top top -flatten\nopt -full\nopt_clean -purge\nwrite_json net.json\n';
+  const script = gates ? NETSCRIPT.replace('async2sync\ndfflegalize -cell $_DFF_P_ 01 -cell $_DFF_N_ 01\n', '') : 'read_verilog -sv a.v\nhierarchy -top top\nprep -top top\nopt -full\nopt_clean -purge\nwrite_json net.json\n';
   const d = await yosys({ 'a.v': $('wbA').value }, script, ['net.json']);
   if (!d.files['net.json']) return out(box('err', '<b>Yosys stopped</b><pre class="lerr">' + esc(errorsOf(d.log)) + '</pre>'));
-  const json = JSON.parse(d.files['net.json']), cells = Object.keys(json.modules.top.cells).length;
-  for (const [mn, m] of Object.entries(json.modules)) { m.attributes = mn === 'top' ? { top: 1 } : {};
-    for (const c of Object.values(m.cells || {})) c.attributes = {}; for (const n of Object.values(m.netnames || {})) n.attributes = {}; }
-  if (cells > 400) return out(box('bad', `<b>${cells} cells is too many to draw clearly.</b> Try the RTL view, or a smaller block.`));
+  const json = JSON.parse(d.files['net.json']), src = {}, types = {};
+  for (const [mn, m] of Object.entries(json.modules)) { src[mn] = {}; types[mn] = {};
+    for (const [cn, c] of Object.entries(m.cells || {})) { src[mn][cn] = (c.attributes || {}).src || ''; types[mn][cn] = c.type; }
+    src[mn]['$module'] = (m.attributes || {}).src || ''; }
+  SCH = { json, src, types, path: ['top'], gates };
+  await drawSchem();
+};
+async function drawSchem() {
+  const { json, src, types, path, gates } = SCH, mod = path[path.length - 1];
+  const view = { creator: json.creator, modules: {} };
+  for (const [mn, m] of Object.entries(json.modules)) {        // netlistsvg draws the module marked top
+    const c2 = {}; for (const [cn, c] of Object.entries(m.cells || {})) c2[cn] = Object.assign({}, c, { attributes: {} });
+    const n2 = {}; for (const [nn, n] of Object.entries(m.netnames || {})) n2[nn] = Object.assign({}, n, { attributes: {} });
+    view.modules[mn] = Object.assign({}, m, { attributes: mn === mod ? { top: 1 } : {}, cells: c2, netnames: n2 });
+  }
+  const cells = Object.keys(json.modules[mod].cells || {}).length;
+  if (cells > 400) return out(box('bad', `<b>${cells} cells is too many to draw clearly.</b> Try the RTL view, open a submodule, or a smaller block.`));
   status('Drawing (netlistsvg + ELK layout)');
   await loadScript(ELK_URLS, 'ELK');
   const [nls, skin] = await Promise.all([loadScript(NLS_URLS, 'netlistsvg'), fetchText(SKIN_URLS)]);
-  const svg = await nls.render(skin, json);
-  out(`<div class="wbsch">${svg}</div><div class="lbtns"><button class="btn-ghost2" id="wbDl">Download SVG</button></div><p class="wbnote">${cells} ${gates ? 'gates and flip-flops' : 'RTL blocks'}; drawn by netlistsvg with the ELK layout engine.</p>`);
-  $('wbDl').onclick = () => download('schematic.svg', svg, 'image/svg+xml');
+  const svg = await nls.render(skin, view);
+  const crumbs = path.map((m, k) => k === path.length - 1 ? `<b>${esc(m)}</b>` : `<a href="#" data-up="${k}">${esc(m)}</a>`).join(' &#8250; ');
+  const subs = Object.entries(types[mod]).filter(([, t]) => json.modules[t]).map(([cn, t]) => `<a href="#" data-cell="${esc(cn)}">${esc(cn)} (${esc(t)})</a>`);
+  out(`<div class="wbcrumb">Module: ${crumbs}${subs.length ? ` &#183; open: ${subs.join(', ')}` : ''}</div>`
+    + `<div class="wbsch" id="wbSch">${svg}</div><div class="wbprobe" id="wbProbe">Click a cell to see where it comes from in the source${subs.length ? '; double-click a block to open it' : ''}.</div>`
+    + `<div class="lbtns"><button class="btn-ghost2" id="wbDl">Download SVG</button></div><p class="wbnote">${cells} ${gates ? 'gates and flip-flops' : 'RTL blocks'} in <code>${esc(mod)}</code>; drawn by netlistsvg with the ELK layout engine.${gates ? ' The gate view is flattened, so there are no submodules to open.' : ''}</p>`);
+  $('wbDl').onclick = () => download(mod + '_schematic.svg', svg, 'image/svg+xml');
+  const open = (cn) => { const t = types[mod][cn]; if (json.modules[t]) { SCH.path = path.concat(t); drawSchem().then(() => status('Opened ' + t)); return true; } return false; };
+  $('wbR').querySelector('.wbcrumb').onclick = (e) => { const a = e.target.closest('a'); if (!a) return; e.preventDefault();
+    if (a.dataset.up) { SCH.path = path.slice(0, +a.dataset.up + 1); drawSchem(); } else if (a.dataset.cell) open(a.dataset.cell); };
+  const host = $('wbSch');
+  const cellOf = (e) => {   // the cell under the pointer, also when the click lands in the blank inside a symbol
+    const g = e.target.closest('g[id^="cell_"]'); if (g && host.contains(g)) return g;
+    let best = null, area = Infinity;
+    for (const c of host.querySelectorAll('g[id^="cell_"]')) { const b = c.getBoundingClientRect();
+      if (e.clientX >= b.left - 2 && e.clientX <= b.right + 2 && e.clientY >= b.top - 2 && e.clientY <= b.bottom + 2 && b.width * b.height < area) { best = c; area = b.width * b.height; } }
+    return best; };
+  host.onclick = (e) => { const g = cellOf(e); if (!g) return; const cn = g.id.slice(5);
+    host.querySelectorAll('.wbsel').forEach((x) => x.classList.remove('wbsel')); g.classList.add('wbsel');
+    const lines = srcLines(src[mod][cn]), t = types[mod][cn];
+    $('wbProbe').innerHTML = `<b>${esc(cn)}</b>${t ? ` &#183; <code>${esc(t)}</code>` : ' &#183; port'}${lines ? ` &#183; source line${lines[0] === lines[1] ? ' ' + lines[0] : 's ' + lines[0] + '&#8211;' + lines[1]}` : ' &#183; no source location'}${json.modules[t] ? ' &#183; <a href="#" id="wbOpen">open this module</a>' : ''}`;
+    const o = $('wbOpen'); if (o) o.onclick = (ev) => { ev.preventDefault(); open(cn); };
+    showSource(lines); };
+  host.ondblclick = (e) => { const g = cellOf(e); if (g) open(g.id.slice(5)); };
+}
+
+/* ---------------- FSM viewer ---------------- */
+// Yosys finds state registers (fsm_detect), extracts them into $fsm cells (fsm_extract) and the cell's
+// parameters hold the state codes and the transition table; everything below decodes those parameters.
+const FSMSCRIPT = (mark) => 'read_verilog -sv a.v\nhierarchy -top top\nproc\nflatten\nopt -nosdff -nodffe\n'
+  + mark.map((w) => `setattr -set fsm_encoding "auto" top/w:${w}\n`).join('') + 'fsm_detect\nfsm_extract\nwrite_json fsm.json\n';
+const pint = (v) => (typeof v === 'number' ? v : parseInt(String(v).replace(/[^01]/g, '0'), 2) || 0);
+function stateNames(srcText) {
+  // value -> name, from localparam/parameter lists and enum declarations
+  const t = srcText.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, ''), groups = [];
+  const num = (x) => { x = x.trim().replace(/_/g, ''); let m;
+    if ((m = x.match(/^\d*\s*'\s*[sS]?([bBoOdDhH])\s*([0-9a-fA-F]+)$/))) return parseInt(m[2], { b: 2, o: 8, d: 10, h: 16 }[m[1].toLowerCase()]);
+    if (/^\d+$/.test(x)) return parseInt(x, 10); return null; };
+  for (const m of t.matchAll(/\b(?:localparam|parameter)\b([^;]*);/g)) {
+    const g = []; for (const it of m[1].replace(/^\s*(?:logic|reg|bit|int|integer)?\s*(?:\[[^\]]*\])?/, '').split(',')) { const q = it.match(/([A-Za-z_]\w*)\s*=\s*(.+)$/); if (q && num(q[2]) !== null) g.push([q[1], num(q[2])]); }
+    if (g.length) groups.push(g); }
+  for (const m of t.matchAll(/\benum\b[^{]*\{([^}]*)\}/g)) {
+    const g = []; let v = 0; for (const it of m[1].split(',')) { const q = it.trim().match(/^([A-Za-z_]\w*)\s*(?:=\s*(.+))?$/); if (!q) continue; if (q[2] !== undefined && num(q[2]) !== null) v = num(q[2]); g.push([q[1], v]); v++; }
+    if (g.length) groups.push(g); }
+  const use = (n) => (t.match(new RegExp('\\b' + n + '\\b\\s*:|<=\\s*' + n + '\\b|=\\s*' + n + '\\b\\s*;', 'g')) || []).length;
+  return { groups, use };
+}
+function decodeFsm(cell, mod, srcText) {
+  const P = cell.parameters, nIn = pint(P.CTRL_IN_WIDTH), nOut = pint(P.CTRL_OUT_WIDTH), sb = pint(P.STATE_BITS), ns = pint(P.STATE_NUM), lg = pint(P.STATE_NUM_LOG2), nt = pint(P.TRANS_NUM);
+  const st = String(P.STATE_TABLE), codes = [];
+  for (let k = 0; k < ns; k++) codes.push(st.slice(st.length - (k + 1) * sb, st.length - k * sb));
+  const rstRaw = String(P.STATE_RST), rst = /^[01]+$/.test(rstRaw) ? pint(rstRaw) : -1;
+  const tt = String(P.TRANS_TABLE), w = lg + nIn + lg + nOut, trans = [];
+  for (let k = 0; k < nt; k++) { const e = tt.slice(tt.length - (k + 1) * w, tt.length - k * w);
+    trans.push({ from: parseInt(e.slice(0, lg), 2), cond: e.slice(lg, lg + nIn), to: parseInt(e.slice(lg + nIn, lg + nIn + lg), 2) }); }
+  // names of the control inputs: CTRL_IN bit k is cond[nIn-1-k]
+  const bitName = {}; for (const [nn, n] of Object.entries(mod.netnames)) n.bits.forEach((b, i) => { if (typeof b === 'number' && (!bitName[b] || bitName[b][0] === '$')) bitName[b] = n.bits.length > 1 ? `${nn}[${i}]` : nn; });
+  const inNames = (cell.connections.CTRL_IN || []).map((b) => (bitName[b] || '?').replace(/^\\/, ''));
+  const condText = (c) => { const terms = []; for (let k = 0; k < nIn; k++) { const ch = c[nIn - 1 - k], nm = inNames[k][0] === '$' ? `(internal ${k})` : inNames[k]; if (ch === '1') terms.push(nm); else if (ch === '0') terms.push('!' + nm); } return terms.length ? terms.join(' & ') : 'always'; };
+  // a synchronous reset shows up as a control input that sends every state to the reset state: take it out of the graph
+  let srst = null;
+  if (rst >= 0) for (let k = 0; k < nIn && !srst; k++) for (const act of ['1', '0']) {
+    const pos = nIn - 1 - k, on = trans.filter((t) => t.cond[pos] === act);
+    if (/rst|reset/i.test(inNames[k]) && on.length && on.every((t) => t.to === rst) && new Set(on.map((t) => t.from)).size === ns) {
+      srst = { name: inNames[k], act };
+      for (let i = trans.length - 1; i >= 0; i--) if (trans[i].cond[pos] === act) trans.splice(i, 1);
+      trans.forEach((t) => { t.cond = t.cond.slice(0, pos) + '-' + t.cond.slice(pos + 1); });
+      break; } }
+  trans.forEach((t) => { t.text = condText(t.cond); });
+  // state names
+  const { groups, use } = stateNames(srcText), vals = codes.map((c) => parseInt(c, 2));
+  let best = null; for (const g of groups) { const hit = vals.filter((v) => g.some(([, x]) => x === v)).length; const sc = hit * 100 + g.reduce((s, [n]) => s + use(n), 0); if (hit >= Math.max(1, ns - 1) && (!best || sc > best.sc)) best = { g, sc }; }
+  const names = vals.map((v, k) => { if (best) { const c = best.g.filter(([, x]) => x === v); if (c.length) return c.sort((a, b) => use(b[0]) - use(a[0]))[0][0]; } return `${sb}'b${codes[k]}`; });
+  const declaredUnused = best ? best.g.filter(([n, x]) => !vals.includes(x)).map(([n, x]) => `${n} (${x})`) : [];
+  // graph analysis
+  const edges = {}; for (const t of trans) { const key = t.from + '>' + t.to; (edges[key] = edges[key] || []).push(t.text); }
+  const reach = new Set(); if (rst >= 0) { const q = [rst]; reach.add(rst); while (q.length) { const s = q.shift(); for (const t of trans) if (t.from === s && !reach.has(t.to)) { reach.add(t.to); q.push(t.to); } } }
+  const exits = (s) => trans.some((t) => t.from === s && t.to !== s);
+  const states = codes.map((c, k) => ({ k, code: c, name: names[k], reset: k === rst, unreachable: rst >= 0 && !reach.has(k), deadend: !exits(k) }));
+  return { reg: String(P.NAME).replace(/^\\/, ''), sb, states, trans, edges, rst, arst: (cell.connections.ARST || []).some((b) => b !== '0' && b !== 'x'), arstPol: pint(P.ARST_POLARITY),
+    arstName: (bitName[(cell.connections.ARST || [])[0]] || '').replace(/^\\/, ''), inNames, srst, unusedCodes: (1 << sb) - ns, declaredUnused };
+}
+function fsmSvg(F) {
+  const n = F.states.length, R = Math.max(110, n * 26), cx = R + 110, cy = R + 100, W = 2 * cx, H = 2 * cy, r = 26;
+  // place states round a circle in breadth-first order from reset, so most arrows join neighbours; unreachable states last
+  const order = [], seen = new Set(), q = F.rst >= 0 ? [F.rst] : [];
+  if (F.rst >= 0) seen.add(F.rst);
+  while (q.length) { const s = q.shift(); order.push(s); for (const t of F.trans) if (t.from === s && !seen.has(t.to)) { seen.add(t.to); q.push(t.to); } }
+  F.states.forEach((s) => { if (!seen.has(s.k)) order.push(s.k); });
+  const pos = []; order.forEach((k, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / n; pos[k] = [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
+  let g = `<svg class="wbfsm" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg"><defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="fah"/></marker></defs>`;
+  const short = (s) => (s.length > 30 ? s.slice(0, 28) + '&#8230;' : s);
+  for (const [key, conds] of Object.entries(F.edges)) {
+    const [a, b] = key.split('>').map(Number), label = conds.length > 1 ? conds.join(' | ') : conds[0];
+    if (a === b) { const [x, y] = pos[a], ang = Math.atan2(y - cy, x - cx), ux = Math.cos(ang), uy = Math.sin(ang), bx = x + ux * r, by = y + uy * r;
+      const p1 = [bx + (-uy) * 12 + ux * 44, by + ux * 12 + uy * 44], p2 = [bx - (-uy) * 12 + ux * 44, by - ux * 12 + uy * 44];
+      g += `<path d="M${x + ux * r - uy * 9},${y + uy * r + ux * 9} C${p1} ${p2} ${x + ux * r + uy * 9},${y + uy * r - ux * 9}" class="fe" marker-end="url(#fa)"><title>${esc(label)}</title></path>`;
+      g += `<text x="${x + ux * (r + 58)}" y="${y + uy * (r + 58) + 4}" class="fl" text-anchor="middle"><title>${esc(label)}</title>${short(esc(label))}</text>`; continue; }
+    const [x1, y1] = pos[a], [x2, y2] = pos[b], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L, bend = 26;
+    const mx = (x1 + x2) / 2 + nx * bend, my = (y1 + y2) / 2 + ny * bend;
+    const s1 = [x1 + (mx - x1) / Math.hypot(mx - x1, my - y1) * r, y1 + (my - y1) / Math.hypot(mx - x1, my - y1) * r], s2 = [x2 + (mx - x2) / Math.hypot(mx - x2, my - y2) * (r + 2), y2 + (my - y2) / Math.hypot(mx - x2, my - y2) * (r + 2)];
+    g += `<path d="M${s1} Q${mx},${my} ${s2}" class="fe" marker-end="url(#fa)"><title>${esc(label)}</title></path>`;
+    g += `<text x="${mx + nx * 6}" y="${my + ny * 6 + 4}" class="fl" text-anchor="middle"><title>${esc(label)}</title>${short(esc(label))}</text>`;
+  }
+  F.states.forEach((s, i) => { const [x, y] = pos[i], cls = s.unreachable ? 'fu' : s.deadend ? 'fd' : 'fn';
+    if (s.reset) { const ang = Math.atan2(y - cy, x - cx) - Math.PI / 2;   // from the side, clear of a self-loop
+      g += `<path d="M${x + Math.cos(ang) * (r + 34)},${y + Math.sin(ang) * (r + 34)} L${x + Math.cos(ang) * (r + 3)},${y + Math.sin(ang) * (r + 3)}" class="fe fr" marker-end="url(#fa)"/><text x="${x + Math.cos(ang) * (r + 40)}" y="${y + Math.sin(ang) * (r + 40) - 4}" class="fl" text-anchor="end">reset</text>`; }
+    g += `<circle cx="${x}" cy="${y}" r="${r}" class="${cls}"/>${s.reset ? `<circle cx="${x}" cy="${y}" r="${r - 4}" class="${cls} fin"/>` : ''}`;
+    g += `<text x="${x}" y="${y + 4}" class="fs" text-anchor="middle"><title>${esc(s.name)} = ${s.code}</title>${esc(s.name.length > 9 ? s.name.slice(0, 8) + '…' : s.name)}</text>`; });
+  return g + '</svg>';
+}
+R.fsm = async () => {
+  const A = $('wbA').value;
+  let d = await yosys({ 'a.v': A }, FSMSCRIPT([]), ['fsm.json']);
+  if (!d.files['fsm.json']) return out(box('err', '<b>Yosys stopped</b><pre class="lerr">' + esc(errorsOf(d.log)) + '</pre>'));
+  // a state register that drives a port, or whose users would not gain from recoding, is skipped by fsm_detect: mark it and run again
+  const skipped = [...d.log.matchAll(/Not marking top\.(\S+) as FSM state register:\n((?:\s{4}.*\n)+)/g)].map((m) => [m[1], m[2].trim().split('\n').map((x) => x.trim())]);
+  const markable = skipped.filter(([, why]) => why.every((x) => /connected to module port|benefit from recoding/.test(x))).map(([w]) => w);
+  if (markable.length) d = await yosys({ 'a.v': A }, FSMSCRIPT(markable), ['fsm.json']);
+  const mod = JSON.parse(d.files['fsm.json'] || '{"modules":{"top":{"cells":{},"netnames":{}}}}').modules.top;
+  const fsms = Object.values(mod.cells || {}).filter((c) => c.type === '$fsm').map((c) => decodeFsm(c, mod, A));
+  const why = skipped.filter(([w]) => !markable.includes(w)).map(([w, r]) => `<li><code>${esc(w)}</code>: ${esc(r.join(' '))}</li>`).join('');
+  if (!fsms.length) return out(box('bad', '<b>No state machine found.</b> Yosys looks for a register that is loaded only with constants or with its own value, through a multiplexer tree, and that controls logic by comparisons.')
+    + (why ? `<p>Registers Yosys looked at and skipped:</p><ul>${why}</ul>` : '')
+    + '<p class="wbnote">Typical reasons: the next state is computed arithmetically (a counter is not an FSM), the state register is assigned from an input, or the states are stored in a memory. Write the next state as constants in a case statement.</p>');
+  let h = '';
+  for (const F of fsms) {
+    const rs = F.rst >= 0 ? F.states[F.rst].name : null, unr = F.states.filter((s) => s.unreachable), dead = F.states.filter((s) => s.deadend);
+    h += `<h4>State register <code>${esc(F.reg)}</code>${markable.includes(F.reg) ? ' <small>(drives a port; marked for the viewer)</small>' : ''}</h4>`;
+    h += kv([['states', F.states.length], ['transitions', Object.keys(F.edges).length], ['state bits', F.sb], ['reset state', rs ? esc(rs) : 'none found', rs ? '' : 'neg'], ['unreachable', unr.length, unr.length ? 'neg' : ''], ['dead-end', dead.length, dead.length ? 'neg' : '']]);
+    h += `<div class="wbsch">${F.states.length <= 24 ? fsmSvg(F) : '<p>More than 24 states: see the table.</p>'}</div>`;
+    h += '<div class="wbleg"><span><i style="background:#2fa86a"></i>state</span><span><i style="background:#e0a030"></i>dead end (never leaves)</span><span><i style="background:#e2503c"></i>unreachable from reset</span><span>double circle: reset state</span></div>';
+    const notes = [];
+    if (F.arst) notes.push(`Asynchronous reset on <code>${esc(F.arstName)}</code> (active ${F.arstPol ? 'high' : 'low'}) goes to ${esc(rs || '?')}.`);
+    if (F.srst) notes.push(`Synchronous reset: <code>${esc(F.srst.name)}</code> = ${F.srst.act} sends every state to ${esc(rs)}; those transitions are left out of the diagram and the table.`);
+    if (rs === null) notes.push('No reset state was found: reachability cannot be checked. Add a reset that loads a constant state.');
+    if (unr.length) notes.push(`Unreachable from reset: ${unr.map((s) => '<code>' + esc(s.name) + '</code>').join(', ')}. Nothing leads there; either a transition is missing or the state is dead code.`);
+    if (dead.length) notes.push(`Dead end: ${dead.map((s) => '<code>' + esc(s.name) + '</code>').join(', ')}. Once entered, only reset leaves it. Intended for a fault or done state; a bug otherwise.`);
+    if (F.declaredUnused.length) notes.push(`Declared but never entered: ${F.declaredUnused.map((x) => '<code>' + esc(x) + '</code>').join(', ')}.`);
+    if (F.unusedCodes) notes.push(`${F.unusedCodes} of ${1 << F.sb} encodings of ${F.sb} bits are not states; make sure the default branch sends them to a safe state.`);
+    h += notes.length ? '<ul class="wbnotes">' + notes.map((x) => `<li>${x}</li>`).join('') + '</ul>' : '';
+    h += table(['From', 'Condition', 'To'], F.trans.map((t) => [esc(F.states[t.from].name), esc(t.text), esc(F.states[t.to].name) + (t.to === t.from ? ' <small>(stays)</small>' : '')]));
+    h += table(['State', 'Encoding', 'Reached from reset', 'Leaves'], F.states.map((s) => [esc(s.name) + (s.reset ? ' <small>(reset)</small>' : ''), s.code, F.rst < 0 ? '?' : s.unreachable ? '<b class="neg">no</b>' : 'yes', s.deadend ? '<b class="neg">never</b>' : 'yes']));
+  }
+  out(h + '<p class="wbnote">Found by Yosys <code>fsm_detect</code> and <code>fsm_extract</code> in the flattened design; conditions are the control inputs Yosys chose, after its own simplification. Hover an arrow or label for the full condition.</p>');
 };
 R.fpga = async () => {
   const fam = $('wbFpga').value;

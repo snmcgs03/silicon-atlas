@@ -41,7 +41,7 @@
 <p>Each switchable or different-voltage domain gets a voltage area: a region where only its cells go, with its own rails, power switches, isolation and level shifters on its boundary.</p>
 
 <h3>Floorplan review checklist</h3>
-<ul><li>Utilisation and density map within target.</li><li>Macro pins reachable; no macro blocks a channel needed by a bus.</li><li>Clock source (PLL) central to its loads.</li><li>Analog blocks shielded and away from noisy logic.</li><li>Power grid plan meets IR targets (@pipower).</li><li>Early placement shows no congestion hotspots.</li><li>Timing of the longest inter-macro paths feasible.</li></ul>
+<ul><li>Utilisation and density map within target.</li><li>Macro pins reachable; no macro blocks a channel needed by a bus.</li><li>Clock source (PLL) central to its loads.</li><li>Analog blocks shielded and away from noisy logic.</li><li>Power grid plan meets IR targets (<a href="@pipower">@@T:pipower@@</a>).</li><li>Early placement shows no congestion hotspots.</li><li>Timing of the longest inter-macro paths feasible.</li></ul>
 <h3>Check yourself</h3>
 <ol class="q">
 <li>Cell area 2 mm², macro area 1 mm², target utilisation 70 %. Estimate core area.
@@ -136,7 +136,7 @@
 </table></div>
 
 <h3>Scan and placement</h3>
-<p>Scan chains are reordered after placement by physical location (@scaninsert). Spare cells are sprinkled for later metal-only ECOs.</p>
+<p>Scan chains are reordered after placement by physical location (<a href="@scaninsert">@@T:scaninsert@@</a>). Spare cells are sprinkled for later metal-only ECOs.</p>
 
 <h3>Tie cells, end caps, well taps</h3>
 <div class="tw"><table class="tight">

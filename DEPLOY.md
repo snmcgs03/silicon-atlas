@@ -45,7 +45,7 @@ cd C:\Users\shash\Documents\silicon-atlas
 ```powershell
 cd C:\Users\shash\Documents\silicon-atlas
 Expand-Archive -Path "$HOME\Downloads\silicon-atlas-release16.zip" -DestinationPath . -Force
-powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Zip "$HOME\Downloads\silicon-atlas-release16.zip" -Tag v16 -Message "Silicon Atlas release 16"
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Zip "$HOME\Downloads\silicon-atlas-release17.zip" -Tag v17 -Message "Silicon Atlas release 17"
 ```
 5. https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Pages** tab → **Connect to Git** → GitHub →
    allow access to `snmcgs03/silicon-atlas` → **Begin setup**.
@@ -68,7 +68,7 @@ git add -A; git commit -m "Site address"; git push
 Download the new zip to Downloads, then (change the zip name, tag and message):
 ```powershell
 cd C:\Users\shash\Documents\silicon-atlas
-powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Zip "$HOME\Downloads\silicon-atlas-release16.zip" -Tag v16 -Message "Silicon Atlas release 16"
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Zip "$HOME\Downloads\silicon-atlas-release17.zip" -Tag v17 -Message "Silicon Atlas release 17"
 ```
 Cloudflare rebuilds in about a minute. A pushed branch other than `main` gets a preview address
 (`<branch>.silicon-atlas.pages.dev`) to check before merging.

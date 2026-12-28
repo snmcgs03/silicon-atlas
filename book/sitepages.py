@@ -72,7 +72,7 @@ DOMAINS = [("Foundations", "From one transistor to a computer", [0]), ("ISA and 
            ("Microarchitecture", "Performance, OoO, verification at scale", [4]), ("Design verification", "SystemVerilog, UVM, formal proofs, equivalence, protocol compliance", [17, 23]), ("Multi-core and SoC", "Coherence, buses, devices, boot, sign-off", [5, 6]),
            ("DSP and accelerators", "Signal processing, GPU, NPU, TPU", [7, 8]), ("Analog and interfaces", "Analog, converters, PLLs, SerDes, PCIe, DDR", [9, 22, 10]), ("Protocols", "AMBA, serial buses, USB, Ethernet, PCIe, DDR, MIPI", [18]),
            ("Power, security, safety", "UPF, cryptography, secure boot, post-quantum, ISO 26262", [11, 24]), ("Physical design and EDA", "RTL to GDS in depth and the algorithms inside", [12, 21, 13]), ("Static timing analysis", "Delays, checks, SDC, variation, closure, sign-off", [19]), ("Design for test", "Scan, ATPG, compression, BIST, JTAG, diagnosis", [20]),
-           ("Software and the frontier", "Firmware to Linux; emerging hardware", [14, 15]), ("Practice and review", "Specs, schedules, economics, review", [16])]
+           ("Above RTL", "HLS, Google XLS and DSLX, Chisel, generators, cocotb, a laptop lab", [25]), ("Software and the frontier", "Firmware to Linux; emerging hardware", [14, 15]), ("Practice and review", "Specs, schedules, economics, review", [16])]
 
 def lessons(vols):
     """Every section of every chapter is a lesson: (vol, chapter id, chapter title, lesson id, lesson title)."""
@@ -130,7 +130,8 @@ TRACKS = [
             ("Building blocks", [("ch", "vol0.html#memories"), ("ch", "vol0.html#fifocdc"), ("labarea", "RTL design", "FIFOs and arbiters")]),
             ("Timing and cost", [("ch", "vol0.html#timing"), ("ch", "vol4.html#ppa"), ("labarea", "RTL design", "Optimise")]),
             ("Capstone: a computer from the parts", [("ch", "vol0.html#computer"), ("ch", "vol1.html#single-cycle"), ("run", "bash tests/run_vol0.sh", "lint and test every Volume 0 block")]),
-            ("Interview", [("iv", "RTL design"), ("iv", "CDC and reset")])]),
+            ("Above RTL: HLS and generators (Volume 25)", [("vol", 25), ("labarea", "HLS", "DSLX to RTL"), ("run", "cd examples/above_rtl && bash run_xls.sh crc32.x crc32_byte", "DSLX to Verilog with Google XLS")]),
+            ("Interview", [("iv", "RTL design"), ("iv", "CDC and reset"), ("iv", "HLS and generators")])]),
  dict(id="dv", name="Design verification", col="#22b8cf", who="Verification engineers, and designers who want to verify their own RTL",
       out="Plan, build and close verification: directed and random tests, scoreboards, assertions, formal proofs, coverage and sign-off.",
       mods=[("Foundations", [("ch", "vol0.html#dvbasics"), ("ch", "vol1.html#verification"), ("ch", "vol17.html#dvwhy"), ("ch", "vol17.html#dvstrategy")]),
@@ -139,6 +140,7 @@ TRACKS = [
             ("Assertions and formal", [("ch", "vol17.html#dvsva"), ("ch", "vol17.html#dvformal"), ("ch", "vol4.html#formalfv"), ("ch", "vol13.html#formal"), ("labarea", "Verification", "Assertions"), ("labarea", "Verification", "Protocol checkers")]),
             ("Testbenches and UVM", [("ch", "vol4.html#vtools"), ("ch", "vol4.html#uvmenv"), ("ch", "vol4.html#verify2")]),
             ("Processors", [("ch", "vol4.html#archtest"), ("ch", "vol4.html#riscvdv"), ("run", "bash tests/run_cosim.sh", "lock-step co-simulation against Spike")]),
+            ("Python test benches", [("ch", "vol17.html#cocotb"), ("ch", "vol25.html#genverify"), ("run", "cd examples/above_rtl && python3 test_crc32.py", "cocotb against a Python golden model")]),
             ("SoC and sign-off", [("ch", "vol17.html#dvsoc"), ("ch", "vol6.html#socverify"), ("ch", "vol6.html#signoff"), ("ch", "vol4.html#vplan"), ("ch", "vol17.html#dvclose")]),
             ("Formal and compliance (Volume 23)", [("ch", "vol23.html#fvbasics"), ("ch", "vol23.html#fvprops"), ("ch", "vol23.html#fvconv"), ("ch", "vol23.html#fvequiv"), ("ch", "vol23.html#fvapps"), ("ch", "vol23.html#fvcdc"), ("ch", "vol23.html#fvsignoff"), ("ch", "vol23.html#pcomply"), ("ch", "vol23.html#paxirules")]),
             ("Interview", [("iv", "Verification")])]),
@@ -794,7 +796,7 @@ def page_start(ctx, reg, probs):
            ("Routes", f"{len(TRACKS)} role-based routes", "tracks.html", "Pick your job; follow the modules; the Proving Ground ticks your progress"),
            ("Proving Ground", f"{len(lab.all_exports())} graded problems", "lab.html", "Implement, fix, optimise, verify; proved correct in your browser"),
            ("Interview Room", f"{len(interviews_data.T)} questions, {sum(len(t[4]) for t in interviews_data.T)} follow-ups", "interviews.html", "Answer aloud, reveal, drill down"),
-           ("Workbench", "16 tools: 15 in the browser, plus real SKY130 layouts", "playground.html", "Simulate, prove, time, test, run SPICE and place-and-route your own designs"),
+           ("Workbench", "17 tools: 16 in the browser, plus real SKY130 layouts", "playground.html", "Simulate, prove, time, test, run SPICE and place-and-route your own designs"),
            ("Quiz bank", "every 'Check yourself' question", "vol16.html#quizbank", "Self-test by volume"),
            ("Cheat sheet and glossary", "one table per volume", "vol16.html#cheatsheet", "Revision before an exam or interview"),
            ("Runnable examples", "assembly runs in the page; C runs on QEMU at build time", "vol1.html#assembly", "Press Run on any listing marked runnable"),
@@ -973,7 +975,7 @@ def platform_band(stats):
     cards = [("tracks.html", "Routes", f"{len(TRACKS)} role-based routes through everything"),
              ("lab.html", "Proving Ground", f"{len(lab.all_exports())} problems, graded by formal proof in your browser"),
              ("interviews.html", "Interview Room", f"{len(interviews_data.T)} questions with model answers and follow-ups"),
-             ("playground.html", "Workbench", "16 tools: simulate, prove, time, test (ATPG, BIST), SPICE, real layouts"),
+             ("playground.html", "Workbench", "17 tools: simulate, prove, FSMs, time, test (ATPG, BIST), SPICE, real layouts"),
              ("start.html", "Legend", "What is here, where it lives, how teachers and teams use it")]
     return ('<section class="band platband"><div class="band-in"><div class="sechead"><span class="pillk">Learn by doing</span>'
             '<h2>More than a book: <em>a platform</em></h2><div class="diamond"><i></i></div>'

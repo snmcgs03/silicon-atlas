@@ -152,7 +152,7 @@
 <p>An unknown value XORed into a compactor makes that output unknown, masking every other chain on it for that cycle.</p>
 <div class="tw"><table class="tight">
 <tr><th>Remedy</th><th>How</th></tr>
-<tr><td>X-free design</td><td>bound X sources at RTL (@scaninsert)</td></tr><tr><td>X-masking</td><td>per-chain mask bits loaded with the pattern block X chains</td></tr><tr><td>X-tolerant compactor</td><td>output codes that still identify errors with a few X</td></tr><tr><td>Response MISR with masking</td><td>signature only from known bits</td></tr>
+<tr><td>X-free design</td><td>bound X sources at RTL (<a href="@scaninsert">@@T:scaninsert@@</a>)</td></tr><tr><td>X-masking</td><td>per-chain mask bits loaded with the pattern block X chains</td></tr><tr><td>X-tolerant compactor</td><td>output codes that still identify errors with a few X</td></tr><tr><td>Response MISR with masking</td><td>signature only from known bits</td></tr>
 </table></div>
 
 <h3>Compression ratio</h3>
@@ -166,7 +166,7 @@
 <p>Compacted failures do not say which chain failed. Diagnosis tools reverse the XOR mapping using many failing patterns, or the tester reruns failing patterns in bypass mode (compression off) to read chains directly.</p>
 
 <h3>Hierarchical compression</h3>
-<p>Each core gets its own decompressor/compactor and wrapper; the top level routes channels to cores and can test several cores in parallel. Cores are signed off once and reused (core-based test, IEEE 1500 wrappers, @jtagijtag).</p>
+<p>Each core gets its own decompressor/compactor and wrapper; the top level routes channels to cores and can test several cores in parallel. Cores are signed off once and reused (core-based test, IEEE 1500 wrappers, <a href="@jtagijtag">@@T:jtagijtag@@</a>).</p>
 <h3>Check yourself</h3>
 <ol class="q">
 <li>Why can 8 pins drive 400 chains without losing coverage?

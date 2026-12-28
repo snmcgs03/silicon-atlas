@@ -891,7 +891,7 @@ body { font-feature-settings: "calt" 0; }
 </style>
 </head>
 <body>
-<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 17 · Design Verification</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" title="The Extensions">2</a><a href="vol3.html" title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" title="Practice, Economics and Review">16</a><a href="vol17.html" class=cur title="Design Verification">17</a><a href="vol18.html" title="Protocols">18</a><a href="vol19.html" title="Static Timing Analysis">19</a><a href="vol20.html" title="Design for Test">20</a><a href="vol21.html" title="Physical Implementation">21</a><a href="vol22.html" title="Analog and Mixed-Signal Design">22</a><a href="vol23.html" title="Formal Verification and Protocol Compliance">23</a><a href="vol24.html" title="Hardware Security and Cryptography">24</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><div class="sitelinks"><a href="tracks.html">Routes</a><a href="lab.html">Proving Ground</a><a href="interviews.html">Interview Room</a><a href="playground.html">Workbench</a><a href="start.html">Legend</a></div><a class="srclink" href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">Source code on GitHub &#8599;</a><h4>Part I · Verification in a chip project</h4><ol><li><a href="#dvwhy"><span class="n">1</span><span>Verification: the work, the methods, the metrics</span></a></li><li><a href="#dvstrategy"><span class="n">2</span><span>From specification to sign-off: the verification plan</span></a></li></ol><h4>Part II · SystemVerilog for verification</h4><ol><li><a href="#dvtypes"><span class="n">3</span><span>Data types for testbenches</span></a></li><li><a href="#dvoop"><span class="n">4</span><span>Classes and object-oriented testbenches</span></a></li><li><a href="#dvthreads"><span class="n">5</span><span>Processes, synchronisation and the scheduler</span></a></li><li><a href="#dvrand"><span class="n">6</span><span>Constrained randomisation</span></a></li><li><a href="#dvcov"><span class="n">7</span><span>Functional coverage</span></a></li></ol><h4>Part III · Assertions and formal</h4><ol><li><a href="#dvsva"><span class="n">8</span><span>SystemVerilog Assertions in depth</span></a></li><li><a href="#dvformal"><span class="n">9</span><span>Formal property checking as a verification method</span></a></li></ol><h4>Part IV · Testbench architecture and UVM</h4><ol><li><a href="#dvlayered"><span class="n">10</span><span>The layered testbench</span></a></li><li><a href="#dvuvm"><span class="n">11</span><span>UVM: the architecture</span></a></li><li><a href="#dvuvmseq"><span class="n">12</span><span>UVM agents and sequences</span></a></li><li><a href="#dvral"><span class="n">13</span><span>The UVM register layer</span></a></li><li><a href="#dvdpi"><span class="n">14</span><span>DPI-C and reference models</span></a></li></ol><h4>Part V · Verification at SoC level and sign-off</h4><ol><li><a href="#dvsoc"><span class="n">15</span><span>SoC-level verification</span></a></li><li><a href="#dvclose"><span class="n">16</span><span>Regressions, debug and closure</span></a></li><li><a href="#v17-sources"><span class="n">A</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 17 of 0-24</span><h1><span>Design</span><span class="gold-text">Verification</span></h1><p class="sub">Plans and metrics, SystemVerilog for testbenches, constrained random and coverage, assertions and formal, a layered testbench, UVM, the register layer, DPI models, SoC verification and sign-off.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">16 <small style="font-size:14px;color:#93a3c0">in 5 parts</small></dd></div><div><dt>Verified</dt><dd>The data-type, class, process and layered-testbench examples run on Verilator; the testbench catches a planted bug; the FIFO properties are proved by Yosys and refuted on the buggy FIFO</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Source</dt><dd><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas &#8599;</a></dd></div><div><dt>Checked against</dt><dd>Verilator 5.020, Yosys 0.33</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v17-part-i"><div class="pn">Part I</div><h2>Verification in a chip project</h2><p>Why verification takes most of a chip's engineering effort, what it is measured by, and how a plan turns a specification into tests and sign-off criteria.</p></div>
+<div class="shell"><nav class="toc" aria-label="Contents"><a class="brand" href="index.html">Silicon Atlas<small>Volume 17 · Design Verification</small></a><div class="vols"><a href="vol0.html" title="Fundamentals">0</a><a href="vol1.html" title="Foundations">1</a><a href="vol2.html" title="The Extensions">2</a><a href="vol3.html" title="The Privileged Architecture">3</a><a href="vol4.html" title="Microarchitecture">4</a><a href="vol5.html" title="Multi-core">5</a><a href="vol6.html" title="The SoC">6</a><a href="vol7.html" title="DSP and Communications">7</a><a href="vol8.html" title="Accelerators: GPU, NPU, TPU">8</a><a href="vol9.html" title="Analog, Mixed-Signal and Clocks">9</a><a href="vol10.html" title="High-Speed Interfaces">10</a><a href="vol11.html" title="Low Power, Security and Safety">11</a><a href="vol12.html" title="Physical Design and Tape-out">12</a><a href="vol13.html" title="Inside the EDA Tools">13</a><a href="vol14.html" title="Embedded Software and the Road to Linux">14</a><a href="vol15.html" title="Emerging Hardware">15</a><a href="vol16.html" title="Practice, Economics and Review">16</a><a href="vol17.html" class=cur title="Design Verification">17</a><a href="vol18.html" title="Protocols">18</a><a href="vol19.html" title="Static Timing Analysis">19</a><a href="vol20.html" title="Design for Test">20</a><a href="vol21.html" title="Physical Implementation">21</a><a href="vol22.html" title="Analog and Mixed-Signal Design">22</a><a href="vol23.html" title="Formal Verification and Protocol Compliance">23</a><a href="vol24.html" title="Hardware Security and Cryptography">24</a><a href="vol25.html" title="Above RTL: HLS and Hardware Generators">25</a><a href="index.html" title="Catalogue: every topic">&#9638;</a></div><div class="sitelinks"><a href="tracks.html">Routes</a><a href="lab.html">Proving Ground</a><a href="interviews.html">Interview Room</a><a href="playground.html">Workbench</a><a href="start.html">Legend</a></div><a class="srclink" href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener">Source code on GitHub &#8599;</a><h4>Part I · Verification in a chip project</h4><ol><li><a href="#dvwhy"><span class="n">1</span><span>Verification: the work, the methods, the metrics</span></a></li><li><a href="#dvstrategy"><span class="n">2</span><span>From specification to sign-off: the verification plan</span></a></li></ol><h4>Part II · SystemVerilog for verification</h4><ol><li><a href="#dvtypes"><span class="n">3</span><span>Data types for testbenches</span></a></li><li><a href="#dvoop"><span class="n">4</span><span>Classes and object-oriented testbenches</span></a></li><li><a href="#dvthreads"><span class="n">5</span><span>Processes, synchronisation and the scheduler</span></a></li><li><a href="#dvrand"><span class="n">6</span><span>Constrained randomisation</span></a></li><li><a href="#dvcov"><span class="n">7</span><span>Functional coverage</span></a></li></ol><h4>Part III · Assertions and formal</h4><ol><li><a href="#dvsva"><span class="n">8</span><span>SystemVerilog Assertions in depth</span></a></li><li><a href="#dvformal"><span class="n">9</span><span>Formal property checking as a verification method</span></a></li></ol><h4>Part IV · Testbench architecture and UVM</h4><ol><li><a href="#dvlayered"><span class="n">10</span><span>The layered testbench</span></a></li><li><a href="#dvuvm"><span class="n">11</span><span>UVM: the architecture</span></a></li><li><a href="#dvuvmseq"><span class="n">12</span><span>UVM agents and sequences</span></a></li><li><a href="#dvral"><span class="n">13</span><span>The UVM register layer</span></a></li><li><a href="#dvdpi"><span class="n">14</span><span>DPI-C and reference models</span></a></li></ol><h4>Part V · Verification at SoC level and sign-off</h4><ol><li><a href="#dvsoc"><span class="n">15</span><span>SoC-level verification</span></a></li><li><a href="#dvclose"><span class="n">16</span><span>Regressions, debug and closure</span></a></li></ol><h4>Part VI · Python-based verification</h4><ol><li><a href="#cocotb"><span class="n">17</span><span>cocotb: test benches in Python</span></a></li><li><a href="#v17-sources"><span class="n">A</span><span>Sources and further reading</span></a></li></ol></nav><main><header class="vhero navy-bg on-navy"><div class="vhero-in"><div><span class="pillk">Silicon Atlas &#183; Volume 17 of 0-25</span><h1><span>Design</span><span class="gold-text">Verification</span></h1><p class="sub">Plans and metrics, SystemVerilog for testbenches, constrained random and coverage, assertions and formal, a layered testbench, UVM, the register layer, DPI models, SoC verification and sign-off.</p><div class="diamond left"><i></i></div></div><div class="card hud"><dl><div><dt>Chapters</dt><dd class="big">17 <small style="font-size:14px;color:#93a3c0">in 6 parts</small></dd></div><div><dt>Verified</dt><dd>The data-type, class, process and layered-testbench examples run on Verilator; the testbench catches a planted bug; the FIFO properties are proved by Yosys and refuted on the buggy FIFO</dd></div><div><dt>Author</dt><dd>Shashank Nadig M</dd></div><div><dt>Source</dt><dd><a href="https://github.com/snmcgs03/silicon-atlas" target="_blank" rel="noopener" style="color:#c9b8ff">github.com/snmcgs03/silicon-atlas &#8599;</a></dd></div><div><dt>Checked against</dt><dd>Verilator 5.020, Yosys 0.33</dd></div></dl></div></div></header><div class="part navy-bg hud" id="v17-part-i"><div class="pn">Part I</div><h2>Verification in a chip project</h2><p>Why verification takes most of a chip's engineering effort, what it is measured by, and how a plan turns a specification into tests and sign-off criteria.</p></div>
 
 <section class="ch" id="dvwhy"><h2><span class="num">1</span>Verification: the work, the methods, the metrics</h2><div class="prereq"><span class="pk">Before you read</span><a href="vol0.html#dvbasics">Verification basics</a> <a href="vol1.html#verification">Proving it works</a><span class="pa">Assumes: What a testbench is (Volume 0); how the Volume 1 cores were tested.</span></div>
 <p class="lede">A chip that ships with a functional bug costs a respin (a new mask set and months) or a software workaround forever. Verification is the work of finding those bugs before tape-out. It takes more engineers than design on most projects, so it is organised like an engineering discipline of its own: plans, methods, metrics and sign-off. This volume teaches it from the language up to UVM, with every runnable example in the repository.</p>
@@ -2052,6 +2052,118 @@ endclass
 </ol>
 <div class="prereq next"><span class="pk">Where this leads</span><a href="vol23.html#fvsignoff"><span class="vv">Vol 23</span>Formal sign-off</a></div></section>
 
+<div class="part navy-bg hud" id="v17-part-vi"><div class="pn">Part VI</div><h2>Python-based verification</h2><p></p></div>
+
+<section class="ch" id="cocotb"><h2><span class="num">17</span>cocotb: test benches in Python</h2><div class="prereq"><span class="pk">Before you read</span><a href="#dvdpi">DPI-C and reference models</a><span class="pa">Assumes: Python; the scoreboard idea from UVM.</span></div>
+<p class="lede">cocotb (coroutine co-simulation test bench) drives a Verilog or VHDL simulator from Python. The DUT stays in the HDL; the stimulus, checking and golden model are Python. It is the common choice for open-source IP, FPGA teams and generated RTL, and it sits beside UVM rather than replacing it.</p>
+<div class="goals"><b>After this chapter you can</b><ul><li>Explain how cocotb attaches to a simulator</li><li>Write tests with triggers, clocks and concurrent coroutines</li><li>Build driver, monitor and scoreboard pieces in Python</li><li>Run tests with the Makefile flow or the Python runner</li><li>Choose between cocotb, VUnit and UVM</li></ul></div>
+
+<h3 id="cocotb--how-it-works">How it works</h3>
+<div class="tw"><table class="tight">
+<tr><th>Piece</th><th>Role</th></tr>
+<tr><td>Simulator</td><td>Icarus, Verilator, GHDL, NVC, Questa, Xcelium, VCS, Riviera; runs the HDL as usual</td></tr><tr><td>VPI / VHPI / FLI</td><td>the simulator's C interface; cocotb loads a library through it</td></tr><tr><td>Embedded Python</td><td>runs your test module inside the simulator process</td></tr><tr><td>Scheduler</td><td>runs coroutines; each <code>await</code> hands control back to the simulator until the trigger fires</td></tr><tr><td>Handles</td><td><code>dut.data.value = 5</code> writes a signal, <code>int(dut.out.value)</code> reads one; hierarchy works like attributes (<code>dut.u_core.pc</code>)</td></tr>
+</table></div>
+<p>Time only moves when every coroutine is waiting. Writes are applied at the end of the current step, like non-blocking assignments.</p>
+
+<h3 id="cocotb--triggers">Triggers</h3>
+<div class="tw"><table class="tight">
+<tr><th>Trigger</th><th>Waits until</th></tr>
+<tr><td><code>Timer(10, unit="ns")</code></td><td>simulation time advances</td></tr><tr><td><code>RisingEdge(dut.clk)</code>, <code>FallingEdge</code>, <code>Edge</code></td><td>the signal changes that way</td></tr><tr><td><code>ReadOnly()</code></td><td>all signals have settled in this step (read only, no writes)</td></tr><tr><td><code>ReadWrite()</code></td><td>the end of this step, writes still allowed</td></tr><tr><td><code>ClockCycles(dut.clk, 5)</code></td><td>five rising edges</td></tr><tr><td><code>First(a, b)</code>, <code>Combine(a, b)</code></td><td>either trigger, or both</td></tr><tr><td>an <code>Event</code> or <code>Queue</code></td><td>another coroutine signals</td></tr>
+</table></div>
+
+<h3 id="cocotb--a-test">A test</h3>
+<ul><li><code>@cocotb.test()</code> marks an <code>async def</code> test taking <code>dut</code>.</li><li><code>cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())</code> runs a clock in the background.</li><li><code>cocotb.start_soon(coro)</code> starts any coroutine concurrently (driver, monitor); <code>await task</code> waits for it to end.</li><li><code>assert</code> fails the test with a message; <code>dut._log.info(...)</code> logs with simulation time.</li><li>Tests in one module run one after another in the same simulation, so state carries over: reset the DUT at the start of each test.</li></ul>
+
+<h3 id="cocotb--a-complete-example">A complete example</h3>
+<p>The test below drives a generated streaming block through ready/valid channels with random back-pressure and checks every output against a Python model. It is <a class="src" href="https://github.com/snmcgs03/silicon-atlas/blob/main/examples/above_rtl/test_accum.py" target="_blank" rel="noopener" title="Open on GitHub"><code>examples/above_rtl/test_accum.py</code></a>; the DUT is the XLS proc in <a href="vol25.html#xlsprocs">Procs and channels</a>.</p>
+<div class="codewrap"><div class="cap"><span>examples/above_rtl/test_accum.py</span><a class="gh" href="https://github.com/snmcgs03/silicon-atlas/blob/main/examples/above_rtl/test_accum.py" target="_blank" rel="noopener" title="Open this file on GitHub">GitHub &#8599;</a><button class="copy" type="button">Copy</button></div><pre class="code">&quot;&quot;&quot;cocotb test: the XLS-generated accum.v (a proc with ready/valid channels) as a stream (Silicon Atlas, Volume 25).
+Run:  python3 test_accum.py      (needs cocotb 2.x and Icarus Verilog)&quot;&quot;&quot;
+import random
+from pathlib import Path
+import cocotb
+from cocotb.clock import Clock
+from cocotb.triggers import RisingEdge, ReadOnly
+
+@cocotb.test()
+async def running_sum_with_backpressure(dut):
+    <span class="c"># XLS names channel ports with a leading underscore; cocotb reaches those through _id()</span>
+    in_d, in_v, in_r = (dut._id(n, extended=False) for n in (&#x27;_in_ch&#x27;, &#x27;_in_ch_vld&#x27;, &#x27;_in_ch_rdy&#x27;))
+    out_d, out_v, out_r = (dut._id(n, extended=False) for n in (&#x27;_out_ch&#x27;, &#x27;_out_ch_vld&#x27;, &#x27;_out_ch_rdy&#x27;))
+    cocotb.start_soon(Clock(dut.clk, 10, unit=&quot;ns&quot;).start())
+    dut.rst.value = 1; in_v.value = 0; out_r.value = 0
+    for _ in range(3): await RisingEdge(dut.clk)
+    dut.rst.value = 0
+    rng = random.Random(7)
+    values = [rng.randrange(1 &lt;&lt; 16) for _ in range(100)]
+    expect, total = [], 0
+    for v in values: total = (total + v) &amp; 0xFFFFFFFF; expect.append(total)
+    got, i = [], 0
+    while len(got) &lt; len(values):
+        <span class="c"># drive the input channel; randomly stall the output channel</span>
+        in_v.value = 1 if i &lt; len(values) else 0
+        in_d.value = values[i] if i &lt; len(values) else 0
+        out_r.value = 1 if rng.random() &lt; 0.6 else 0
+        await ReadOnly()                                   <span class="c"># settled values just before the clock edge</span>
+        took = i &lt; len(values) and int(in_r.value) == 1
+        gave = int(out_v.value) == 1 and int(out_r.value) == 1
+        if gave: got.append(int(out_d.value))
+        await RisingEdge(dut.clk)                          <span class="c"># transfers happen on this edge</span>
+        if took: i += 1
+    assert got == expect
+    dut._log.info(&quot;100 values summed correctly under random back-pressure&quot;)
+
+if __name__ == &quot;__main__&quot;:
+    from cocotb_tools.runner import get_runner
+    here = Path(__file__).parent
+    r = get_runner(&quot;icarus&quot;)
+    r.build(sources=[here / &quot;accum.v&quot;], hdl_toplevel=&quot;accum&quot;, build_dir=here / &quot;sim_build_accum&quot;, always=True, timescale=(&quot;1ns&quot;, &quot;1ps&quot;))
+    r.test(hdl_toplevel=&quot;accum&quot;, test_module=&quot;test_accum&quot;, test_dir=here, build_dir=here / &quot;sim_build_accum&quot;)</pre></div>
+<p>Two details: handshakes are sampled after <code>ReadOnly()</code> so the values are settled before the edge; ports whose names start with <code>_</code> are reached with <code>dut._id(name, extended=False)</code>.</p>
+
+<h3 id="cocotb--driver-monitor-scoreboard-in-python">Driver, monitor, scoreboard in Python</h3>
+<div class="tw"><table class="tight">
+<tr><th>UVM piece (<a href="#dvuvm">UVM: the architecture</a>)</th><th>cocotb equivalent</th></tr>
+<tr><td>sequence item</td><td>a Python class or dataclass</td></tr><tr><td>sequence</td><td>a Python generator or list of items</td></tr><tr><td>driver</td><td>a coroutine that awaits the clock and sets signals</td></tr><tr><td>monitor</td><td>a coroutine that samples handshakes and pushes items to a <code>Queue</code></td></tr><tr><td>scoreboard</td><td>compares monitor output with a Python model; <code>assert</code> on mismatch</td></tr><tr><td>constrained random</td><td><code>random</code> with a fixed seed, or the <code>cocotb-coverage</code> package for constraints and coverage</td></tr><tr><td>full UVM structure</td><td>the <code>pyuvm</code> package implements UVM classes and phasing in Python</td></tr><tr><td>bus agents</td><td><code>cocotbext-axi</code> (AXI, AXI-Lite, AXI-Stream), plus community packages for Ethernet, PCIe, UART, SPI and others</td></tr>
+</table></div>
+
+<h3 id="cocotb--running">Running</h3>
+<div class="tw"><table class="tight">
+<tr><th>Flow</th><th>How</th></tr>
+<tr><td>Makefile</td><td>set <code>SIM</code>, <code>TOPLEVEL_LANG</code>, <code>VERILOG_SOURCES</code>, <code>TOPLEVEL</code>, <code>COCOTB_TEST_MODULES</code>, then <code>include $(shell cocotb-config --makefiles)/Makefile.sim</code>; run <code>make</code>. <a class="src" href="https://github.com/snmcgs03/silicon-atlas/blob/main/examples/above_rtl/Makefile" target="_blank" rel="noopener" title="Open on GitHub"><code>examples/above_rtl/Makefile</code></a> is a working one</td></tr><tr><td>Python runner</td><td><code>from cocotb_tools.runner import get_runner</code>; <code>get_runner("icarus").build(...)</code> then <code>.test(...)</code>; the bottom of each example test file does this</td></tr><tr><td>pytest</td><td>call the runner from a pytest function to get test discovery and parallel runs</td></tr><tr><td>Results</td><td><code>results.xml</code> in JUnit format for CI dashboards</td></tr>
+</table></div>
+<p>Changing the top level in the Makefile flow needs <code>make clean</code> first, because the compiled simulation is reused.</p>
+
+<h3 id="cocotb--cocotb-2-0-changes-worth-knowing">cocotb 2.0 changes worth knowing</h3>
+<div class="tw"><table class="tight">
+<tr><th>Before 2.0</th><th>2.0</th></tr>
+<tr><td><code>Timer(10, units="ns")</code></td><td><code>Timer(10, unit="ns")</code></td></tr><tr><td><code>MODULE=</code> in Makefiles</td><td><code>COCOTB_TEST_MODULES=</code></td></tr><tr><td><code>cocotb.runner</code></td><td><code>cocotb_tools.runner</code></td></tr><tr><td><code>BinaryValue</code></td><td><code>LogicArray</code> and plain <code>int</code> conversion</td></tr>
+</table></div>
+<p>Old examples on the web often use the pre-2.0 names.</p>
+
+<h3 id="cocotb--vunit">VUnit</h3>
+<p>VUnit is a Python test runner for VHDL and SystemVerilog test benches: it finds tests in HDL files, compiles in dependency order, runs each test in its own simulation, and reports. The tests themselves stay in HDL, with VUnit's check and logging libraries. Use it where the team writes VHDL test benches or wants a regression runner without moving checks to Python.</p>
+
+<h3 id="cocotb--cocotb-vunit-or-uvm">cocotb, VUnit or UVM</h3>
+<div class="tw"><table class="tight">
+<tr><th>Need</th><th>Choose</th></tr>
+<tr><td>golden model already in Python or C (via Python bindings)</td><td>cocotb</td></tr><tr><td>open-source simulators only (Icarus, Verilator, GHDL)</td><td>cocotb or VUnit</td></tr><tr><td>VHDL team, HDL test benches</td><td>VUnit</td></tr><tr><td>reuse across projects, verification IP from vendors, sign-off coverage on a large ASIC</td><td>UVM</td></tr><tr><td>block tests early, UVM later at subsystem</td><td>cocotb for blocks, UVM above</td></tr>
+</table></div>
+<div class="box trap"><b>Pitfall</b><p>cocotb speed is set by the simulator plus the Python crossing on every signal access. Move per-cycle work into the HDL or a transaction-level model when tests become slow; drive transactions, not single bits.</p></div>
+<div class="box rule"><b>Remember</b><p>cocotb is a test bench, not a methodology. Structure (drivers, monitors, scoreboards, coverage) is your job, or pyuvm's.</p></div>
+<h3 id="cocotb--check-yourself">Check yourself</h3>
+<ol class="q">
+<li>When does simulation time advance in cocotb?
+<details class="ans"><summary>Answer</summary><div><p>Only when every running coroutine is waiting on a trigger.</p></div></details></li>
+<li>Why sample a ready/valid handshake after ReadOnly()?
+<details class="ans"><summary>Answer</summary><div><p>So both signals have settled in this time step; sampling earlier can see the old value and miss or double-count a transfer.</p></div></details></li>
+<li>A Makefile run fails with "Can not find root handle" after changing TOPLEVEL. Why?
+<details class="ans"><summary>Answer</summary><div><p>The old compiled simulation was reused. Run make clean, then make.</p></div></details></li>
+<li>What is pyuvm?
+<details class="ans"><summary>Answer</summary><div><p>A Python implementation of UVM classes and phasing on top of cocotb.</p></div></details></li>
+</ol>
+<div class="prereq next"><span class="pk">Where this leads</span><a href="vol25.html#genverify"><span class="vv">Vol 25</span>Verifying generated hardware</a></div></section>
+
+
 <section class="ch" id="v17-sources"><h2><span class="num">A</span>Sources and further reading</h2>
 <div class="tw"><table class="tight">
 <tr><th>Source</th><th>For</th></tr>
@@ -2061,6 +2173,7 @@ endclass
 <tr><td>Spear and Tumbush, <i>SystemVerilog for Verification</i></td><td>the testbench language, chapter by chapter</td></tr>
 <tr><td>Cerny, Dudani, Havlicek, Korchemny, <i>SVA: The Power of Assertions in SystemVerilog</i></td><td>assertions in depth</td></tr>
 <tr><td>Seligman, Schubert, Kumar, <i>Formal Verification: An Essential Toolkit</i></td><td>formal methodology</td></tr>
+<tr><td>docs.cocotb.org (cocotb 2.x), pyuvm, cocotbext-axi; vunit.github.io</td><td>Python-based test benches and runners </td></tr>
 <tr><td>Verilator and Yosys documentation</td><td>the open tools that run this volume's examples</td></tr>
 </table></div>
 </section>

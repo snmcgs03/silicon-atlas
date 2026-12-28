@@ -107,7 +107,7 @@
 <p>Quiescent supply current: a bridge or a gate-oxide short makes a static CMOS circuit leak. Measure supply current after each of a few vectors; an abnormal value flags a defect. Powerful in older nodes, weaker in deep sub-micron where normal leakage is large and varies, so it is used with delta and ratio techniques.</p>
 
 <h3>Faults in memories</h3>
-<p>Memories are tested with their own fault models (stuck-at cell, transition, coupling, address decoder, retention, stuck-open) and March algorithms, in @mbistrep. Their density makes them the most defect-prone area of the die.</p>
+<p>Memories are tested with their own fault models (stuck-at cell, transition, coupling, address decoder, retention, stuck-open) and March algorithms, in <a href="@mbistrep">@@T:mbistrep@@</a>. Their density makes them the most defect-prone area of the die.</p>
 
 <h3>Choosing models for a target</h3>
 <div class="tw"><table class="tight">
@@ -154,7 +154,7 @@
 <tr><th>Flops</th><th>Chains</th><th>Chain length</th><th>5,000 patterns at 50 MHz shift</th></tr>
 <tr><td>100,000</td><td>8</td><td>12,500</td><td>1.25 s</td></tr><tr><td>100,000</td><td>64</td><td>1,563</td><td>0.16 s</td></tr><tr><td>100,000</td><td>64 pins, 100× compression</td><td>16 (6,400 internal chains)</td><td>1.6 ms</td></tr>
 </table></div>
-<p>Chains are limited by scan pins, so modern designs compress (@dftcomp).</p>
+<p>Chains are limited by scan pins, so modern designs compress (<a href="@dftcomp">@@T:dftcomp@@</a>).</p>
 
 <h3>Scan design rules</h3>
 <div class="tw"><table class="tight">
@@ -191,7 +191,7 @@
 <h3>The insertion flow</h3>
 <div class="tw"><table class="tight">
 <tr><th>Step</th><th>Tool action</th></tr>
-<tr><td>Test protocol</td><td>define test clocks, scan enable, test mode, reset values</td></tr><tr><td>Pre-DRC</td><td>check rules on the unscanned netlist</td></tr><tr><td>Scan replacement</td><td>swap flops for scan flops</td></tr><tr><td>Stitching</td><td>connect SI/Q into chains, balanced by length and clock domain</td></tr><tr><td>Test points</td><td>insert control and observe points (@testpoints)</td></tr><tr><td>Compression</td><td>insert decompressor and compactor (@dftcomp)</td></tr><tr><td>Post-DRC</td><td>re-check, write scan definition files for ATPG</td></tr>
+<tr><td>Test protocol</td><td>define test clocks, scan enable, test mode, reset values</td></tr><tr><td>Pre-DRC</td><td>check rules on the unscanned netlist</td></tr><tr><td>Scan replacement</td><td>swap flops for scan flops</td></tr><tr><td>Stitching</td><td>connect SI/Q into chains, balanced by length and clock domain</td></tr><tr><td>Test points</td><td>insert control and observe points (<a href="@testpoints">@@T:testpoints@@</a>)</td></tr><tr><td>Compression</td><td>insert decompressor and compactor (<a href="@dftcomp">@@T:dftcomp@@</a>)</td></tr><tr><td>Post-DRC</td><td>re-check, write scan definition files for ATPG</td></tr>
 </table></div>
 
 <h3>Test DRC classes</h3>

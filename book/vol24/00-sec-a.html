@@ -29,7 +29,7 @@
 <tr><th>Algorithm</th><th>Attack</th><th>Effect</th></tr>
 <tr><td>RSA, ECC, DH</td><td>Shor's algorithm</td><td>broken completely at scale</td></tr><tr><td>AES</td><td>Grover's algorithm</td><td>effective key halves: AES-256 keeps ~128-bit strength</td></tr><tr><td>SHA-2, SHA-3</td><td>Grover, collision search</td><td>longer outputs keep margin</td></tr>
 </table></div>
-<p>Hence: keep AES-256 and SHA-384/512, replace RSA and ECC with post-quantum schemes (@pqc).</p>
+<p>Hence: keep AES-256 and SHA-384/512, replace RSA and ECC with post-quantum schemes (<a href="@pqc">@@T:pqc@@</a>).</p>
 
 <h3>The standards</h3>
 <div class="tw"><table class="tight">
@@ -165,7 +165,7 @@
 <p>Multiplicative inverse in GF(2⁸) (0 maps to 0), followed by an affine transform with constant 0x63. S(0x00) = 0x63, S(0x01) = 0x7C, S(0x53) = 0xED.</p>
 <div class="tw"><table class="tight">
 <tr><th>Implementation</th><th>Area</th><th>Notes</th></tr>
-<tr><td>256-entry ROM/LUT</td><td>moderate</td><td>simple, fast; table-lookup leaks in software caches</td></tr><tr><td>Composite field GF((2⁴)²)</td><td>smallest</td><td>Canright design, used in compact cores</td></tr><tr><td>Masked composite field</td><td>larger</td><td>side-channel protected (@cryside)</td></tr>
+<tr><td>256-entry ROM/LUT</td><td>moderate</td><td>simple, fast; table-lookup leaks in software caches</td></tr><tr><td>Composite field GF((2⁴)²)</td><td>smallest</td><td>Canright design, used in compact cores</td></tr><tr><td>Masked composite field</td><td>larger</td><td>side-channel protected (<a href="@cryside">@@T:cryside@@</a>)</td></tr>
 </table></div>
 
 <h3>Key expansion</h3>
@@ -223,7 +223,7 @@
 </table></div>
 
 <h3>Side-channel care</h3>
-<p>Exponentiation and point multiplication must not branch on key bits: Montgomery ladder, constant-time scalar processing, exponent and point blinding (@cryside).</p>
+<p>Exponentiation and point multiplication must not branch on key bits: Montgomery ladder, constant-time scalar processing, exponent and point blinding (<a href="@cryside">@@T:cryside@@</a>).</p>
 
 <h3>Sizing an accelerator</h3>
 <p>A 64-bit Montgomery multiplier at 400 MHz does an RSA-3072 verification in tens of microseconds and an ECDSA P-256 verification in roughly a millisecond or less, depending on width; both are fast enough for boot.</p>

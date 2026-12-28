@@ -133,7 +133,7 @@ def include(m):
     p = REPO / a["src"]
     text = full = p.read_text().rstrip("\n")
     span = None
-    lang = "sv" if p.suffix == ".sv" else "c" if p.suffix in (".c", ".h") else "asm" if p.suffix == ".S" else "sh"
+    lang = "sv" if p.suffix in (".sv", ".v", ".x", ".scala") else "c" if p.suffix in (".c", ".h") else "asm" if p.suffix == ".S" else "sh"
     if a.get("lines"):                                   # lines="12-40": an excerpt
         lo, hi = map(int, a["lines"].split("-")); text = "\n".join(text.split("\n")[lo-1:hi]); span = (lo, hi)
     if a.get("from"):                                    # from="text" to="text": an excerpt by markers

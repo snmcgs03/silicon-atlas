@@ -122,7 +122,7 @@
 <h3>Defending the boot ROM itself</h3>
 <div class="tw"><table class="tight">
 <tr><th>Attack</th><th>Defence</th></tr>
-<tr><td>Voltage or clock glitch to skip a check</td><td>redundant checks, randomised timing, glitch detectors (@amsmon)</td></tr><tr><td>Time-of-check to time-of-use</td><td>verify the copy in SRAM, not the flash</td></tr><tr><td>Debug access during boot</td><td>debug locked until authenticated (@dftsec)</td></tr><tr><td>Parser bugs in the manifest</td><td>minimal fixed-format parsing, bounds checks</td></tr>
+<tr><td>Voltage or clock glitch to skip a check</td><td>redundant checks, randomised timing, glitch detectors (<a href="@amsmon">@@T:amsmon@@</a>)</td></tr><tr><td>Time-of-check to time-of-use</td><td>verify the copy in SRAM, not the flash</td></tr><tr><td>Debug access during boot</td><td>debug locked until authenticated (<a href="@dftsec">@@T:dftsec@@</a>)</td></tr><tr><td>Parser bugs in the manifest</td><td>minimal fixed-format parsing, bounds checks</td></tr>
 </table></div>
 <p>Boot ROM cannot be patched after tape-out, so it is reviewed, formally checked where possible and fuzzed.</p>
 
@@ -246,7 +246,7 @@
 <h3>Building blocks</h3>
 <div class="tw"><table class="tight">
 <tr><th>Block</th><th>Function</th></tr>
-<tr><td>Security processor</td><td>small core running secure firmware (often RISC-V)</td></tr><tr><td>Boot ROM</td><td>first code (@cryboot)</td></tr><tr><td>Hash engine</td><td>SHA-2, SHA-3/SHAKE, HMAC</td></tr><tr><td>Symmetric engine</td><td>AES-128/256 with GCM, XTS, CTR, key wrap</td></tr><tr><td>Public-key engine</td><td>Montgomery multiplier for RSA and ECC; NTT unit for PQC</td></tr><tr><td>TRNG + DRBG</td><td>randomness (@crytrng)</td></tr><tr><td>OTP controller and key manager</td><td>keys and lifecycle (@cryotp)</td></tr><tr><td>Sensors and alerts</td><td>tamper, glitch, temperature</td></tr><tr><td>Mailbox</td><td>requests from the application processors</td></tr>
+<tr><td>Security processor</td><td>small core running secure firmware (often RISC-V)</td></tr><tr><td>Boot ROM</td><td>first code (<a href="@cryboot">@@T:cryboot@@</a>)</td></tr><tr><td>Hash engine</td><td>SHA-2, SHA-3/SHAKE, HMAC</td></tr><tr><td>Symmetric engine</td><td>AES-128/256 with GCM, XTS, CTR, key wrap</td></tr><tr><td>Public-key engine</td><td>Montgomery multiplier for RSA and ECC; NTT unit for PQC</td></tr><tr><td>TRNG + DRBG</td><td>randomness (<a href="@crytrng">@@T:crytrng@@</a>)</td></tr><tr><td>OTP controller and key manager</td><td>keys and lifecycle (<a href="@cryotp">@@T:cryotp@@</a>)</td></tr><tr><td>Sensors and alerts</td><td>tamper, glitch, temperature</td></tr><tr><td>Mailbox</td><td>requests from the application processors</td></tr>
 </table></div>
 
 <h3>Isolation</h3>
@@ -262,7 +262,7 @@
 <p>OpenTitan is an open-source silicon root of trust with these blocks in SystemVerilog (AES, HMAC, KMAC, OTBN big-number accelerator, OTP controller, key manager, lifecycle controller) and is a useful reference to study.</p>
 
 <h3>Verification</h3>
-<p>Functional tests against known-answer vectors (NIST CAVP), formal properties on key isolation and lock bits (@fvsec), information-flow checks, and fault-injection simulation of the boot ROM.</p>
+<p>Functional tests against known-answer vectors (NIST CAVP), formal properties on key isolation and lock bits (<a href="@fvsec">@@T:fvsec@@</a>), information-flow checks, and fault-injection simulation of the boot ROM.</p>
 <h3>Check yourself</h3>
 <ol class="q">
 <li>Why should software never read key bits?

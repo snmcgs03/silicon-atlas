@@ -77,6 +77,9 @@ VOLS = [
     dict(n=24, short="Security & crypto", title="Hardware Security and Cryptography", sub="Primitives and security strength, SHA-256 and SHA-512, HMAC and key derivation, AES-128 and AES-256, RSA and elliptic curves, TRNG and DRBG, OTP, fuses, PUFs and key storage, secure boot end to end, post-quantum cryptography, side channels, the crypto subsystem and certification", march="rv32i_zicsr",
          proof="SHA-2 and AES round functions, key expansion, OTP, lifecycle, anti-rollback, entropy health tests and an ML-KEM NTT butterfly are Proving Ground problems graded by formal proof; the SHA-256 core of Volume 11 is tested against hashlib",
          checked="Proving Ground (Yosys), Python hashlib"),
+    dict(n=25, short="Above RTL", title="Above RTL: HLS and Hardware Generators", sub="Why design above RTL, scheduling, binding and pipelining, C++ HLS in industry, Google XLS and DSLX, procs and channels, a CRC-32 worked from DSLX to gates, Chisel and CIRCT, SpinalHDL, Amaranth and other generators, verifying generated RTL with cocotb and equivalence, choosing an entry language, and a complete open-source laptop lab", march="rv32i_zicsr",
+         proof="Every DSLX example runs through XLS v0.0.0-11580-ga4435354f with its tests passing; the generated Verilog passes cocotb tests on Icarus against Python models; DSLX problems in the Proving Ground are proved equivalent to XLS output with Yosys",
+         checked="Google XLS v0.0.0-11580-ga4435354f, Yosys, Icarus Verilog 12, cocotb 2.1, Amaranth 0.5"),
 ]
 HERE, REPO = L.HERE, L.REPO
 import os

@@ -19566,5 +19566,549 @@
 "line": 10,
 "src": "module keccakchi (\n  input  logic [24:0] a,\n  output logic [24:0] o\n);\n  always_comb for (int y = 0;\n  y < 5;\n  y++) for (int x = 0;\n  x < 5;\n  x++)\n    o[5*y + x] = a[5*y + x] ^ (~a[5*y + (x + 1) % 5] & a[5*y + (x + 3) % 5]);\nendmodule\n",
 "ms": 47
+},
+{
+"base": "dx_popcount",
+"op": "lt-le",
+"desc": "a comparison",
+"line": 8,
+"src": "module popcount8 (\n  input  logic [7:0] x,\n  output logic [3:0] out\n);\n  always_comb begin\n    out = 4'd0;\n    for (int i = 0;\n  i <= 8;\n  i++) out = out + {3'd0, x[i]};\n  end\nendmodule\n",
+"ms": 3028
+},
+{
+"base": "dx_popcount",
+"op": "const",
+"desc": "a constant",
+"line": 7,
+"src": "module popcount8 (\n  input  logic [7:0] x,\n  output logic [3:0] out\n);\n  always_comb begin\n    out = 4'd0;\n    for (int i = 1;\n  i < 8;\n  i++) out = out + {3'd0, x[i]};\n  end\nendmodule\n",
+"ms": 112
+},
+{
+"base": "dx_popcount",
+"op": "const",
+"desc": "a constant",
+"line": 8,
+"src": "module popcount8 (\n  input  logic [7:0] x,\n  output logic [3:0] out\n);\n  always_comb begin\n    out = 4'd0;\n    for (int i = 0;\n  i < 7;\n  i++) out = out + {3'd0, x[i]};\n  end\nendmodule\n",
+"ms": 112
+},
+{
+"base": "dx_popcount",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 6,
+"src": "module popcount8 (\n  input  logic [7:0] x,\n  output logic [3:0] out\n);\n  always_comb begin\n    out = 4'd1;\n    for (int i = 0;\n  i < 8;\n  i++) out = out + {3'd0, x[i]};\n  end\nendmodule\n",
+"ms": 152
+},
+{
+"base": "dx_popcount",
+"op": "const-up",
+"desc": "a constant",
+"line": 8,
+"src": "module popcount8 (\n  input  logic [7:0] x,\n  output logic [3:0] out\n);\n  always_comb begin\n    out = 4'd0;\n    for (int i = 0;\n  i < 9;\n  i++) out = out + {3'd0, x[i]};\n  end\nendmodule\n",
+"ms": 111
+},
+{
+"base": "dx_satadd",
+"op": "bit",
+"desc": "a bit index",
+"line": 6,
+"src": "module sat_add8 (\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  wire [8:0] s = {1'b0, a} + {1'b0, b};\n  assign out = s[7] ? 8'hff : s[7:0];\nendmodule\n",
+"ms": 116
+},
+{
+"base": "dx_satadd",
+"op": "sized-bit",
+"desc": "a single-bit constant",
+"line": 5,
+"src": "module sat_add8 (\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  wire [8:0] s = {1'b1, a} + {1'b0, b};\n  assign out = s[8] ? 8'hff : s[7:0];\nendmodule\n",
+"ms": 88
+},
+{
+"base": "dx_satadd",
+"op": "sized-bit",
+"desc": "a single-bit constant",
+"line": 5,
+"src": "module sat_add8 (\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  wire [8:0] s = {1'b0, a} + {1'b1, b};\n  assign out = s[8] ? 8'hff : s[7:0];\nendmodule\n",
+"ms": 76
+},
+{
+"base": "dx_satadd",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 6,
+"src": "module sat_add8 (\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  wire [8:0] s = {1'b0, a} + {1'b0, b};\n  assign out = s[8] ? 8'hfe : s[7:0];\nendmodule\n",
+"ms": 76
+},
+{
+"base": "dx_satadd",
+"op": "swap-arms",
+"desc": "swapped branches of a ?: choice",
+"line": 6,
+"src": "module sat_add8 (\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  wire [8:0] s = {1'b0, a} + {1'b0, b};\n  assign out = s[8] ? s[7:0] : 8'hff;\nendmodule\n",
+"ms": 60
+},
+{
+"base": "dx_satadd",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 6,
+"src": "module sat_add8 (\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  wire [8:0] s = {1'b0, a} + {1'b0, b};\n  assign out = s[9] ? 8'hff : s[7:0];\nendmodule\n",
+"ms": 31
+},
+{
+"base": "dx_clz",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 9,
+"src": "module clz8 (\n  input  logic [7:0] x,\n  output logic [3:0] out\n);\n  always_comb begin\n    out = 4'd8;\n    for (int i = 0;\n  i < 8;\n  i++) if (x[i]) out = 4'(7 + i);\n  end\nendmodule\n",
+"ms": 72
+},
+{
+"base": "dx_clz",
+"op": "const",
+"desc": "a constant",
+"line": 7,
+"src": "module clz8 (\n  input  logic [7:0] x,\n  output logic [3:0] out\n);\n  always_comb begin\n    out = 4'd8;\n    for (int i = 1;\n  i < 8;\n  i++) if (x[i]) out = 4'(7 - i);\n  end\nendmodule\n",
+"ms": 40
+},
+{
+"base": "dx_clz",
+"op": "const",
+"desc": "a constant",
+"line": 9,
+"src": "module clz8 (\n  input  logic [7:0] x,\n  output logic [3:0] out\n);\n  always_comb begin\n    out = 4'd8;\n    for (int i = 0;\n  i < 8;\n  i++) if (x[i]) out = 4'(6 - i);\n  end\nendmodule\n",
+"ms": 73
+},
+{
+"base": "dx_clz",
+"op": "not-cond",
+"desc": "a condition",
+"line": 9,
+"src": "module clz8 (\n  input  logic [7:0] x,\n  output logic [3:0] out\n);\n  always_comb begin\n    out = 4'd8;\n    for (int i = 0;\n  i < 8;\n  i++) if (!(x[i])) out = 4'(7 - i);\n  end\nendmodule\n",
+"ms": 38
+},
+{
+"base": "dx_clz",
+"op": "const-up",
+"desc": "a constant",
+"line": 9,
+"src": "module clz8 (\n  input  logic [7:0] x,\n  output logic [3:0] out\n);\n  always_comb begin\n    out = 4'd8;\n    for (int i = 0;\n  i < 8;\n  i++) if (x[i]) out = 4'(8 - i);\n  end\nendmodule\n",
+"ms": 46
+},
+{
+"base": "dx_clz",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 6,
+"src": "module clz8 (\n  input  logic [7:0] x,\n  output logic [3:0] out\n);\n  always_comb begin\n    out = 4'd7;\n    for (int i = 0;\n  i < 8;\n  i++) if (x[i]) out = 4'(7 - i);\n  end\nendmodule\n",
+"ms": 71
+},
+{
+"base": "dx_clz",
+"op": "swap-sub",
+"desc": "swapped operands of a subtraction",
+"line": 9,
+"src": "module clz8 (\n  input  logic [7:0] x,\n  output logic [3:0] out\n);\n  always_comb begin\n    out = 4'd8;\n    for (int i = 0;\n  i < 8;\n  i++) if (x[i]) out = 4'(i - 7);\n  end\nendmodule\n",
+"ms": 39
+},
+{
+"base": "dx_absdiff",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 5,
+"src": "module abs_diff8 (\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  assign out = a > b ? a + b : b - a;\nendmodule\n",
+"ms": 37
+},
+{
+"base": "dx_absdiff",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 5,
+"src": "module abs_diff8 (\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  assign out = a > b ? a - b : b + a;\nendmodule\n",
+"ms": 31
+},
+{
+"base": "dx_absdiff",
+"op": "flip-cmp",
+"desc": "a comparison direction",
+"line": 5,
+"src": "module abs_diff8 (\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  assign out = a < b ? a - b : b - a;\nendmodule\n",
+"ms": 33
+},
+{
+"base": "dx_absdiff",
+"op": "swap-sub",
+"desc": "swapped operands of a subtraction",
+"line": 5,
+"src": "module abs_diff8 (\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  assign out = a > b ? a - b : a - b;\nendmodule\n",
+"ms": 25
+},
+{
+"base": "dx_graydec",
+"op": "gt-ge",
+"desc": "a comparison",
+"line": 8,
+"src": "module gray_dec8 (\n  input  logic [7:0] g,\n  output logic [7:0] out\n);\n  always_comb begin\n    out[7] = g[7];\n    for (int i = 6;\n  i > 0;\n  i--) out[i] = out[i+1] ^ g[i];\n  end\nendmodule\n",
+"ms": 24
+},
+{
+"base": "dx_graydec",
+"op": "const",
+"desc": "a constant",
+"line": 7,
+"src": "module gray_dec8 (\n  input  logic [7:0] g,\n  output logic [7:0] out\n);\n  always_comb begin\n    out[7] = g[7];\n    for (int i = 5;\n  i >= 0;\n  i--) out[i] = out[i+1] ^ g[i];\n  end\nendmodule\n",
+"ms": 28
+},
+{
+"base": "dx_graydec",
+"op": "const",
+"desc": "a constant",
+"line": 8,
+"src": "module gray_dec8 (\n  input  logic [7:0] g,\n  output logic [7:0] out\n);\n  always_comb begin\n    out[7] = g[7];\n    for (int i = 6;\n  i >= 1;\n  i--) out[i] = out[i+1] ^ g[i];\n  end\nendmodule\n",
+"ms": 20
+},
+{
+"base": "dx_graydec",
+"op": "bit",
+"desc": "a bit index",
+"line": 6,
+"src": "module gray_dec8 (\n  input  logic [7:0] g,\n  output logic [7:0] out\n);\n  always_comb begin\n    out[6] = g[7];\n    for (int i = 6;\n  i >= 0;\n  i--) out[i] = out[i+1] ^ g[i];\n  end\nendmodule\n",
+"ms": 25
+},
+{
+"base": "dx_graydec",
+"op": "bit",
+"desc": "a bit index",
+"line": 6,
+"src": "module gray_dec8 (\n  input  logic [7:0] g,\n  output logic [7:0] out\n);\n  always_comb begin\n    out[7] = g[6];\n    for (int i = 6;\n  i >= 0;\n  i--) out[i] = out[i+1] ^ g[i];\n  end\nendmodule\n",
+"ms": 30
+},
+{
+"base": "dx_graydec",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 6,
+"src": "module gray_dec8 (\n  input  logic [7:0] g,\n  output logic [7:0] out\n);\n  always_comb begin\n    out[8] = g[7];\n    for (int i = 6;\n  i >= 0;\n  i--) out[i] = out[i+1] ^ g[i];\n  end\nendmodule\n",
+"ms": 64
+},
+{
+"base": "dx_graydec",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 6,
+"src": "module gray_dec8 (\n  input  logic [7:0] g,\n  output logic [7:0] out\n);\n  always_comb begin\n    out[7] = g[8];\n    for (int i = 6;\n  i >= 0;\n  i--) out[i] = out[i+1] ^ g[i];\n  end\nendmodule\n",
+"ms": 55
+},
+{
+"base": "dx_bitrev",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 7,
+"src": "module bitrev8 (\n  input  logic [7:0] x,\n  output logic [7:0] out\n);\n  always_comb for (int i = 0;\n  i < 8;\n  i++) out[i] = x[7 + i];\nendmodule\n",
+"ms": 53
+},
+{
+"base": "dx_bitrev",
+"op": "const",
+"desc": "a constant",
+"line": 5,
+"src": "module bitrev8 (\n  input  logic [7:0] x,\n  output logic [7:0] out\n);\n  always_comb for (int i = 1;\n  i < 8;\n  i++) out[i] = x[7 - i];\nendmodule\n",
+"ms": 22
+},
+{
+"base": "dx_bitrev",
+"op": "const",
+"desc": "a constant",
+"line": 6,
+"src": "module bitrev8 (\n  input  logic [7:0] x,\n  output logic [7:0] out\n);\n  always_comb for (int i = 0;\n  i < 7;\n  i++) out[i] = x[7 - i];\nendmodule\n",
+"ms": 42
+},
+{
+"base": "dx_bitrev",
+"op": "swap-sub",
+"desc": "swapped operands of a subtraction",
+"line": 7,
+"src": "module bitrev8 (\n  input  logic [7:0] x,\n  output logic [7:0] out\n);\n  always_comb for (int i = 0;\n  i < 8;\n  i++) out[i] = x[i - 7];\nendmodule\n",
+"ms": 24
+},
+{
+"base": "dx_max3",
+"op": "swap-arms",
+"desc": "swapped branches of a ?: choice",
+"line": 5,
+"src": "module max3 (\n  input  logic [7:0] a, b, c,\n  output logic [7:0] out\n);\n  wire [7:0] m = a > b ? b : a;\n  assign out = m > c ? m : c;\nendmodule\n",
+"ms": 30
+},
+{
+"base": "dx_max3",
+"op": "swap-arms",
+"desc": "swapped branches of a ?: choice",
+"line": 6,
+"src": "module max3 (\n  input  logic [7:0] a, b, c,\n  output logic [7:0] out\n);\n  wire [7:0] m = a > b ? a : b;\n  assign out = m > c ? c : m;\nendmodule\n",
+"ms": 23
+},
+{
+"base": "dx_max3",
+"op": "flip-cmp",
+"desc": "a comparison direction",
+"line": 5,
+"src": "module max3 (\n  input  logic [7:0] a, b, c,\n  output logic [7:0] out\n);\n  wire [7:0] m = a < b ? a : b;\n  assign out = m > c ? m : c;\nendmodule\n",
+"ms": 32
+},
+{
+"base": "dx_max3",
+"op": "flip-cmp",
+"desc": "a comparison direction",
+"line": 6,
+"src": "module max3 (\n  input  logic [7:0] a, b, c,\n  output logic [7:0] out\n);\n  wire [7:0] m = a > b ? a : b;\n  assign out = m < c ? m : c;\nendmodule\n",
+"ms": 25
+},
+{
+"base": "dx_alu",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 7,
+"src": "module alu8 (\n  input  logic [1:0] op,\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  always_comb case (op)\n    2'd0: out = a - b;\n    2'd1: out = a - b;\n    2'd2: out = a & b;\n    default: out = a | b;\n  endcase\nendmodule\n",
+"ms": 31
+},
+{
+"base": "dx_alu",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 8,
+"src": "module alu8 (\n  input  logic [1:0] op,\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  always_comb case (op)\n    2'd0: out = a + b;\n    2'd1: out = a + b;\n    2'd2: out = a & b;\n    default: out = a | b;\n  endcase\nendmodule\n",
+"ms": 34
+},
+{
+"base": "dx_alu",
+"op": "and-or",
+"desc": "a bitwise operator",
+"line": 10,
+"src": "module alu8 (\n  input  logic [1:0] op,\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  always_comb case (op)\n    2'd0: out = a + b;\n    2'd1: out = a - b;\n    2'd2: out = a & b;\n    default: out = a & b;\n  endcase\nendmodule\n",
+"ms": 56
+},
+{
+"base": "dx_alu",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 7,
+"src": "module alu8 (\n  input  logic [1:0] op,\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  always_comb case (op)\n    2'd1: out = a + b;\n    2'd1: out = a - b;\n    2'd2: out = a & b;\n    default: out = a | b;\n  endcase\nendmodule\n",
+"ms": 52
+},
+{
+"base": "dx_alu",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 8,
+"src": "module alu8 (\n  input  logic [1:0] op,\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  always_comb case (op)\n    2'd0: out = a + b;\n    2'd2: out = a - b;\n    2'd2: out = a & b;\n    default: out = a | b;\n  endcase\nendmodule\n",
+"ms": 58
+},
+{
+"base": "dx_alu",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 9,
+"src": "module alu8 (\n  input  logic [1:0] op,\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  always_comb case (op)\n    2'd0: out = a + b;\n    2'd1: out = a - b;\n    2'd3: out = a & b;\n    default: out = a | b;\n  endcase\nendmodule\n",
+"ms": 38
+},
+{
+"base": "dx_alu",
+"op": "to-xor",
+"desc": "a bitwise operator",
+"line": 9,
+"src": "module alu8 (\n  input  logic [1:0] op,\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  always_comb case (op)\n    2'd0: out = a + b;\n    2'd1: out = a - b;\n    2'd2: out = a ^ b;\n    default: out = a | b;\n  endcase\nendmodule\n",
+"ms": 52
+},
+{
+"base": "dx_alu",
+"op": "to-xor",
+"desc": "a bitwise operator",
+"line": 10,
+"src": "module alu8 (\n  input  logic [1:0] op,\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  always_comb case (op)\n    2'd0: out = a + b;\n    2'd1: out = a - b;\n    2'd2: out = a & b;\n    default: out = a ^ b;\n  endcase\nendmodule\n",
+"ms": 55
+},
+{
+"base": "dx_alu",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 8,
+"src": "module alu8 (\n  input  logic [1:0] op,\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  always_comb case (op)\n    2'd0: out = a + b;\n    2'd0: out = a - b;\n    2'd2: out = a & b;\n    default: out = a | b;\n  endcase\nendmodule\n",
+"ms": 58
+},
+{
+"base": "dx_alu",
+"op": "swap-sub",
+"desc": "swapped operands of a subtraction",
+"line": 8,
+"src": "module alu8 (\n  input  logic [1:0] op,\n  input  logic [7:0] a, b,\n  output logic [7:0] out\n);\n  always_comb case (op)\n    2'd0: out = a + b;\n    2'd1: out = b - a;\n    2'd2: out = a & b;\n    default: out = a | b;\n  endcase\nendmodule\n",
+"ms": 31
+},
+{
+"base": "dx_crc8",
+"op": "lt-le",
+"desc": "a comparison",
+"line": 8,
+"src": "module crc8_byte (\n  input  logic [7:0] crc, data,\n  output logic [7:0] out\n);\n  always_comb begin\n    out = crc ^ data;\n    for (int i = 0;\n  i <= 8;\n  i++) out = out[7] ? (out << 1) ^ 8'h07 : out << 1;\n  end\nendmodule\n",
+"ms": 56
+},
+{
+"base": "dx_crc8",
+"op": "xor-or",
+"desc": "an XOR",
+"line": 6,
+"src": "module crc8_byte (\n  input  logic [7:0] crc, data,\n  output logic [7:0] out\n);\n  always_comb begin\n    out = crc | data;\n    for (int i = 0;\n  i < 8;\n  i++) out = out[7] ? (out << 1) ^ 8'h07 : out << 1;\n  end\nendmodule\n",
+"ms": 50
+},
+{
+"base": "dx_crc8",
+"op": "shift",
+"desc": "a shift direction",
+"line": 9,
+"src": "module crc8_byte (\n  input  logic [7:0] crc, data,\n  output logic [7:0] out\n);\n  always_comb begin\n    out = crc ^ data;\n    for (int i = 0;\n  i < 8;\n  i++) out = out[7] ? (out >> 1) ^ 8'h07 : out << 1;\n  end\nendmodule\n",
+"ms": 36
+},
+{
+"base": "dx_crc8",
+"op": "shift",
+"desc": "a shift direction",
+"line": 9,
+"src": "module crc8_byte (\n  input  logic [7:0] crc, data,\n  output logic [7:0] out\n);\n  always_comb begin\n    out = crc ^ data;\n    for (int i = 0;\n  i < 8;\n  i++) out = out[7] ? (out << 1) ^ 8'h07 : out >> 1;\n  end\nendmodule\n",
+"ms": 32
+},
+{
+"base": "dx_crc8",
+"op": "const",
+"desc": "a constant",
+"line": 7,
+"src": "module crc8_byte (\n  input  logic [7:0] crc, data,\n  output logic [7:0] out\n);\n  always_comb begin\n    out = crc ^ data;\n    for (int i = 1;\n  i < 8;\n  i++) out = out[7] ? (out << 1) ^ 8'h07 : out << 1;\n  end\nendmodule\n",
+"ms": 37
+},
+{
+"base": "dx_crc8",
+"op": "const",
+"desc": "a constant",
+"line": 8,
+"src": "module crc8_byte (\n  input  logic [7:0] crc, data,\n  output logic [7:0] out\n);\n  always_comb begin\n    out = crc ^ data;\n    for (int i = 0;\n  i < 7;\n  i++) out = out[7] ? (out << 1) ^ 8'h07 : out << 1;\n  end\nendmodule\n",
+"ms": 40
+},
+{
+"base": "dx_crc8",
+"op": "const",
+"desc": "a constant",
+"line": 9,
+"src": "module crc8_byte (\n  input  logic [7:0] crc, data,\n  output logic [7:0] out\n);\n  always_comb begin\n    out = crc ^ data;\n    for (int i = 0;\n  i < 8;\n  i++) out = out[7] ? (out << 2) ^ 8'h07 : out << 1;\n  end\nendmodule\n",
+"ms": 31
+},
+{
+"base": "dx_crc8",
+"op": "const",
+"desc": "a constant",
+"line": 9,
+"src": "module crc8_byte (\n  input  logic [7:0] crc, data,\n  output logic [7:0] out\n);\n  always_comb begin\n    out = crc ^ data;\n    for (int i = 0;\n  i < 8;\n  i++) out = out[7] ? (out << 1) ^ 8'h07 : out << 2;\n  end\nendmodule\n",
+"ms": 37
+},
+{
+"base": "dx_crc8",
+"op": "bit",
+"desc": "a bit index",
+"line": 9,
+"src": "module crc8_byte (\n  input  logic [7:0] crc, data,\n  output logic [7:0] out\n);\n  always_comb begin\n    out = crc ^ data;\n    for (int i = 0;\n  i < 8;\n  i++) out = out[6] ? (out << 1) ^ 8'h07 : out << 1;\n  end\nendmodule\n",
+"ms": 30
+},
+{
+"base": "dx_crc8",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 9,
+"src": "module crc8_byte (\n  input  logic [7:0] crc, data,\n  output logic [7:0] out\n);\n  always_comb begin\n    out = crc ^ data;\n    for (int i = 0;\n  i < 8;\n  i++) out = out[7] ? (out << 1) ^ 8'h8 : out << 1;\n  end\nendmodule\n",
+"ms": 37
+},
+{
+"base": "dx_crc8",
+"op": "const-up",
+"desc": "a constant",
+"line": 8,
+"src": "module crc8_byte (\n  input  logic [7:0] crc, data,\n  output logic [7:0] out\n);\n  always_comb begin\n    out = crc ^ data;\n    for (int i = 0;\n  i < 9;\n  i++) out = out[7] ? (out << 1) ^ 8'h07 : out << 1;\n  end\nendmodule\n",
+"ms": 37
+},
+{
+"base": "dx_crc8",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 9,
+"src": "module crc8_byte (\n  input  logic [7:0] crc, data,\n  output logic [7:0] out\n);\n  always_comb begin\n    out = crc ^ data;\n    for (int i = 0;\n  i < 8;\n  i++) out = out[7] ? (out << 1) ^ 8'h6 : out << 1;\n  end\nendmodule\n",
+"ms": 49
+},
+{
+"base": "dx_crc8",
+"op": "bit-up",
+"desc": "a bit index",
+"line": 9,
+"src": "module crc8_byte (\n  input  logic [7:0] crc, data,\n  output logic [7:0] out\n);\n  always_comb begin\n    out = crc ^ data;\n    for (int i = 0;\n  i < 8;\n  i++) out = out[8] ? (out << 1) ^ 8'h07 : out << 1;\n  end\nendmodule\n",
+"ms": 44
+},
+{
+"base": "dx_luma",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 5,
+"src": "module luma (\n  input  logic [23:0] p,\n  output logic [7:0]  out\n);\n  wire [15:0] y = p[23:16] * 16'd77 - p[15:8] * 16'd150 + p[7:0] * 16'd29;\n  assign out = y[15:8];\nendmodule\n",
+"ms": 43
+},
+{
+"base": "dx_luma",
+"op": "plus-minus",
+"desc": "an arithmetic operator",
+"line": 5,
+"src": "module luma (\n  input  logic [23:0] p,\n  output logic [7:0]  out\n);\n  wire [15:0] y = p[23:16] * 16'd77 + p[15:8] * 16'd150 - p[7:0] * 16'd29;\n  assign out = y[15:8];\nendmodule\n",
+"ms": 42
+},
+{
+"base": "dx_luma",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 5,
+"src": "module luma (\n  input  logic [23:0] p,\n  output logic [7:0]  out\n);\n  wire [15:0] y = p[23:16] * 16'd78 + p[15:8] * 16'd150 + p[7:0] * 16'd29;\n  assign out = y[15:8];\nendmodule\n",
+"ms": 36
+},
+{
+"base": "dx_luma",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 5,
+"src": "module luma (\n  input  logic [23:0] p,\n  output logic [7:0]  out\n);\n  wire [15:0] y = p[23:16] * 16'd77 + p[15:8] * 16'd151 + p[7:0] * 16'd29;\n  assign out = y[15:8];\nendmodule\n",
+"ms": 36
+},
+{
+"base": "dx_luma",
+"op": "sized-const",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 5,
+"src": "module luma (\n  input  logic [23:0] p,\n  output logic [7:0]  out\n);\n  wire [15:0] y = p[23:16] * 16'd77 + p[15:8] * 16'd150 + p[7:0] * 16'd30;\n  assign out = y[15:8];\nendmodule\n",
+"ms": 39
+},
+{
+"base": "dx_luma",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 5,
+"src": "module luma (\n  input  logic [23:0] p,\n  output logic [7:0]  out\n);\n  wire [15:0] y = p[23:16] * 16'd76 + p[15:8] * 16'd150 + p[7:0] * 16'd29;\n  assign out = y[15:8];\nendmodule\n",
+"ms": 36
+},
+{
+"base": "dx_luma",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 5,
+"src": "module luma (\n  input  logic [23:0] p,\n  output logic [7:0]  out\n);\n  wire [15:0] y = p[23:16] * 16'd77 + p[15:8] * 16'd149 + p[7:0] * 16'd29;\n  assign out = y[15:8];\nendmodule\n",
+"ms": 36
+},
+{
+"base": "dx_luma",
+"op": "sized-down",
+"desc": "a sized constant (a reset value or a limit)",
+"line": 5,
+"src": "module luma (\n  input  logic [23:0] p,\n  output logic [7:0]  out\n);\n  wire [15:0] y = p[23:16] * 16'd77 + p[15:8] * 16'd150 + p[7:0] * 16'd28;\n  assign out = y[15:8];\nendmodule\n",
+"ms": 40
 }
 ]
